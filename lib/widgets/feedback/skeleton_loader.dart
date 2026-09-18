@@ -45,23 +45,23 @@ class SkeletonListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(
         children: [
-          const SkeletonBox(width: 40, height: 40, radius: 12),
-          const SizedBox(width: AppSpacing.md),
+          SkeletonBox(width: 40, height: 40, radius: 12),
+          SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
+              children: [
                 SkeletonBox(width: 120, height: 14),
                 SizedBox(height: 6),
                 SkeletonBox(width: 80, height: 12),
               ],
             ),
           ),
-          const SkeletonBox(width: 50, height: 14),
+          SkeletonBox(width: 50, height: 14),
         ],
       ),
     );

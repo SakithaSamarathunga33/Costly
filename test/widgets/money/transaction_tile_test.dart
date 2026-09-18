@@ -31,7 +31,7 @@ void main() {
   testWidgets('selection mode shows a checkbox', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
-      home: Scaffold(
+      home: const Scaffold(
         body: TransactionTile(
           title: 'Salary',
           subtitle: 'Income · Today',

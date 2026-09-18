@@ -20,7 +20,7 @@ void main() {
   test('lerp interpolates between light and dark', () {
     final l = AppColors.light();
     final d = AppColors.dark();
-    final mid = l.lerp(d, 0.5) as AppColors;
+    final mid = l.lerp(d, 0.5);
     expect(mid.primary, Color.lerp(l.primary, d.primary, 0.5));
   });
 }
