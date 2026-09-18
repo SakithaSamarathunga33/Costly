@@ -53,3 +53,4 @@ cloudinary.local.env
 scripts/serviceAccountKey.json
 scripts/*.json
 .worktrees/
+.superpowers/
