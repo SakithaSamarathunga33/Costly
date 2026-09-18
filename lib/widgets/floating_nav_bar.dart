@@ -87,8 +87,10 @@ class FloatingNavBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(active ? tab.iconFilled : tab.icon, size: 22, color: active ? colors.primary : colors.textSecondary),
-            const SizedBox(height: 2),
-            Text(tab.label, style: AppTypography.labelSmall.copyWith(color: active ? colors.primary : colors.textSecondary, fontSize: 10)),
+            if (active) ...[
+              const SizedBox(height: 2),
+              Text(tab.label, style: AppTypography.labelSmall.copyWith(color: colors.primary, fontSize: 10)),
+            ],
           ],
         ),
       ),
