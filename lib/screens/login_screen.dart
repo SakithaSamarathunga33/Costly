@@ -21,6 +21,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   bool _rememberMe = false;
+  bool _googleLoading = false;
 
   // Controllers to capture form input
   final _emailController = TextEditingController();
@@ -72,19 +73,24 @@ class _LoginScreenState extends State<LoginScreen> {
     final transactionProvider =
         Provider.of<TransactionProvider>(context, listen: false);
 
-    final success = await authProvider.signInWithGoogle();
+    setState(() => _googleLoading = true);
+    try {
+      final success = await authProvider.signInWithGoogle();
 
-    if (success && mounted) {
-      await transactionProvider.fetchTransactions(authProvider.userId);
-      if (mounted) {
-        Navigator.pushNamedAndRemoveUntil(
-          context,
-          '/home_dashboard',
-          (route) => false,
-        );
+      if (success && mounted) {
+        await transactionProvider.fetchTransactions(authProvider.userId);
+        if (mounted) {
+          Navigator.pushNamedAndRemoveUntil(
+            context,
+            '/home_dashboard',
+            (route) => false,
+          );
+        }
+      } else if (mounted && authProvider.error != null) {
+        showTopToast(context, authProvider.error!, isError: true);
       }
-    } else if (mounted && authProvider.error != null) {
-      showTopToast(context, authProvider.error!, isError: true);
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
     }
   }
 
@@ -119,7 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Show forgot password dialog
   void _showForgotPasswordDialog(BuildContext context) {
-    const Color primary = Color(0xFF5D3891);
+    final primary = context.colors.primary;
     final cs = Theme.of(context).colorScheme;
     final resetEmailController = TextEditingController(
       text: _emailController.text.trim(),
@@ -188,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide:
-                            const BorderSide(color: primary, width: 1.5),
+                            BorderSide(color: primary, width: 1.5),
                       ),
                       contentPadding:
                           const EdgeInsets.symmetric(vertical: 14),
@@ -323,8 +329,8 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: AppSpacing.xl),
             AppButton(
               label: 'Sign In',
-              loading: authProvider.isLoading,
-              onPressed: authProvider.isLoading ? null : _handleLogin,
+              loading: authProvider.isLoading && !_googleLoading,
+              onPressed: (authProvider.isLoading || _googleLoading) ? null : _handleLogin,
             ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
@@ -343,8 +349,8 @@ class _LoginScreenState extends State<LoginScreen> {
               label: 'Continue with Google',
               variant: AppButtonVariant.google,
               expand: false,
-              loading: false,
-              onPressed: authProvider.isLoading ? null : _handleGoogleSignIn,
+              loading: _googleLoading,
+              onPressed: (authProvider.isLoading || _googleLoading) ? null : _handleGoogleSignIn,
             ),
             const SizedBox(height: AppSpacing.xxl),
             Row(

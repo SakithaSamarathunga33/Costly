@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -65,15 +66,15 @@ class BalanceHeroCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            '$currencySymbol${balance.toStringAsFixed(2)}',
+            NumberFormat.currency(symbol: '$currencySymbol ', decimalDigits: 2).format(balance),
             style: AppTypography.displayMoney.copyWith(color: Colors.white),
           ),
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: [
-              _chip(Icons.arrow_upward_rounded, MoneyText(amount: income, type: MoneyType.income, currencySymbol: currencySymbol, size: MoneySize.body)),
+              _chip(Icons.arrow_upward_rounded, MoneyText(amount: income, type: MoneyType.income, currencySymbol: currencySymbol, size: MoneySize.body, colorOverride: Colors.white)),
               const SizedBox(width: AppSpacing.sm),
-              _chip(Icons.arrow_downward_rounded, MoneyText(amount: expense, type: MoneyType.expense, currencySymbol: currencySymbol, size: MoneySize.body)),
+              _chip(Icons.arrow_downward_rounded, MoneyText(amount: expense, type: MoneyType.expense, currencySymbol: currencySymbol, size: MoneySize.body, colorOverride: Colors.white)),
             ],
           ),
         ],
@@ -93,7 +94,7 @@ class BalanceHeroCard extends StatelessWidget {
         children: [
           Icon(icon, color: Colors.white, size: 14),
           const SizedBox(width: 4),
-          DefaultTextStyle.merge(style: const TextStyle(color: Colors.white), child: money),
+          money,
         ],
       ),
     );

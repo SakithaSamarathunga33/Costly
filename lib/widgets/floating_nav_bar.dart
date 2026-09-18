@@ -73,25 +73,31 @@ class FloatingNavBar extends StatelessWidget {
     final colors = context.colors;
     final tab = _tabs[index];
     final active = index == currentIndex;
-    return GestureDetector(
-      onTap: active ? null : () => Navigator.pushReplacementNamed(context, tab.route),
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 6),
-        decoration: BoxDecoration(
-          color: active ? colors.primaryContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.full),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(active ? tab.iconFilled : tab.icon, size: 22, color: active ? colors.primary : colors.textSecondary),
-            if (active) ...[
-              const SizedBox(height: 2),
-              Text(tab.label, style: AppTypography.labelSmall.copyWith(color: colors.primary, fontSize: 10)),
-            ],
-          ],
+    return SizedBox(
+      width: 56,
+      height: 72,
+      child: Center(
+        child: GestureDetector(
+          onTap: active ? null : () => Navigator.pushReplacementNamed(context, tab.route),
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 6),
+            decoration: BoxDecoration(
+              color: active ? colors.primaryContainer : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(active ? tab.iconFilled : tab.icon, size: 22, color: active ? colors.primary : colors.textSecondary),
+                if (active) ...[
+                  const SizedBox(height: 2),
+                  Text(tab.label, style: AppTypography.labelSmall.copyWith(color: colors.primary, fontSize: 10)),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

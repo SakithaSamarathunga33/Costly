@@ -11,7 +11,7 @@ void main() {
         body: MoneyText(amount: 42.5, type: MoneyType.expense),
       ),
     ));
-    expect(find.text('−\$42.50'), findsOneWidget);
+    expect(find.text('−\$ 42.50'), findsOneWidget);
   });
 
   testWidgets('income shows plus sign', (tester) async {
@@ -21,7 +21,28 @@ void main() {
         body: MoneyText(amount: 10, type: MoneyType.income, currencySymbol: 'Rs'),
       ),
     ));
-    expect(find.text('+Rs10.00'), findsOneWidget);
+    expect(find.text('+Rs 10.00'), findsOneWidget);
+  });
+
+  testWidgets('thousands are grouped', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: const Scaffold(
+        body: MoneyText(amount: 1234567, type: MoneyType.neutral, currencySymbol: 'Rs'),
+      ),
+    ));
+    expect(find.text('Rs 1,234,567.00'), findsOneWidget);
+  });
+
+  testWidgets('colorOverride wins over the type colour', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: const Scaffold(
+        body: MoneyText(amount: 42.5, type: MoneyType.expense, colorOverride: Colors.white),
+      ),
+    ));
+    final text = tester.widget<Text>(find.text('−\$ 42.50'));
+    expect(text.style?.color, Colors.white);
   });
 
   test('compact format abbreviates thousands', () {

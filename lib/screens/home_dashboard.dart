@@ -121,6 +121,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       income: txProvider.totalIncome,
                       expense: txProvider.totalExpenses,
                       currencySymbol: currencySymbol,
+                      monthLabel: txProvider.isViewingCurrentMonth
+                          ? 'Balance this month'
+                          : 'Net for ${DateFormat('MMM yyyy').format(txProvider.selectedMonth)}',
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     Row(

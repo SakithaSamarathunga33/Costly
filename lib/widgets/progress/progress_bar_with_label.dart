@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -29,7 +30,7 @@ class ProgressBarWithLabel extends StatelessWidget {
             ? colors.warning
             : colors.primary;
     final caption = over
-        ? 'Over by $currencySymbol${(spent - limit).toStringAsFixed(0)}'
+        ? 'Over by ${NumberFormat.currency(symbol: '$currencySymbol ', decimalDigits: 0).format(spent - limit)}'
         : '${rawPct.toStringAsFixed(0)}% used';
 
     return Column(

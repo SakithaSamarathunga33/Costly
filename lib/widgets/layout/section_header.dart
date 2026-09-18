@@ -17,8 +17,13 @@ class SectionHeader extends StatelessWidget {
       children: [
         Text(label.toUpperCase(), style: AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
         if (trailingText != null)
-          GestureDetector(
-            onTap: onTrailingTap,
+          TextButton(
+            onPressed: onTrailingTap,
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
             child: Text(trailingText!, style: AppTypography.labelMedium.copyWith(color: colors.primary)),
           ),
       ],

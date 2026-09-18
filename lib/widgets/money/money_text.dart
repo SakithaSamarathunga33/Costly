@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 
@@ -12,6 +13,7 @@ class MoneyText extends StatelessWidget {
     this.size = MoneySize.body,
     this.showSign = true,
     this.currencySymbol = '\$',
+    this.colorOverride,
   });
 
   final double amount;
@@ -19,15 +21,17 @@ class MoneyText extends StatelessWidget {
   final MoneySize size;
   final bool showSign;
   final String currencySymbol;
+  final Color? colorOverride;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final color = switch (type) {
-      MoneyType.income => colors.income,
-      MoneyType.expense => colors.expense,
-      MoneyType.neutral => colors.textPrimary,
-    };
+    final color = colorOverride ??
+        switch (type) {
+          MoneyType.income => colors.income,
+          MoneyType.expense => colors.expense,
+          MoneyType.neutral => colors.textPrimary,
+        };
     final sign = !showSign
         ? ''
         : switch (type) {
@@ -35,9 +39,10 @@ class MoneyText extends StatelessWidget {
             MoneyType.expense => '−',
             MoneyType.neutral => '',
           };
-    final formatted = amount.abs().toStringAsFixed(2);
+    final formatted = NumberFormat.currency(symbol: '$currencySymbol ', decimalDigits: 2)
+        .format(amount.abs());
     return Text(
-      '$sign$currencySymbol$formatted',
+      '$sign$formatted',
       style: AppTypography.moneyStyle(size).copyWith(color: color),
     );
   }
