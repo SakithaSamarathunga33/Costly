@@ -644,7 +644,7 @@ void main() {
         body: MoneyText(amount: 42.5, type: MoneyType.expense),
       ),
     ));
-    expect(find.text('−42.50'), findsOneWidget);
+    expect(find.text('−\$42.50'), findsOneWidget);
   });
 
   testWidgets('income shows plus sign', (tester) async {
@@ -1223,7 +1223,7 @@ void main() {
     ));
     expect(find.text('Groceries'), findsOneWidget);
     expect(find.text('Food · Today'), findsOneWidget);
-    expect(find.text('−24.50'), findsOneWidget);
+    expect(find.text('−\$24.50'), findsOneWidget);
     await tester.tap(find.byType(TransactionTile));
     expect(tapped, isTrue);
   });
