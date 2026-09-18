@@ -73,13 +73,13 @@ class FloatingNavBar extends StatelessWidget {
     final colors = context.colors;
     final tab = _tabs[index];
     final active = index == currentIndex;
-    return SizedBox(
-      width: 56,
-      height: 72,
-      child: Center(
-        child: GestureDetector(
-          onTap: active ? null : () => Navigator.pushReplacementNamed(context, tab.route),
-          behavior: HitTestBehavior.opaque,
+    return GestureDetector(
+      onTap: active ? null : () => Navigator.pushReplacementNamed(context, tab.route),
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: 56,
+        height: 72,
+        child: Center(
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 6),
