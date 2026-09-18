@@ -171,7 +171,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       filled: true,
                       fillColor: cs.surfaceContainerHighest,
                       prefixIcon: Icon(Icons.mail_outline,
-                          color: primary.withOpacity(0.5), size: 20),
+                          color: primary.withValues(alpha: 0.5), size: 20),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide.none,
@@ -179,7 +179,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide:
-                            BorderSide(color: primary.withOpacity(0.1)),
+                            BorderSide(color: primary.withValues(alpha: 0.1)),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -290,7 +290,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
-                        color: primary.withOpacity(0.12),
+                        color: primary.withValues(alpha: 0.12),
                         blurRadius: 24,
                         offset: const Offset(0, 8),
                       ),
@@ -341,7 +341,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.06),
+                        color: Colors.black.withValues(alpha: 0.06),
                         blurRadius: 24,
                         offset: const Offset(0, 8),
                       ),
@@ -384,7 +384,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           filled: true,
                           fillColor: cs.surfaceContainerHighest,
                           prefixIcon: Icon(Icons.mail_outline,
-                              color: primary.withOpacity(0.5), size: 20),
+                              color: primary.withValues(alpha: 0.5), size: 20),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
                             borderSide: BorderSide.none,
@@ -392,7 +392,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
                             borderSide:
-                                BorderSide(color: primary.withOpacity(0.1)),
+                                BorderSide(color: primary.withValues(alpha: 0.1)),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -426,7 +426,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           filled: true,
                           fillColor: cs.surfaceContainerHighest,
                           prefixIcon: Icon(Icons.lock_outline,
-                              color: primary.withOpacity(0.5), size: 20),
+                              color: primary.withValues(alpha: 0.5), size: 20),
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscureText
@@ -448,7 +448,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
                             borderSide:
-                                BorderSide(color: primary.withOpacity(0.1)),
+                                BorderSide(color: primary.withValues(alpha: 0.1)),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -522,7 +522,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               borderRadius: BorderRadius.circular(30),
                             ),
                             elevation: 6,
-                            shadowColor: primary.withOpacity(0.4),
+                            shadowColor: primary.withValues(alpha: 0.4),
                           ),
                           child: authProvider.isLoading
                               ? const SizedBox(
@@ -557,7 +557,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           children: [
                             Expanded(
                                 child: Divider(
-                                    color: Colors.black.withOpacity(0.08))),
+                                    color: Colors.black.withValues(alpha: 0.08))),
                             Padding(
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 14.0),
@@ -573,7 +573,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             Expanded(
                                 child: Divider(
-                                    color: Colors.black.withOpacity(0.08))),
+                                    color: Colors.black.withValues(alpha: 0.08))),
                           ],
                         ),
                       ),
@@ -589,7 +589,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : _handleGoogleSignIn,
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(
-                                  color: Colors.black.withOpacity(0.1)),
+                                  color: Colors.black.withValues(alpha: 0.1)),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),

@@ -100,7 +100,7 @@ class _FloatingNavBarState extends State<FloatingNavBar>
                     borderRadius: BorderRadius.circular(28),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF5D3891).withOpacity(0.35),
+                        color: const Color(0xFF5D3891).withValues(alpha: 0.35),
                         blurRadius: 25,
                         offset: const Offset(0, 10),
                       ),
@@ -185,7 +185,7 @@ class _FloatingNavBarState extends State<FloatingNavBar>
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: _primary.withOpacity(0.45),
+                          color: _primary.withValues(alpha: 0.45),
                           blurRadius: 16,
                           spreadRadius: 2,
                           offset: const Offset(0, 4),
@@ -239,14 +239,14 @@ class _FloatingNavBarState extends State<FloatingNavBar>
         children: [
           Icon(
             icon,
-            color: isActive ? Colors.white : Colors.white.withOpacity(0.6),
+            color: isActive ? Colors.white : Colors.white.withValues(alpha: 0.6),
             size: 22,
           ),
           const SizedBox(height: 3),
           Text(
             label,
             style: TextStyle(
-              color: isActive ? Colors.white : Colors.white.withOpacity(0.6),
+              color: isActive ? Colors.white : Colors.white.withValues(alpha: 0.6),
               fontSize: 10,
               fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
             ),
@@ -271,7 +271,7 @@ class _NotchedNavClipper extends CustomClipper<Path> {
   Path getClip(Size size) {
     final double totalRadius = notchRadius + notchMargin;
     final double centerX = size.width / 2;
-    final double barRadius = 28.0;
+    const double barRadius = 28.0;
 
     final path = Path();
 

@@ -98,9 +98,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
                               height: 40,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: primary.withOpacity(0.12),
+                                color: primary.withValues(alpha: 0.12),
                                 border: Border.all(
-                                  color: primary.withOpacity(0.25),
+                                  color: primary.withValues(alpha: 0.25),
                                   width: 1.5,
                                 ),
                               ),
@@ -160,7 +160,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                             height: 40,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: primary.withOpacity(0.08),
+                              color: primary.withValues(alpha: 0.08),
                             ),
                             child: const Icon(
                               Icons.notifications_outlined,
@@ -185,7 +185,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                             icon: const Icon(Icons.chevron_left_rounded,
                                 color: primary, size: 28),
                             style: IconButton.styleFrom(
-                              backgroundColor: primary.withOpacity(0.08),
+                              backgroundColor: primary.withValues(alpha: 0.08),
                             ),
                           ),
                           Padding(
@@ -226,7 +226,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                               size: 28,
                             ),
                             style: IconButton.styleFrom(
-                              backgroundColor: primary.withOpacity(0.08),
+                              backgroundColor: primary.withValues(alpha: 0.08),
                             ),
                           ),
                         ],
@@ -251,7 +251,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
-                              color: primary.withOpacity(0.35),
+                              color: primary.withValues(alpha: 0.35),
                               blurRadius: 20,
                               offset: const Offset(0, 10),
                             ),
@@ -266,7 +266,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   ? 'Monthly net'
                                   : 'Net for ${DateFormat('MMM yyyy').format(txProvider.selectedMonth)}',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.75),
+                                color: Colors.white.withValues(alpha: 0.75),
                                 fontSize: 14,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -306,7 +306,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   borderRadius: BorderRadius.circular(16),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.04),
+                                      color: Colors.black.withValues(alpha: 0.04),
                                       blurRadius: 10,
                                       offset: const Offset(0, 2),
                                     ),
@@ -317,12 +317,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   children: [
                                     Row(
                                       children: [
-                                        Icon(Icons.arrow_downward,
+                                        const Icon(Icons.arrow_downward,
                                             color: greenAccent, size: 14),
                                         const SizedBox(width: 4),
-                                        Text(
+                                        const Text(
                                           'RECEIVED',
-                                          style: TextStyle(
+                                          style: const TextStyle(
                                             color: greenAccent,
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
@@ -331,7 +331,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                         ),
                                         const Spacer(),
                                         Icon(Icons.chevron_right,
-                                            color: greenAccent.withOpacity(0.5),
+                                            color: greenAccent.withValues(alpha: 0.5),
                                             size: 16),
                                       ],
                                     ),
@@ -364,7 +364,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   borderRadius: BorderRadius.circular(16),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.04),
+                                      color: Colors.black.withValues(alpha: 0.04),
                                       blurRadius: 10,
                                       offset: const Offset(0, 2),
                                     ),
@@ -375,12 +375,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   children: [
                                     Row(
                                       children: [
-                                        Icon(Icons.arrow_upward,
+                                        const Icon(Icons.arrow_upward,
                                             color: redAccent, size: 14),
                                         const SizedBox(width: 4),
-                                        Text(
+                                        const Text(
                                           'EXPENSES',
-                                          style: TextStyle(
+                                          style: const TextStyle(
                                             color: redAccent,
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
@@ -389,7 +389,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                         ),
                                         const Spacer(),
                                         Icon(Icons.chevron_right,
-                                            color: redAccent.withOpacity(0.5),
+                                            color: redAccent.withValues(alpha: 0.5),
                                             size: 16),
                                       ],
                                     ),
@@ -448,10 +448,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                     padding: const EdgeInsets.symmetric(
                                         vertical: 14),
                                     decoration: BoxDecoration(
-                                      color: primary.withOpacity(0.08),
+                                      color: primary.withValues(alpha: 0.08),
                                       borderRadius: BorderRadius.circular(30),
                                       border: Border.all(
-                                        color: primary.withOpacity(0.15),
+                                        color: primary.withValues(alpha: 0.15),
                                         width: 1,
                                       ),
                                     ),
@@ -462,7 +462,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                         Container(
                                           width: 26,
                                           height: 26,
-                                          decoration: BoxDecoration(
+                                          decoration: const BoxDecoration(
                                             color: greenAccent,
                                             shape: BoxShape.circle,
                                           ),
@@ -497,10 +497,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                     padding: const EdgeInsets.symmetric(
                                         vertical: 14),
                                     decoration: BoxDecoration(
-                                      color: primary.withOpacity(0.08),
+                                      color: primary.withValues(alpha: 0.08),
                                       borderRadius: BorderRadius.circular(30),
                                       border: Border.all(
-                                        color: primary.withOpacity(0.15),
+                                        color: primary.withValues(alpha: 0.15),
                                         width: 1,
                                       ),
                                     ),
@@ -511,7 +511,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                         Container(
                                           width: 26,
                                           height: 26,
-                                          decoration: BoxDecoration(
+                                          decoration: const BoxDecoration(
                                             color: primary,
                                             shape: BoxShape.circle,
                                           ),
@@ -585,7 +585,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                           getCategoryColor(cat, customCats);
                                       final icon = getCategoryIconByName(
                                           cat, customCats);
-                                      final bgColor = color.withOpacity(0.12);
+                                      final bgColor = color.withValues(alpha: 0.12);
                                       final count = txProvider.transactions
                                           .where((tx) => tx.category == cat)
                                           .length;
@@ -659,7 +659,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                 borderRadius: BorderRadius.circular(20),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withOpacity(0.04),
+                                    color: Colors.black.withValues(alpha: 0.04),
                                     blurRadius: 10,
                                     offset: const Offset(0, 2),
                                   ),
@@ -670,7 +670,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   children: [
                                     Icon(
                                       Icons.receipt_long,
-                                      color: primary.withOpacity(0.2),
+                                      color: primary.withValues(alpha: 0.2),
                                       size: 40,
                                     ),
                                     const SizedBox(height: 12),
@@ -744,7 +744,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                       boxShadow: [
                                         BoxShadow(
                                           color: Colors.black
-                                              .withOpacity(0.04),
+                                              .withValues(alpha: 0.04),
                                           blurRadius: 10,
                                           offset: const Offset(0, 2),
                                         ),
@@ -759,7 +759,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                             color: (isIncome
                                                     ? primary
                                                     : catColor)
-                                                .withOpacity(0.12),
+                                                .withValues(alpha: 0.12),
                                             shape: BoxShape.circle,
                                           ),
                                           child: Icon(
@@ -793,7 +793,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                                 dateStr,
                                                 style: TextStyle(
                                                   color: Colors.black
-                                                      .withOpacity(0.45),
+                                                      .withValues(alpha: 0.45),
                                                   fontSize: 12,
                                                 ),
                                               ),
@@ -884,7 +884,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: color.withOpacity(0.15),
+                      color: color.withValues(alpha: 0.15),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),

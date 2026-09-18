@@ -95,7 +95,7 @@ class _TopToastWidgetState extends State<_TopToastWidget>
                 borderRadius: BorderRadius.circular(14),
                 boxShadow: [
                   BoxShadow(
-                    color: bgColor.withOpacity(0.35),
+                    color: bgColor.withValues(alpha: 0.35),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -120,7 +120,7 @@ class _TopToastWidgetState extends State<_TopToastWidget>
                       _controller.reverse().then((_) => widget.onDismissed());
                     },
                     child: Icon(Icons.close,
-                        color: Colors.white.withOpacity(0.7), size: 18),
+                        color: Colors.white.withValues(alpha: 0.7), size: 18),
                   ),
                 ],
               ),
