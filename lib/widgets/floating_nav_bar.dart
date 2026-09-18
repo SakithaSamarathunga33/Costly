@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -11,10 +10,10 @@ class FloatingNavBar extends StatelessWidget {
   final bool visible;
 
   static const _tabs = [
-    (label: 'Home', route: '/home_dashboard', icon: PhosphorIconsRegular.house, iconFilled: PhosphorIconsFill.house),
-    (label: 'History', route: '/transactions_history', icon: PhosphorIconsRegular.receipt, iconFilled: PhosphorIconsFill.receipt),
-    (label: 'Analytics', route: '/analytics', icon: PhosphorIconsRegular.chartBar, iconFilled: PhosphorIconsFill.chartBar),
-    (label: 'Profile', route: '/profile', icon: PhosphorIconsRegular.userCircle, iconFilled: PhosphorIconsFill.userCircle),
+    (label: 'Home', route: '/home_dashboard', icon: Icons.home_outlined, iconFilled: Icons.home_rounded),
+    (label: 'History', route: '/transactions_history', icon: Icons.receipt_long_outlined, iconFilled: Icons.receipt_long_rounded),
+    (label: 'Analytics', route: '/analytics', icon: Icons.analytics_outlined, iconFilled: Icons.analytics_rounded),
+    (label: 'Profile', route: '/profile', icon: Icons.person_outline_rounded, iconFilled: Icons.person_rounded),
   ];
 
   @override
@@ -88,10 +87,8 @@ class FloatingNavBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(active ? tab.iconFilled : tab.icon, size: 22, color: active ? colors.primary : colors.textSecondary),
-            if (active) ...[
-              const SizedBox(height: 2),
-              Text(tab.label, style: AppTypography.labelSmall.copyWith(color: colors.primary, fontSize: 10)),
-            ],
+            const SizedBox(height: 2),
+            Text(tab.label, style: AppTypography.labelSmall.copyWith(color: active ? colors.primary : colors.textSecondary, fontSize: 10)),
           ],
         ),
       ),

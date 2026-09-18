@@ -1893,12 +1893,15 @@ git commit -m "feat: add AppScaffold, AppTopBar, and SectionHeader widgets"
 
 ## Task 12: Redesign FloatingNavBar in place
 
+**Icon package reversal:** `phosphor_flutter` (added in Task 1) turned out to be incompatible with this project's Flutter SDK — its latest published version (2.1.0, the only one available) still tries `class PhosphorIconData extends IconData`, which fails to compile now that Flutter's `IconData` is a `final` class. No newer phosphor_flutter version exists to fix this. Confirmed by the controller running `flutter test` directly (real compile error, not a guess). Decision: drop `phosphor_flutter` entirely, use Flutter's built-in `Icons.*Rounded`/`Icons.*_outlined` family instead — no external package, no compatibility risk. This is the only task that ever consumed `phosphor_flutter`, so the blast radius is contained to this task and the dependency removal below.
+
 **Files:**
 - Modify: `lib/widgets/floating_nav_bar.dart` (full rewrite, same public API: `FloatingNavBar({currentIndex})`)
+- Modify: `pubspec.yaml` (remove the `phosphor_flutter: ^2.1.0` line added in Task 1)
 - Test: `test/widgets/floating_nav_bar_test.dart`
 
 **Interfaces:**
-- Consumes: `context.colors`, `phosphor_flutter`.
+- Consumes: `context.colors`.
 - Produces: same public constructor as today (`FloatingNavBar(currentIndex: int)`) so no call sites need updating; behavior (4 tabs + center FAB pushing `/add_expense`, `pushReplacementNamed` for tabs) is unchanged, only visuals move to token-driven pill bar with `primaryContainer` active state.
 
 - [ ] **Step 1: Write the failing test**
@@ -1934,7 +1937,6 @@ Replace the full contents of `lib/widgets/floating_nav_bar.dart`:
 
 ```dart
 import 'package:flutter/material.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -1946,10 +1948,10 @@ class FloatingNavBar extends StatelessWidget {
   final bool visible;
 
   static const _tabs = [
-    (label: 'Home', route: '/home_dashboard', icon: PhosphorIconsRegular.house, iconFilled: PhosphorIconsFill.house),
-    (label: 'History', route: '/transactions_history', icon: PhosphorIconsRegular.receipt, iconFilled: PhosphorIconsFill.receipt),
-    (label: 'Analytics', route: '/analytics', icon: PhosphorIconsRegular.chartBar, iconFilled: PhosphorIconsFill.chartBar),
-    (label: 'Profile', route: '/profile', icon: PhosphorIconsRegular.userCircle, iconFilled: PhosphorIconsFill.userCircle),
+    (label: 'Home', route: '/home_dashboard', icon: Icons.home_outlined, iconFilled: Icons.home_rounded),
+    (label: 'History', route: '/transactions_history', icon: Icons.receipt_long_outlined, iconFilled: Icons.receipt_long_rounded),
+    (label: 'Analytics', route: '/analytics', icon: Icons.analytics_outlined, iconFilled: Icons.analytics_rounded),
+    (label: 'Profile', route: '/profile', icon: Icons.person_outline_rounded, iconFilled: Icons.person_rounded),
   ];
 
   @override
@@ -2035,21 +2037,25 @@ class FloatingNavBar extends StatelessWidget {
 }
 ```
 
-- [ ] **Step 4: Run test, verify it passes**
+- [ ] **Step 4: Remove the phosphor_flutter dependency**
+
+Delete the `phosphor_flutter: ^2.1.0` line from `pubspec.yaml` (added in Task 1, no longer used anywhere). Run `flutter pub get` to update `pubspec.lock`.
+
+- [ ] **Step 5: Run test, verify it passes**
 
 Run: `flutter test test/widgets/floating_nav_bar_test.dart`
 Expected: PASS
 
-- [ ] **Step 5: Run the full test suite (this widget is already used by `home_dashboard.dart`)**
+- [ ] **Step 6: Run the full test suite (this widget is already used by `home_dashboard.dart`)**
 
 Run: `flutter test`
-Expected: PASS (existing smoke test + all new tests).
+Expected: PASS, except `test/widget_test.dart`'s pre-existing "App smoke test" failure (a Firebase-init issue in test setup, unrelated to this project — ruled pre-existing and out of scope in Task 4). Every other test, including this task's, should be green.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
-git add lib/widgets/floating_nav_bar.dart test/widgets/floating_nav_bar_test.dart
-git commit -m "feat: redesign FloatingNavBar with design tokens"
+git add lib/widgets/floating_nav_bar.dart pubspec.yaml pubspec.lock test/widgets/floating_nav_bar_test.dart
+git commit -m "feat: redesign FloatingNavBar with design tokens, drop phosphor_flutter"
 ```
 
 ---
