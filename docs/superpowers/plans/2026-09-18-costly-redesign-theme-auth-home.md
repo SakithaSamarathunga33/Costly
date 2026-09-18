@@ -872,7 +872,7 @@ class ProgressBarWithLabel extends StatelessWidget {
     final colors = context.colors;
     final pct = limit <= 0 ? 0.0 : (spent / limit).clamp(0.0, 1.0);
     final rawPct = limit <= 0 ? 0.0 : (spent / limit) * 100;
-    final over = spent > limit;
+    final over = spent >= limit;
     final color = over
         ? colors.danger
         : rawPct >= 80
