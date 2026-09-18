@@ -2570,7 +2570,7 @@ git commit -m "feat: redesign register screen with AppTextField/AppButton"
 - Modify: `lib/screens/home_dashboard.dart` (rewrite `build` and the two private helper builders; keep `initState`'s provider-fetch block and `_deletePendingId` logic unchanged)
 
 **Interfaces:**
-- Consumes: `BalanceHeroCard`, `StatCard`, `TransactionTile`, `DateGroupHeader` (Task 7/8), `ProgressBarWithLabel` (Task 6), `EmptyState`/`SkeletonListTile` (Task 10), `SectionHeader` (Task 11), `FloatingNavBar` (Task 12).
+- Consumes: `BalanceHeroCard`, `StatCard` (Task 7), `TransactionTile` (Task 8), `CategoryIcon`, `ProgressBarWithLabel` (Task 6), `EmptyState` (Task 10), `SectionHeader` (Task 11), `FloatingNavBar` (Task 12).
 
 - [ ] **Step 1: Replace the `build` method and the two private helpers**
 
@@ -2692,6 +2692,66 @@ Keep `_HomeDashboardState.initState` (lines 27–48) unchanged. Replace `lib/scr
                       ),
                     ],
                     const SizedBox(height: AppSpacing.xxl),
+                    Row(
+                      children: [
+                        Expanded(child: _quickAction(context, icon: Icons.remove_circle_outline, label: 'Add Expense', color: colors.expense, onTap: () => Navigator.pushNamed(context, '/add_expense'))),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(child: _quickAction(context, icon: Icons.add_circle_outline, label: 'Add Income', color: colors.income, onTap: () => Navigator.pushNamed(context, '/add_income'))),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(child: _quickAction(context, icon: Icons.pie_chart_outline, label: 'Budgets', color: colors.primary, onTap: () => Navigator.pushNamed(context, '/budget_settings'))),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(child: _quickAction(context, icon: Icons.savings_outlined, label: 'Goals', color: colors.accent, onTap: () => Navigator.pushNamed(context, '/savings_goals'))),
+                      ],
+                    ),
+                    Builder(builder: (context) {
+                      final usedCategories = <String>{for (final tx in txProvider.transactions) tx.category}.toList();
+                      if (usedCategories.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xxl),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SectionHeader(label: 'Categories'),
+                            const SizedBox(height: AppSpacing.md),
+                            Wrap(
+                              spacing: AppSpacing.lg,
+                              runSpacing: AppSpacing.lg,
+                              children: usedCategories.map((cat) {
+                                final color = getCategoryColor(cat, customCats);
+                                final icon = getCategoryIconByName(cat, customCats);
+                                final count = txProvider.transactions.where((tx) => tx.category == cat).length;
+                                return GestureDetector(
+                                  onTap: () => Navigator.pushNamed(context, '/transactions_history', arguments: cat),
+                                  child: Column(
+                                    children: [
+                                      Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          CategoryIcon(icon: icon, color: color, size: 56),
+                                          if (count > 0)
+                                            Positioned(
+                                              top: -4, right: -4,
+                                              child: Container(
+                                                padding: const EdgeInsets.all(4),
+                                                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                                                decoration: BoxDecoration(color: color, shape: BoxShape.circle, border: Border.all(color: colors.surface, width: 2)),
+                                                child: Center(child: Text('$count', style: AppTypography.labelSmall.copyWith(color: Colors.white, fontSize: 9))),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: AppSpacing.xs),
+                                      Text(cat, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: AppSpacing.xxl),
                     SectionHeader(label: 'Recent Transactions', trailingText: 'See all', onTrailingTap: () => Navigator.pushNamed(context, '/transactions_history')),
                     const SizedBox(height: AppSpacing.md),
                     if (txProvider.recentTransactions.isEmpty)
@@ -2730,6 +2790,29 @@ Keep `_HomeDashboardState.initState` (lines 27–48) unchanged. Replace `lib/scr
       ),
     );
   }
+
+  Widget _quickAction(BuildContext context, {required IconData icon, required String label, required Color color, required VoidCallback onTap}) {
+    final colors = context.colors;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          boxShadow: AppShadows.card(Theme.of(context).brightness),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(height: 6),
+            Text(label, textAlign: TextAlign.center, style: AppTypography.labelSmall.copyWith(color: colors.textSecondary, fontSize: 10)),
+          ],
+        ),
+      ),
+    );
+  }
 }
 ```
 
@@ -2742,13 +2825,16 @@ import '../theme/app_typography.dart';
 import '../widgets/money/balance_hero_card.dart';
 import '../widgets/money/stat_card.dart';
 import '../widgets/money/money_text.dart';
+import '../widgets/money/category_icon.dart';
 import '../widgets/money/transaction_tile.dart';
 import '../widgets/progress/progress_bar_with_label.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/layout/section_header.dart';
 ```
 
-Remove `_buildCategoryCircle` and `_buildBudgetCard` (folded into the inline budget card above) and drop the now-unused `RecurringTransactionProvider`/`SavingsGoalProvider`/`DebtProvider` imports **only if** `initState` no longer needs them — it still does (those fetches stay), so keep those four provider imports. Drop `import '../widgets/app_animations.dart';` and `import '../utils/top_toast.dart';` only if nothing else in the file references `ScreenEntrance`/`StaggeredColumn`/`showTopToast` after this rewrite — the category-tap-to-delete micro-interaction (`_deletePendingId`, long-press-then-tap-to-delete) is dropped in this pass since it's not part of the new `TransactionTile` gesture contract (single tap = edit, long-press = selection mode, per spec §9.3); if the user wants that micro-interaction preserved differently, flag it rather than silently keep dead code.
+`_quickAction` is a private helper method on `_HomeDashboardState` (same pattern as the old `_buildCategoryCircle`/`_buildBudgetCard`) — not a new shared widget, since only this screen uses this exact 4-tile layout.
+
+Remove the old `_buildBudgetCard` (folded into the inline budget card above) — `_buildCategoryCircle` is replaced by the inline category `Wrap` above, and its count-badge visual is preserved there. Keep the `RecurringTransactionProvider`/`SavingsGoalProvider`/`DebtProvider` imports — `initState`'s fetches still use them. Drop `import '../widgets/app_animations.dart';` and `import '../utils/top_toast.dart';` only if nothing else in the file references `ScreenEntrance`/`StaggeredColumn`/`showTopToast` after this rewrite — the category-tap-to-delete micro-interaction (`_deletePendingId`, long-press-then-tap-to-delete on a recent-transaction tile) is dropped in this pass since it's not part of the new `TransactionTile` gesture contract (single tap = edit, long-press = selection mode, per spec §9.3); deleting from Home now happens via History's bulk-selection mode instead. Remove the now-unused `_deletePendingId` field and its `setState` calls along with it.
 
 - [ ] **Step 2: Run analyze and the full test suite**
 
