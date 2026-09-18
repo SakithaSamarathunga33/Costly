@@ -1,0 +1,180 @@
+import 'package:flutter/material.dart';
+
+class AppColors extends ThemeExtension<AppColors> {
+  const AppColors({
+    required this.primary,
+    required this.primaryContainer,
+    required this.onPrimary,
+    required this.accent,
+    required this.accentContainer,
+    required this.income,
+    required this.expense,
+    required this.warning,
+    required this.danger,
+    required this.info,
+    required this.success,
+    required this.background,
+    required this.surface,
+    required this.surfaceVariant,
+    required this.border,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textDisabled,
+    required this.categoryPalette,
+    required this.brandGradient,
+  });
+
+  final Color primary;
+  final Color primaryContainer;
+  final Color onPrimary;
+  final Color accent;
+  final Color accentContainer;
+  final Color income;
+  final Color expense;
+  final Color warning;
+  final Color danger;
+  final Color info;
+  final Color success;
+  final Color background;
+  final Color surface;
+  final Color surfaceVariant;
+  final Color border;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textDisabled;
+  final List<Color> categoryPalette;
+  final List<Color> brandGradient;
+
+  static const List<Color> _categoryPalette = [
+    Color(0xFF7B52AB), Color(0xFFF99417), Color(0xFF3B82F6), Color(0xFF14B8A6),
+    Color(0xFFEC4899), Color(0xFF84CC16), Color(0xFFF43F5E), Color(0xFF8B5CF6),
+    Color(0xFF0EA5E9), Color(0xFFEAB308),
+  ];
+
+  factory AppColors.light() => const AppColors(
+        primary: Color(0xFF5D3891),
+        primaryContainer: Color(0xFFEDE6F7),
+        onPrimary: Color(0xFFFFFFFF),
+        accent: Color(0xFFF99417),
+        accentContainer: Color(0xFFFFF1DE),
+        income: Color(0xFF16A34A),
+        expense: Color(0xFFE5484D),
+        warning: Color(0xFFF59E0B),
+        danger: Color(0xFFDC2626),
+        info: Color(0xFF3B82F6),
+        success: Color(0xFF16A34A),
+        background: Color(0xFFF7F6FB),
+        surface: Color(0xFFFFFFFF),
+        surfaceVariant: Color(0xFFF1EEF6),
+        border: Color(0xFFE7E3EF),
+        textPrimary: Color(0xFF1E1B26),
+        textSecondary: Color(0xFF6B6577),
+        textDisabled: Color(0xFFB3ADBF),
+        categoryPalette: _categoryPalette,
+        brandGradient: [Color(0xFF5D3891), Color(0xFF7B52AB), Color(0xFF9B6BD6)],
+      );
+
+  // Dark gradient has no explicit hex in the spec ("slightly deeper"); derived
+  // from the dark primaryContainer/primary so it stays inside the dark palette.
+  factory AppColors.dark() => const AppColors(
+        primary: Color(0xFF9B7BD1),
+        primaryContainer: Color(0xFF2E2340),
+        onPrimary: Color(0xFF140E1F),
+        accent: Color(0xFFFFA940),
+        accentContainer: Color(0xFF3A2A14),
+        income: Color(0xFF4ADE80),
+        expense: Color(0xFFFF6B6F),
+        warning: Color(0xFFFBBF24),
+        danger: Color(0xFFF87171),
+        info: Color(0xFF60A5FA),
+        success: Color(0xFF4ADE80),
+        background: Color(0xFF0F0D14),
+        surface: Color(0xFF1A1722),
+        surfaceVariant: Color(0xFF24202E),
+        border: Color(0xFF2E2A38),
+        textPrimary: Color(0xFFF4F2F8),
+        textSecondary: Color(0xFFA39DB0),
+        textDisabled: Color(0xFF5E5869),
+        categoryPalette: _categoryPalette,
+        brandGradient: [Color(0xFF2E2340), Color(0xFF3F2E5C), Color(0xFF5D3891)],
+      );
+
+  @override
+  AppColors copyWith({
+    Color? primary,
+    Color? primaryContainer,
+    Color? onPrimary,
+    Color? accent,
+    Color? accentContainer,
+    Color? income,
+    Color? expense,
+    Color? warning,
+    Color? danger,
+    Color? info,
+    Color? success,
+    Color? background,
+    Color? surface,
+    Color? surfaceVariant,
+    Color? border,
+    Color? textPrimary,
+    Color? textSecondary,
+    Color? textDisabled,
+    List<Color>? categoryPalette,
+    List<Color>? brandGradient,
+  }) {
+    return AppColors(
+      primary: primary ?? this.primary,
+      primaryContainer: primaryContainer ?? this.primaryContainer,
+      onPrimary: onPrimary ?? this.onPrimary,
+      accent: accent ?? this.accent,
+      accentContainer: accentContainer ?? this.accentContainer,
+      income: income ?? this.income,
+      expense: expense ?? this.expense,
+      warning: warning ?? this.warning,
+      danger: danger ?? this.danger,
+      info: info ?? this.info,
+      success: success ?? this.success,
+      background: background ?? this.background,
+      surface: surface ?? this.surface,
+      surfaceVariant: surfaceVariant ?? this.surfaceVariant,
+      border: border ?? this.border,
+      textPrimary: textPrimary ?? this.textPrimary,
+      textSecondary: textSecondary ?? this.textSecondary,
+      textDisabled: textDisabled ?? this.textDisabled,
+      categoryPalette: categoryPalette ?? this.categoryPalette,
+      brandGradient: brandGradient ?? this.brandGradient,
+    );
+  }
+
+  @override
+  AppColors lerp(ThemeExtension<AppColors>? other, double t) {
+    if (other is! AppColors) return this;
+    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
+    return AppColors(
+      primary: c(primary, other.primary),
+      primaryContainer: c(primaryContainer, other.primaryContainer),
+      onPrimary: c(onPrimary, other.onPrimary),
+      accent: c(accent, other.accent),
+      accentContainer: c(accentContainer, other.accentContainer),
+      income: c(income, other.income),
+      expense: c(expense, other.expense),
+      warning: c(warning, other.warning),
+      danger: c(danger, other.danger),
+      info: c(info, other.info),
+      success: c(success, other.success),
+      background: c(background, other.background),
+      surface: c(surface, other.surface),
+      surfaceVariant: c(surfaceVariant, other.surfaceVariant),
+      border: c(border, other.border),
+      textPrimary: c(textPrimary, other.textPrimary),
+      textSecondary: c(textSecondary, other.textSecondary),
+      textDisabled: c(textDisabled, other.textDisabled),
+      categoryPalette: t < 0.5 ? categoryPalette : other.categoryPalette,
+      brandGradient: t < 0.5 ? brandGradient : other.brandGradient,
+    );
+  }
+}
+
+extension AppColorsX on BuildContext {
+  AppColors get colors => Theme.of(this).extension<AppColors>()!;
+}
