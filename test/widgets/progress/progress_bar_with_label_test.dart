@@ -23,4 +23,14 @@ void main() {
     ));
     expect(find.textContaining('40%'), findsOneWidget);
   });
+
+  testWidgets('shows "Over by" caption at exactly the limit (100%)', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: const Scaffold(
+        body: ProgressBarWithLabel(label: 'Food', spent: 100, limit: 100),
+      ),
+    ));
+    expect(find.textContaining('Over by'), findsOneWidget);
+  });
 }
