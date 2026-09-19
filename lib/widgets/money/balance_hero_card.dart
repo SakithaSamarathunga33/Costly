@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -66,7 +65,7 @@ class BalanceHeroCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            NumberFormat.currency(symbol: '$currencySymbol ', decimalDigits: 2).format(balance),
+            AppMoneyFormat.currency(currencySymbol, balance),
             style: AppTypography.displayMoney.copyWith(color: Colors.white),
           ),
           const SizedBox(height: AppSpacing.lg),

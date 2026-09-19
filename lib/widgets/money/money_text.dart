@@ -39,8 +39,7 @@ class MoneyText extends StatelessWidget {
             MoneyType.expense => '−',
             MoneyType.neutral => '',
           };
-    final formatted = NumberFormat.currency(symbol: '$currencySymbol ', decimalDigits: 2)
-        .format(amount.abs());
+    final formatted = AppMoneyFormat.currency(currencySymbol, amount.abs());
     return Text(
       '$sign$formatted',
       style: AppTypography.moneyStyle(size).copyWith(color: color),
@@ -58,4 +57,7 @@ class AppMoneyFormat {
     if (abs >= 1000) return '$sign${(abs / 1000).toStringAsFixed(1)}K';
     return '$sign${abs.toStringAsFixed(0)}';
   }
+
+  static String currency(String symbol, double value, {int decimalDigits = 2}) =>
+      NumberFormat.currency(symbol: '$symbol ', decimalDigits: decimalDigits).format(value);
 }

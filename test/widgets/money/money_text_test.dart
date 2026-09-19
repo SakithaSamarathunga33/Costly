@@ -49,4 +49,9 @@ void main() {
     expect(AppMoneyFormat.compact(12400), '12.4K');
     expect(AppMoneyFormat.compact(950), '950');
   });
+
+  test('currency helper groups thousands and spaces the symbol', () {
+    expect(AppMoneyFormat.currency('Rs', 1234567.5), 'Rs 1,234,567.50');
+    expect(AppMoneyFormat.currency('\$', 42, decimalDigits: 0), '\$ 42');
+  });
 }
