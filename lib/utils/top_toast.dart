@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
+
 OverlayEntry? _currentToast;
 
 void showTopToast(BuildContext context, String message, {bool isError = false}) {
@@ -72,27 +76,27 @@ class _TopToastWidgetState extends State<_TopToastWidget>
 
   @override
   Widget build(BuildContext context) {
-    const Color primary = Color(0xFF5D3891);
-    final bgColor = widget.isError ? Colors.red.shade600 : primary;
+    final colors = context.colors;
+    final bgColor = widget.isError ? colors.danger : colors.primary;
     final icon = widget.isError ? Icons.error_outline : Icons.check_circle;
     final topPadding = MediaQuery.of(context).padding.top;
 
     return Positioned(
-      top: topPadding + 12,
-      left: 24,
-      right: 24,
+      top: topPadding + AppSpacing.md,
+      left: AppSpacing.xxl,
+      right: AppSpacing.xxl,
       child: SlideTransition(
         position: _slideAnim,
         child: FadeTransition(
           opacity: _fadeAnim,
           child: Material(
-            color: Colors.transparent,
+            type: MaterialType.transparency,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg, vertical: AppSpacing.md),
               decoration: BoxDecoration(
                 color: bgColor,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 boxShadow: [
                   BoxShadow(
                     color: bgColor.withValues(alpha: 0.35),
@@ -103,24 +107,29 @@ class _TopToastWidgetState extends State<_TopToastWidget>
               ),
               child: Row(
                 children: [
-                  Icon(icon, color: Colors.white, size: 20),
+                  Icon(icon, color: colors.onPrimary, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       widget.message,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: AppTypography.labelMedium
+                          .copyWith(color: colors.onPrimary),
                     ),
                   ),
                   GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () {
                       _controller.reverse().then((_) => widget.onDismissed());
                     },
-                    child: Icon(Icons.close,
-                        color: Colors.white.withValues(alpha: 0.7), size: 18),
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: Icon(Icons.close,
+                            color: colors.onPrimary.withValues(alpha: 0.7),
+                            size: 18),
+                      ),
+                    ),
                   ),
                 ],
               ),
