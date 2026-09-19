@@ -43,4 +43,22 @@ void main() {
     expect(find.text('Today'), findsNothing);
     expect(find.text('Yesterday'), findsNothing);
   });
+
+  testWidgets('picker opens when value is before firstDate', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: DateField(
+          value: DateTime(2019, 1, 5),
+          onChanged: (_) {},
+          firstDate: DateTime(2020),
+          lastDate: DateTime(2021),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Jan 5, 2019'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+  });
 }

@@ -26,7 +26,9 @@ class DateField extends StatelessWidget {
   }
 
   Future<void> _pick(BuildContext context) async {
-    final initial = value.isAfter(lastDate) ? lastDate : value;
+    final initial = value.isAfter(lastDate)
+        ? lastDate
+        : (value.isBefore(firstDate) ? firstDate : value);
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
