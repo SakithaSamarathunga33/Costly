@@ -93,7 +93,7 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
     final auth = Provider.of<AuthProvider>(context);
     final customCats = Provider.of<CategoryProvider>(context).customCategories;
     final filtered = _filtered(txProvider);
-    final month = DateFormat('MMMM').format(txProvider.selectedMonth).toUpperCase();
+    final month = DateFormat('MMMM yyyy').format(txProvider.selectedMonth).toUpperCase();
     final total = _isIncome ? txProvider.totalIncome : txProvider.totalExpenses;
     final loading = txProvider.isLoading && txProvider.transactions.isEmpty;
 
