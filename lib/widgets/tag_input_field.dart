@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 
 class TagInputField extends StatefulWidget {
   final List<String> tags;
@@ -13,14 +16,11 @@ class TagInputField extends StatefulWidget {
 class _TagInputFieldState extends State<TagInputField> {
   final _ctrl = TextEditingController();
 
-  void _add() {
-    final tag = _ctrl.text.trim().toLowerCase();
-    if (tag.isEmpty || widget.tags.contains(tag)) {
-      _ctrl.clear();
-      return;
-    }
-    widget.onChanged([...widget.tags, tag]);
+  void _add(String raw) {
+    final tag = raw.replaceAll(',', '').trim().toLowerCase();
     _ctrl.clear();
+    if (tag.isEmpty || widget.tags.contains(tag)) return;
+    widget.onChanged([...widget.tags, tag]);
   }
 
   @override
@@ -31,8 +31,7 @@ class _TagInputFieldState extends State<TagInputField> {
 
   @override
   Widget build(BuildContext context) {
-    const primary = Color(0xFF5D3891);
-    final cs = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -41,49 +40,63 @@ class _TagInputFieldState extends State<TagInputField> {
             Expanded(
               child: TextField(
                 controller: _ctrl,
+                textInputAction: TextInputAction.done,
+                style: AppTypography.bodyLarge.copyWith(color: colors.textPrimary),
+                onChanged: (v) {
+                  if (v.endsWith(',')) _add(v);
+                },
+                onSubmitted: _add,
                 decoration: InputDecoration(
                   hintText: 'Add tag (e.g. groceries)',
+                  hintStyle: AppTypography.bodyLarge.copyWith(color: colors.textDisabled),
                   filled: true,
-                  fillColor: cs.surfaceContainerHighest,
+                  fillColor: colors.surfaceVariant,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                     borderSide: BorderSide.none,
                   ),
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12),
                 ),
-                onSubmitted: (_) => _add(),
               ),
             ),
-            const SizedBox(width: 8),
             IconButton(
-              icon: const Icon(Icons.add_circle_rounded, color: primary),
-              onPressed: _add,
+              tooltip: 'Add tag',
+              icon: Icon(Icons.add_circle_rounded, color: colors.primary),
+              onPressed: () => _add(_ctrl.text),
             ),
           ],
         ),
-        if (widget.tags.isNotEmpty) ...[
-          const SizedBox(height: 8),
+        if (widget.tags.isNotEmpty)
           Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: widget.tags
-                .map((tag) => Chip(
-                      label: Text(tag,
-                          style: const TextStyle(
-                              fontSize: 12, color: primary)),
-                      deleteIcon: const Icon(Icons.close, size: 14),
-                      onDeleted: () {
-                        widget.onChanged(
-                            widget.tags.where((t) => t != tag).toList());
-                      },
-                      backgroundColor: primary.withValues(alpha: 0.1),
-                      side: BorderSide.none,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ))
-                .toList(),
+            spacing: AppSpacing.sm,
+            children: [
+              for (final tag in widget.tags)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => widget.onChanged(widget.tags.where((t) => t != tag).toList()),
+                  child: SizedBox(
+                    height: 48,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('#$tag', style: AppTypography.labelMedium.copyWith(color: colors.primary)),
+                            const SizedBox(width: AppSpacing.xs),
+                            Icon(Icons.close, size: 14, color: colors.primary),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
-        ],
       ],
     );
   }
