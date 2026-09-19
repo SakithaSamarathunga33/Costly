@@ -1,0 +1,177 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:expense_tracker/models/transaction_model.dart';
+import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/inputs/category_selector.dart';
+import 'package:expense_tracker/widgets/transactions/transaction_form.dart';
+
+const _food = CategoryOption(name: 'Food', iconKey: 'restaurant', colorValue: 0xFFFF9800);
+const _bills = CategoryOption(name: 'Bills', iconKey: 'receipt_long', colorValue: 0xFF4CAF50);
+const _salary = CategoryOption(name: 'Salary', iconKey: 'payments', colorValue: 0xFF4CAF50);
+
+List<CategoryOption> _cats(String type) => type == 'expense' ? [_food, _bills] : [_salary];
+
+Widget _host({
+  required Future<bool> Function(TransactionFormResult) onSubmit,
+  String type = 'expense',
+  bool allowTypeSwitch = false,
+  TransactionModel? initial,
+}) {
+  return MaterialApp(
+    theme: AppTheme.light,
+    home: Scaffold(
+      body: TransactionForm(
+        initialType: type,
+        submitLabel: 'Save Expense',
+        currencySymbol: '\$',
+        allowTypeSwitch: allowTypeSwitch,
+        initial: initial,
+        categoriesFor: _cats,
+        onCreateCategory: (t, r) async => true,
+        onUpdateCategory: (t, o, r) async => true,
+        onDeleteCategory: (t, o) async => true,
+        onSubmit: onSubmit,
+      ),
+    ),
+  );
+}
+
+Future<void> _flushToast(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 4));
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+void main() {
+  testWidgets('empty title and invalid amount show the original toast texts', (tester) async {
+    var submitted = false;
+    await tester.pumpWidget(_host(onSubmit: (r) async => submitted = true));
+    await tester.tap(find.text('Save Expense'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Please enter a title'), findsOneWidget);
+    await _flushToast(tester);
+
+    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery Shopping'), 'Lunch');
+    await tester.tap(find.text('Save Expense'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Please enter a valid amount'), findsOneWidget);
+    expect(submitted, isFalse);
+    await _flushToast(tester);
+  });
+
+  testWidgets('valid submit passes trimmed fields and the default category', (tester) async {
+    TransactionFormResult? got;
+    await tester.pumpWidget(_host(onSubmit: (r) async {
+      got = r;
+      return true;
+    }));
+    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery Shopping'), '  Lunch ');
+    await tester.enterText(find.widgetWithText(TextField, '0.00'), '12.5');
+    await tester.tap(find.text('Save Expense'));
+    await tester.pump();
+    expect(got!.title, 'Lunch');
+    expect(got!.amount, 12.5);
+    expect(got!.type, 'expense');
+    expect(got!.category, 'Food');
+    expect(got!.tags, isEmpty);
+  });
+
+  testWidgets('type switch resets category and changes the title hint', (tester) async {
+    TransactionFormResult? got;
+    await tester.pumpWidget(_host(allowTypeSwitch: true, onSubmit: (r) async {
+      got = r;
+      return true;
+    }));
+    await tester.tap(find.text('Income'));
+    await tester.pumpAndSettle();
+    expect(find.text('e.g. Monthly Salary'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'e.g. Monthly Salary'), 'Pay');
+    await tester.enterText(find.widgetWithText(TextField, '0.00'), '100');
+    await tester.tap(find.text('Save Expense'));
+    await tester.pump();
+    expect(got!.type, 'income');
+    expect(got!.category, 'Salary');
+  });
+
+  testWidgets('edit mode prefills fields', (tester) async {
+    final tx = TransactionModel(
+      id: '1', userId: 'u', title: 'Rent', amount: 500, type: 'expense',
+      category: 'Bills', date: DateTime(2026, 3, 1), notes: 'March', tags: const ['home'],
+    );
+    await tester.pumpWidget(_host(initial: tx, onSubmit: (r) async => true));
+    expect(find.text('Rent'), findsOneWidget);
+    expect(find.text('500.00'), findsOneWidget);
+    expect(find.text('March'), findsOneWidget);
+    expect(find.text('#home'), findsOneWidget);
+  });
+
+  testWidgets('back with unsaved changes asks to discard', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                appBar: AppBar(),
+                body: TransactionForm(
+                  initialType: 'expense',
+                  submitLabel: 'Save Expense',
+                  currencySymbol: '\$',
+                  categoriesFor: _cats,
+                  onCreateCategory: (t, r) async => true,
+                  onUpdateCategory: (t, o, r) async => true,
+                  onDeleteCategory: (t, o) async => true,
+                  onSubmit: (r) async => true,
+                ),
+              ),
+            )),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery Shopping'), 'Lunch');
+    await tester.pump(); // enterText does not pump; PopScope.canPop updates on the next build
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save Expense'), findsNothing);
+  });
+
+  testWidgets('deleting a custom category confirms, calls back and toasts', (tester) async {
+    const custom = CategoryOption(name: 'Gym', iconKey: 'fitness_center', colorValue: 0xFF4CAF50, id: 'c1');
+    CategoryOption? deleted;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: TransactionForm(
+          initialType: 'expense',
+          submitLabel: 'Save Expense',
+          currencySymbol: '\$',
+          categoriesFor: (t) => const [_food, custom],
+          onCreateCategory: (t, r) async => true,
+          onUpdateCategory: (t, o, r) async => true,
+          onDeleteCategory: (t, o) async {
+            deleted = o;
+            return true;
+          },
+          onSubmit: (r) async => true,
+        ),
+      ),
+    ));
+    await tester.longPress(find.text('Gym'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Category'), findsOneWidget);
+    await tester.tap(find.text('Delete').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(deleted?.id, 'c1');
+    expect(find.text('"Gym" category deleted'), findsOneWidget);
+    await _flushToast(tester);
+  });
+}
