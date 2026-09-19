@@ -23,31 +23,33 @@ Future<CategoryEditorResult?> showCategoryEditorSheet(
   String initialName = '',
   String initialIconKey = 'restaurant',
   int? initialColorValue,
-}) {
-  return showAppBottomSheet<CategoryEditorResult>(
+}) async {
+  final draft = ValueNotifier<CategoryEditorResult>(CategoryEditorResult(
+    name: initialName.trim(),
+    iconKey: initialIconKey,
+    colorValue: initialColorValue ?? kColorPool.first,
+  ));
+  final result = await showAppBottomSheet<CategoryEditorResult>(
     context,
     title: title,
-    child: _CategoryEditorBody(
-      submitLabel: submitLabel,
-      initialName: initialName,
-      initialIconKey: initialIconKey,
-      initialColorValue: initialColorValue ?? kColorPool.first,
+    child: _CategoryEditorBody(draft: draft, initialName: initialName),
+    action: ValueListenableBuilder<CategoryEditorResult>(
+      valueListenable: draft,
+      builder: (ctx, d, _) => AppButton(
+        label: submitLabel,
+        onPressed: d.name.isEmpty ? null : () => Navigator.of(ctx).pop(d),
+      ),
     ),
   );
+  draft.dispose();
+  return result;
 }
 
 class _CategoryEditorBody extends StatefulWidget {
-  const _CategoryEditorBody({
-    required this.submitLabel,
-    required this.initialName,
-    required this.initialIconKey,
-    required this.initialColorValue,
-  });
+  const _CategoryEditorBody({required this.draft, required this.initialName});
 
-  final String submitLabel;
+  final ValueNotifier<CategoryEditorResult> draft;
   final String initialName;
-  final String initialIconKey;
-  final int initialColorValue;
 
   @override
   State<_CategoryEditorBody> createState() => _CategoryEditorBodyState();
@@ -55,19 +57,24 @@ class _CategoryEditorBody extends StatefulWidget {
 
 class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
   late final TextEditingController _name = TextEditingController(text: widget.initialName);
-  late String _iconKey = widget.initialIconKey;
-  late int _colorValue = widget.initialColorValue;
+  late String _iconKey = widget.draft.value.iconKey;
+  late int _colorValue = widget.draft.value.colorValue;
 
   @override
   void initState() {
     super.initState();
-    _name.addListener(() => setState(() {}));
+    _name.addListener(_sync);
   }
 
   @override
   void dispose() {
     _name.dispose();
     super.dispose();
+  }
+
+  void _sync() {
+    setState(() {});
+    widget.draft.value = CategoryEditorResult(name: _name.text.trim(), iconKey: _iconKey, colorValue: _colorValue);
   }
 
   @override
@@ -101,7 +108,10 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
             for (final c in kColorPool)
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _colorValue = c),
+                onTap: () {
+                  _colorValue = c;
+                  _sync();
+                },
                 child: SizedBox(
                   width: 48,
                   height: 48,
@@ -128,18 +138,12 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
           selectedIcon: _iconKey,
           selectedColor: _colorValue,
           primary: colors.primary,
-          onIconSelected: (key) => setState(() => _iconKey = key),
+          onIconSelected: (key) {
+            _iconKey = key;
+            _sync();
+          },
         ),
-        const SizedBox(height: AppSpacing.xxl),
-        AppButton(
-          label: widget.submitLabel,
-          onPressed: name.isEmpty
-              ? null
-              : () => Navigator.of(context).pop(
-                    CategoryEditorResult(name: name, iconKey: _iconKey, colorValue: _colorValue),
-                  ),
-        ),
-        const SizedBox(height: AppSpacing.xxl),
+        const SizedBox(height: AppSpacing.lg),
       ],
     );
   }

@@ -23,9 +23,6 @@ void main() {
   }
 
   testWidgets('submit is disabled until a name is entered, then returns the result', (tester) async {
-    tester.view.physicalSize = const Size(800, 1600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
     CategoryEditorResult? result;
     await openSheet(tester, (r) => result = r);
     expect(find.text('New Category'), findsOneWidget);
