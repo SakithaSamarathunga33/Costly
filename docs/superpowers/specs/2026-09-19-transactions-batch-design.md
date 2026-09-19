@@ -53,32 +53,32 @@ Only what these six screens consume. Each is presentation-only with no provider 
 | `DateGroupHeader` | "Today" / "Yesterday" / "Mon, 14 Sep" with daily net | all lists |
 | `ConfirmDialog` | Title, message, cancel + confirm, destructive variant | forms, lists |
 | `AppBottomSheet` | Drag handle, title, scrollable body, sticky action | category editor |
-| `AppToast` | Top toast with success/error/info and optional Undo | forms, lists |
+| `showTopToast` (restyled in place) | Same signature, token colors | forms, lists |
 
-`AppTopBar.selection` and `TransactionTile`'s selection mode already exist and are reused.
+`AppTopBar.selection` and `TransactionTile`'s selection mode already exist and are reused. `SegmentedToggle` is used by the edit form only.
 
 ## Forms: one shared `TransactionForm`
 
 `TransactionForm` is a stateful widget parameterized by transaction type and an optional initial `TransactionModel`. It owns: amount, title, category selection, date, tags, notes ("+ Add note"), validation, save button, and the category add/edit/delete flows. It calls back with the built `TransactionModel` on save; the wrapper screens keep the provider calls.
 
-- `add_expense.dart` and `add_income.dart` become thin wrappers: choose the type, call `TransactionProvider.addTransaction`, show the success toast, and for expenses run the existing budget-exceeded alert.
-- `edit_transaction.dart` wraps the same form with the initial transaction, an Expense/Income `SegmentedToggle`, a delete action with `ConfirmDialog`, and `updateTransaction`.
+- `add_expense.dart` and `add_income.dart` become thin wrappers: choose the type, call `TransactionProvider.addExpense` / `addIncome`, show the success toast. (No budget-exceeded alert exists in the current code, so none is added.)
+- `edit_transaction.dart` wraps the same form with the initial transaction, an Expense/Income `SegmentedToggle`, and `updateTransaction`. It gains tag editing and category edit/delete (long-press a custom category) as a superset of today's behavior; it does not gain a delete action, which the lists already provide.
 - Routes, route arguments, toast texts, and provider method calls are unchanged.
 - Unsaved-changes warning on back when the form is dirty.
 
 ## Lists: shared behavior
 
-History, Income List and Expense List share a `TransactionListSection` widget: `DateGroupHeader` groups, `TransactionTile` rows, long-press selection, checkbox state, and `AppTopBar.selection` (count, Select All, Delete). Back exits selection instead of leaving the screen. Delete uses `ConfirmDialog`, then an `AppToast` with Undo.
+History, Income List and Expense List share a `TransactionGroupedSliver` widget (and Income/Expense share one `TransactionTypeListScreen`): `DateGroupHeader` groups, `TransactionTile` rows, long-press selection, checkbox state, and `AppTopBar.selection` (count, Select All, Delete). Back exits selection instead of leaving the screen. Delete uses `ConfirmDialog` then a toast (Undo is not implemented: the provider cannot restore a deleted document, so it is deferred).
 
-- **History:** search, type filter chips (All/Income/Expenses), category and date filters, tag filter via tile tap with `ActiveFilterBanner`, in/out summary strip, empty and no-results states, skeleton loading.
-- **Income List / Expense List:** total card for the month with a 6-month mini trend, grouped list, empty state with an add button.
+- **History:** search, type filter chips (All/Expenses/Income), category filter (route argument) and tag filter with `ActiveFilterBanner`, an In/Out summary strip for the filtered results (replaces the month gradient card with % vs last month, which belongs to Analytics), empty / no-match / skeleton states. The old no-op calendar icon is removed and bulk delete gains a confirmation.
+- **Income List / Expense List:** month total card with a transaction count, search, grouped list, empty and no-match states. No mini trend chart (charts are out of scope for this batch).
 - Provider filtering logic (`_getFilteredTransactions`, `_getFiltered`) is preserved.
 
 ## Dialog, sheet and picker inventory (each is a plan task)
 
 | Screen | Items to redesign |
 |---|---|
-| Add Expense | amount input sheet (`_showAmountInput`), add-category dialog, delete-category dialog, date picker |
+| Add Expense | amount input sheet (`_showAmountInput`, replaced by the inline `AmountInput`), add-category dialog, delete-category dialog, date picker |
 | Add Income | add-category dialog, delete-category dialog, date picker |
 | Edit Transaction | add-category dialog, edit-category dialog, date picker, delete-transaction confirm |
 | Income List / Expense List | delete-selected confirm dialog |
