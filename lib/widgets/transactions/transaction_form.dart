@@ -131,16 +131,22 @@ class _TransactionFormState extends State<TransactionForm> {
       return;
     }
     setState(() => _saving = true);
-    await widget.onSubmit(TransactionFormResult(
-      title: _title.text.trim(),
-      amount: amount,
-      type: _type,
-      category: _category,
-      date: _date,
-      notes: _notes.text.trim(),
-      tags: List.of(_tags),
-    ));
-    if (mounted) setState(() => _saving = false);
+    var ok = false;
+    try {
+      ok = await widget.onSubmit(TransactionFormResult(
+        title: _title.text.trim(),
+        amount: amount,
+        type: _type,
+        category: _category,
+        date: _date,
+        notes: _notes.text.trim(),
+        tags: List.of(_tags),
+      ));
+    } finally {
+      // On success keep the button busy: the host pops the route and a
+      // re-enabled button during the exit animation would allow a duplicate submit.
+      if (mounted && !ok) setState(() => _saving = false);
+    }
   }
 
   Future<void> _addCategory() async {
@@ -226,6 +232,8 @@ class _TransactionFormState extends State<TransactionForm> {
     }
     final isIncome = _type == 'income';
     final lastDate = widget.lastDate ?? DateTime.now();
+    final floor = DateTime(2020);
+    final firstDate = _date.isBefore(floor) ? _date : floor;
 
     Widget label(String text) => Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -290,7 +298,7 @@ class _TransactionFormState extends State<TransactionForm> {
                   DateField(
                     value: _date,
                     onChanged: (d) => setState(() => _date = d),
-                    firstDate: DateTime(2020),
+                    firstDate: firstDate,
                     lastDate: lastDate,
                   ),
                   const SizedBox(height: AppSpacing.lg),
@@ -309,6 +317,7 @@ class _TransactionFormState extends State<TransactionForm> {
                       alignment: Alignment.centerLeft,
                       child: TextButton(
                         onPressed: () => setState(() => _notesOpen = true),
+                        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                         child: const Text('+ Add note'),
                       ),
                     ),

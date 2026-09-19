@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
@@ -173,5 +175,62 @@ void main() {
     expect(deleted?.id, 'c1');
     expect(find.text('"Gym" category deleted'), findsOneWidget);
     await _flushToast(tester);
+  });
+
+  Future<void> fill(WidgetTester tester) async {
+    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery Shopping'), 'Lunch');
+    await tester.enterText(find.widgetWithText(TextField, '0.00'), '12.5');
+  }
+
+  testWidgets('onSubmit returning false re-enables the button', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(_host(onSubmit: (r) async {
+      calls++;
+      return false;
+    }));
+    await fill(tester);
+    await tester.tap(find.text('Save Expense'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.tap(find.text('Save Expense'));
+    await tester.pump();
+    expect(calls, 2);
+  });
+
+  testWidgets('onSubmit throwing re-enables the button and propagates', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(_host(onSubmit: (r) async {
+      calls++;
+      throw StateError('boom');
+    }));
+    await fill(tester);
+    // The throw escapes _submit as an unhandled async error (onPressed is a
+    // VoidCallback), which flutter_test fails on unless a zone handler catches it.
+    final errors = <Object>[];
+    await runZonedGuarded(() async {
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(errors.single, isA<StateError>());
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+    }, (e, s) => errors.add(e));
+    expect(calls, 2);
+    expect(errors, hasLength(2));
+    expect(errors.last, isA<StateError>());
+  });
+
+  testWidgets('successful submit keeps the button busy (no duplicate submit)', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(_host(onSubmit: (r) async {
+      calls++;
+      return true;
+    }));
+    await fill(tester);
+    await tester.tap(find.text('Save Expense'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.byType(CircularProgressIndicator), warnIfMissed: false);
+    await tester.pump();
+    expect(calls, 1);
   });
 }
