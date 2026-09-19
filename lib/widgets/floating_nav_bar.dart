@@ -3,6 +3,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 
+const double kFloatingNavBarClearance = 110;
+
 class FloatingNavBar extends StatelessWidget {
   const FloatingNavBar({super.key, required this.currentIndex, this.visible = true});
 
