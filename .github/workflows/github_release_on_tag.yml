@@ -88,10 +88,13 @@ jobs:
             echo "::error::DEBUG_KEYSTORE_BASE64 secret is not set. A random runner keystore would break Google Sign-In and in-app updates (each release gets a different signing key). Add the secret and re-run."
             exit 1
           fi
-          mkdir -p "$HOME/.android"
-          echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/debug.keystore"
-          echo "✅ Restored debug.keystore from GitHub secret"
-          keytool -list -v -keystore "$HOME/.android/debug.keystore" \
+          # Explicit path, read by android/app/build.gradle.kts. The default
+          # ~/.android/debug.keystore was NOT the key Gradle signed v2.5 with, even though
+          # this step printed the right fingerprint.
+          echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/costly.keystore"
+          echo "COSTLY_KEYSTORE=$RUNNER_TEMP/costly.keystore" >> "$GITHUB_ENV"
+          echo "✅ Restored keystore from GitHub secret"
+          keytool -list -v -keystore "$RUNNER_TEMP/costly.keystore" \
             -alias androiddebugkey -storepass android -keypass android \
             | grep -E "SHA1:|SHA256:" || true
 
@@ -129,12 +132,20 @@ jobs:
             --dart-define=CLOUDINARY_API_KEY="${CLOUDINARY_API_KEY}" \
             --dart-define=CLOUDINARY_API_SECRET="${CLOUDINARY_API_SECRET}"
 
-      - name: Verify signing key
+      - name: Verify APK signing key
         run: |
-          echo "APK was signed with this debug keystore:"
-          keytool -list -v -keystore "$HOME/.android/debug.keystore" \
+          EXPECTED=$(keytool -list -v -keystore "$COSTLY_KEYSTORE" \
             -alias androiddebugkey -storepass android -keypass android \
-            | grep -E "SHA1:|SHA256:" || echo "⚠️ Could not read keystore"
+            | grep -m1 "SHA1:" | sed 's/.*SHA1: //' | tr -d ':' | tr 'A-F' 'a-f')
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          ACTUAL=$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk \
+            | grep -m1 "certificate SHA-1 digest" | sed 's/.*: //')
+          echo "keystore SHA-1: $EXPECTED"
+          echo "APK SHA-1:      $ACTUAL"
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error::APK is not signed with the secret keystore; refusing to publish."
+            exit 1
+          fi
 
       - name: Prepare APK for release
         run: |

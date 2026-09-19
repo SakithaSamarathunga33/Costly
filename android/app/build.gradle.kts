@@ -36,6 +36,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        getByName("debug") {
+            // CI restores the shared keystore and points COSTLY_KEYSTORE at it so every
+            // release is signed with the same key (Google Sign-In SHA-1 + in-app updates).
+            // Locally the default ~/.android/debug.keystore is used.
+            System.getenv("COSTLY_KEYSTORE")?.let {
+                storeFile = file(it)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
