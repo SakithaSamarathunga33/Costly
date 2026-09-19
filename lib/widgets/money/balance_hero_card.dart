@@ -12,8 +12,6 @@ class BalanceHeroCard extends StatelessWidget {
     required this.expense,
     this.monthLabel,
     this.currencySymbol = '\$',
-    this.onPrevMonth,
-    this.onNextMonth,
   });
 
   final double balance;
@@ -21,8 +19,6 @@ class BalanceHeroCard extends StatelessWidget {
   final double expense;
   final String? monthLabel;
   final String currencySymbol;
-  final VoidCallback? onPrevMonth;
-  final VoidCallback? onNextMonth;
 
   @override
   Widget build(BuildContext context) {
@@ -44,23 +40,13 @@ class BalanceHeroCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              if (onPrevMonth != null)
-                IconButton(
-                  onPressed: onPrevMonth,
-                  icon: const Icon(Icons.chevron_left_rounded, color: Colors.white),
-                ),
               Expanded(
                 child: Text(
                   monthLabel ?? 'Balance this month',
-                  textAlign: onPrevMonth != null ? TextAlign.center : TextAlign.start,
+                  textAlign: TextAlign.start,
                   style: AppTypography.bodyMedium.copyWith(color: Colors.white.withValues(alpha: 0.8)),
                 ),
               ),
-              if (onNextMonth != null)
-                IconButton(
-                  onPressed: onNextMonth,
-                  icon: const Icon(Icons.chevron_right_rounded, color: Colors.white),
-                ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
