@@ -91,9 +91,9 @@ class _TransactionFormState extends State<TransactionForm> {
     _date = initial?.date ?? DateTime.now();
     _tags = List.of(initial?.tags ?? const <String>[]);
     final options = widget.categoriesFor(_type);
-    final wanted = initial?.category;
-    _category = wanted != null && options.any((o) => o.name == wanted)
-        ? wanted
+    // Edit keeps the stored category even if it is not (yet) among the options.
+    _category = initial != null
+        ? initial.category
         : (options.isNotEmpty ? options.first.name : '');
     _notesOpen = _notes.text.isNotEmpty;
     _snapshot = _snap();
@@ -227,7 +227,10 @@ class _TransactionFormState extends State<TransactionForm> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final options = widget.categoriesFor(_type);
-    if (options.isNotEmpty && !options.any((o) => o.name == _category)) {
+    final initial = widget.initial;
+    final keepStored =
+        initial != null && _type == initial.type && _category == initial.category;
+    if (!keepStored && options.isNotEmpty && !options.any((o) => o.name == _category)) {
       _category = options.first.name;
     }
     final isIncome = _type == 'income';

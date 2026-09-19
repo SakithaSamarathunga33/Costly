@@ -233,4 +233,33 @@ void main() {
     await tester.pump();
     expect(calls, 1);
   });
+
+  TransactionModel gymTx() => TransactionModel(
+        id: '2', userId: 'u', title: 'Class', amount: 30, type: 'expense',
+        category: 'Gym', date: DateTime(2026, 3, 1),
+      );
+
+  testWidgets('edit keeps a stored category that is missing from the options', (tester) async {
+    TransactionFormResult? got;
+    await tester.pumpWidget(_host(initial: gymTx(), onSubmit: (r) async {
+      got = r;
+      return true;
+    }));
+    await tester.tap(find.text('Save Expense'));
+    await tester.pump();
+    expect(got!.category, 'Gym');
+  });
+
+  testWidgets('edit: choosing another category chip overrides the stored one', (tester) async {
+    TransactionFormResult? got;
+    await tester.pumpWidget(_host(initial: gymTx(), onSubmit: (r) async {
+      got = r;
+      return true;
+    }));
+    await tester.tap(find.text('Bills'));
+    await tester.pump();
+    await tester.tap(find.text('Save Expense'));
+    await tester.pump();
+    expect(got!.category, 'Bills');
+  });
 }

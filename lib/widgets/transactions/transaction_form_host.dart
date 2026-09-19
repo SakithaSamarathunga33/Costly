@@ -34,6 +34,7 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final auth = Provider.of<AuthProvider>(context, listen: false);
       if (auth.userId.isNotEmpty) {
         Provider.of<CategoryProvider>(context, listen: false).fetchCustomCategories(auth.userId);
