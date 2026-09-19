@@ -99,13 +99,15 @@ class TransactionService {
     });
   }
 
-  /// Delete all transactions for a user in a given category
+  /// Delete all transactions for a user in a given category (optionally
+  /// scoped to one transaction type).
   Future<void> deleteTransactionsByCategory(
-      String userId, String category) async {
-    final snapshot = await _transactions
+      String userId, String category, [String? type]) async {
+    var query = _transactions
         .where('userId', isEqualTo: userId)
-        .where('category', isEqualTo: category)
-        .get();
+        .where('category', isEqualTo: category);
+    if (type != null) query = query.where('type', isEqualTo: type);
+    final snapshot = await query.get();
     final batch = _firestore.batch();
     for (var doc in snapshot.docs) {
       batch.delete(doc.reference);

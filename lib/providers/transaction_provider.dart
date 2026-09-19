@@ -355,12 +355,14 @@ class TransactionProvider extends ChangeNotifier {
     }
   }
 
-  /// Delete all transactions in a category
+  /// Delete all transactions in a category (optionally only of one type)
   Future<bool> deleteTransactionsByCategory(
-      String userId, String category) async {
+      String userId, String category, [String? type]) async {
     try {
-      await _transactionService.deleteTransactionsByCategory(userId, category);
-      _transactions.removeWhere((t) => t.category == category);
+      await _transactionService.deleteTransactionsByCategory(
+          userId, category, type);
+      _transactions.removeWhere(
+          (t) => t.category == category && (type == null || t.type == type));
       notifyListeners();
       return true;
     } catch (e) {

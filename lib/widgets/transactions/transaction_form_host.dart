@@ -4,6 +4,7 @@ import '../../models/transaction_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
+import '../../utils/top_toast.dart';
 import '../inputs/category_selector.dart';
 import 'transaction_form.dart';
 
@@ -85,7 +86,15 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
         return ok;
       },
       onDeleteCategory: (type, option) async {
-        await txProvider.deleteTransactionsByCategory(auth.userId, option.name);
+        final deleted = await txProvider.deleteTransactionsByCategory(
+            auth.userId, option.name, type);
+        if (!deleted) {
+          if (mounted) {
+            showTopToast(this.context, txProvider.error ?? 'Failed to delete category',
+                isError: true);
+          }
+          return false;
+        }
         return cats.deleteCustomCategory(userId: auth.userId, categoryId: option.id!);
       },
       onSubmit: (result) => widget.onSubmit(context, result),
