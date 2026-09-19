@@ -24,4 +24,20 @@ void main() {
     expect(style.fontSize, 40);
     expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
   });
+
+  testWidgets('ColorScheme is mapped from AppColors tokens', (tester) async {
+    final light = AppTheme.light.colorScheme;
+    final c = AppColors.light();
+    expect(light.onSurface, c.textPrimary);
+    expect(light.onSurfaceVariant, c.textSecondary);
+    expect(light.surfaceContainerLow, c.surfaceVariant);
+    expect(light.surfaceContainerHighest, c.surfaceVariant);
+    expect(light.error, c.danger);
+    expect(light.outline, c.border);
+    expect(light.outlineVariant, c.border);
+    expect(light.primaryContainer, c.primaryContainer);
+    final dark = AppTheme.dark.colorScheme;
+    expect(dark.onSurface, AppColors.dark().textPrimary);
+    expect(dark.surface, AppColors.dark().surface);
+  });
 }
