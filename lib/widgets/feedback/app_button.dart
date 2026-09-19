@@ -42,6 +42,8 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.google => (colors.surface, colors.textPrimary, Border.all(color: colors.border)),
     };
 
+    final labelColor = onPressed == null ? fg.withValues(alpha: 0.5) : fg;
+
     final child = loading
         ? SizedBox(
             width: 20, height: 20,
@@ -50,8 +52,8 @@ class AppButton extends StatelessWidget {
         : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[Icon(icon, color: fg, size: 20), const SizedBox(width: AppSpacing.sm)],
-              Text(label, style: AppTypography.labelMedium.copyWith(color: fg, fontSize: 15)),
+              if (icon != null) ...[Icon(icon, color: labelColor, size: 20), const SizedBox(width: AppSpacing.sm)],
+              Text(label, style: AppTypography.labelLarge.copyWith(color: labelColor)),
             ],
           );
 

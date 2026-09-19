@@ -24,4 +24,21 @@ void main() {
     await tester.tap(find.byType(AppButton), warnIfMissed: false);
     expect(tapped, isFalse);
   });
+
+  testWidgets('disabled outline button dims its label', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: const Scaffold(
+        body: Column(children: [
+          AppButton(label: 'Off', variant: AppButtonVariant.outline, onPressed: null),
+          AppButton(label: 'On', variant: AppButtonVariant.outline, onPressed: _noop),
+        ]),
+      ),
+    ));
+    final off = tester.widget<Text>(find.text('Off')).style!.color!;
+    final on = tester.widget<Text>(find.text('On')).style!.color!;
+    expect(off.a, lessThan(on.a));
+  });
 }
+
+void _noop() {}

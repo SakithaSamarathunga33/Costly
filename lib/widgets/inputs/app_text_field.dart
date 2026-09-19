@@ -95,7 +95,7 @@ class _AppTextFieldState extends State<AppTextField> {
           const SizedBox(height: 4),
           Text(
             widget.errorText ?? widget.helperText!,
-            style: AppTypography.bodyMedium.copyWith(color: hasError ? colors.danger : colors.textSecondary, fontSize: 12),
+            style: AppTypography.bodySmall.copyWith(color: hasError ? colors.danger : colors.textSecondary),
           ),
         ],
       ],

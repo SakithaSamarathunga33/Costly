@@ -22,8 +22,12 @@ class AppTypography {
       _base.copyWith(fontSize: 14, fontWeight: FontWeight.w400);
   static TextStyle get labelMedium =>
       _base.copyWith(fontSize: 13, fontWeight: FontWeight.w600);
+  static TextStyle get labelLarge =>
+      _base.copyWith(fontSize: 15, fontWeight: FontWeight.w600);
   static TextStyle get labelSmall => _base.copyWith(
       fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8);
+  static TextStyle get bodySmall =>
+      _base.copyWith(fontSize: 12, fontWeight: FontWeight.w400);
 
   static TextStyle moneyStyle(MoneySize size) {
     final style = switch (size) {
