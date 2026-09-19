@@ -1,0 +1,20 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/inputs/active_filter_banner.dart';
+
+void main() {
+  testWidgets('shows the label and clears on tap of the close control', (tester) async {
+    var cleared = false;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(body: ActiveFilterBanner(label: '#groceries', onClear: () => cleared = true)),
+    ));
+    expect(find.text('#groceries'), findsOneWidget);
+    final hit = tester.getSize(find.ancestor(of: find.byIcon(Icons.close), matching: find.byType(GestureDetector)).first);
+    expect(hit.width, greaterThanOrEqualTo(48));
+    expect(hit.height, greaterThanOrEqualTo(48));
+    await tester.tap(find.byIcon(Icons.close));
+    expect(cleared, isTrue);
+  });
+}
