@@ -39,7 +39,7 @@ class DateGroupHeader extends StatelessWidget {
           Text(_label, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
           MoneyText(
             amount: net,
-            type: net >= 0 ? MoneyType.income : MoneyType.expense,
+            type: net == 0 ? MoneyType.neutral : (net > 0 ? MoneyType.income : MoneyType.expense),
             size: MoneySize.body,
             currencySymbol: currencySymbol,
           ),

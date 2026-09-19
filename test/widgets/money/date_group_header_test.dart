@@ -28,4 +28,13 @@ void main() {
     ));
     expect(find.text('Today'), findsNothing);
   });
+
+  testWidgets('a balanced day shows no plus sign', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(body: DateGroupHeader(date: DateTime(2026, 3, 14), net: 0)),
+    ));
+    expect(find.textContaining('0.00'), findsOneWidget);
+    expect(find.textContaining('+'), findsNothing);
+  });
 }
