@@ -219,7 +219,7 @@ class _IncomeListScreenState extends State<IncomeListScreen> {
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: green.withOpacity(0.35),
+                        color: green.withValues(alpha: 0.35),
                         blurRadius: 20,
                         offset: const Offset(0, 8),
                       ),
@@ -234,7 +234,7 @@ class _IncomeListScreenState extends State<IncomeListScreen> {
                             Text(
                               '${DateFormat('MMMM').format(sm).toUpperCase()} INCOME',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.7),
+                                color: Colors.white.withValues(alpha: 0.7),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.5,
@@ -253,7 +253,7 @@ class _IncomeListScreenState extends State<IncomeListScreen> {
                             Text(
                               '${filtered.length} transaction${filtered.length == 1 ? '' : 's'}',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.7),
+                                color: Colors.white.withValues(alpha: 0.7),
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -265,7 +265,7 @@ class _IncomeListScreenState extends State<IncomeListScreen> {
                         width: 56,
                         height: 56,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -290,7 +290,7 @@ class _IncomeListScreenState extends State<IncomeListScreen> {
                     color: cs.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                        color: Colors.grey.withOpacity(0.15), width: 1),
+                        color: Colors.grey.withValues(alpha: 0.15), width: 1),
                   ),
                   child: TextField(
                     controller: _searchController,
@@ -429,7 +429,7 @@ class _IncomeListScreenState extends State<IncomeListScreen> {
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.03),
+                                      color: Colors.black.withValues(alpha: 0.03),
                                       blurRadius: 8,
                                       offset: const Offset(0, 2),
                                     ),
@@ -457,7 +457,7 @@ class _IncomeListScreenState extends State<IncomeListScreen> {
                                       width: 44,
                                       height: 44,
                                       decoration: BoxDecoration(
-                                        color: primary.withOpacity(0.1),
+                                        color: primary.withValues(alpha: 0.1),
                                         borderRadius:
                                             BorderRadius.circular(12),
                                       ),

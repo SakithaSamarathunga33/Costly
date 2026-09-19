@@ -196,7 +196,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                   Text(
                     DateFormat('MMMM yyyy').format(txProvider.selectedMonth),
                     style: TextStyle(
-                      color: cs.onSurface.withOpacity(0.5),
+                      color: cs.onSurface.withValues(alpha: 0.5),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -256,7 +256,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                         borderRadius: BorderRadius.circular(20),
                         boxShadow: [
                           BoxShadow(
-                            color: primary.withOpacity(0.35),
+                            color: primary.withValues(alpha: 0.35),
                             blurRadius: 20,
                             offset: const Offset(0, 8),
                           ),
@@ -268,7 +268,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                           Text(
                             '${DateFormat('MMMM').format(sm).toUpperCase()} SUMMARY',
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.6),
+                              color: Colors.white.withValues(alpha: 0.6),
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 1.5,
@@ -324,7 +324,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                         color: cs.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                            color: Colors.grey.withOpacity(0.15), width: 1),
+                            color: Colors.grey.withValues(alpha: 0.15), width: 1),
                       ),
                       child: TextField(
                         controller: _searchController,
@@ -334,15 +334,15 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                         decoration: InputDecoration(
                           hintText: 'Search transactions',
                           hintStyle: TextStyle(
-                            color: cs.onSurface.withOpacity(0.3),
+                            color: cs.onSurface.withValues(alpha: 0.3),
                             fontSize: 14,
                           ),
                           prefixIcon: Icon(Icons.search,
-                              color: cs.onSurface.withOpacity(0.35), size: 20),
+                              color: cs.onSurface.withValues(alpha: 0.35), size: 20),
                           suffixIcon: _searchQuery.isNotEmpty
                               ? IconButton(
                                   icon: Icon(Icons.clear,
-                                      color: cs.onSurface.withOpacity(0.4),
+                                      color: cs.onSurface.withValues(alpha: 0.4),
                                       size: 18),
                                   onPressed: () {
                                     _searchController.clear();
@@ -390,12 +390,12 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                             decoration: BoxDecoration(
                               color:
                                   getCategoryColor(_categoryFilter!, customCats)
-                                      .withOpacity(0.12),
+                                      .withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
                                 color: getCategoryColor(
                                         _categoryFilter!, customCats)
-                                    .withOpacity(0.3),
+                                    .withValues(alpha: 0.3),
                               ),
                             ),
                             child: Row(
@@ -461,7 +461,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                                 const SizedBox(width: 6),
                                 Text(
                                   '#$_tagFilter',
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     color: primary,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -493,12 +493,12 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.receipt_long,
-                              size: 56, color: cs.onSurface.withOpacity(0.15)),
+                              size: 56, color: cs.onSurface.withValues(alpha: 0.15)),
                           const SizedBox(height: 12),
                           Text(
                             'No transactions found',
                             style: TextStyle(
-                              color: cs.onSurface.withOpacity(0.4),
+                              color: cs.onSurface.withValues(alpha: 0.4),
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
                             ),
@@ -517,7 +517,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                           child: Text(
                             entry.key,
                             style: TextStyle(
-                              color: cs.onSurface.withOpacity(0.4),
+                              color: cs.onSurface.withValues(alpha: 0.4),
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
@@ -588,7 +588,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                                         : null,
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withOpacity(0.03),
+                                        color: Colors.black.withValues(alpha: 0.03),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
                                       ),
@@ -602,7 +602,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                                         height: 44,
                                         decoration: BoxDecoration(
                                           color: (isIncome ? primary : catColor)
-                                              .withOpacity(0.1),
+                                              .withValues(alpha: 0.1),
                                           borderRadius:
                                               BorderRadius.circular(12),
                                         ),
@@ -634,7 +634,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                                               '${tx.category} • $timeStr',
                                               style: TextStyle(
                                                 color:
-                                                    cs.onSurface.withOpacity(0.4),
+                                                    cs.onSurface.withValues(alpha: 0.4),
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w400,
                                               ),
@@ -773,7 +773,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
           color: isActive ? primary : Colors.white,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: isActive ? primary : Colors.grey.withOpacity(0.2),
+            color: isActive ? primary : Colors.grey.withValues(alpha: 0.2),
             width: 1.5,
           ),
         ),

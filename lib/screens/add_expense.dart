@@ -164,7 +164,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: primary.withOpacity(0.06),
+                          color: primary.withValues(alpha: 0.06),
                           blurRadius: 16,
                           offset: const Offset(0, 4),
                         ),
@@ -176,7 +176,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                         Text(
                           'Amount',
                           style: TextStyle(
-                            color: primary.withOpacity(0.7),
+                            color: primary.withValues(alpha: 0.7),
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
@@ -211,7 +211,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     decoration: InputDecoration(
                       hintText: 'e.g. Grocery Shopping',
                       hintStyle: TextStyle(
-                        color: cs.onSurface.withOpacity(0.3),
+                        color: cs.onSurface.withValues(alpha: 0.3),
                         fontSize: 15,
                       ),
                       filled: true,
@@ -219,12 +219,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide(
-                            color: Colors.grey.withOpacity(0.15)),
+                            color: Colors.grey.withValues(alpha: 0.15)),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide(
-                            color: Colors.grey.withOpacity(0.15)),
+                            color: Colors.grey.withValues(alpha: 0.15)),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -251,7 +251,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                         color: cs.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                            color: Colors.grey.withOpacity(0.15)),
+                            color: Colors.grey.withValues(alpha: 0.15)),
                       ),
                       child: Row(
                         children: [
@@ -264,7 +264,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                           ),
                           const Spacer(),
                           Icon(Icons.calendar_today,
-                              color: cs.onSurface.withOpacity(0.3), size: 20),
+                              color: cs.onSurface.withValues(alpha: 0.3), size: 20),
                         ],
                       ),
                     ),
@@ -302,13 +302,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                                 border: Border.all(
                                   color: isSelected
                                       ? primary
-                                      : Colors.grey.withOpacity(0.2),
+                                      : Colors.grey.withValues(alpha: 0.2),
                                   width: 1.5,
                                 ),
                                 boxShadow: isSelected
                                     ? [
                                         BoxShadow(
-                                          color: primary.withOpacity(0.25),
+                                          color: primary.withValues(alpha: 0.25),
                                           blurRadius: 8,
                                           offset: const Offset(0, 2),
                                         ),
@@ -392,20 +392,20 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                                 color: cs.surfaceContainerLow,
                                 borderRadius: BorderRadius.circular(30),
                                 border: Border.all(
-                                  color: primary.withOpacity(0.3),
+                                  color: primary.withValues(alpha: 0.3),
                                   width: 1.5,
                                   style: BorderStyle.solid,
                                 ),
                               ),
-                              child: Row(
+                              child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.add_circle_outline,
+                                  const Icon(Icons.add_circle_outline,
                                       size: 16, color: primary),
-                                  const SizedBox(width: 6),
-                                  Text(
+                                  SizedBox(width: 6),
+                                  const Text(
                                     'Add',
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       color: primary,
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
@@ -442,7 +442,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     decoration: InputDecoration(
                       hintText: 'Add additional details...',
                       hintStyle: TextStyle(
-                        color: cs.onSurface.withOpacity(0.3),
+                        color: cs.onSurface.withValues(alpha: 0.3),
                         fontSize: 15,
                       ),
                       filled: true,
@@ -450,12 +450,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide(
-                            color: Colors.grey.withOpacity(0.15)),
+                            color: Colors.grey.withValues(alpha: 0.15)),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide(
-                            color: Colors.grey.withOpacity(0.15)),
+                            color: Colors.grey.withValues(alpha: 0.15)),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -487,7 +487,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(28),
                   ),
-                  shadowColor: primary.withOpacity(0.4),
+                  shadowColor: primary.withValues(alpha: 0.4),
                 ),
                 child: _isSaving
                     ? const SizedBox(
@@ -644,18 +644,18 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       decoration: InputDecoration(
                         hintText: 'Category name',
                         hintStyle: TextStyle(
-                            color: cs.onSurface.withOpacity(0.3), fontSize: 15),
+                            color: cs.onSurface.withValues(alpha: 0.3), fontSize: 15),
                         filled: true,
                         fillColor: cs.surfaceContainerHighest,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: BorderSide(
-                              color: Colors.grey.withOpacity(0.15)),
+                              color: Colors.grey.withValues(alpha: 0.15)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: BorderSide(
-                              color: Colors.grey.withOpacity(0.15)),
+                              color: Colors.grey.withValues(alpha: 0.15)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -674,7 +674,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       child: Text(
                         'Color',
                         style: TextStyle(
-                          color: cs.onSurface.withOpacity(0.6),
+                          color: cs.onSurface.withValues(alpha: 0.6),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -716,7 +716,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       child: Text(
                         'Icon',
                         style: TextStyle(
-                          color: cs.onSurface.withOpacity(0.6),
+                          color: cs.onSurface.withValues(alpha: 0.6),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -803,7 +803,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         Text(
           label,
           style: TextStyle(
-            color: textMain.withOpacity(0.8),
+            color: textMain.withValues(alpha: 0.8),
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -863,17 +863,17 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 hintStyle: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF5D3891).withOpacity(0.3),
+                  color: const Color(0xFF5D3891).withValues(alpha: 0.3),
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide(
-                      color: Colors.grey.withOpacity(0.2)),
+                      color: Colors.grey.withValues(alpha: 0.2)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide(
-                      color: Colors.grey.withOpacity(0.2)),
+                      color: Colors.grey.withValues(alpha: 0.2)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),

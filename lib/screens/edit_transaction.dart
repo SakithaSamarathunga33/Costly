@@ -205,15 +205,15 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 });
               },
               style: ButtonStyle(
-                foregroundColor: MaterialStateProperty.resolveWith((states) {
-                  if (states.contains(MaterialState.selected)) {
+                foregroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.selected)) {
                     return primary;
                   }
                   return cs.onSurface;
                 }),
-                backgroundColor: MaterialStateProperty.resolveWith((states) {
-                  if (states.contains(MaterialState.selected)) {
-                    return primary.withOpacity(0.15);
+                backgroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.selected)) {
+                    return primary.withValues(alpha: 0.15);
                   }
                   return cs.surfaceContainerLow;
                 }),
@@ -264,7 +264,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       boxShadow: isSelected
                           ? [
                               BoxShadow(
-                                color: primary.withOpacity(0.22),
+                                color: primary.withValues(alpha: 0.22),
                                 blurRadius: 8,
                                 offset: const Offset(0, 2),
                               ),
@@ -342,19 +342,19 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       color: cs.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(30),
                       border: Border.all(
-                        color: primary.withOpacity(0.3),
+                        color: primary.withValues(alpha: 0.3),
                         width: 1.4,
                       ),
                     ),
-                    child: Row(
+                    child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.add_circle_outline,
+                        const Icon(Icons.add_circle_outline,
                             size: 16, color: primary),
-                        const SizedBox(width: 6),
-                        Text(
+                        SizedBox(width: 6),
+                        const Text(
                           'Add',
-                          style: TextStyle(
+                          style: const TextStyle(
                             color: primary,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -500,18 +500,18 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       decoration: InputDecoration(
                         hintText: 'Category name',
                         hintStyle: TextStyle(
-                            color: textMain.withOpacity(0.3), fontSize: 15),
+                            color: textMain.withValues(alpha: 0.3), fontSize: 15),
                         filled: true,
                         fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide:
-                              BorderSide(color: Colors.grey.withOpacity(0.15)),
+                              BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide:
-                              BorderSide(color: Colors.grey.withOpacity(0.15)),
+                              BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -527,7 +527,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       child: Text(
                         'Color',
                         style: TextStyle(
-                          color: textMain.withOpacity(0.6),
+                          color: textMain.withValues(alpha: 0.6),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -565,7 +565,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       child: Text(
                         'Icon',
                         style: TextStyle(
-                          color: textMain.withOpacity(0.6),
+                          color: textMain.withValues(alpha: 0.6),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -690,18 +690,18 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       decoration: InputDecoration(
                         hintText: 'Category name',
                         hintStyle: TextStyle(
-                            color: textMain.withOpacity(0.3), fontSize: 15),
+                            color: textMain.withValues(alpha: 0.3), fontSize: 15),
                         filled: true,
                         fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide:
-                              BorderSide(color: Colors.grey.withOpacity(0.15)),
+                              BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide:
-                              BorderSide(color: Colors.grey.withOpacity(0.15)),
+                              BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -717,7 +717,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       child: Text(
                         'Color',
                         style: TextStyle(
-                          color: textMain.withOpacity(0.6),
+                          color: textMain.withValues(alpha: 0.6),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -755,7 +755,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       child: Text(
                         'Icon',
                         style: TextStyle(
-                          color: textMain.withOpacity(0.6),
+                          color: textMain.withValues(alpha: 0.6),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
