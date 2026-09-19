@@ -31,7 +31,8 @@ void main() {
     expect(light.onSurface, c.textPrimary);
     expect(light.onSurfaceVariant, c.textSecondary);
     expect(light.surfaceContainerLow, c.surfaceVariant);
-    expect(light.surfaceContainerHighest, c.surfaceVariant);
+    expect(light.surfaceContainerHighest, c.border);
+    expect(light.surfaceContainerHighest, isNot(light.surfaceContainerLow));
     expect(light.error, c.danger);
     expect(light.outline, c.border);
     expect(light.outlineVariant, c.border);
@@ -39,5 +40,7 @@ void main() {
     final dark = AppTheme.dark.colorScheme;
     expect(dark.onSurface, AppColors.dark().textPrimary);
     expect(dark.surface, AppColors.dark().surface);
+    expect(dark.surfaceContainerHighest, AppColors.dark().border);
+    expect(dark.surfaceContainerHighest, isNot(dark.surfaceContainerLow));
   });
 }
