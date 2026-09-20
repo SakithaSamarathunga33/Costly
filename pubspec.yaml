@@ -5,7 +5,7 @@ publish_to: 'none'
 
 # Must match each GitHub release tag (e.g. v1.3.0). CI overwrites +build on tag push
 # (uses Unix time so versionCode always increases vs old +run_number releases).
-version: 2.9+1776082642
+version: 2.9.0+1776082642
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
