@@ -567,6 +567,7 @@ class ProfileScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final authProvider = Provider.of<AuthProvider>(context);
     final txProvider = Provider.of<TransactionProvider>(context);
+    final themeProvider = Provider.of<ThemeProvider>(context);
 
     return RootBackHandler(
       child: Scaffold(
@@ -758,20 +759,20 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
 
-                // Appearance item (hidden)
-                // _buildPreferenceItem(context,
-                //   icon: Icons.dark_mode_outlined,
-                //   iconBg: primary.withValues(alpha: 0.08),
-                //   iconColor: primary,
-                //   title: 'Appearance',
-                //   subtitle: themeProvider.mode == ThemeMode.dark
-                //       ? 'Dark mode'
-                //       : themeProvider.mode == ThemeMode.light
-                //           ? 'Light mode'
-                //           : 'System default',
-                //   onTap: () => _showThemePicker(context, themeProvider),
-                // ),
-                // const SizedBox(height: 10),
+                // Appearance item
+                _buildPreferenceItem(context,
+                  icon: Icons.dark_mode_outlined,
+                  iconBg: primary.withValues(alpha: 0.08),
+                  iconColor: primary,
+                  title: 'Appearance',
+                  subtitle: themeProvider.mode == ThemeMode.dark
+                      ? 'Dark mode'
+                      : themeProvider.mode == ThemeMode.light
+                          ? 'Light mode'
+                          : 'System default',
+                  onTap: () => _showThemePicker(context, themeProvider),
+                ),
+                const SizedBox(height: 10),
 
                 // Notification Settings item
                 _buildPreferenceItem(context,
