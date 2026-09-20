@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import 'category_icon.dart';
 import 'money_text.dart';
 
+/// Design transaction row: flat, 40px tinted icon, 15/600 title, 12 subtitle
+/// with optional #tag chips, 15/700 amount. Selection mode swaps in a checkbox
+/// icon and tints the row.
 class TransactionTile extends StatelessWidget {
   const TransactionTile({
     super.key,
@@ -40,49 +42,84 @@ class TransactionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return InkWell(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: selected ? colors.primaryContainer : colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          boxShadow: selected ? const [] : AppShadows.card(Theme.of(context).brightness),
-        ),
-        child: Row(
-          children: [
-            if (selectionMode) ...[
-              Checkbox(value: selected, onChanged: (_) => onTap?.call()),
-              const SizedBox(width: AppSpacing.xs),
-            ],
-            CategoryIcon(icon: icon, color: iconColor),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodyLarge.copyWith(color: colors.textPrimary)),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
-                  if (tags.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 6,
-                      children: tags.take(2).map((t) => GestureDetector(
-                            onTap: () => onTagTap?.call(t),
-                            child: Text('#$t', style: AppTypography.labelMedium.copyWith(color: colors.primary)),
-                          )).toList(),
+    return Semantics(
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+          decoration: BoxDecoration(
+            color: selected ? colors.primaryContainer : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              if (selectionMode) ...[
+                Icon(
+                  selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                  size: 22,
+                  color: selected ? colors.primary : colors.textDisabled,
+                ),
+                const SizedBox(width: 12),
+              ],
+              CategoryIcon(icon: icon, color: iconColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.labelLarge.copyWith(color: colors.textPrimary),
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+                          ),
+                        ),
+                        for (final t in tags.take(2))
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => onTagTap?.call(t),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: colors.surfaceVariant,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '#$t',
+                                  style: AppTypography.labelSmall.copyWith(
+                                    fontSize: 10,
+                                    letterSpacing: 0,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            MoneyText(amount: amount, type: type, size: MoneySize.body, currencySymbol: currencySymbol),
-          ],
+              const SizedBox(width: 8),
+              MoneyText(amount: amount, type: type, size: MoneySize.body, currencySymbol: currencySymbol),
+            ],
+          ),
         ),
       ),
     );

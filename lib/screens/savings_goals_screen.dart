@@ -1,262 +1,309 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/auth_provider.dart';
 import '../providers/savings_goal_provider.dart';
 import '../models/savings_goal_model.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../utils/top_toast.dart';
+import '../widgets/feedback/app_button.dart';
+import '../widgets/feedback/confirm_dialog.dart';
+import '../widgets/feedback/empty_state.dart';
+import '../widgets/inputs/app_text_field.dart';
+import '../widgets/layout/app_bottom_sheet.dart';
+import '../widgets/layout/app_card.dart';
+import '../widgets/layout/app_scaffold.dart';
+import '../widgets/layout/app_top_bar.dart';
+import '../widgets/money/money_text.dart';
+import '../widgets/progress/app_progress_bar.dart';
 
 class SavingsGoalsScreen extends StatelessWidget {
   const SavingsGoalsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    const primary = Color(0xFF5D3891);
-
+    final colors = context.colors;
     final provider = context.watch<SavingsGoalProvider>();
     final auth = context.watch<AuthProvider>();
-    final fmt = NumberFormat.currency(
-        symbol: '${auth.currencySymbol} ', decimalDigits: 2);
+    final symbol = auth.currencySymbol;
+    final goals = provider.goals;
+    final saved = goals.fold<double>(0, (s, g) => s + g.savedAmount);
+    final target = goals.fold<double>(0, (s, g) => s + g.targetAmount);
+    final done = goals.where((g) => g.isCompleted).length;
+    final pct = target > 0 ? (saved / target).clamp(0.0, 1.0) : 0.0;
 
-    return Scaffold(
-      backgroundColor: cs.surface,
-      appBar: AppBar(
-        backgroundColor: cs.surface,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text('Savings Goals',
-            style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: cs.onSurface)),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_rounded, color: primary),
-            onPressed: () => _showAddSheet(context, auth.userId),
+    return AppScaffold(
+      topBar: const AppTopBar.standard(title: 'Savings Goals'),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          provider.isLoading && goals.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : goals.isEmpty
+                  ? Center(
+                      child: EmptyState(
+                        icon: Icons.savings_rounded,
+                        title: 'No savings goals yet',
+                        subtitle: 'Create a goal and track your progress',
+                        actionLabel: 'New goal',
+                        onAction: () => _showAddSheet(context, auth.userId),
+                      ),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.only(top: 6, bottom: 110),
+                      children: [
+                        _hero(context, saved, target, pct, done, goals.length, symbol),
+                        const SizedBox(height: 16),
+                        for (final goal in goals)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: _GoalCard(
+                              goal: goal,
+                              symbol: symbol,
+                              onContribute: () => _showContributeSheet(context, goal, symbol),
+                              onDelete: () async {
+                                final ok = await showConfirmDialog(
+                                  context,
+                                  title: 'Delete "${goal.name}"?',
+                                  message: "This can't be undone.",
+                                  confirmLabel: 'Delete',
+                                  destructive: true,
+                                );
+                                if (!ok || !context.mounted) return;
+                                await provider.deleteGoal(goal.id);
+                                if (context.mounted) showTopToast(context, '${goal.name} deleted');
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+          Positioned(
+            right: 0,
+            bottom: 24,
+            child: GestureDetector(
+              onTap: () => _showAddSheet(context, auth.userId),
+              child: Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: colors.gradient,
+                  boxShadow: AppShadows.floating(Theme.of(context).brightness),
+                ),
+                child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+              ),
+            ),
           ),
         ],
       ),
-      body: provider.isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: primary))
-          : provider.goals.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.savings_outlined,
-                          size: 56,
-                          color: primary.withValues(alpha: 0.3)),
-                      const SizedBox(height: 16),
-                      Text('No savings goals yet',
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: cs.onSurface)),
-                      const SizedBox(height: 8),
-                      Text('Tap + to create a goal',
-                          style: TextStyle(
-                              fontSize: 13,
-                              color: cs.onSurfaceVariant)),
-                    ],
+    );
+  }
+
+  Widget _hero(BuildContext context, double saved, double target, double pct, int done, int count, String symbol) {
+    final colors = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: colors.gradient,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: AppShadows.floating(Theme.of(context).brightness),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 92,
+            height: 92,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 92,
+                  height: 92,
+                  child: CircularProgressIndicator(
+                    value: pct,
+                    strokeWidth: 11,
+                    color: Colors.white,
+                    backgroundColor: Colors.white.withValues(alpha: 0.22),
                   ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.all(20),
-                  itemCount: provider.goals.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 14),
-                  itemBuilder: (context, i) {
-                    final goal = provider.goals[i];
-                    return _GoalCard(
-                      goal: goal,
-                      fmt: fmt,
-                      currencySymbol: auth.currencySymbol,
-                      onContribute: () =>
-                          _showContributeSheet(context, goal),
-                      onDelete: () async {
-                        await provider.deleteGoal(goal.id);
-                        if (context.mounted) {
-                          showTopToast(context, '${goal.name} deleted');
-                        }
-                      },
-                    );
-                  },
                 ),
+                Text('${(pct * 100).round()}%',
+                    style: AppTypography.titleLarge.copyWith(fontSize: 19, color: Colors.white)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('TOTAL SAVED',
+                    style: AppTypography.labelSmall.copyWith(color: Colors.white.withValues(alpha: 0.82))),
+                const SizedBox(height: 5),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    AppMoneyFormat.currency(symbol, saved),
+                    style: AppTypography.headlineMoney.copyWith(fontSize: 26, letterSpacing: -0.7, color: Colors.white),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'of ${AppMoneyFormat.currency(symbol, target)} · $done of $count completed',
+                  style: AppTypography.labelMedium.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   void _showAddSheet(BuildContext context, String userId) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddGoalSheet(userId: userId),
+    showAppBottomSheet<void>(
+      context,
+      title: 'New Savings Goal',
+      child: _AddGoalForm(userId: userId),
     );
   }
 
-  void _showContributeSheet(BuildContext context, SavingsGoalModel goal) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _ContributeSheet(goal: goal),
+  void _showContributeSheet(BuildContext context, SavingsGoalModel goal, String symbol) {
+    showAppBottomSheet<void>(
+      context,
+      title: 'Add to ${goal.name}',
+      subtitle:
+          '${AppMoneyFormat.currency(symbol, goal.savedAmount)} of ${AppMoneyFormat.currency(symbol, goal.targetAmount)} saved · ${goal.progressPercent.round()}%',
+      child: _ContributeForm(goal: goal, symbol: symbol),
     );
   }
 }
 
 class _GoalCard extends StatelessWidget {
   final SavingsGoalModel goal;
-  final NumberFormat fmt;
-  final String currencySymbol;
+  final String symbol;
   final VoidCallback onContribute;
   final VoidCallback onDelete;
 
   const _GoalCard({
     required this.goal,
-    required this.fmt,
-    required this.currencySymbol,
+    required this.symbol,
     required this.onContribute,
     required this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final goalColor = Color(goal.color);
-    final pct = goal.progressPercent;
-    final barColor = goal.isCompleted
-        ? const Color(0xFF2ECC71)
-        : pct >= 75
-            ? const Color(0xFF5D3891)
-            : goalColor;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4)),
-        ],
-      ),
+    final done = goal.isCompleted;
+    final deadline = goal.deadline;
+    String due;
+    if (done) {
+      due = 'Goal reached · nice work';
+    } else if (deadline != null) {
+      final left = DateUtils.dateOnly(deadline).difference(DateUtils.dateOnly(DateTime.now())).inDays;
+      due = 'By ${DateFormat('d MMM yyyy').format(deadline)} · ${left < 0 ? 'overdue' : '$left days left'}';
+    } else {
+      due = 'No deadline';
+    }
+    return AppCard(
+      padding: const EdgeInsets.all(17),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
                 width: 44,
                 height: 44,
-                decoration: BoxDecoration(
-                  color: goalColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(getCategoryIcon(goal.icon),
-                    color: goalColor, size: 22),
+                decoration: BoxDecoration(color: goalColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+                child: Icon(getCategoryIcon(goal.icon), color: goalColor, size: 22),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(goal.name,
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface)),
-                    if (goal.deadline != null)
-                      Text(
-                        'By ${DateFormat('MMM d, yyyy').format(goal.deadline!)}',
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: cs.onSurfaceVariant),
+                    Text(goal.name, style: AppTypography.labelLarge.copyWith(color: colors.textPrimary)),
+                    const SizedBox(height: 2),
+                    Text.rich(
+                      TextSpan(
+                        style: AppTypography.labelMedium.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: colors.textSecondary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                        children: [
+                          TextSpan(text: AppMoneyFormat.currency(symbol, goal.savedAmount)),
+                          TextSpan(
+                            text: ' of ${AppMoneyFormat.currency(symbol, goal.targetAmount)}',
+                            style: TextStyle(color: colors.textDisabled),
+                          ),
+                        ],
                       ),
+                    ),
                   ],
                 ),
               ),
-              if (goal.isCompleted)
+              if (done)
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2ECC71).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: colors.incomeTint, borderRadius: BorderRadius.circular(999)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.check_circle_rounded, size: 15, color: colors.income),
+                      const SizedBox(width: 5),
+                      Text('Done!',
+                          style: AppTypography.labelSmall
+                              .copyWith(letterSpacing: 0, color: colors.income)),
+                    ],
                   ),
-                  child: const Text('Done!',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF2ECC71))),
                 ),
-              IconButton(
-                icon: const Icon(Icons.delete_outline_rounded,
-                    color: Colors.red, size: 20),
-                onPressed: onDelete,
+              PopupMenuButton<String>(
+                tooltip: 'More',
+                icon: Icon(Icons.more_vert_rounded, size: 21, color: colors.textDisabled),
+                color: colors.surface,
+                surfaceTintColor: Colors.transparent,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                onSelected: (v) {
+                  if (v == 'delete') onDelete();
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_rounded, size: 20, color: colors.danger),
+                        const SizedBox(width: 10),
+                        Text('Delete', style: TextStyle(color: colors.danger, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 13),
+          AppProgressBar(value: goal.progressPercent / 100, color: goalColor, height: 8),
+          const SizedBox(height: 13),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(fmt.format(goal.savedAmount),
-                  style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: barColor)),
-              Text(fmt.format(goal.targetAmount),
-                  style: TextStyle(
-                      fontSize: 14,
-                      color: cs.onSurfaceVariant,
-                      fontWeight: FontWeight.w500)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: pct / 100,
-              backgroundColor: barColor.withValues(alpha: 0.15),
-              valueColor: AlwaysStoppedAnimation<Color>(barColor),
-              minHeight: 10,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('${pct.toStringAsFixed(1)}% saved',
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: barColor,
-                      fontWeight: FontWeight.w600)),
-              if (!goal.isCompleted)
-                GestureDetector(
-                  onTap: onContribute,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF5D3891),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Text('+ Add',
-                        style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white)),
-                  ),
+              Expanded(
+                child: Text(
+                  due,
+                  style: AppTypography.labelMedium.copyWith(fontSize: 11, color: done ? colors.income : colors.textSecondary),
                 ),
+              ),
+              if (!done) PillButton(label: '+ Add', onPressed: onContribute),
             ],
           ),
         ],
@@ -265,21 +312,26 @@ class _GoalCard extends StatelessWidget {
   }
 }
 
-class _AddGoalSheet extends StatefulWidget {
+class _AddGoalForm extends StatefulWidget {
   final String userId;
-  const _AddGoalSheet({required this.userId});
+  const _AddGoalForm({required this.userId});
 
   @override
-  State<_AddGoalSheet> createState() => _AddGoalSheetState();
+  State<_AddGoalForm> createState() => _AddGoalFormState();
 }
 
-class _AddGoalSheetState extends State<_AddGoalSheet> {
+class _AddGoalFormState extends State<_AddGoalForm> {
   final _nameCtrl = TextEditingController();
   final _targetCtrl = TextEditingController();
   String _icon = 'savings';
   int _color = 0xFF5D3891;
   DateTime? _deadline;
   bool _saving = false;
+
+  static const _icons = [
+    'savings', 'flight', 'home', 'laptop', 'directions_car',
+    'fitness_center', 'school', 'card_giftcard', 'favorite',
+  ];
 
   @override
   void dispose() {
@@ -318,201 +370,117 @@ class _AddGoalSheetState extends State<_AddGoalSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    const primary = Color(0xFF5D3891);
-    final selectedIcons = [
-      'savings', 'flight', 'home', 'laptop', 'directions_car',
-      'fitness_center', 'school', 'card_giftcard', 'favorite',
-    ];
-
-    return DraggableScrollableSheet(
-      initialChildSize: 0.8,
-      maxChildSize: 0.95,
-      minChildSize: 0.5,
-      expand: false,
-      builder: (_, scrollCtrl) => Container(
-        decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    final colors = context.colors;
+    Widget label(String t) => Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: Text(t, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppTextField(label: 'Goal name', controller: _nameCtrl, hint: 'e.g. Vacation'),
+        const SizedBox(height: 16),
+        AppTextField(
+          label: 'Target amount',
+          controller: _targetCtrl,
+          hint: '0',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
-        padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 16,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24),
-        child: ListView(
-          controller: scrollCtrl,
+        const SizedBox(height: 16),
+        label('Icon'),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
           children: [
-            Center(
-              child: Container(
-                  width: 40,
-                  height: 4,
+            for (final ic in _icons)
+              GestureDetector(
+                onTap: () => setState(() => _icon = ic),
+                child: Container(
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2))),
-            ),
-            const SizedBox(height: 16),
-            Text('New Savings Goal',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: cs.onSurface)),
-            const SizedBox(height: 20),
-            _field(_nameCtrl, 'Goal name (e.g. Vacation)', cs),
-            const SizedBox(height: 12),
-            _field(_targetCtrl, 'Target amount', cs,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true)),
-            const SizedBox(height: 16),
-            Text('Icon',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: cs.onSurface)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              children: selectedIcons.map((ic) {
-                final isSelected = _icon == ic;
-                return GestureDetector(
-                  onTap: () => setState(() => _icon = ic),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? primary
-                          : primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(getCategoryIcon(ic),
-                        color: isSelected ? Colors.white : primary,
-                        size: 22),
+                    color: _icon == ic ? colors.primary : colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 16),
-            Text('Color',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: cs.onSurface)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              children: kColorPool.map((c) {
-                final isSelected = _color == c;
-                return GestureDetector(
-                  onTap: () => setState(() => _color = c),
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: Color(c),
-                      shape: BoxShape.circle,
-                      border: isSelected
-                          ? Border.all(
-                              color: cs.onSurface, width: 2.5)
-                          : null,
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 16),
-            GestureDetector(
-              onTap: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate:
-                      DateTime.now().add(const Duration(days: 30)),
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now()
-                      .add(const Duration(days: 365 * 5)),
-                );
-                if (picked != null) setState(() => _deadline = picked);
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 16),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                        _deadline == null
-                            ? 'Deadline (optional)'
-                            : 'By ${DateFormat('MMM d, yyyy').format(_deadline!)}',
-                        style: TextStyle(
-                            fontSize: 14,
-                            color: _deadline == null
-                                ? cs.onSurfaceVariant
-                                : cs.onSurface,
-                            fontWeight: FontWeight.w500)),
-                    const Icon(Icons.calendar_today_outlined,
-                        size: 18, color: primary),
-                  ],
+                  child: Icon(getCategoryIcon(ic), color: _icon == ic ? Colors.white : colors.primary, size: 22),
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _saving ? null : _save,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-              ),
-              child: _saving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          color: Colors.white, strokeWidth: 2))
-                  : const Text('Create Goal',
-                      style: TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
           ],
         ),
-      ),
+        const SizedBox(height: 16),
+        label('Color'),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final c in kColorPool)
+              GestureDetector(
+                onTap: () => setState(() => _color = c),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: Color(c),
+                    shape: BoxShape.circle,
+                    border: _color == c ? Border.all(color: colors.textPrimary, width: 2.5) : null,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        label('Deadline'),
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: DateTime.now().add(const Duration(days: 30)),
+              firstDate: DateTime.now(),
+              lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+            );
+            if (picked != null) setState(() => _deadline = picked);
+          },
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: colors.border),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.calendar_today_rounded, size: 18, color: colors.textSecondary),
+                const SizedBox(width: 8),
+                Text(
+                  _deadline == null ? 'Optional' : DateFormat('d MMM yyyy').format(_deadline!),
+                  style: AppTypography.bodyLarge.copyWith(
+                    fontSize: 14,
+                    color: _deadline == null ? colors.textDisabled : colors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxl),
+        AppButton(label: 'Create Goal', loading: _saving, onPressed: _saving ? null : _save),
+      ],
     );
   }
-
-  Widget _field(TextEditingController ctrl, String label, ColorScheme cs,
-      {TextInputType? keyboardType}) =>
-      TextField(
-        controller: ctrl,
-        keyboardType: keyboardType,
-        decoration: InputDecoration(
-          labelText: label,
-          filled: true,
-          fillColor: cs.surfaceContainerHighest,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
-          ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
-      );
 }
 
-class _ContributeSheet extends StatefulWidget {
+class _ContributeForm extends StatefulWidget {
   final SavingsGoalModel goal;
-  const _ContributeSheet({required this.goal});
+  final String symbol;
+  const _ContributeForm({required this.goal, required this.symbol});
 
   @override
-  State<_ContributeSheet> createState() => _ContributeSheetState();
+  State<_ContributeForm> createState() => _ContributeFormState();
 }
 
-class _ContributeSheetState extends State<_ContributeSheet> {
+class _ContributeFormState extends State<_ContributeForm> {
   final _amountCtrl = TextEditingController();
   bool _saving = false;
 
@@ -522,20 +490,31 @@ class _ContributeSheetState extends State<_ContributeSheet> {
     super.dispose();
   }
 
+  double get _amount => double.tryParse(_amountCtrl.text.trim()) ?? 0;
+
+  void _add(double v) => setState(() {
+        final next = _amount + v;
+        _amountCtrl.text = next == next.roundToDouble() ? next.toStringAsFixed(0) : next.toString();
+      });
+
   Future<void> _save() async {
-    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0;
+    final amount = _amount;
     if (amount <= 0) {
       showTopToast(context, 'Enter a valid amount', isError: true);
       return;
     }
     setState(() => _saving = true);
     try {
-      await context
-          .read<SavingsGoalProvider>()
-          .contribute(widget.goal.id, amount);
+      final reached = widget.goal.savedAmount + amount >= widget.goal.targetAmount;
+      await context.read<SavingsGoalProvider>().contribute(widget.goal.id, amount);
       if (!mounted) return;
       Navigator.pop(context);
-      showTopToast(context, 'Added to ${widget.goal.name}!');
+      showTopToast(
+        context,
+        reached
+            ? '${widget.goal.name} is fully funded'
+            : '${AppMoneyFormat.currency(widget.symbol, amount)} added to ${widget.goal.name}',
+      );
     } catch (e) {
       if (!mounted) return;
       showTopToast(context, 'Failed to update', isError: true);
@@ -546,70 +525,76 @@ class _ContributeSheetState extends State<_ContributeSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    const primary = Color(0xFF5D3891);
-    return Padding(
-      padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    final colors = context.colors;
+    final numStyle = AppTypography.headlineMoney.copyWith(
+      fontSize: 34,
+      letterSpacing: -1,
+      color: colors.textPrimary,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Column(
+      children: [
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(color: colors.surfaceVariant, borderRadius: BorderRadius.circular(20)),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(widget.symbol, style: AppTypography.labelLarge.copyWith(fontSize: 18, color: colors.textSecondary)),
+              const SizedBox(width: 5),
+              IntrinsicWidth(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 60),
+                  child: TextField(
+                    controller: _amountCtrl,
+                    autofocus: true,
+                    onChanged: (_) => setState(() {}),
+                    textAlign: TextAlign.center,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                    style: numStyle,
+                    decoration: InputDecoration(
+                      hintText: '0',
+                      hintStyle: numStyle.copyWith(color: colors.textDisabled),
+                      isCollapsed: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 14),
+        Row(
           children: [
-            Text('Add to "${widget.goal.name}"',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: cs.onSurface)),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _amountCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: 'Amount',
-                filled: true,
-                fillColor: cs.surfaceContainerHighest,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
+            for (final v in const [1000.0, 5000.0, 10000.0]) ...[
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _add(v),
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(10)),
+                    child: Text('+${NumberFormat('#,##0').format(v)}',
+                        style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.primary)),
+                  ),
                 ),
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 14),
               ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2))
-                    : const Text('Save',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
-              ),
-            ),
+              if (v != 10000.0) const SizedBox(width: 8),
+            ],
           ],
         ),
-      ),
+        const SizedBox(height: 16),
+        AppButton(label: 'Save', loading: _saving, onPressed: _saving ? null : _save),
+      ],
     );
   }
 }

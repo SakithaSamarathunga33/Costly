@@ -17,7 +17,7 @@ void main() {
     final themeProvider = ThemeProvider();
     await tester.pumpWidget(ExpenseTrackerApp(themeProvider: themeProvider));
     // Basic smoke test — app should render without crashing
-    expect(find.text('COSTLY'), findsAny);
+    expect(find.text('Costly'), findsAny);
     await tester.pump(const Duration(seconds: 4));
     await tester.pump();
   });

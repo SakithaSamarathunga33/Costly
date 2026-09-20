@@ -58,6 +58,10 @@ class AppMoneyFormat {
     return '$sign${abs.toStringAsFixed(0)}';
   }
 
-  static String currency(String symbol, double value, {int decimalDigits = 2}) =>
-      NumberFormat.currency(symbol: '$symbol ', decimalDigits: decimalDigits).format(value);
+  /// Whole amounts render without decimals ("Rs 1,850"), fractional ones with two.
+  static String currency(String symbol, double value, {int? decimalDigits}) =>
+      NumberFormat.currency(
+        symbol: '$symbol ',
+        decimalDigits: decimalDigits ?? (value == value.roundToDouble() ? 0 : 2),
+      ).format(value);
 }

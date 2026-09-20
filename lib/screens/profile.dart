@@ -2,386 +2,160 @@ import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/category_provider.dart';
-import '../services/cloudinary_service.dart';
-import '../widgets/floating_nav_bar.dart';
-import '../widgets/app_animations.dart';
-import '../widgets/root_back_handler.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-
-import '../utils/top_toast.dart';
-import '../utils/constants.dart';
 import '../services/app_update_service.dart';
+import '../services/cloudinary_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
+import '../utils/constants.dart';
+import '../utils/top_toast.dart';
+import '../widgets/feedback/app_button.dart';
+import '../widgets/feedback/confirm_dialog.dart';
+import '../widgets/floating_nav_bar.dart';
+import '../widgets/inputs/app_text_field.dart';
+import '../widgets/layout/app_bottom_sheet.dart';
+import '../widgets/layout/app_card.dart';
+import '../widgets/root_back_handler.dart';
+
+class _Item {
+  const _Item(this.icon, this.color, this.title, this.sub, this.onTap, {this.value = '', this.destructive = false});
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String sub;
+  final VoidCallback onTap;
+  final String value;
+  final bool destructive;
+}
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  void _showImagePickerOptions(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+  // ── Photo ──────────────────────────────────────────────────────────────
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: cs.surfaceContainerLow,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Change Profile Picture',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: cs.onSurface,
+  static void showPhotoOptions(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    showAppBottomSheet<void>(
+      context,
+      title: 'Change Profile Picture',
+      child: Builder(builder: (ctx) {
+        Widget row(IconData icon, String label, ImageSource source) => InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickAndUploadImage(context, authProvider, source);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(color: ctx.colors.primaryContainer, borderRadius: BorderRadius.circular(12)),
+                      child: Icon(icon, color: ctx.colors.primary, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(label, style: AppTypography.labelLarge.copyWith(color: ctx.colors.textPrimary)),
+                  ],
                 ),
               ),
-              const SizedBox(height: 20),
-              ListTile(
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF5D3891).withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.photo_library,
-                      color: Color(0xFF5D3891), size: 22),
-                ),
-                title: const Text('Choose from Gallery',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickAndUploadImage(
-                      context, authProvider, ImageSource.gallery);
-                },
-              ),
-              ListTile(
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF5D3891).withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.camera_alt,
-                      color: Color(0xFF5D3891), size: 22),
-                ),
-                title: const Text('Take a Photo',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickAndUploadImage(
-                      context, authProvider, ImageSource.camera);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
+            );
+        return Column(children: [
+          row(Icons.photo_library_rounded, 'Choose from Gallery', ImageSource.gallery),
+          row(Icons.photo_camera_rounded, 'Take a Photo', ImageSource.camera),
+        ]);
+      }),
     );
   }
 
-  void _pickAndUploadImage(
-    BuildContext context,
-    AuthProvider authProvider,
-    ImageSource source,
-  ) async {
+  static void _pickAndUploadImage(BuildContext context, AuthProvider authProvider, ImageSource source) async {
     try {
       final cloudinary = CloudinaryService();
       final imageFile = await cloudinary.pickImage(source: source);
-
       if (imageFile == null) return;
-
       if (!context.mounted) return;
 
-      // Show uploading indicator
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => const Center(
-          child: Card(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(
-                    color: Color(0xFF5D3891),
-                  ),
-                  SizedBox(height: 16),
-                  Text('Uploading photo...',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
-                ],
-              ),
+        barrierColor: context.colors.scrim,
+        builder: (ctx) => Center(
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: ctx.colors.surface, borderRadius: BorderRadius.circular(24)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Material(
+                  color: Colors.transparent,
+                  child: Text('Uploading photo...', style: AppTypography.labelLarge.copyWith(color: ctx.colors.textPrimary)),
+                ),
+              ],
             ),
           ),
         ),
       );
 
       final success = await authProvider.updateProfilePicture(imageFile);
-
       if (!context.mounted) return;
-      Navigator.pop(context); // dismiss loading dialog
-
+      Navigator.pop(context);
       if (success) {
         showTopToast(context, 'Profile picture updated!');
       } else {
-        showTopToast(context, authProvider.error ?? 'Failed to upload image',
-            isError: true);
+        showTopToast(context, authProvider.error ?? 'Failed to upload image', isError: true);
       }
     } catch (e) {
       if (!context.mounted) return;
-      // Dismiss loading dialog if still showing
       Navigator.of(context, rootNavigator: true).pop();
       showTopToast(context, 'Error: ${e.toString()}', isError: true);
     }
   }
 
-  void _showChangePasswordSheet(
-      BuildContext context, AuthProvider authProvider) {
-    final cs = Theme.of(context).colorScheme;
-    final currentCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    bool obscureCurrent = true;
-    bool obscureNew = true;
-    bool obscureConfirm = true;
+  // ── Account ────────────────────────────────────────────────────────────
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: cs.surfaceContainerLow,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 24,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Change Password',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: cs.onSurface),
-              ),
-              const SizedBox(height: 20),
-              _passwordField(
-                ctx,
-                controller: currentCtrl,
-                hint: 'Current password',
-                obscure: obscureCurrent,
-                onToggle: () =>
-                    setSheet(() => obscureCurrent = !obscureCurrent),
-              ),
-              const SizedBox(height: 12),
-              _passwordField(
-                ctx,
-                controller: newCtrl,
-                hint: 'New password',
-                obscure: obscureNew,
-                onToggle: () => setSheet(() => obscureNew = !obscureNew),
-              ),
-              const SizedBox(height: 12),
-              _passwordField(
-                ctx,
-                controller: confirmCtrl,
-                hint: 'Confirm new password',
-                obscure: obscureConfirm,
-                onToggle: () =>
-                    setSheet(() => obscureConfirm = !obscureConfirm),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5D3891),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: () async {
-                    if (newCtrl.text != confirmCtrl.text) {
-                      showTopToast(ctx, 'Passwords do not match',
-                          isError: true);
-                      return;
-                    }
-                    if (newCtrl.text.length < 6) {
-                      showTopToast(ctx, 'Password must be at least 6 characters',
-                          isError: true);
-                      return;
-                    }
-                    Navigator.pop(ctx);
-                    final ok = await authProvider.changePassword(
-                      currentPassword: currentCtrl.text,
-                      newPassword: newCtrl.text,
-                    );
-                    if (!context.mounted) return;
-                    if (ok) {
-                      showTopToast(context, 'Password updated successfully');
-                    } else {
-                      showTopToast(
-                          context,
-                          authProvider.error ??
-                              'Failed to change password',
-                          isError: true);
-                    }
-                  },
-                  child: const Text('Update Password',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+  void _showChangePasswordSheet(BuildContext context, AuthProvider authProvider) {
+    showAppBottomSheet<void>(
+      context,
+      title: 'Change Password',
+      child: _ChangePasswordForm(authProvider: authProvider, parentContext: context),
     );
   }
 
-  Widget _passwordField(
-    BuildContext context, {
-    required TextEditingController controller,
-    required String hint,
-    required bool obscure,
-    required VoidCallback onToggle,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-    return TextField(
-      controller: controller,
-      obscureText: obscure,
-      decoration: InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: cs.surfaceContainerHighest,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        suffixIcon: IconButton(
-          icon: Icon(
-            obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-            size: 20,
-            color: cs.onSurfaceVariant,
-          ),
-          onPressed: onToggle,
-        ),
-      ),
-    );
-  }
-
-  void _showDeleteAccountDialog(
-      BuildContext context, AuthProvider authProvider) {
-    final cs = Theme.of(context).colorScheme;
+  Future<void> _showDeleteAccountDialog(BuildContext context, AuthProvider authProvider) async {
     final passwordCtrl = TextEditingController();
-    bool obscure = true;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialog) => AlertDialog(
-          backgroundColor: cs.surfaceContainerLow,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text(
-            'Delete Account',
-            style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: cs.onSurface),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'This will permanently delete your account and all data. This cannot be undone.',
-                style:
-                    TextStyle(fontSize: 14, color: cs.onSurface),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: passwordCtrl,
-                obscureText: obscure,
-                decoration: InputDecoration(
-                  hintText: 'Enter your password to confirm',
-                  filled: true,
-                  fillColor: cs.surfaceContainerHighest,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 20,
-                    ),
-                    onPressed: () =>
-                        setDialog(() => obscure = !obscure),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () async {
-                Navigator.pop(ctx);
-                final ok = await authProvider.deleteAccount(
-                    password: passwordCtrl.text);
-                if (!context.mounted) return;
-                if (ok) {
-                  Navigator.pushNamedAndRemoveUntil(
-                      context, '/login_screen', (_) => false);
-                } else {
-                  showTopToast(
-                      context,
-                      authProvider.error ?? 'Failed to delete account',
-                      isError: true);
-                }
-              },
-              child: const Text('Delete',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ),
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Delete account?',
+      message: 'This will permanently delete your account and all data. This cannot be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
+      icon: Icons.delete_forever_rounded,
+      content: AppTextField(
+        label: 'Password',
+        controller: passwordCtrl,
+        hint: 'Enter your password to confirm',
+        obscureText: true,
+        showObscureToggle: true,
       ),
     );
+    final password = passwordCtrl.text;
+    passwordCtrl.dispose();
+    if (!ok || !context.mounted) return;
+    final deleted = await authProvider.deleteAccount(password: password);
+    if (!context.mounted) return;
+    if (deleted) {
+      Navigator.pushNamedAndRemoveUntil(context, '/login_screen', (_) => false);
+    } else {
+      showTopToast(context, authProvider.error ?? 'Failed to delete account', isError: true);
+    }
   }
 
   bool _isGoogleUser() {
@@ -389,679 +163,544 @@ class ProfileScreen extends StatelessWidget {
     return user?.providerData.any((p) => p.providerId == 'google.com') ?? false;
   }
 
+  // ── Preferences ────────────────────────────────────────────────────────
+
   void _showThemePicker(BuildContext context, ThemeProvider themeProvider) {
-    final cs = Theme.of(context).colorScheme;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: cs.surfaceContainerLow,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
+    showAppBottomSheet<void>(
+      context,
+      title: 'Appearance',
+      child: Builder(builder: (ctx) {
+        final colors = ctx.colors;
+        Widget option(ThemeMode mode, String label, Widget preview) {
+          final on = themeProvider.mode == mode;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () {
+                themeProvider.setMode(mode);
+                Navigator.pop(ctx);
+              },
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: on ? colors.primaryContainer : Colors.transparent,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: on ? colors.primary : colors.border, width: 2),
+                ),
+                child: Column(
+                  children: [
+                    SizedBox(height: 62, width: double.infinity, child: preview),
+                    const SizedBox(height: 10),
+                    Text(label, style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textPrimary)),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            ListTile(
-              leading: const Icon(Icons.light_mode_outlined),
-              title: const Text('Light'),
-              trailing: themeProvider.mode == ThemeMode.light
-                  ? const Icon(Icons.check, color: Color(0xFF5D3891))
-                  : null,
-              onTap: () {
-                themeProvider.setMode(ThemeMode.light);
-                Navigator.pop(context);
-              },
+          );
+        }
+
+        Widget mini(Color bg, Color line, List<Color> grad) => Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: line),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    height: 14,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(4),
+                      gradient: LinearGradient(colors: grad),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  FractionallySizedBox(
+                    widthFactor: 0.7,
+                    child: Container(height: 7, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3))),
+                  ),
+                  const SizedBox(height: 5),
+                  FractionallySizedBox(
+                    widthFactor: 0.5,
+                    child: Container(height: 7, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3))),
+                  ),
+                ],
+              ),
+            );
+
+        const lightBg = Color(0xFFF7F6FB);
+        const lightLine = Color(0xFFE7E3EF);
+        const darkBg = Color(0xFF0F0D14);
+        const darkLine = Color(0xFF2E2A38);
+        return Row(
+          children: [
+            option(ThemeMode.light, 'Light', mini(lightBg, lightLine, const [Color(0xFF5D3891), Color(0xFF9B6BD6)])),
+            const SizedBox(width: 10),
+            option(ThemeMode.dark, 'Dark', mini(darkBg, darkLine, const [Color(0xFF3B2360), Color(0xFF7B52AB)])),
+            const SizedBox(width: 10),
+            option(
+              ThemeMode.system,
+              'System',
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  decoration: BoxDecoration(border: Border.all(color: colors.border), borderRadius: BorderRadius.circular(12)),
+                  child: const Row(
+                    children: [
+                      Expanded(child: ColoredBox(color: lightBg, child: SizedBox.expand())),
+                      Expanded(child: ColoredBox(color: darkBg, child: SizedBox.expand())),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            ListTile(
-              leading: const Icon(Icons.dark_mode_outlined),
-              title: const Text('Dark'),
-              trailing: themeProvider.mode == ThemeMode.dark
-                  ? const Icon(Icons.check, color: Color(0xFF5D3891))
-                  : null,
-              onTap: () {
-                themeProvider.setMode(ThemeMode.dark);
-                Navigator.pop(context);
-              },
+          ],
+        );
+      }),
+    );
+  }
+
+  void _showCurrencyPicker(BuildContext context, AuthProvider authProvider) {
+    showAppBottomSheet<void>(
+      context,
+      title: 'Currency',
+      child: _CurrencyList(authProvider: authProvider, parentContext: context),
+    );
+  }
+
+  // ── Build ──────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final authProvider = Provider.of<AuthProvider>(context);
+    final txProvider = Provider.of<TransactionProvider>(context);
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final name = authProvider.userName.isNotEmpty ? authProvider.userName : 'User';
+    final initials = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).map((p) => p[0].toUpperCase()).join();
+
+    final groups = <(String, List<_Item>)>[
+      (
+        'Money tools',
+        [
+          _Item(Icons.donut_small_rounded, const Color(0xFF7B52AB), 'Budget Settings', 'Set monthly spending limits',
+              () => Navigator.pushNamed(context, '/budget_settings')),
+          _Item(Icons.autorenew_rounded, const Color(0xFF3B82F6), 'Recurring Transactions',
+              'Manage repeating income & expenses', () => Navigator.pushNamed(context, '/recurring_transactions')),
+          _Item(Icons.savings_rounded, const Color(0xFF14B8A6), 'Savings Goals', 'Track progress toward financial goals',
+              () => Navigator.pushNamed(context, '/savings_goals')),
+          _Item(Icons.handshake_rounded, const Color(0xFFF99417), 'Debts & Loans', 'Track money you owe or are owed',
+              () => Navigator.pushNamed(context, '/debts')),
+        ],
+      ),
+      (
+        'Preferences',
+        [
+          _Item(Icons.notifications_rounded, const Color(0xFFEC4899), 'Notifications', 'Daily reminders & budget alerts',
+              () => Navigator.pushNamed(context, '/notification_settings')),
+          _Item(
+            Icons.contrast_rounded,
+            const Color(0xFF8B5CF6),
+            'Appearance',
+            'Light, dark or system',
+            () => _showThemePicker(context, themeProvider),
+            value: switch (themeProvider.mode) {
+              ThemeMode.dark => 'Dark',
+              ThemeMode.light => 'Light',
+              ThemeMode.system => 'System',
+            },
+          ),
+          _Item(
+            Icons.payments_rounded,
+            const Color(0xFF16A34A),
+            'Currency',
+            '${getCurrencySymbol(authProvider.userCurrency)} (${authProvider.userCurrency})',
+            () => _showCurrencyPicker(context, authProvider),
+            value: getCurrencySymbol(authProvider.userCurrency),
+          ),
+        ],
+      ),
+      (
+        'About',
+        [
+          _Item(Icons.system_update_rounded, const Color(0xFF0EA5E9), 'Check for updates', 'GitHub releases',
+              () => AppUpdateService.checkForUpdate(context)),
+        ],
+      ),
+      (
+        'Account',
+        [
+          if (!_isGoogleUser())
+            _Item(Icons.lock_rounded, const Color(0xFF6B6577), 'Change Password', 'Update your account password',
+                () => _showChangePasswordSheet(context, authProvider)),
+          _Item(Icons.delete_forever_rounded, colors.danger, 'Delete Account', 'Permanently remove your account and data',
+              () => _showDeleteAccountDialog(context, authProvider),
+              destructive: true),
+        ],
+      ),
+    ];
+
+    return RootBackHandler(
+      child: Scaffold(
+        backgroundColor: colors.background,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 10, AppSpacing.xl, kFloatingNavBarClearance),
+                children: [
+                  Text('Profile',
+                      style: AppTypography.titleLarge.copyWith(fontSize: 26, letterSpacing: -0.6, color: colors.textPrimary)),
+                  const SizedBox(height: 18),
+                  AppCard(
+                    padding: const EdgeInsets.all(20),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        children: [
+                          GestureDetector(
+                            onTap: () => showPhotoOptions(context),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                CircleAvatar(
+                                  radius: 42,
+                                  backgroundColor: colors.primaryContainer,
+                                  foregroundImage: authProvider.userProfilePicUrl != null
+                                      ? NetworkImage(authProvider.userProfilePicUrl!)
+                                      : null,
+                                  child: Text(
+                                    initials.isEmpty ? 'U' : initials,
+                                    style: AppTypography.titleLarge.copyWith(fontSize: 28, color: colors.primary),
+                                  ),
+                                ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    width: 30,
+                                    height: 30,
+                                    decoration: BoxDecoration(
+                                      color: colors.primary,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: colors.surface, width: 3),
+                                    ),
+                                    child: Icon(Icons.photo_camera_rounded, size: 16, color: colors.isDark ? colors.onPrimary : Colors.white),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(name, style: AppTypography.titleLarge.copyWith(fontSize: 18, color: colors.textPrimary)),
+                          const SizedBox(height: 2),
+                          Text(
+                            authProvider.userEmail.isNotEmpty ? authProvider.userEmail : 'user@example.com',
+                            style: AppTypography.bodyMedium.copyWith(fontSize: 13, color: colors.textSecondary),
+                          ),
+                          const SizedBox(height: 12),
+                          PillButton(
+                            label: 'Edit Profile',
+                            fontSize: 13,
+                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                            onPressed: () => Navigator.pushNamed(context, '/edit_profile'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  for (final g in groups) ...[
+                    const SizedBox(height: 18),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: Text(g.$1.toUpperCase(), style: AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
+                    ),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: colors.border),
+                        boxShadow: AppShadows.card(Theme.of(context).brightness),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < g.$2.length; i++) ...[
+                            if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
+                            _row(context, g.$2[i], subtitleOverride: g.$2[i].title == 'Check for updates'),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  AppButton(
+                    label: authProvider.isLoading ? 'Logging out...' : 'Log Out',
+                    icon: Icons.logout_rounded,
+                    variant: AppButtonVariant.outline,
+                    onPressed: authProvider.isLoading
+                        ? null
+                        : () async {
+                            final catProvider = Provider.of<CategoryProvider>(context, listen: false);
+                            await authProvider.logout();
+                            txProvider.clear();
+                            catProvider.clear();
+                            if (context.mounted) {
+                              Navigator.pushNamedAndRemoveUntil(context, '/login_screen', (route) => false);
+                            }
+                          },
+                  ),
+                  const SizedBox(height: 14),
+                  Center(
+                    child: FutureBuilder<PackageInfo>(
+                      future: PackageInfo.fromPlatform(),
+                      builder: (context, snap) => Text(
+                        snap.hasData ? 'Costly v${snap.data!.version}' : 'Costly',
+                        style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textDisabled),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            ListTile(
-              leading: const Icon(Icons.brightness_auto_outlined),
-              title: const Text('System default'),
-              trailing: themeProvider.mode == ThemeMode.system
-                  ? const Icon(Icons.check, color: Color(0xFF5D3891))
-                  : null,
-              onTap: () {
-                themeProvider.setMode(ThemeMode.system);
-                Navigator.pop(context);
-              },
-            ),
-            const SizedBox(height: 8),
+            const FloatingNavBar(currentIndex: 3),
           ],
         ),
       ),
     );
   }
 
-  void _showCurrencyPicker(BuildContext context, AuthProvider authProvider) {
-    final cs = Theme.of(context).colorScheme;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: cs.surfaceContainerLow,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.6,
-        minChildSize: 0.4,
-        maxChildSize: 0.9,
-        expand: false,
-        builder: (ctx, scrollController) => StatefulBuilder(
-          builder: (ctx, setState) {
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+  Widget _row(BuildContext context, _Item item, {bool subtitleOverride = false}) {
+    final colors = context.colors;
+    return InkWell(
+      onTap: item.onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: item.color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(11)),
+              child: Icon(item.icon, size: 19, color: item.color),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: AppTypography.labelMedium.copyWith(
+                      fontSize: 14,
+                      color: item.destructive ? colors.danger : colors.textPrimary,
                     ),
-                    const SizedBox(height: 16),
+                  ),
+                  const SizedBox(height: 1),
+                  if (subtitleOverride)
+                    FutureBuilder<PackageInfo>(
+                      future: PackageInfo.fromPlatform(),
+                      builder: (context, snap) => Text(
+                        snap.hasData ? 'Installed v${snap.data!.version} · ${item.sub}' : item.sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary),
+                      ),
+                    )
+                  else
                     Text(
-                      'Select Currency',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: cs.onSurface,
-                      ),
+                      item.sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary),
                     ),
-                    const SizedBox(height: 16),
-                    Expanded(
-                      child: ListView.builder(
-                        controller: scrollController,
-                        itemCount: kCurrencyOptions.length,
-                        itemBuilder: (ctx, index) {
-                          final currency = kCurrencyOptions[index];
-                          final isSelected = currency['code'] == authProvider.userCurrency;
-                          return ListTile(
-                            leading: Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? const Color(0xFF5D3891)
-                                    : const Color(0xFF5D3891).withOpacity(0.08),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  currency['symbol'] ?? '\$',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : const Color(0xFF5D3891),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            title: Text(
-                              currency['name'] ?? '',
-                              style: const TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            subtitle: Text(currency['code'] ?? ''),
-                            trailing: isSelected
-                                ? const Icon(Icons.check_circle,
-                                    color: Color(0xFF5D3891))
-                                : null,
-                            onTap: () async {
-                              if (!isSelected) {
-                                final success = await authProvider
-                                    .updateCurrency(currency['code'] ?? 'USD');
-                                if (ctx.mounted) {
-                                  Navigator.pop(ctx);
-                                  if (success) {
-                                    showTopToast(context, 'Currency updated!');
-                                  } else {
-                                    showTopToast(context,
-                                        'Failed to update currency',
-                                        isError: true);
-                                  }
-                                }
-                              } else {
-                                Navigator.pop(ctx);
-                              }
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
-            );
-          },
+            ),
+            if (item.value.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Text(item.value,
+                    style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary)),
+              ),
+            Icon(Icons.chevron_right_rounded, size: 19, color: colors.textDisabled),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _ChangePasswordForm extends StatefulWidget {
+  const _ChangePasswordForm({required this.authProvider, required this.parentContext});
+
+  final AuthProvider authProvider;
+  final BuildContext parentContext;
+
+  @override
+  State<_ChangePasswordForm> createState() => _ChangePasswordFormState();
+}
+
+class _ChangePasswordFormState extends State<_ChangePasswordForm> {
+  final _current = TextEditingController();
+  final _new = TextEditingController();
+  final _confirm = TextEditingController();
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _new.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_new.text != _confirm.text) {
+      showTopToast(context, 'Passwords do not match', isError: true);
+      return;
+    }
+    if (_new.text.length < 6) {
+      showTopToast(context, 'Password must be at least 6 characters', isError: true);
+      return;
+    }
+    final parent = widget.parentContext;
+    final auth = widget.authProvider;
+    Navigator.pop(context);
+    final ok = await auth.changePassword(currentPassword: _current.text, newPassword: _new.text);
+    if (!parent.mounted) return;
+    showTopToast(
+      parent,
+      ok ? 'Password updated successfully' : (auth.error ?? 'Failed to change password'),
+      isError: !ok,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    const Color primary = Color(0xFF5D3891);
-    final cs = Theme.of(context).colorScheme;
-    final authProvider = Provider.of<AuthProvider>(context);
-    final txProvider = Provider.of<TransactionProvider>(context);
-    final themeProvider = Provider.of<ThemeProvider>(context);
-
-    return RootBackHandler(
-      child: Scaffold(
-      backgroundColor: cs.surface,
-      appBar: AppBar(
-        backgroundColor: cs.surface,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        automaticallyImplyLeading: false,
-        centerTitle: true,
-        title: Text(
-          'Profile',
-          style: TextStyle(
-            color: cs.onSurface,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
+    return Column(
+      children: [
+        AppTextField(
+          label: 'Current password',
+          controller: _current,
+          prefixIcon: Icons.lock_rounded,
+          obscureText: true,
+          showObscureToggle: true,
         ),
-      ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          ScreenEntrance(
-            child: SingleChildScrollView(
-              padding:
-                  const EdgeInsets.only(left: 24, right: 24, top: 8, bottom: 120),
-              child: StaggeredColumn(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                // --- Avatar + Name Section ---
-                const SizedBox(height: 10),
-                GestureDetector(
-                  onTap: () => _showImagePickerOptions(context),
-                  child: Stack(
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      // Avatar circle with image or initial
-                      CircleAvatar(
-                        radius: 52,
-                        backgroundColor: primary.withOpacity(0.1),
-                        child: authProvider.userProfilePicUrl != null
-                            ? ClipOval(
-                                child: Image.network(
-                                  authProvider.userProfilePicUrl!,
-                                  width: 96,
-                                  height: 96,
-                                  fit: BoxFit.cover,
-                                  loadingBuilder:
-                                      (context, child, loadingProgress) {
-                                    if (loadingProgress == null) return child;
-                                    return CircleAvatar(
-                                      radius: 48,
-                                      backgroundColor:
-                                          primary.withOpacity(0.15),
-                                      child: const CircularProgressIndicator(
-                                        color: primary,
-                                        strokeWidth: 2,
-                                      ),
-                                    );
-                                  },
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return CircleAvatar(
-                                      radius: 48,
-                                      backgroundColor:
-                                          primary.withOpacity(0.15),
-                                      child: Text(
-                                        authProvider.userName.isNotEmpty
-                                            ? authProvider.userName[0]
-                                                .toUpperCase()
-                                            : 'U',
-                                        style: const TextStyle(
-                                          color: primary,
-                                          fontSize: 40,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              )
-                            : CircleAvatar(
-                                radius: 48,
-                                backgroundColor: primary.withOpacity(0.15),
-                                child: Text(
-                                  authProvider.userName.isNotEmpty
-                                      ? authProvider.userName[0].toUpperCase()
-                                      : 'U',
-                                  style: const TextStyle(
-                                    color: primary,
-                                    fontSize: 40,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                      ),
-                      // Edit badge
-                      Positioned(
-                        bottom: 2,
-                        right: 2,
-                        child: Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: primary,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: cs.surface, width: 2.5),
-                            boxShadow: [
-                              BoxShadow(
-                                color: primary.withOpacity(0.3),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(Icons.camera_alt,
-                              color: Colors.white, size: 14),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // User name
-                Text(
-                  authProvider.userName.isNotEmpty
-                      ? authProvider.userName
-                      : 'User',
-                  style: TextStyle(
-                    color: cs.onSurface,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-
-                // User email
-                Text(
-                  authProvider.userEmail.isNotEmpty
-                      ? authProvider.userEmail
-                      : 'user@example.com',
-                  style: TextStyle(
-                    color: cs.onSurface.withOpacity(0.45),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-                const SizedBox(height: 22),
-
-                // --- Action Buttons ---
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/edit_profile');
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primary,
-                      foregroundColor: cs.surfaceContainerLow,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                    ),
-                    child: const Text(
-                      'Edit Profile',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 30),
-
-                // --- PREFERENCES Section ---
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'PREFERENCES',
-                    style: TextStyle(
-                      color: cs.onSurface.withOpacity(0.35),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Appearance item
-                _buildPreferenceItem(context,
-                  icon: Icons.dark_mode_outlined,
-                  iconBg: primary.withValues(alpha: 0.08),
-                  iconColor: primary,
-                  title: 'Appearance',
-                  subtitle: themeProvider.mode == ThemeMode.dark
-                      ? 'Dark mode'
-                      : themeProvider.mode == ThemeMode.light
-                          ? 'Light mode'
-                          : 'System default',
-                  onTap: () => _showThemePicker(context, themeProvider),
-                ),
-                const SizedBox(height: 10),
-
-                // Notification Settings item
-                _buildPreferenceItem(context,
-                  icon: Icons.notifications_outlined,
-                  iconBg: primary.withValues(alpha: 0.08),
-                  iconColor: primary,
-                  title: 'Notifications',
-                  subtitle: 'Daily reminders & budget alerts',
-                  onTap: () =>
-                      Navigator.pushNamed(context, '/notification_settings'),
-                ),
-                const SizedBox(height: 10),
-
-                // Debts & Loans item
-                _buildPreferenceItem(context,
-                  icon: Icons.account_balance_outlined,
-                  iconBg: primary.withValues(alpha: 0.08),
-                  iconColor: primary,
-                  title: 'Debts & Loans',
-                  subtitle: 'Track money you owe or are owed',
-                  onTap: () => Navigator.pushNamed(context, '/debts'),
-                ),
-                const SizedBox(height: 10),
-
-                // Savings Goals item
-                _buildPreferenceItem(context,
-                  icon: Icons.savings_outlined,
-                  iconBg: primary.withValues(alpha: 0.08),
-                  iconColor: primary,
-                  title: 'Savings Goals',
-                  subtitle: 'Track progress toward financial goals',
-                  onTap: () => Navigator.pushNamed(context, '/savings_goals'),
-                ),
-                const SizedBox(height: 10),
-
-                // Recurring Transactions item
-                _buildPreferenceItem(context,
-                  icon: Icons.repeat_rounded,
-                  iconBg: primary.withValues(alpha: 0.08),
-                  iconColor: primary,
-                  title: 'Recurring Transactions',
-                  subtitle: 'Manage repeating income & expenses',
-                  onTap: () =>
-                      Navigator.pushNamed(context, '/recurring_transactions'),
-                ),
-                const SizedBox(height: 10),
-
-                // Budget Settings item
-                _buildPreferenceItem(context,
-                  icon: Icons.account_balance_wallet_outlined,
-                  iconBg: primary.withValues(alpha: 0.08),
-                  iconColor: primary,
-                  title: 'Budget Settings',
-                  subtitle: 'Set monthly spending limits',
-                  onTap: () => Navigator.pushNamed(context, '/budget_settings'),
-                ),
-                const SizedBox(height: 10),
-
-                // Currency item
-                _buildPreferenceItem(context,
-                  icon: Icons.attach_money,
-                  iconBg: primary.withOpacity(0.08),
-                  iconColor: primary,
-                  title: 'Currency',
-                  subtitle: '${getCurrencySymbol(authProvider.userCurrency)} (${authProvider.userCurrency})',
-                  onTap: () => _showCurrencyPicker(context, authProvider),
-                ),
-                const SizedBox(height: 10),
-                FutureBuilder<PackageInfo>(
-                  future: PackageInfo.fromPlatform(),
-                  builder: (context, snap) {
-                    final sub = snap.hasData
-                        ? 'v${snap.data!.version} (${snap.data!.buildNumber})'
-                        : '�';
-                    return _buildPreferenceItem(context,
-                      icon: Icons.system_update_alt,
-                      iconBg: primary.withOpacity(0.08),
-                      iconColor: primary,
-                      title: 'Check for updates',
-                      subtitle: 'Installed $sub � GitHub releases',
-                      onTap: () =>
-                          AppUpdateService.checkForUpdate(context),
-                    );
-                  },
-                ),
-                const SizedBox(height: 24),
-
-                // --- ACCOUNT Section ---
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'ACCOUNT',
-                    style: TextStyle(
-                      color: cs.onSurfaceVariant,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Hide Change Password for Google sign-in users
-                if (!_isGoogleUser()) ...[
-                  _buildPreferenceItem(context,
-                    icon: Icons.lock_outline_rounded,
-                    iconBg: primary.withValues(alpha: 0.08),
-                    iconColor: primary,
-                    title: 'Change Password',
-                    subtitle: 'Update your account password',
-                    onTap: () => _showChangePasswordSheet(context, authProvider),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-
-                _buildPreferenceItem(context,
-                  icon: Icons.delete_forever_outlined,
-                  iconBg: Colors.red.withValues(alpha: 0.08),
-                  iconColor: Colors.red,
-                  title: 'Delete Account',
-                  subtitle: 'Permanently remove your account and data',
-                  onTap: () =>
-                      _showDeleteAccountDialog(context, authProvider),
-                ),
-                const SizedBox(height: 24),
-
-                // --- Logout ---
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: Material(
-                    color: Colors.red.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      splashColor: Colors.red.withOpacity(0.15),
-                      highlightColor: Colors.red.withOpacity(0.08),
-                      onTap: authProvider.isLoading
-                          ? null
-                          : () async {
-                              final catProvider = Provider.of<CategoryProvider>(
-                                  context,
-                                  listen: false);
-                              await authProvider.logout();
-                              txProvider.clear();
-                              catProvider.clear();
-                              if (context.mounted) {
-                                Navigator.pushNamedAndRemoveUntil(
-                                  context,
-                                  '/login_screen',
-                                  (route) => false,
-                                );
-                              }
-                            },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: authProvider.isLoading
-                            ? Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.5,
-                                      color: Colors.red.shade600,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    'Logging out...',
-                                    style: TextStyle(
-                                      color: Colors.red.shade600,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.logout,
-                                      color: Colors.red.shade600, size: 20),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    'Logout',
-                                    style: TextStyle(
-                                      color: Colors.red.shade600,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-              ],
-            ),
-          ),
-          ),
-          const FloatingNavBar(currentIndex: 3),
-        ],
-      ),
-      ),
+        const SizedBox(height: 16),
+        AppTextField(
+          label: 'New password',
+          controller: _new,
+          prefixIcon: Icons.lock_rounded,
+          obscureText: true,
+          showObscureToggle: true,
+        ),
+        const SizedBox(height: 16),
+        AppTextField(
+          label: 'Confirm new password',
+          controller: _confirm,
+          prefixIcon: Icons.lock_rounded,
+          obscureText: true,
+          showObscureToggle: true,
+        ),
+        const SizedBox(height: AppSpacing.xxl),
+        AppButton(label: 'Update Password', onPressed: _submit),
+      ],
     );
   }
+}
 
-  // --- Preference list item ---
-  Widget _buildPreferenceItem(
-    BuildContext context, {
-    required IconData icon,
-    required Color iconBg,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-      elevation: 0,
-      shadowColor: Colors.black.withOpacity(0.03),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        splashColor: iconColor.withOpacity(0.08),
-        highlightColor: iconColor.withOpacity(0.04),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
+class _CurrencyList extends StatefulWidget {
+  const _CurrencyList({required this.authProvider, required this.parentContext});
+
+  final AuthProvider authProvider;
+  final BuildContext parentContext;
+
+  @override
+  State<_CurrencyList> createState() => _CurrencyListState();
+}
+
+class _CurrencyListState extends State<_CurrencyList> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final q = _query.toLowerCase();
+    final items = kCurrencyOptions
+        .where((c) => q.isEmpty || (c['name'] ?? '').toLowerCase().contains(q) || (c['code'] ?? '').toLowerCase().contains(q))
+        .toList();
+    return Column(
+      children: [
+        Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(color: colors.surfaceVariant, borderRadius: BorderRadius.circular(999)),
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: iconColor, size: 22),
-              ),
-              const SizedBox(width: 14),
+              Icon(Icons.search_rounded, size: 19, color: colors.textDisabled),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: cs.onSurface,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        color: cs.onSurfaceVariant,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ],
+                child: TextField(
+                  onChanged: (v) => setState(() => _query = v),
+                  style: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textPrimary),
+                  decoration: InputDecoration(
+                    hintText: 'Search currency',
+                    hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textDisabled),
+                    isCollapsed: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
                 ),
-              ),
-              Icon(
-                Icons.chevron_right,
-                color: const Color(0xFF2D2D2D).withOpacity(0.25),
-                size: 22,
               ),
             ],
           ),
         ),
-      ),
+        const SizedBox(height: 8),
+        for (final c in items)
+          InkWell(
+            onTap: () async {
+              final parent = widget.parentContext;
+              final auth = widget.authProvider;
+              final selected = c['code'] == auth.userCurrency;
+              Navigator.pop(context);
+              if (selected) return;
+              final ok = await auth.updateCurrency(c['code'] ?? 'USD');
+              if (!parent.mounted) return;
+              showTopToast(parent, ok ? 'Currency updated!' : 'Failed to update currency', isError: !ok);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: colors.border))),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: colors.surfaceVariant, borderRadius: BorderRadius.circular(12)),
+                    child: Text(c['symbol'] ?? '\$',
+                        style: AppTypography.labelMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w700, color: colors.textPrimary)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(c['name'] ?? '', style: AppTypography.labelMedium.copyWith(fontSize: 14, color: colors.textPrimary)),
+                        Text(c['code'] ?? '', style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  if (c['code'] == widget.authProvider.userCurrency) Icon(Icons.check_rounded, size: 21, color: colors.primary),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

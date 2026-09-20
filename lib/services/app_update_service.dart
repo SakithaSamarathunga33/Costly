@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_file/open_file.dart';
@@ -25,32 +25,37 @@ class AppUpdateService {
     return 'https://github.com/$o/$r/releases';
   }
 
+  // Whole list, not /releases/latest: "latest" is the newest *created* release, which is not
+  // always the highest version (re-tags, workflow re-runs), and it hides releases we can install.
   static String get _apiLatestUrl {
     final o = kGitHubRepoOwner.trim();
     final r = kGitHubRepoName.trim();
-    return 'https://api.github.com/repos/$o/$r/releases/latest';
+    return 'https://api.github.com/repos/$o/$r/releases?per_page=30';
   }
 
   static bool get _repoConfigured =>
       kGitHubRepoOwner.trim().isNotEmpty && kGitHubRepoName.trim().isNotEmpty;
 
-  /// True if the GitHub release tag is newer than the installed app (from [PackageInfo]).
-  static bool _isNewerVersion(PackageInfo installed, String tagName) {
-    final t = tagName.trim();
-    if (t.isEmpty) return false;
-    final tagVer = t.startsWith('v') ? t.substring(1) : t;
-    try {
-      final installedVer = Version.parse(_versionNameOnly(installed.version));
-      final releaseVer = Version.parse(_versionNameOnly(tagVer));
-      return releaseVer > installedVer;
-    } catch (_) {
-      return false;
-    }
+  @visibleForTesting
+  /// Lenient version parse: "v2.7", "2.7.0", "v2.7.1-beta+5" -> Version. Missing parts are 0
+  /// (CI builds tag v2.7 as 2.7.0), so a two-part tag must not be treated as "unparseable".
+  static Version? parseVersion(String raw) {
+    var t = raw.trim();
+    if (t.startsWith('v') || t.startsWith('V')) t = t.substring(1);
+    final cut = t.indexOf(RegExp(r'[+\-]'));
+    if (cut >= 0) t = t.substring(0, cut);
+    final parts = t.split('.').map(int.tryParse).toList();
+    if (parts.isEmpty || parts.any((p) => p == null)) return null;
+    int at(int i) => i < parts.length ? parts[i]! : 0;
+    return Version(at(0), at(1), at(2));
   }
 
-  static String _versionNameOnly(String v) {
-    final i = v.indexOf('+');
-    return i >= 0 ? v.substring(0, i) : v;
+  /// True if the GitHub release tag is newer than the installed app (from [PackageInfo]).
+  static bool _isNewerVersion(PackageInfo installed, String tagName) {
+    final release = parseVersion(tagName);
+    final current = parseVersion(installed.version);
+    if (release == null || current == null) return false;
+    return release > current;
   }
 
   /// Android: user must allow installing APKs for this app (Install unknown apps).
@@ -215,7 +220,32 @@ class AppUpdateService {
         return;
       }
 
-      final map = jsonDecode(res.body) as Map<String, dynamic>;
+      // Highest-version published release that ships an APK.
+      Map<String, dynamic>? map;
+      Version? best;
+      for (final raw in jsonDecode(res.body) as List<dynamic>) {
+        final r = raw as Map<String, dynamic>;
+        if (r['draft'] == true || r['prerelease'] == true) continue;
+        final v = parseVersion(r['tag_name'] as String? ?? '');
+        if (v == null) continue;
+        final hasApk = (r['assets'] as List<dynamic>? ?? []).any(
+          (a) => ((a as Map<String, dynamic>)['name'] as String? ?? '').toLowerCase().endsWith('.apk'),
+        );
+        if (!hasApk) continue;
+        if (best == null || v > best) {
+          best = v;
+          map = r;
+        }
+      }
+      if (map == null) {
+        showTopToast(
+          context,
+          'No GitHub release with an APK yet. Push a tag (e.g. v1.0.0) to create one.',
+          isError: true,
+        );
+        return;
+      }
+
       final tagName = map['tag_name'] as String? ?? '';
       final body = map['body'] as String? ?? '';
       final assets = map['assets'] as List<dynamic>? ?? [];

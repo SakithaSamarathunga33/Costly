@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:image_picker/image_picker.dart';
 import '../providers/auth_provider.dart';
-import '../services/cloudinary_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_typography.dart';
 import '../utils/top_toast.dart';
-import '../widgets/app_animations.dart';
+import '../widgets/feedback/app_button.dart';
+import '../widgets/inputs/app_text_field.dart';
+import '../widgets/layout/app_scaffold.dart';
+import '../widgets/layout/app_top_bar.dart';
+import 'profile.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -36,127 +40,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  void _pickAndUploadImage(ImageSource source) async {
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-
-    try {
-      final cloudinary = CloudinaryService();
-      final imageFile = await cloudinary.pickImage(source: source);
-      if (imageFile == null) return;
-
-      if (!mounted) return;
-
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => const Center(
-          child: Card(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(color: Color(0xFF5D3891)),
-                  SizedBox(height: 16),
-                  Text('Uploading photo...',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-
-      final success = await authProvider.updateProfilePicture(imageFile);
-
-      if (!mounted) return;
-      Navigator.pop(context);
-
-      if (success) {
-        showTopToast(context,'Profile picture updated!');
-      } else {
-        showTopToast(context,authProvider.error ?? 'Failed to upload image',
-            isError: true);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-      showTopToast(context,'Error: ${e.toString()}', isError: true);
-    }
-  }
-
-  void _showImagePickerOptions() {
-    final cs = Theme.of(context).colorScheme;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: cs.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Change Profile Picture',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: cs.onSurface,
-                ),
-              ),
-              const SizedBox(height: 20),
-              ListTile(
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF5D3891).withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.photo_library,
-                      color: Color(0xFF5D3891), size: 22),
-                ),
-                title: const Text('Choose from Gallery',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickAndUploadImage(ImageSource.gallery);
-                },
-              ),
-              ListTile(
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF5D3891).withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.camera_alt,
-                      color: Color(0xFF5D3891), size: 22),
-                ),
-                title: const Text('Take a Photo',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickAndUploadImage(ImageSource.camera);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _saveChanges() async {
     final name = _nameController.text.trim();
     final phone = _phoneController.text.trim();
 
     if (name.isEmpty) {
-      showTopToast(context,'Name cannot be empty', isError: true);
+      showTopToast(context, 'Name cannot be empty', isError: true);
       return;
     }
 
@@ -172,366 +61,81 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _isSaving = false);
 
     if (success) {
-      showTopToast(context,'Profile updated successfully!');
+      showTopToast(context, 'Profile updated successfully!');
       await Future.delayed(const Duration(milliseconds: 800));
       if (!mounted) return;
       Navigator.pop(context);
     } else {
-      showTopToast(context,authProvider.error ?? 'Failed to update profile',
-          isError: true);
+      showTopToast(context, authProvider.error ?? 'Failed to update profile', isError: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    const Color primary = Color(0xFF5D3891);
-    final cs = Theme.of(context).colorScheme;
+    final colors = context.colors;
+    final auth = Provider.of<AuthProvider>(context);
+    final name = auth.userName.isNotEmpty ? auth.userName : 'User';
+    final initials = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).map((p) => p[0].toUpperCase()).join();
 
-    final authProvider = Provider.of<AuthProvider>(context);
-
-    return Scaffold(
-      backgroundColor: cs.surface,
-      appBar: AppBar(
-        backgroundColor: cs.surface,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: cs.onSurface),
-          onPressed: () => Navigator.pop(context),
-        ),
-        centerTitle: true,
-        title: Text(
-          'Edit Profile',
-          style: TextStyle(
-            color: cs.onSurface,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ScreenEntrance(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                child: StaggeredColumn(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+    return AppScaffold(
+      topBar: const AppTopBar.standard(title: 'Edit Profile'),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.only(top: 6, bottom: 24),
+        child: Column(
+          children: [
+            Center(
+              child: GestureDetector(
+                onTap: () => ProfileScreen.showPhotoOptions(context),
+                child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                  const SizedBox(height: 10),
-
-                  // ─── Avatar with edit badge ───
-                  GestureDetector(
-                    onTap: _showImagePickerOptions,
-                    child: Stack(
-                      alignment: Alignment.bottomRight,
-                      children: [
-                        CircleAvatar(
-                          radius: 52,
-                          backgroundColor: primary.withOpacity(0.1),
-                          child: authProvider.userProfilePicUrl != null
-                              ? ClipOval(
-                                  child: Image.network(
-                                    authProvider.userProfilePicUrl!,
-                                    width: 96,
-                                    height: 96,
-                                    fit: BoxFit.cover,
-                                    loadingBuilder:
-                                        (context, child, loadingProgress) {
-                                      if (loadingProgress == null) return child;
-                                      return CircleAvatar(
-                                        radius: 48,
-                                        backgroundColor:
-                                            primary.withOpacity(0.15),
-                                        child:
-                                            const CircularProgressIndicator(
-                                          color: primary,
-                                          strokeWidth: 2,
-                                        ),
-                                      );
-                                    },
-                                    errorBuilder:
-                                        (context, error, stackTrace) {
-                                      return CircleAvatar(
-                                        radius: 48,
-                                        backgroundColor:
-                                            primary.withOpacity(0.15),
-                                        child: Text(
-                                          authProvider.userName.isNotEmpty
-                                              ? authProvider.userName[0]
-                                                  .toUpperCase()
-                                              : 'U',
-                                          style: const TextStyle(
-                                            color: primary,
-                                            fontSize: 40,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                )
-                              : CircleAvatar(
-                                  radius: 48,
-                                  backgroundColor: primary.withOpacity(0.15),
-                                  child: Text(
-                                    authProvider.userName.isNotEmpty
-                                        ? authProvider.userName[0].toUpperCase()
-                                        : 'U',
-                                    style: const TextStyle(
-                                      color: primary,
-                                      fontSize: 40,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                        Positioned(
-                          bottom: 2,
-                          right: 2,
-                          child: Container(
-                            width: 28,
-                            height: 28,
-                            decoration: BoxDecoration(
-                              color: primary,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: cs.surface, width: 2.5),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: primary.withOpacity(0.3),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(Icons.edit,
-                                color: Colors.white, size: 14),
-                          ),
-                        ),
-                      ],
+                    CircleAvatar(
+                      radius: 42,
+                      backgroundColor: colors.primaryContainer,
+                      foregroundImage: auth.userProfilePicUrl != null ? NetworkImage(auth.userProfilePicUrl!) : null,
+                      child: Text(initials.isEmpty ? 'U' : initials,
+                          style: AppTypography.titleLarge.copyWith(fontSize: 28, color: colors.primary)),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // ─── Name + subtitle ───
-                  Text(
-                    authProvider.userName.isNotEmpty
-                        ? authProvider.userName
-                        : 'User',
-                    style: TextStyle(
-                      color: cs.onSurface,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.background, width: 3),
+                        ),
+                        child: Icon(Icons.photo_camera_rounded, size: 16, color: colors.isDark ? colors.onPrimary : Colors.white),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Personal Account',
-                    style: TextStyle(
-                      color: cs.onSurfaceVariant,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // ─── Form Card ───
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Full Name
-                        Text(
-                          'Full Name',
-                          style: TextStyle(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _nameController,
-                          style: TextStyle(color: cs.onSurface, fontSize: 14),
-                          decoration: InputDecoration(
-                            hintText: 'Enter your full name',
-                            hintStyle: TextStyle(
-                                color: cs.onSurfaceVariant,
-                                fontSize: 14),
-                            filled: true,
-                            fillColor: cs.surfaceContainerHighest,
-                            prefixIcon: Icon(Icons.person_outline,
-                                color: primary.withOpacity(0.5), size: 20),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide.none,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                  color: primary.withOpacity(0.1)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(
-                                  color: primary, width: 1.5),
-                            ),
-                            contentPadding:
-                                const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Email Address (read-only)
-                        Text(
-                          'Email Address',
-                          style: TextStyle(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _emailController,
-                          readOnly: true,
-                          style: TextStyle(
-                              color: cs.onSurfaceVariant, fontSize: 14),
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: cs.surfaceContainerHighest,
-                            prefixIcon: Icon(Icons.mail_outline,
-                                color: primary.withOpacity(0.35), size: 20),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide.none,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                  color: primary.withOpacity(0.08)),
-                            ),
-                            contentPadding:
-                                const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Phone Number
-                        Text(
-                          'Phone Number',
-                          style: TextStyle(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _phoneController,
-                          keyboardType: TextInputType.phone,
-                          style: TextStyle(color: cs.onSurface, fontSize: 14),
-                          decoration: InputDecoration(
-                            hintText: '+1 234 567 890',
-                            hintStyle: TextStyle(
-                                color: cs.onSurfaceVariant,
-                                fontSize: 14),
-                            filled: true,
-                            fillColor: cs.surfaceContainerHighest,
-                            prefixIcon: Icon(Icons.phone_outlined,
-                                color: primary.withOpacity(0.5), size: 20),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide.none,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                  color: primary.withOpacity(0.1)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(
-                                  color: primary, width: 1.5),
-                            ),
-                            contentPadding:
-                                const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-            ),
-          ),
-
-          // ─── Save Changes Button (fixed at bottom) ───
-          Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            decoration: BoxDecoration(
-              color: cs.surface,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, -2),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              top: false,
-              child: SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton.icon(
-                  onPressed: _isSaving ? null : _saveChanges,
-                  icon: _isSaving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Icon(Icons.check_circle, size: 20),
-                  label: Text(
-                    _isSaving ? 'Saving...' : 'Save Changes',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primary,
-                    foregroundColor: Colors.white,
-                    elevation: 6,
-                    shadowColor: primary.withOpacity(0.4),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
+                  ],
                 ),
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 24),
+            AppTextField(label: 'Full name', controller: _nameController, hint: 'Your name', prefixIcon: Icons.person_rounded),
+            const SizedBox(height: 16),
+            AppTextField(
+              label: 'Email',
+              controller: _emailController,
+              prefixIcon: Icons.mail_rounded,
+              enabled: false,
+              helperText: "Email can't be changed",
+            ),
+            const SizedBox(height: 16),
+            AppTextField(
+              label: 'Phone',
+              controller: _phoneController,
+              hint: 'Optional',
+              prefixIcon: Icons.phone_rounded,
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: 24),
+            AppButton(label: 'Save Changes', loading: _isSaving, onPressed: _isSaving ? null : _saveChanges),
+          ],
+        ),
       ),
     );
   }

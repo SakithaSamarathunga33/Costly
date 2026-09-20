@@ -4,138 +4,144 @@ import 'package:intl/intl.dart';
 import '../providers/auth_provider.dart';
 import '../providers/debt_provider.dart';
 import '../models/debt_model.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../utils/top_toast.dart';
+import '../widgets/feedback/app_button.dart';
+import '../widgets/feedback/confirm_dialog.dart';
+import '../widgets/feedback/empty_state.dart';
+import '../widgets/inputs/app_text_field.dart';
+import '../widgets/inputs/segmented_toggle.dart';
+import '../widgets/layout/app_bottom_sheet.dart';
+import '../widgets/layout/app_card.dart';
+import '../widgets/layout/app_scaffold.dart';
+import '../widgets/layout/app_top_bar.dart';
+import '../widgets/money/money_text.dart';
+import '../widgets/progress/app_progress_bar.dart';
 
-class DebtsScreen extends StatelessWidget {
+class DebtsScreen extends StatefulWidget {
   const DebtsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    const primary = Color(0xFF5D3891);
+  State<DebtsScreen> createState() => _DebtsScreenState();
+}
 
+class _DebtsScreenState extends State<DebtsScreen> {
+  String _tab = 'owed_by_me';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
     final provider = context.watch<DebtProvider>();
     final auth = context.watch<AuthProvider>();
-    final fmt = NumberFormat.currency(
-        symbol: '${auth.currencySymbol} ', decimalDigits: 2);
+    final symbol = auth.currencySymbol;
+    final list = provider.debts.where((d) => d.debtType == _tab).toList();
 
-    return Scaffold(
-      backgroundColor: cs.surface,
-      appBar: AppBar(
-        backgroundColor: cs.surface,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text('Debts & Loans',
-            style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: cs.onSurface)),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_rounded, color: primary),
-            onPressed: () => _showAddSheet(context, auth.userId),
+    return AppScaffold(
+      topBar: const AppTopBar.standard(title: 'Debts & Loans'),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          provider.isLoading && provider.debts.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.only(top: 6, bottom: 110),
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _summary(context, Icons.call_made_rounded, 'I owe', provider.totalOwedByMe, colors.expense, symbol),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _summary(context, Icons.call_received_rounded, 'Owed to me', provider.totalOwedToMe, colors.income, symbol),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SegmentedToggle<String>(
+                      options: const [SegmentOption('owed_by_me', 'Owed by me'), SegmentOption('owed_to_me', 'Owed to me')],
+                      value: _tab,
+                      onChanged: (v) => setState(() => _tab = v),
+                    ),
+                    const SizedBox(height: 16),
+                    if (list.isEmpty)
+                      EmptyState(
+                        icon: Icons.handshake_rounded,
+                        title: 'No debts recorded',
+                        subtitle: _tab == 'owed_by_me' ? 'Nothing you owe right now' : 'Nobody owes you right now',
+                        actionLabel: 'Add debt',
+                        onAction: () => _showAddSheet(context, auth.userId),
+                      )
+                    else
+                      for (final debt in list)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: _DebtCard(
+                            debt: debt,
+                            symbol: symbol,
+                            onPayment: () => _showPaymentSheet(context, debt, symbol),
+                            onDelete: () async {
+                              final ok = await showConfirmDialog(
+                                context,
+                                title: 'Delete "${debt.name}"?',
+                                message: "This can't be undone.",
+                                confirmLabel: 'Delete',
+                                destructive: true,
+                              );
+                              if (!ok || !context.mounted) return;
+                              await provider.deleteDebt(debt.id);
+                              if (context.mounted) showTopToast(context, '${debt.name} deleted');
+                            },
+                          ),
+                        ),
+                  ],
+                ),
+          Positioned(
+            right: 0,
+            bottom: 24,
+            child: GestureDetector(
+              onTap: () => _showAddSheet(context, auth.userId),
+              child: Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: colors.gradient,
+                  boxShadow: AppShadows.floating(Theme.of(context).brightness),
+                ),
+                child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+              ),
+            ),
           ),
         ],
       ),
-      body: provider.isLoading
-          ? const Center(child: CircularProgressIndicator(color: primary))
-          : Column(
-              children: [
-                // Summary row
-                if (provider.debts.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                    child: Row(
-                      children: [
-                        _summaryChip('I Owe',
-                            fmt.format(provider.totalOwedByMe),
-                            const Color(0xFFE74C3C)),
-                        const SizedBox(width: 12),
-                        _summaryChip('Owed to Me',
-                            fmt.format(provider.totalOwedToMe),
-                            const Color(0xFF2ECC71)),
-                      ],
-                    ),
-                  ),
-                Expanded(
-                  child: provider.debts.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.account_balance_outlined,
-                                  size: 56,
-                                  color: primary.withValues(alpha: 0.3)),
-                              const SizedBox(height: 16),
-                              Text('No debts recorded',
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: cs.onSurface)),
-                              const SizedBox(height: 8),
-                              Text('Tap + to add a debt or loan',
-                                  style: TextStyle(
-                                      fontSize: 13,
-                                      color: cs.onSurfaceVariant)),
-                            ],
-                          ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.all(20),
-                          itemCount: provider.debts.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, i) {
-                            final debt = provider.debts[i];
-                            return _DebtCard(
-                              debt: debt,
-                              fmt: fmt,
-                              onPayment: () =>
-                                  _showPaymentSheet(context, debt),
-                              onDelete: () async {
-                                await provider.deleteDebt(debt.id);
-                                if (context.mounted) {
-                                  showTopToast(
-                                      context, '${debt.name} deleted');
-                                }
-                              },
-                            );
-                          },
-                        ),
-                ),
-              ],
-            ),
     );
   }
 
-  Widget _summaryChip(String label, String value, Color color) {
-    return Expanded(
-      child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(14),
-        ),
+  Widget _summary(BuildContext context, IconData icon, String label, double amount, Color color, String symbol) {
+    final colors = context.colors;
+    return AppCard(
+      radius: 20,
+      padding: const EdgeInsets.all(15),
+      child: SizedBox(
+        width: double.infinity,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label,
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: color)),
-            const SizedBox(height: 4),
-            Text(value,
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: color)),
+            Icon(icon, size: 20, color: color),
+            const SizedBox(height: 7),
+            Text(label.toUpperCase(), style: AppTypography.labelSmall.copyWith(letterSpacing: 0.6, color: colors.textSecondary)),
+            const SizedBox(height: 7),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                AppMoneyFormat.currency(symbol, amount),
+                style: AppTypography.moneyStyle(MoneySize.title).copyWith(fontSize: 19, color: color),
+              ),
+            ),
           ],
         ),
       ),
@@ -143,179 +149,193 @@ class DebtsScreen extends StatelessWidget {
   }
 
   void _showAddSheet(BuildContext context, String userId) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddDebtSheet(userId: userId),
+    showAppBottomSheet<void>(
+      context,
+      title: 'Add Debt or Loan',
+      child: _AddDebtForm(userId: userId, initialType: _tab),
     );
   }
 
-  void _showPaymentSheet(BuildContext context, DebtModel debt) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _PaymentSheet(debt: debt),
+  void _showPaymentSheet(BuildContext context, DebtModel debt, String symbol) {
+    showAppBottomSheet<void>(
+      context,
+      title: 'Record Payment',
+      subtitle: '${debt.name} · ${AppMoneyFormat.currency(symbol, debt.remainingAmount)} remaining',
+      child: _PaymentForm(debt: debt, symbol: symbol),
     );
   }
 }
 
 class _DebtCard extends StatelessWidget {
   final DebtModel debt;
-  final NumberFormat fmt;
+  final String symbol;
   final VoidCallback onPayment;
   final VoidCallback onDelete;
 
   const _DebtCard({
     required this.debt,
-    required this.fmt,
+    required this.symbol,
     required this.onPayment,
     required this.onDelete,
   });
 
+  String get _initials {
+    final parts = debt.person.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    return parts.take(2).map((p) => p[0].toUpperCase()).join();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isOwedByMe = debt.debtType == 'owed_by_me';
-    final color = isOwedByMe
-        ? const Color(0xFFE74C3C)
-        : const Color(0xFF2ECC71);
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
+    final colors = context.colors;
+    final settled = debt.isSettled;
+    final due = debt.dueDate;
+    final overdue = !settled && due != null && DateUtils.dateOnly(due).isBefore(DateUtils.dateOnly(DateTime.now()));
+    final personLabel = '${debt.debtType == 'owed_by_me' ? 'To' : 'From'}: ${debt.person}';
+    final dueText = settled
+        ? 'Paid off'
+        : due == null
+            ? 'No due date'
+            : '${overdue ? 'Overdue since' : 'Due'} ${DateFormat('d MMM yyyy').format(due)}';
+    final numStyle = AppTypography.labelMedium.copyWith(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      color: colors.textPrimary,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return AppCard(
+      padding: const EdgeInsets.all(17),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: colors.primaryContainer, shape: BoxShape.circle),
+                  child: Text(_initials,
+                      style: AppTypography.labelMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary)),
                 ),
-                child: Text(
-                  isOwedByMe ? 'I Owe' : 'Owed to Me',
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: color),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(debt.name, style: AppTypography.labelLarge.copyWith(color: colors.textPrimary)),
+                      const SizedBox(height: 2),
+                      Text(personLabel, style: AppTypography.bodySmall.copyWith(color: colors.textSecondary)),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(debt.name,
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: cs.onSurface),
-                    overflow: TextOverflow.ellipsis),
-              ),
-              if (debt.isSettled)
-                const Icon(Icons.check_circle_rounded,
-                    color: Color(0xFF2ECC71), size: 20),
-              IconButton(
-                icon: const Icon(Icons.delete_outline_rounded,
-                    color: Colors.red, size: 20),
-                onPressed: onDelete,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text('${isOwedByMe ? 'To' : 'From'}: ${debt.person}',
-              style: TextStyle(
-                  fontSize: 12,
-                  color: cs.onSurfaceVariant)),
-          if (debt.dueDate != null)
-            Text(
-                'Due: ${DateFormat('MMM d, yyyy').format(debt.dueDate!)}',
-                style: TextStyle(
-                    fontSize: 12,
-                    color: DateTime.now().isAfter(debt.dueDate!) &&
-                            !debt.isSettled
-                        ? Colors.red
-                        : cs.onSurfaceVariant)),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(fmt.format(debt.remainingAmount),
-                  style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: debt.isSettled
-                          ? const Color(0xFF2ECC71)
-                          : color)),
-              Text('of ${fmt.format(debt.totalAmount)}',
-                  style: TextStyle(
-                      fontSize: 13,
-                      color: cs.onSurfaceVariant)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(5),
-            child: LinearProgressIndicator(
-              value: debt.progressPercent / 100,
-              backgroundColor: color.withValues(alpha: 0.15),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                  debt.isSettled ? const Color(0xFF2ECC71) : color),
-              minHeight: 7,
+                if (overdue)
+                  Container(
+                    margin: const EdgeInsets.only(right: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: colors.dangerTint, borderRadius: BorderRadius.circular(999)),
+                    child: Text('Overdue',
+                        style: AppTypography.labelSmall.copyWith(letterSpacing: 0, color: colors.danger)),
+                  ),
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  icon: Icon(Icons.more_vert_rounded, size: 21, color: colors.textDisabled),
+                  color: colors.surface,
+                  surfaceTintColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  onSelected: (v) {
+                    if (v == 'delete') onDelete();
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_rounded, size: 20, color: colors.danger),
+                          const SizedBox(width: 10),
+                          Text('Delete', style: TextStyle(color: colors.danger, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ),
-          if (!debt.isSettled) ...[
-            const SizedBox(height: 10),
-            GestureDetector(
-              onTap: onPayment,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 7),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF5D3891),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Text('Record Payment',
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white)),
+            const SizedBox(height: 12),
+            Text.rich(
+              TextSpan(
+                style: numStyle,
+                children: [
+                  TextSpan(text: AppMoneyFormat.currency(symbol, debt.paidAmount)),
+                  TextSpan(
+                    text: ' of ${AppMoneyFormat.currency(symbol, debt.totalAmount)}',
+                    style: TextStyle(color: colors.textDisabled, fontWeight: FontWeight.w500),
+                  ),
+                ],
               ),
+            ),
+            const SizedBox(height: 12),
+            AppProgressBar(value: debt.progressPercent / 100, color: settled ? colors.income : colors.primary, height: 8),
+            if (debt.notes.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(debt.notes,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodySmall.copyWith(color: colors.textSecondary)),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    dueText,
+                    style: AppTypography.labelMedium.copyWith(
+                      fontSize: 11,
+                      color: overdue ? colors.danger : colors.textSecondary,
+                    ),
+                  ),
+                ),
+                if (!settled)
+                  PillButton(label: 'Record Payment', onPressed: onPayment)
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    decoration: BoxDecoration(color: colors.incomeTint, borderRadius: BorderRadius.circular(999)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.check_circle_rounded, size: 15, color: colors.income),
+                        const SizedBox(width: 5),
+                        Text('Paid off', style: AppTypography.labelSmall.copyWith(letterSpacing: 0, color: colors.income)),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
-class _AddDebtSheet extends StatefulWidget {
+class _AddDebtForm extends StatefulWidget {
   final String userId;
-  const _AddDebtSheet({required this.userId});
+  final String initialType;
+  const _AddDebtForm({required this.userId, required this.initialType});
 
   @override
-  State<_AddDebtSheet> createState() => _AddDebtSheetState();
+  State<_AddDebtForm> createState() => _AddDebtFormState();
 }
 
-class _AddDebtSheetState extends State<_AddDebtSheet> {
+class _AddDebtFormState extends State<_AddDebtForm> {
   final _nameCtrl = TextEditingController();
   final _personCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
-  String _debtType = 'owed_by_me';
+  late String _debtType = widget.initialType;
   DateTime? _dueDate;
   bool _saving = false;
 
@@ -360,177 +380,86 @@ class _AddDebtSheetState extends State<_AddDebtSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    const primary = Color(0xFF5D3891);
-    return DraggableScrollableSheet(
-      initialChildSize: 0.85,
-      maxChildSize: 0.95,
-      minChildSize: 0.5,
-      expand: false,
-      builder: (_, sc) => Container(
-        decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SegmentedToggle<String>(
+          options: const [SegmentOption('owed_by_me', 'I owe'), SegmentOption('owed_to_me', 'Owed to me')],
+          value: _debtType,
+          onChanged: (v) => setState(() => _debtType = v),
         ),
-        padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 16,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24),
-        child: ListView(
-          controller: sc,
-          children: [
-            Center(
-              child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2))),
+        const SizedBox(height: 16),
+        AppTextField(label: 'What is it for?', controller: _nameCtrl, hint: 'e.g. Bike loan'),
+        const SizedBox(height: 16),
+        AppTextField(
+          label: _debtType == 'owed_by_me' ? 'Who do you owe?' : 'Who owes you?',
+          controller: _personCtrl,
+          hint: 'Name',
+        ),
+        const SizedBox(height: 16),
+        AppTextField(
+          label: 'Total amount',
+          controller: _amountCtrl,
+          hint: '0',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        ),
+        const SizedBox(height: 16),
+        Text('Due date', style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
+        const SizedBox(height: 7),
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: DateTime.now().add(const Duration(days: 30)),
+              firstDate: DateTime.now().subtract(const Duration(days: 365)),
+              lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
+            );
+            if (picked != null) setState(() => _dueDate = picked);
+          },
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: colors.border),
             ),
-            const SizedBox(height: 16),
-            Text('Add Debt / Loan',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: cs.onSurface)),
-            const SizedBox(height: 20),
-            // Type toggle
-            Row(
+            child: Row(
               children: [
-                _typeBtn('owed_by_me', 'I Owe'),
-                const SizedBox(width: 10),
-                _typeBtn('owed_to_me', 'Owed to Me'),
+                Icon(Icons.calendar_today_rounded, size: 18, color: colors.textSecondary),
+                const SizedBox(width: 8),
+                Text(
+                  _dueDate == null ? 'Optional' : DateFormat('d MMM yyyy').format(_dueDate!),
+                  style: AppTypography.bodyLarge.copyWith(
+                    fontSize: 14,
+                    color: _dueDate == null ? colors.textDisabled : colors.textPrimary,
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 14),
-            _field(_nameCtrl, 'Description', cs),
-            const SizedBox(height: 12),
-            _field(_personCtrl,
-                _debtType == 'owed_by_me' ? 'Creditor name' : 'Debtor name', cs),
-            const SizedBox(height: 12),
-            _field(_amountCtrl, 'Total amount', cs,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true)),
-            const SizedBox(height: 12),
-            _field(_notesCtrl, 'Notes (optional)', cs),
-            const SizedBox(height: 12),
-            GestureDetector(
-              onTap: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate:
-                      DateTime.now().add(const Duration(days: 30)),
-                  firstDate: DateTime.now(),
-                  lastDate:
-                      DateTime.now().add(const Duration(days: 365 * 5)),
-                );
-                if (picked != null) setState(() => _dueDate = picked);
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 16),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _dueDate == null
-                          ? 'Due date (optional)'
-                          : 'Due: ${DateFormat('MMM d, yyyy').format(_dueDate!)}',
-                      style: TextStyle(
-                          fontSize: 14,
-                          color: _dueDate == null
-                              ? cs.onSurfaceVariant
-                              : cs.onSurface,
-                          fontWeight: FontWeight.w500),
-                    ),
-                    const Icon(Icons.calendar_today_outlined,
-                        size: 18, color: primary),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _saving ? null : _save,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-              ),
-              child: _saving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          color: Colors.white, strokeWidth: 2))
-                  : const Text('Save',
-                      style: TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: 16),
+        AppTextField(label: 'Notes', controller: _notesCtrl, hint: 'Optional', maxLines: 2),
+        const SizedBox(height: AppSpacing.xxl),
+        AppButton(label: 'Save', loading: _saving, onPressed: _saving ? null : _save),
+      ],
     );
   }
-
-  Widget _typeBtn(String type, String label) {
-    final selected = _debtType == type;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _debtType = type),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: selected
-                ? const Color(0xFF5D3891)
-                : const Color(0xFF5D3891).withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : const Color(0xFF5D3891))),
-        ),
-      ),
-    );
-  }
-
-  Widget _field(TextEditingController ctrl, String label, ColorScheme cs,
-      {TextInputType? keyboardType}) =>
-      TextField(
-        controller: ctrl,
-        keyboardType: keyboardType,
-        decoration: InputDecoration(
-          labelText: label,
-          filled: true,
-          fillColor: cs.surfaceContainerHighest,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
-          ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
-      );
 }
 
-class _PaymentSheet extends StatefulWidget {
+class _PaymentForm extends StatefulWidget {
   final DebtModel debt;
-  const _PaymentSheet({required this.debt});
+  final String symbol;
+  const _PaymentForm({required this.debt, required this.symbol});
 
   @override
-  State<_PaymentSheet> createState() => _PaymentSheetState();
+  State<_PaymentForm> createState() => _PaymentFormState();
 }
 
-class _PaymentSheetState extends State<_PaymentSheet> {
+class _PaymentFormState extends State<_PaymentForm> {
   final _amountCtrl = TextEditingController();
   bool _saving = false;
 
@@ -548,9 +477,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
     }
     setState(() => _saving = true);
     try {
-      await context
-          .read<DebtProvider>()
-          .recordPayment(widget.debt.id, amount);
+      await context.read<DebtProvider>().recordPayment(widget.debt.id, amount);
       if (!mounted) return;
       Navigator.pop(context);
       showTopToast(context, 'Payment recorded!');
@@ -564,70 +491,29 @@ class _PaymentSheetState extends State<_PaymentSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    const primary = Color(0xFF5D3891);
-    return Padding(
-      padding:
-          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    final colors = context.colors;
+    final remaining = widget.debt.remainingAmount;
+    return Column(
+      children: [
+        AppTextField(
+          label: 'Amount',
+          controller: _amountCtrl,
+          hint: '0',
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Record payment for "${widget.debt.name}"',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: cs.onSurface)),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _amountCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: 'Amount paid',
-                filled: true,
-                fillColor: cs.surfaceContainerHighest,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 14),
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2))
-                    : const Text('Save',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
-              ),
-            ),
-          ],
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: PillButton(
+            label: 'Pay remaining ${AppMoneyFormat.currency(widget.symbol, remaining)}',
+            onPressed: () => setState(() =>
+                _amountCtrl.text = remaining == remaining.roundToDouble() ? remaining.toStringAsFixed(0) : remaining.toString()),
+          ),
         ),
-      ),
+        SizedBox(height: AppSpacing.xxl, child: Divider(color: colors.border, height: 1)),
+        AppButton(label: 'Save', loading: _saving, onPressed: _saving ? null : _save),
+      ],
     );
   }
 }

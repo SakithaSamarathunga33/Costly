@@ -31,10 +31,10 @@ class AppTypography {
 
   static TextStyle moneyStyle(MoneySize size) {
     final style = switch (size) {
-      MoneySize.display => displayMoney,
-      MoneySize.headline => headlineMoney,
-      MoneySize.title => titleLarge,
-      MoneySize.body => bodyLarge.copyWith(fontWeight: FontWeight.w600),
+      MoneySize.display => displayMoney.copyWith(letterSpacing: -1.2),
+      MoneySize.headline => headlineMoney.copyWith(letterSpacing: -0.8),
+      MoneySize.title => _base.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
+      MoneySize.body => _base.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
     };
     return style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
   }

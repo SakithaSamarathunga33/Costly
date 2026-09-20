@@ -35,10 +35,12 @@ class AddIncomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const AppScaffold(
-      topBar: AppTopBar.standard(title: 'Add Income'),
+    final cat = ModalRoute.of(context)?.settings.arguments;
+    return AppScaffold(
+      topBar: const AppTopBar.standard(title: 'Add Income', closeIcon: true),
       body: TransactionFormHost(
         initialType: 'income',
+        initialCategory: cat is String ? cat : null,
         submitLabel: 'Save Income',
         onSubmit: _submit,
       ),

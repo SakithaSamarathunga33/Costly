@@ -45,6 +45,23 @@ class AppColors extends ThemeExtension<AppColors> {
   final List<Color> categoryPalette;
   final List<Color> brandGradient;
 
+  bool get isDark => background.computeLuminance() < 0.5;
+
+  // Translucent tints from the design tokens (--c-income-t etc.).
+  Color get incomeTint => income.withValues(alpha: isDark ? 0.14 : 0.12);
+  Color get expenseTint => expense.withValues(alpha: isDark ? 0.14 : 0.12);
+  Color get warningTint => warning.withValues(alpha: 0.16);
+  Color get dangerTint => danger.withValues(alpha: 0.12);
+  Color get warningInk => isDark ? warning : const Color(0xFFB45309);
+  Color get accentInk => isDark ? accent : const Color(0xFFB45309);
+  Color get scrim => isDark ? const Color(0x99000000) : const Color(0x6B1E1B26);
+
+  LinearGradient get gradient => LinearGradient(
+        colors: brandGradient,
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      );
+
   static const List<Color> _categoryPalette = [
     Color(0xFF7B52AB), Color(0xFFF99417), Color(0xFF3B82F6), Color(0xFF14B8A6),
     Color(0xFFEC4899), Color(0xFF84CC16), Color(0xFFF43F5E), Color(0xFF8B5CF6),
@@ -96,7 +113,7 @@ class AppColors extends ThemeExtension<AppColors> {
         textSecondary: Color(0xFFA39DB0),
         textDisabled: Color(0xFF5E5869),
         categoryPalette: _categoryPalette,
-        brandGradient: [Color(0xFF2E2340), Color(0xFF3F2E5C), Color(0xFF5D3891)],
+        brandGradient: [Color(0xFF3B2360), Color(0xFF5D3891), Color(0xFF7B52AB)],
       );
 
   @override

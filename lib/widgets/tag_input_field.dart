@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 
+/// Design tag field: one bordered box holding removable #chips and an inline input.
 class TagInputField extends StatefulWidget {
   final List<String> tags;
   final ValueChanged<List<String>> onChanged;
@@ -32,72 +32,69 @@ class _TagInputFieldState extends State<TagInputField> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: colors.border),
+      ),
+      child: Wrap(
+        spacing: 7,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final tag in widget.tags)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => widget.onChanged(widget.tags.where((t) => t != tag).toList()),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '#$tag',
+                      style: AppTypography.labelMedium.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: colors.primary),
+                    ),
+                    const SizedBox(width: 5),
+                    Icon(Icons.close_rounded, size: 15, color: colors.primary),
+                  ],
+                ),
+              ),
+            ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 110, maxWidth: 220),
+            child: IntrinsicWidth(
               child: TextField(
                 controller: _ctrl,
                 textInputAction: TextInputAction.done,
-                style: AppTypography.bodyLarge.copyWith(color: colors.textPrimary),
+                style: AppTypography.bodyLarge.copyWith(fontSize: 13, color: colors.textPrimary),
                 onChanged: (v) {
                   if (v.endsWith(',')) _add(v);
                 },
                 onSubmitted: _add,
                 decoration: InputDecoration(
-                  hintText: 'Add tag (e.g. groceries)',
-                  hintStyle: AppTypography.bodyLarge.copyWith(color: colors.textDisabled),
-                  filled: true,
-                  fillColor: colors.surfaceVariant,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    borderSide: BorderSide.none,
-                  ),
+                  hintText: 'Add a tag…',
+                  hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 13, color: colors.textDisabled),
+                  isDense: true,
+                  filled: false,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
                 ),
               ),
             ),
-            IconButton(
-              tooltip: 'Add tag',
-              icon: Icon(Icons.add_circle_rounded, color: colors.primary),
-              onPressed: () => _add(_ctrl.text),
-            ),
-          ],
-        ),
-        if (widget.tags.isNotEmpty)
-          Wrap(
-            spacing: AppSpacing.sm,
-            children: [
-              for (final tag in widget.tags)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => widget.onChanged(widget.tags.where((t) => t != tag).toList()),
-                  child: SizedBox(
-                    height: 48,
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-                        decoration: BoxDecoration(
-                          color: colors.primaryContainer,
-                          borderRadius: BorderRadius.circular(AppRadius.full),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('#$tag', style: AppTypography.labelMedium.copyWith(color: colors.primary)),
-                            const SizedBox(width: AppSpacing.xs),
-                            Icon(Icons.close, size: 14, color: colors.primary),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
           ),
-      ],
+        ],
+      ),
     );
   }
 }

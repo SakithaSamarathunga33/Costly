@@ -50,6 +50,7 @@ class TransactionForm extends StatefulWidget {
     this.allowTypeSwitch = false,
     this.initial,
     this.lastDate,
+    this.initialCategory,
   });
 
   final String initialType;
@@ -63,6 +64,7 @@ class TransactionForm extends StatefulWidget {
   final bool allowTypeSwitch;
   final TransactionModel? initial;
   final DateTime? lastDate;
+  final String? initialCategory;
 
   @override
   State<TransactionForm> createState() => _TransactionFormState();
@@ -85,7 +87,12 @@ class _TransactionFormState extends State<TransactionForm> {
     super.initState();
     final initial = widget.initial;
     _title = TextEditingController(text: initial?.title ?? '');
-    _amount = TextEditingController(text: initial == null ? '' : initial.amount.toStringAsFixed(2));
+    _amount = TextEditingController(
+        text: initial == null
+            ? ''
+            : (initial.amount == initial.amount.roundToDouble()
+                ? initial.amount.toStringAsFixed(0)
+                : initial.amount.toStringAsFixed(2)));
     _notes = TextEditingController(text: initial?.notes ?? '');
     _type = widget.initialType;
     _date = initial?.date ?? DateTime.now();
@@ -94,7 +101,9 @@ class _TransactionFormState extends State<TransactionForm> {
     // Edit keeps the stored category even if it is not (yet) among the options.
     _category = initial != null
         ? initial.category
-        : (options.isNotEmpty ? options.first.name : '');
+        : (widget.initialCategory != null && options.any((o) => o.name == widget.initialCategory)
+            ? widget.initialCategory!
+            : (options.isNotEmpty ? options.first.name : ''));
     _notesOpen = _notes.text.isNotEmpty;
     _snapshot = _snap();
     for (final c in [_title, _amount, _notes]) {
@@ -239,7 +248,7 @@ class _TransactionFormState extends State<TransactionForm> {
     final firstDate = _date.isBefore(floor) ? _date : floor;
 
     Widget label(String text) => Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          padding: const EdgeInsets.only(bottom: 9),
           child: Text(text, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
         );
 
@@ -261,7 +270,7 @@ class _TransactionFormState extends State<TransactionForm> {
           Expanded(
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.xxl),
+              padding: const EdgeInsets.only(top: 4, bottom: 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -274,21 +283,20 @@ class _TransactionFormState extends State<TransactionForm> {
                         _category = _firstCategory(v);
                       }),
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: 18),
                   ],
                   AmountInput(
                     controller: _amount,
                     currencySymbol: widget.currencySymbol,
                     type: isIncome ? MoneyType.income : MoneyType.expense,
-                    autofocus: widget.initial == null,
                   ),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: 18),
                   AppTextField(
                     label: 'Title',
                     controller: _title,
                     hint: isIncome ? 'e.g. Monthly Salary' : 'e.g. Grocery Shopping',
                   ),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: 18),
                   label('Category'),
                   CategorySelector(
                     options: options,
@@ -297,42 +305,58 @@ class _TransactionFormState extends State<TransactionForm> {
                     onAddNew: _addCategory,
                     onLongPressCustom: _customCategoryActions,
                   ),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: 18),
                   DateField(
                     value: _date,
                     onChanged: (d) => setState(() => _date = d),
                     firstDate: firstDate,
                     lastDate: lastDate,
                   ),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: 18),
                   label('Tags'),
                   TagInputField(tags: _tags, onChanged: (t) => setState(() => _tags = t)),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: 14),
                   if (_notesOpen)
                     AppTextField(
                       label: 'Notes',
                       controller: _notes,
-                      hint: 'Add additional details…',
+                      hint: 'Add additional details\u2026',
                       maxLines: 4,
                     )
                   else
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: () => setState(() => _notesOpen = true),
-                        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                        child: const Text('+ Add note'),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _notesOpen = true),
+                        child: SizedBox(
+                          height: 48,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.add_rounded, size: 20, color: colors.primary),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Add note',
+                                style: AppTypography.labelMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
+                  const SizedBox(height: 4),
+                  AmountKeypad(controller: _amount),
                 ],
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+            padding: const EdgeInsets.only(top: 12, bottom: 20),
             child: AppButton(
               label: widget.submitLabel,
               loading: _saving,
+              muted: _amount.text.isEmpty,
               onPressed: _saving ? null : _submit,
             ),
           ),

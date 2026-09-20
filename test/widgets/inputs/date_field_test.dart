@@ -18,8 +18,8 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('Jan 5, 2026'), findsOneWidget);
-    await tester.tap(find.text('Yesterday'));
+    expect(find.text('5 Jan 2026'), findsOneWidget);
+    await tester.tap(find.text('Yest.'));
     final y = now.subtract(const Duration(days: 1));
     expect(picked!.year, y.year);
     expect(picked!.month, y.month);
@@ -41,7 +41,7 @@ void main() {
       ),
     ));
     expect(find.text('Today'), findsNothing);
-    expect(find.text('Yesterday'), findsNothing);
+    expect(find.text('Yest.'), findsNothing);
   });
 
   testWidgets('picker opens when value is before firstDate', (tester) async {
@@ -56,7 +56,7 @@ void main() {
         ),
       ),
     ));
-    await tester.tap(find.text('Jan 5, 2019'));
+    await tester.tap(find.text('5 Jan 2019'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(DatePickerDialog), findsOneWidget);

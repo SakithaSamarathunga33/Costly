@@ -14,10 +14,10 @@ void main() {
     expect(find.byIcon(Icons.home_rounded), findsOneWidget);
     // Inactive tabs: outline icon present, no label text (spec §9.2: "Inactive: outline icon only").
     expect(find.text('History'), findsNothing);
-    expect(find.text('Analytics'), findsNothing);
-    expect(find.text('Profile'), findsNothing);
+    expect(find.text('Stats'), findsNothing);
+    expect(find.text('You'), findsNothing);
     expect(find.byIcon(Icons.receipt_long_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.analytics_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.insert_chart_outlined_rounded), findsOneWidget);
     expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
   });
 }

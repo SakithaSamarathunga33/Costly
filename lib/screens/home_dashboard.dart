@@ -17,10 +17,11 @@ import '../theme/app_typography.dart';
 import '../widgets/money/balance_hero_card.dart';
 import '../widgets/money/stat_card.dart';
 import '../widgets/money/money_text.dart';
-import '../widgets/money/category_icon.dart';
 import '../widgets/money/transaction_tile.dart';
-import '../widgets/progress/progress_bar_with_label.dart';
+import '../widgets/progress/app_progress_bar.dart';
 import '../widgets/feedback/empty_state.dart';
+import '../widgets/feedback/skeleton_loader.dart';
+import '../widgets/layout/app_card.dart';
 import '../widgets/layout/section_header.dart';
 
 class HomeDashboard extends StatefulWidget {
@@ -54,6 +55,28 @@ class _HomeDashboardState extends State<HomeDashboard> {
     });
   }
 
+  String get _greeting {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning,';
+    if (h < 17) return 'Good afternoon,';
+    return 'Good evening,';
+  }
+
+  /// "+12% vs last month" style trend; null when there is no previous month to compare.
+  String? _trend(double now, double before) {
+    if (before <= 0) return null;
+    final pct = ((now - before) / before * 100).round();
+    return '${pct >= 0 ? '+' : '−'}${pct.abs()}% vs last month';
+  }
+
+  String _rowSubtitle(DateTime date, String category) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(date.year, date.month, date.day);
+    final recent = day == today || day == today.subtract(const Duration(days: 1));
+    return '$category · ${DateFormat(recent ? 'h:mm a' : 'EEE, d MMM').format(date)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -63,206 +86,219 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final budgetProvider = Provider.of<BudgetProvider>(context);
     final catProvider = Provider.of<CategoryProvider>(context);
     final customCats = catProvider.customCategories;
+    final month = txProvider.selectedMonth;
+    final prevMonth = DateTime(month.year, month.month - 1, 1);
+    final firstName = authProvider.userName.trim().split(RegExp(r'\s+')).first;
+    final initials = authProvider.userName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p[0].toUpperCase())
+        .join();
+    final booting = txProvider.isLoading && txProvider.transactions.isEmpty;
 
     return RootBackHandler(
       child: Scaffold(
         backgroundColor: colors.background,
         body: Stack(
+          fit: StackFit.expand,
           children: [
             SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 120),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        GestureDetector(
-                          onTap: () => Navigator.pushNamed(context, '/profile'),
-                          child: CircleAvatar(
-                            radius: 20,
-                            backgroundColor: colors.primaryContainer,
-                            backgroundImage: authProvider.userProfilePicUrl != null
-                                ? NetworkImage(authProvider.userProfilePicUrl!)
-                                : null,
-                            child: authProvider.userProfilePicUrl == null
-                                ? Text(
-                                    authProvider.userName.isNotEmpty ? authProvider.userName[0].toUpperCase() : 'U',
-                                    style: AppTypography.titleMedium.copyWith(color: colors.primary),
-                                  )
-                                : null,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text('Costly', style: AppTypography.titleLarge.copyWith(color: colors.textPrimary)),
-                        const Spacer(),
-                        IconButton(
-                          onPressed: () => Navigator.pushNamed(context, '/notification_settings'),
-                          icon: Icon(Icons.notifications_outlined, color: colors.primary),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        IconButton(onPressed: txProvider.goToPreviousMonth, icon: const Icon(Icons.chevron_left_rounded)),
-                        Text(DateFormat('MMMM yyyy').format(txProvider.selectedMonth),
-                            style: AppTypography.titleMedium.copyWith(color: colors.textPrimary)),
-                        IconButton(
-                          onPressed: txProvider.canGoToNextMonth ? txProvider.goToNextMonth : null,
-                          icon: const Icon(Icons.chevron_right_rounded),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    BalanceHeroCard(
-                      balance: txProvider.currentBalance,
-                      income: txProvider.totalIncome,
-                      expense: txProvider.totalExpenses,
-                      currencySymbol: currencySymbol,
-                      monthLabel: txProvider.isViewingCurrentMonth
-                          ? 'Balance this month'
-                          : 'Net for ${DateFormat('MMM yyyy').format(txProvider.selectedMonth)}',
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: StatCard(
-                            icon: Icons.arrow_downward_rounded,
-                            label: 'RECEIVED',
-                            amount: txProvider.totalIncome,
-                            type: MoneyType.income,
-                            currencySymbol: currencySymbol,
-                            onTap: () => Navigator.pushNamed(context, '/income_list'),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: StatCard(
-                            icon: Icons.arrow_upward_rounded,
-                            label: 'EXPENSES',
-                            amount: txProvider.totalExpenses,
-                            type: MoneyType.expense,
-                            currencySymbol: currencySymbol,
-                            onTap: () => Navigator.pushNamed(context, '/expense_list'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (budgetProvider.hasOverallBudget) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      GestureDetector(
-                        onTap: () => Navigator.pushNamed(context, '/budget_settings'),
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            boxShadow: AppShadows.card(Theme.of(context).brightness),
-                          ),
-                          child: ProgressBarWithLabel(
-                            label: 'Monthly Budget',
-                            spent: txProvider.totalExpenses,
-                            limit: budgetProvider.budget!.overall,
-                            currencySymbol: currencySymbol,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.xxl),
-                    Row(
-                      children: [
-                        Expanded(child: _quickAction(context, icon: Icons.remove_circle_outline, label: 'Add Expense', color: colors.expense, onTap: () => Navigator.pushNamed(context, '/add_expense'))),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(child: _quickAction(context, icon: Icons.add_circle_outline, label: 'Add Income', color: colors.income, onTap: () => Navigator.pushNamed(context, '/add_income'))),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(child: _quickAction(context, icon: Icons.pie_chart_outline, label: 'Budgets', color: colors.primary, onTap: () => Navigator.pushNamed(context, '/budget_settings'))),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(child: _quickAction(context, icon: Icons.savings_outlined, label: 'Goals', color: colors.accent, onTap: () => Navigator.pushNamed(context, '/savings_goals'))),
-                      ],
-                    ),
-                    Builder(builder: (context) {
-                      final usedCategories = <String>{for (final tx in txProvider.transactions) tx.category}.toList();
-                      if (usedCategories.isEmpty) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.xxl),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SectionHeader(label: 'Categories'),
-                            const SizedBox(height: AppSpacing.md),
-                            Wrap(
-                              spacing: AppSpacing.lg,
-                              runSpacing: AppSpacing.lg,
-                              children: usedCategories.map((cat) {
-                                final color = getCategoryColor(cat, customCats);
-                                final icon = getCategoryIconByName(cat, customCats);
-                                final count = txProvider.transactions.where((tx) => tx.category == cat).length;
-                                return GestureDetector(
-                                  onTap: () => Navigator.pushNamed(context, '/transactions_history', arguments: cat),
-                                  child: Column(
+              child: booting
+                  ? const HomeSkeleton()
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 6, AppSpacing.xl, kFloatingNavBarClearance),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(_greeting,
+                                        style: AppTypography.labelMedium
+                                            .copyWith(fontWeight: FontWeight.w500, color: colors.textSecondary)),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      firstName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.titleLarge
+                                          .copyWith(fontSize: 20, letterSpacing: -0.3, color: colors.textPrimary),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              GestureDetector(
+                                onTap: () => Navigator.pushNamed(context, '/notification_settings'),
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: colors.surface,
+                                    border: Border.all(color: colors.border),
+                                  ),
+                                  child: Stack(
+                                    alignment: Alignment.center,
                                     children: [
-                                      Stack(
-                                        clipBehavior: Clip.none,
-                                        children: [
-                                          CategoryIcon(icon: icon, color: color, size: 56),
-                                          if (count > 0)
-                                            Positioned(
-                                              top: -4, right: -4,
-                                              child: Container(
-                                                padding: const EdgeInsets.all(4),
-                                                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                                                decoration: BoxDecoration(color: color, shape: BoxShape.circle, border: Border.all(color: colors.surface, width: 2)),
-                                                child: Center(child: Text('$count', style: AppTypography.labelSmall.copyWith(color: Colors.white, fontSize: 9))),
-                                              ),
-                                            ),
-                                        ],
+                                      Icon(Icons.notifications_rounded, size: 22, color: colors.textSecondary),
+                                      Positioned(
+                                        top: 10,
+                                        right: 11,
+                                        child: Container(
+                                          width: 9,
+                                          height: 9,
+                                          decoration: BoxDecoration(
+                                            color: colors.accent,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: colors.surface, width: 2),
+                                          ),
+                                        ),
                                       ),
-                                      const SizedBox(height: AppSpacing.xs),
-                                      Text(cat, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
                                     ],
                                   ),
-                                );
-                              }).toList(),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                    const SizedBox(height: AppSpacing.xxl),
-                    SectionHeader(label: 'Recent Transactions', trailingText: 'See all', onTrailingTap: () => Navigator.pushNamed(context, '/transactions_history')),
-                    const SizedBox(height: AppSpacing.md),
-                    if (txProvider.recentTransactions.isEmpty)
-                      const EmptyState(
-                        icon: Icons.receipt_long,
-                        title: 'No transactions yet',
-                        subtitle: 'Add your first expense to get started',
-                      )
-                    else
-                      ...txProvider.recentTransactions.map((tx) {
-                        final isIncome = tx.type == 'income';
-                        final catColor = getCategoryColor(tx.category, customCats);
-                        final catIcon = getCategoryIconByName(tx.category, customCats);
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          child: TransactionTile(
-                            title: tx.title,
-                            subtitle: '${tx.category} · ${DateFormat('MMM d').format(tx.date)}',
-                            amount: tx.amount,
-                            type: isIncome ? MoneyType.income : MoneyType.expense,
-                            icon: catIcon,
-                            iconColor: isIncome ? colors.primary : catColor,
-                            currencySymbol: currencySymbol,
-                            tags: tx.tags,
-                            onTap: () => Navigator.pushNamed(context, '/edit_transaction', arguments: tx),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              GestureDetector(
+                                onTap: () => Navigator.pushNamed(context, '/profile'),
+                                child: CircleAvatar(
+                                  radius: 22,
+                                  backgroundColor: colors.primaryContainer,
+                                  backgroundImage: authProvider.userProfilePicUrl != null
+                                      ? NetworkImage(authProvider.userProfilePicUrl!)
+                                      : null,
+                                  child: authProvider.userProfilePicUrl == null
+                                      ? Text(
+                                          initials.isEmpty ? 'U' : initials,
+                                          style: AppTypography.labelLarge
+                                              .copyWith(fontWeight: FontWeight.w700, color: colors.primary),
+                                        )
+                                      : null,
+                                ),
+                              ),
+                            ],
                           ),
-                        );
-                      }),
-                  ],
-                ),
-              ),
+                          const SizedBox(height: 18),
+                          BalanceHeroCard(
+                            balance: txProvider.currentBalance,
+                            income: txProvider.totalIncome,
+                            expense: txProvider.totalExpenses,
+                            currencySymbol: currencySymbol,
+                            title: txProvider.isViewingCurrentMonth ? 'Balance this month' : 'Net balance',
+                            monthLabel: DateFormat('MMM yyyy').format(month),
+                            onPrevMonth: txProvider.goToPreviousMonth,
+                            onNextMonth: txProvider.canGoToNextMonth ? txProvider.goToNextMonth : null,
+                            onIncomeTap: () => Navigator.pushNamed(context, '/income_list'),
+                            onExpenseTap: () => Navigator.pushNamed(context, '/expense_list'),
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _quickAction(context,
+                                    icon: Icons.remove_rounded,
+                                    label: 'Expense',
+                                    fg: colors.expense,
+                                    bg: colors.expenseTint,
+                                    route: '/add_expense'),
+                              ),
+                              Expanded(
+                                child: _quickAction(context,
+                                    icon: Icons.add_rounded,
+                                    label: 'Income',
+                                    fg: colors.income,
+                                    bg: colors.incomeTint,
+                                    route: '/add_income'),
+                              ),
+                              Expanded(
+                                child: _quickAction(context,
+                                    icon: Icons.donut_small_rounded,
+                                    label: 'Budgets',
+                                    fg: colors.primary,
+                                    bg: colors.primaryContainer,
+                                    route: '/budget_settings'),
+                              ),
+                              Expanded(
+                                child: _quickAction(context,
+                                    icon: Icons.savings_rounded,
+                                    label: 'Goals',
+                                    fg: colors.accentInk,
+                                    bg: colors.accentContainer,
+                                    route: '/savings_goals'),
+                              ),
+                            ],
+                          ),
+                          if (budgetProvider.hasOverallBudget) ...[
+                            const SizedBox(height: 18),
+                            _budgetCard(context, txProvider.totalExpenses, budgetProvider.budget!.overall, currencySymbol),
+                          ],
+                          const SizedBox(height: 18),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: StatCard(
+                                  icon: Icons.trending_up_rounded,
+                                  label: 'Income',
+                                  amount: txProvider.totalIncome,
+                                  type: MoneyType.income,
+                                  currencySymbol: currencySymbol,
+                                  trendText: _trend(txProvider.totalIncome, txProvider.totalForMonth(prevMonth, 'income')),
+                                  trendColor: colors.income,
+                                  onTap: () => Navigator.pushNamed(context, '/income_list'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: StatCard(
+                                  icon: Icons.trending_down_rounded,
+                                  label: 'Expenses',
+                                  amount: txProvider.totalExpenses,
+                                  type: MoneyType.expense,
+                                  currencySymbol: currencySymbol,
+                                  trendText:
+                                      _trend(txProvider.totalExpenses, txProvider.totalForMonth(prevMonth, 'expense')),
+                                  onTap: () => Navigator.pushNamed(context, '/expense_list'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          SectionHeader(
+                            label: 'Recent transactions',
+                            trailingText: 'See all',
+                            onTrailingTap: () => Navigator.pushNamed(context, '/transactions_history'),
+                          ),
+                          const SizedBox(height: 4),
+                          if (txProvider.recentTransactions.isEmpty)
+                            const EmptyState(
+                              icon: Icons.receipt_long_rounded,
+                              title: 'No transactions yet',
+                              subtitle: 'Add your first expense to get started',
+                            )
+                          else
+                            ...txProvider.recentTransactions.map((tx) {
+                              final isIncome = tx.type == 'income';
+                              return TransactionTile(
+                                title: tx.title,
+                                subtitle: _rowSubtitle(tx.date, tx.category),
+                                amount: tx.amount,
+                                type: isIncome ? MoneyType.income : MoneyType.expense,
+                                icon: getCategoryIconByName(tx.category, customCats),
+                                iconColor: getCategoryColor(tx.category, customCats),
+                                currencySymbol: currencySymbol,
+                                onTap: () => Navigator.pushNamed(context, '/edit_transaction', arguments: tx),
+                              );
+                            }),
+                        ],
+                      ),
+                    ),
             ),
             const FloatingNavBar(currentIndex: 0),
           ],
@@ -271,25 +307,100 @@ class _HomeDashboardState extends State<HomeDashboard> {
     );
   }
 
-  Widget _quickAction(BuildContext context, {required IconData icon, required String label, required Color color, required VoidCallback onTap}) {
+  Widget _budgetCard(BuildContext context, double spent, double limit, String symbol) {
     final colors = context.colors;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          boxShadow: AppShadows.card(Theme.of(context).brightness),
-        ),
+    final ratio = limit <= 0 ? 0.0 : spent / limit;
+    final over = spent > limit;
+    final color = budgetColor(colors, ratio);
+    final now = DateTime.now();
+    final daysLeft = DateTime(now.year, now.month + 1, 0).day - now.day;
+    final left = AppMoneyFormat.currency(symbol, (limit - spent).abs());
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      onTap: () => Navigator.pushNamed(context, '/budget_settings'),
+      child: SizedBox(
+        width: double.infinity,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(height: 6),
-            Text(label, textAlign: TextAlign.center, style: AppTypography.labelSmall.copyWith(color: colors.textSecondary, fontSize: 10)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Monthly Budget', style: AppTypography.labelLarge.copyWith(color: colors.textPrimary)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: ratio >= 1
+                        ? colors.dangerTint
+                        : ratio >= 0.8
+                            ? colors.warningTint
+                            : colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    over ? 'Over budget' : '${(ratio * 100).round()}% used',
+                    style: AppTypography.labelMedium.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: ratio >= 1 ? colors.danger : (ratio >= 0.8 ? colors.warningInk : colors.primary),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: AppMoneyFormat.currency(symbol, spent),
+                    style: AppTypography.moneyStyle(MoneySize.title).copyWith(color: colors.textPrimary),
+                  ),
+                  TextSpan(
+                    text: ' / ${AppMoneyFormat.currency(symbol, limit)}',
+                    style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w500, color: colors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            AppProgressBar(value: ratio, color: color, height: 10),
+            const SizedBox(height: 9),
+            Text(
+              over ? 'Over by $left' : '$left left for $daysLeft days',
+              style: AppTypography.labelMedium.copyWith(fontSize: 12, fontWeight: FontWeight.w500, color: colors.textSecondary),
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _quickAction(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required Color fg,
+    required Color bg,
+    required String route,
+  }) {
+    final colors = context.colors;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Navigator.pushNamed(context, route),
+      child: Column(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)),
+            child: Icon(icon, color: fg, size: 24),
+          ),
+          const SizedBox(height: 7),
+          Text(label,
+              style: AppTypography.labelSmall
+                  .copyWith(fontSize: 11, letterSpacing: 0, fontWeight: FontWeight.w600, color: colors.textSecondary)),
+        ],
       ),
     );
   }

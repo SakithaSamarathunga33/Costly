@@ -11,20 +11,26 @@ Future<bool> showConfirmDialog(
   String confirmLabel = 'Confirm',
   String cancelLabel = 'Cancel',
   bool destructive = false,
+  IconData? icon,
+  Widget? content,
 }) async {
   final result = await showDialog<bool>(
     context: context,
+    barrierColor: context.colors.scrim,
     builder: (_) => ConfirmDialog(
       title: title,
       message: message,
       confirmLabel: confirmLabel,
       cancelLabel: cancelLabel,
       destructive: destructive,
+      icon: icon,
+      content: content,
     ),
   );
   return result ?? false;
 }
 
+/// Design dialog: r24 surface, tinted round icon, title 18/700, message, two r14 buttons.
 class ConfirmDialog extends StatelessWidget {
   const ConfirmDialog({
     super.key,
@@ -33,6 +39,8 @@ class ConfirmDialog extends StatelessWidget {
     this.confirmLabel = 'Confirm',
     this.cancelLabel = 'Cancel',
     this.destructive = false,
+    this.icon,
+    this.content,
   });
 
   final String title;
@@ -40,12 +48,17 @@ class ConfirmDialog extends StatelessWidget {
   final String confirmLabel;
   final String cancelLabel;
   final bool destructive;
+  final IconData? icon;
+  final Widget? content;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final tint = destructive ? colors.danger : colors.primary;
     return Dialog(
       backgroundColor: colors.surface,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xxl),
@@ -53,10 +66,18 @@ class ConfirmDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: AppTypography.titleMedium.copyWith(color: colors.textPrimary)),
-            const SizedBox(height: AppSpacing.sm),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: Icon(icon ?? (destructive ? Icons.delete_rounded : Icons.help_outline_rounded), color: tint, size: 24),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(title, style: AppTypography.titleLarge.copyWith(fontSize: 18, color: colors.textPrimary)),
+            const SizedBox(height: AppSpacing.md),
             Text(message, style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
-            const SizedBox(height: AppSpacing.xxl),
+            if (content != null) ...[const SizedBox(height: AppSpacing.lg), content!],
+            const SizedBox(height: AppSpacing.xl),
             Row(
               children: [
                 Expanded(
@@ -67,7 +88,7 @@ class ConfirmDialog extends StatelessWidget {
                     onPressed: () => Navigator.of(context).pop(false),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: 10),
                 Expanded(
                   child: AppButton(
                     label: confirmLabel,

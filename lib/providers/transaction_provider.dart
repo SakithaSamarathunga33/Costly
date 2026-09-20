@@ -453,6 +453,42 @@ class TransactionProvider extends ChangeNotifier {
     }
   }
 
+  /// Expense totals by category in the calendar month containing [month].
+  Map<String, double> expensesByCategoryForMonth(DateTime month) {
+    final map = <String, double>{};
+    for (final t in _transactions) {
+      if (t.type == 'expense' && t.date.year == month.year && t.date.month == month.month) {
+        map[t.category] = (map[t.category] ?? 0) + t.amount;
+      }
+    }
+    return map;
+  }
+
+  /// Re-create just-deleted transactions (backs the "Undo" toast). New ids are issued.
+  Future<void> restoreTransactions(List<TransactionModel> items) async {
+    for (final t in items) {
+      try {
+        _transactions.add(await _transactionService.addTransaction(
+          userId: t.userId,
+          title: t.title,
+          amount: t.amount,
+          type: t.type,
+          category: t.category,
+          date: t.date,
+          notes: t.notes,
+          tags: t.tags,
+        ));
+      } catch (_) {}
+    }
+    _transactions.sort((a, b) => b.date.compareTo(a.date));
+    notifyListeners();
+  }
+
+  /// Total of [type] ('income' | 'expense') in the calendar month containing [month].
+  double totalForMonth(DateTime month, String type) => _transactions
+      .where((t) => t.type == type && t.date.year == month.year && t.date.month == month.month)
+      .fold<double>(0, (sum, t) => sum + t.amount);
+
   /// Net cash flow for a calendar month (income adds, expenses subtract).
   double netCashFlowForMonth(DateTime monthStart) {
     final y = monthStart.year;

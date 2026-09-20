@@ -17,6 +17,7 @@ class TransactionFormHost extends StatefulWidget {
     this.allowTypeSwitch = false,
     this.initial,
     this.lastDate,
+    this.initialCategory,
   });
 
   final String initialType;
@@ -25,6 +26,7 @@ class TransactionFormHost extends StatefulWidget {
   final bool allowTypeSwitch;
   final TransactionModel? initial;
   final DateTime? lastDate;
+  final String? initialCategory;
 
   @override
   State<TransactionFormHost> createState() => _TransactionFormHostState();
@@ -56,6 +58,7 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
       allowTypeSwitch: widget.allowTypeSwitch,
       initial: widget.initial,
       lastDate: widget.lastDate,
+      initialCategory: widget.initialCategory,
       categoriesFor: (type) => (type == 'expense' ? cats.allExpenseCategories : cats.allIncomeCategories)
           .map(CategoryOption.fromMap)
           .toList(),

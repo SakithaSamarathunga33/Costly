@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
+import '../theme/app_colors.dart';
+import '../widgets/feedback/confirm_dialog.dart';
 import '../utils/top_toast.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
@@ -34,10 +36,44 @@ class EditTransactionScreen extends StatelessWidget {
     return ok;
   }
 
+  Future<void> _delete(BuildContext context) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Delete this transaction?',
+      message: "This can't be undone, but we'll give you a chance to undo right after.",
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    final txProvider = Provider.of<TransactionProvider>(context, listen: false);
+    final success = await txProvider.deleteTransaction(transaction.id);
+    if (!context.mounted) return;
+    if (!success) {
+      showTopToast(context, txProvider.error ?? 'Failed to delete transaction', isError: true);
+      return;
+    }
+    Navigator.pop(context);
+    showTopToast(
+      context,
+      'Transaction deleted',
+      onUndo: () => txProvider.restoreTransactions([transaction]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      topBar: const AppTopBar.standard(title: 'Edit Transaction'),
+      topBar: AppTopBar.standard(
+        title: 'Edit Transaction',
+        closeIcon: true,
+        actions: [
+          IconButton(
+            tooltip: 'Delete',
+            icon: Icon(Icons.delete_rounded, size: 23, color: context.colors.danger),
+            onPressed: () => _delete(context),
+          ),
+        ],
+      ),
       body: TransactionFormHost(
         initialType: transaction.type,
         initial: transaction,

@@ -68,7 +68,7 @@ class TransactionGroupedSliver extends StatelessWidget {
           onTagTap: onTagTap,
         );
         return Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          padding: const EdgeInsets.only(bottom: 2),
           child: selectionMode
               ? tile
               : Dismissible(
@@ -80,7 +80,7 @@ class TransactionGroupedSliver extends StatelessWidget {
                     padding: const EdgeInsets.only(right: AppSpacing.xxl),
                     decoration: BoxDecoration(
                       color: colors.danger,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Icon(Icons.delete_outline, color: colors.onPrimary),
                   ),

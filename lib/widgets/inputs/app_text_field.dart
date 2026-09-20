@@ -3,6 +3,8 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
+/// Design text field: 13/600 label above, surface box (r10, 1px border, 1.5px
+/// primary on focus), leading icon that turns primary on focus.
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
@@ -45,19 +47,39 @@ class AppTextField extends StatefulWidget {
 
 class _AppTextFieldState extends State<AppTextField> {
   late bool _obscured = widget.obscureText;
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final hasError = widget.errorText != null;
+    final focused = _focus.hasFocus;
+
+    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: BorderSide(color: c, width: w),
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(widget.label, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: 7),
         TextField(
           controller: widget.controller,
+          focusNode: _focus,
           obscureText: _obscured,
           enabled: widget.enabled,
           readOnly: widget.readOnly,
@@ -66,29 +88,30 @@ class _AppTextFieldState extends State<AppTextField> {
           autofocus: widget.autofocus,
           onChanged: widget.onChanged,
           onTap: widget.onTap,
-          style: AppTypography.bodyLarge.copyWith(color: colors.textPrimary),
+          style: AppTypography.bodyLarge.copyWith(fontSize: 15, color: colors.textPrimary),
           decoration: InputDecoration(
             hintText: widget.hint,
-            hintStyle: AppTypography.bodyLarge.copyWith(color: colors.textDisabled),
+            hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 15, color: colors.textDisabled),
             filled: true,
-            fillColor: colors.surfaceVariant,
-            prefixIcon: widget.prefixIcon != null ? Icon(widget.prefixIcon, color: colors.textSecondary, size: 20) : null,
+            fillColor: colors.surface,
+            prefixIcon: widget.prefixIcon != null
+                ? Icon(widget.prefixIcon, color: focused ? colors.primary : colors.textDisabled, size: 19)
+                : null,
             suffixIcon: widget.showObscureToggle
                 ? IconButton(
-                    icon: Icon(_obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: colors.textSecondary),
+                    icon: Icon(
+                      _obscured ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      color: colors.textSecondary,
+                      size: 19,
+                    ),
                     onPressed: () => setState(() => _obscured = !_obscured),
                   )
                 : null,
-            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.sm), borderSide: BorderSide.none),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              borderSide: BorderSide(color: hasError ? colors.danger : Colors.transparent),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              borderSide: BorderSide(color: hasError ? colors.danger : colors.primary, width: 1.5),
-            ),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+            border: border(colors.border),
+            enabledBorder: border(hasError ? colors.danger : colors.border),
+            disabledBorder: border(colors.border),
+            focusedBorder: border(hasError ? colors.danger : colors.primary, 1.5),
           ),
         ),
         if (widget.errorText != null || widget.helperText != null) ...[

@@ -11,10 +11,10 @@ void main() {
       home: Scaffold(body: ActiveFilterBanner(label: '#groceries', onClear: () => cleared = true)),
     ));
     expect(find.text('#groceries'), findsOneWidget);
-    final hit = tester.getSize(find.ancestor(of: find.byIcon(Icons.close), matching: find.byType(GestureDetector)).first);
+    final hit = tester.getSize(find.ancestor(of: find.byIcon(Icons.close_rounded), matching: find.byType(GestureDetector)).first);
     expect(hit.width, greaterThanOrEqualTo(48));
     expect(hit.height, greaterThanOrEqualTo(48));
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byIcon(Icons.close_rounded));
     expect(cleared, isTrue);
   });
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../utils/constants.dart';
 
@@ -29,20 +28,21 @@ class CategoryOption {
       );
 }
 
+/// Design category chips: r10, tinted + colored when selected, dashed "New" chip.
 class CategorySelector extends StatelessWidget {
   const CategorySelector({
     super.key,
     required this.options,
     required this.selected,
     required this.onSelected,
-    required this.onAddNew,
+    this.onAddNew,
     this.onLongPressCustom,
   });
 
   final List<CategoryOption> options;
   final String? selected;
   final ValueChanged<String> onSelected;
-  final VoidCallback onAddNew;
+  final VoidCallback? onAddNew;
   final ValueChanged<CategoryOption>? onLongPressCustom;
 
   @override
@@ -54,7 +54,7 @@ class CategorySelector extends StatelessWidget {
         children: [
           for (final o in options)
             Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              padding: const EdgeInsets.only(right: 8),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => onSelected(o.name),
@@ -64,18 +64,21 @@ class CategorySelector extends StatelessWidget {
                   child: Center(
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
                       decoration: BoxDecoration(
-                        color: o.name == selected ? o.color.withValues(alpha: 0.16) : colors.surface,
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                        border: Border.all(color: o.name == selected ? o.color : colors.border, width: 1.5),
+                        color: o.name == selected ? o.color.withValues(alpha: 0.14) : colors.surface,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: o.name == selected ? o.color : colors.border),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(o.icon, size: 18, color: o.color),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(o.name, style: AppTypography.labelMedium.copyWith(color: colors.textPrimary)),
+                          Icon(o.icon, size: 18, color: o.name == selected ? o.color : colors.textSecondary),
+                          const SizedBox(width: 7),
+                          Text(
+                            o.name,
+                            style: AppTypography.labelMedium.copyWith(color: o.name == selected ? o.color : colors.textSecondary),
+                          ),
                         ],
                       ),
                     ),
@@ -83,25 +86,25 @@ class CategorySelector extends StatelessWidget {
                 ),
               ),
             ),
+          if (onAddNew != null)
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onAddNew,
             child: SizedBox(
               height: 48,
               child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                    border: Border.all(color: colors.primary.withValues(alpha: 0.4), width: 1.5),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.add, size: 18, color: colors.primary),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text('New', style: AppTypography.labelMedium.copyWith(color: colors.primary)),
-                    ],
+                child: CustomPaint(
+                  painter: _DashedRRect(colors.border),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add_rounded, size: 18, color: colors.textSecondary),
+                        const SizedBox(width: 6),
+                        Text('New', style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -111,4 +114,28 @@ class CategorySelector extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DashedRRect extends CustomPainter {
+  _DashedRRect(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        canvas.drawPath(metric.extractPath(d, d + 4), paint);
+        d += 7;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRRect old) => old.color != color;
 }

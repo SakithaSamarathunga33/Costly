@@ -14,6 +14,6 @@ void main() {
       ),
     ));
     expect(find.text('RECEIVED'), findsOneWidget);
-    expect(find.text('+\$ 500.00'), findsOneWidget);
+    expect(find.text('\$ 500'), findsOneWidget);
   });
 }

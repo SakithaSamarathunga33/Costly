@@ -35,10 +35,12 @@ class AddExpenseScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const AppScaffold(
-      topBar: AppTopBar.standard(title: 'Add Expense'),
+    final cat = ModalRoute.of(context)?.settings.arguments;
+    return AppScaffold(
+      topBar: const AppTopBar.standard(title: 'Add Expense', closeIcon: true),
       body: TransactionFormHost(
         initialType: 'expense',
+        initialCategory: cat is String ? cat : null,
         submitLabel: 'Save Expense',
         onSubmit: _submit,
       ),

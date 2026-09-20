@@ -9,6 +9,8 @@ class SegmentOption<T> {
   final String label;
 }
 
+/// Design segmented control: sunken track (r12), raised surface pill on the
+/// active segment with primary text.
 class SegmentedToggle<T> extends StatelessWidget {
   const SegmentedToggle({
     super.key,
@@ -24,13 +26,15 @@ class SegmentedToggle<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final brightness = Theme.of(context).brightness;
     final n = options.length;
     final index = options.indexWhere((o) => o.value == value).clamp(0, n - 1);
     return Container(
       height: 48,
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(AppRadius.full),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Stack(
         children: [
@@ -41,13 +45,11 @@ class SegmentedToggle<T> extends StatelessWidget {
             child: FractionallySizedBox(
               widthFactor: 1 / n,
               heightFactor: 1,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xs),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.primaryContainer,
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                  ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(9),
+                  boxShadow: AppShadows.card(brightness),
                 ),
               ),
             ),
@@ -63,6 +65,7 @@ class SegmentedToggle<T> extends StatelessWidget {
                       child: Text(
                         o.label,
                         style: AppTypography.labelMedium.copyWith(
+                          fontWeight: FontWeight.w700,
                           color: o.value == value ? colors.primary : colors.textSecondary,
                         ),
                       ),

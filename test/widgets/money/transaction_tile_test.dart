@@ -44,6 +44,6 @@ void main() {
         ),
       ),
     ));
-    expect(find.byType(Checkbox), findsOneWidget);
+    expect(find.byIcon(Icons.check_box_rounded), findsOneWidget);
   });
 }

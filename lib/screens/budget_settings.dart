@@ -1,10 +1,23 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/budget_provider.dart';
+import '../providers/category_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../utils/top_toast.dart';
+import '../widgets/feedback/app_button.dart';
+import '../widgets/layout/app_card.dart';
+import '../widgets/layout/app_scaffold.dart';
+import '../widgets/layout/app_top_bar.dart';
+import '../widgets/money/category_icon.dart';
+import '../widgets/money/money_text.dart';
+import '../widgets/progress/app_progress_bar.dart';
 
 class BudgetSettingsScreen extends StatefulWidget {
   const BudgetSettingsScreen({super.key});
@@ -16,27 +29,41 @@ class BudgetSettingsScreen extends StatefulWidget {
 class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
   final _overallCtrl = TextEditingController();
   final Map<String, TextEditingController> _catCtrls = {};
+  late DateTime _month;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    for (final cat in kExpenseCategories) {
-      _catCtrls[cat['name'] as String] = TextEditingController();
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadBudget());
+    _month = context.read<TransactionProvider>().selectedMonth;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadMonth());
   }
 
-  void _loadBudget() {
-    final budget = context.read<BudgetProvider>().budget;
-    if (budget == null) return;
-    if (budget.overall > 0) {
-      _overallCtrl.text = budget.overall.toStringAsFixed(0);
-    }
-    for (final entry in budget.categories.entries) {
-      _catCtrls[entry.key]?.text =
-          entry.value > 0 ? entry.value.toStringAsFixed(0) : '';
-    }
+  TextEditingController _ctrl(String name) => _catCtrls.putIfAbsent(name, () => TextEditingController());
+
+  Future<void> _loadMonth() async {
+    final auth = context.read<AuthProvider>();
+    final provider = context.read<BudgetProvider>();
+    if (auth.userId.isNotEmpty) await provider.fetchBudget(auth.userId, _month);
+    if (!mounted) return;
+    final budget = provider.budget;
+    setState(() {
+      _overallCtrl.text = budget != null && budget.overall > 0 ? budget.overall.toStringAsFixed(0) : '';
+      for (final c in _catCtrls.values) {
+        c.clear();
+      }
+      for (final e in (budget?.categories ?? const <String, double>{}).entries) {
+        _ctrl(e.key).text = e.value > 0 ? e.value.toStringAsFixed(0) : '';
+      }
+    });
+  }
+
+  void _shiftMonth(int delta) {
+    final next = DateTime(_month.year, _month.month + delta, 1);
+    final now = DateTime.now();
+    if (next.isAfter(DateTime(now.year, now.month + 1, 1))) return;
+    setState(() => _month = next);
+    _loadMonth();
   }
 
   @override
@@ -48,25 +75,24 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     super.dispose();
   }
 
+  double _num(TextEditingController c) => double.tryParse(c.text.trim()) ?? 0;
+
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
       final auth = context.read<AuthProvider>();
-      final txProvider = context.read<TransactionProvider>();
-      final overall = double.tryParse(_overallCtrl.text.trim()) ?? 0;
-      final cats = <String, double>{};
-      for (final e in _catCtrls.entries) {
-        final v = double.tryParse(e.value.text.trim()) ?? 0;
-        if (v > 0) cats[e.key] = v;
-      }
+      final cats = <String, double>{
+        for (final e in _catCtrls.entries)
+          if (_num(e.value) > 0) e.key: _num(e.value),
+      };
       await context.read<BudgetProvider>().saveBudget(
             userId: auth.userId,
-            month: txProvider.selectedMonth,
-            overall: overall,
+            month: _month,
+            overall: _num(_overallCtrl),
             categories: cats,
           );
       if (!mounted) return;
-      showTopToast(context, 'Budget saved!');
+      showTopToast(context, 'Budget saved for ${DateFormat('MMMM').format(_month)}');
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
@@ -78,129 +104,208 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const primary = Color(0xFF5D3891);
-    final cs = Theme.of(context).colorScheme;
-    final month = context.watch<TransactionProvider>().selectedMonth;
-    final monthLabel = '${_monthName(month.month)} ${month.year}';
+    final colors = context.colors;
+    final symbol = context.watch<AuthProvider>().currencySymbol;
+    final tx = context.watch<TransactionProvider>();
+    final cats = context.watch<CategoryProvider>().allExpenseCategories;
+    final spentByCat = tx.expensesByCategoryForMonth(_month);
+    final spent = tx.totalForMonth(_month, 'expense');
+    final now = DateTime.now();
+    final canNext = _month.isBefore(DateTime(now.year, now.month + 1, 1));
 
-    return Scaffold(
-      backgroundColor: cs.surface,
-      appBar: AppBar(
-        backgroundColor: cs.surface,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Budget Settings',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: cs.onSurface)),
-            Text(monthLabel,
-                style: TextStyle(
-                    fontSize: 12,
-                    color: cs.onSurfaceVariant,
-                    fontWeight: FontWeight.w600)),
-          ],
-        ),
-        centerTitle: true,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          _sectionLabel('Overall Monthly Limit'),
-          const SizedBox(height: 8),
-          _buildField(_overallCtrl, 'e.g. 2000 (leave blank for no limit)'),
-          const SizedBox(height: 24),
-          _sectionLabel('Per-Category Limits'),
-          const SizedBox(height: 8),
-          ...kExpenseCategories.map((cat) {
-            final name = cat['name'] as String;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: Color(cat['color'] as int).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
+    return AppScaffold(
+      topBar: const AppTopBar.standard(title: 'Budget Settings'),
+      body: ListenableBuilder(
+        listenable: Listenable.merge([_overallCtrl, ..._catCtrls.values]),
+        builder: (context, _) {
+          final overall = _num(_overallCtrl);
+          final ratio = overall > 0 ? spent / overall : 0.0;
+          final catSum = _catCtrls.values.fold<double>(0, (s, c) => s + _num(c));
+          return ListView(
+            padding: const EdgeInsets.only(top: 6, bottom: AppSpacing.xxxl),
+            children: [
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _shiftMonth(-1),
+                        icon: Icon(Icons.chevron_left_rounded, size: 19, color: colors.textSecondary),
+                      ),
+                      Text(DateFormat('MMMM yyyy').format(_month),
+                          style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textPrimary)),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: canNext ? () => _shiftMonth(1) : null,
+                        icon: Icon(Icons.chevron_right_rounded, size: 19, color: colors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              AppCard(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('MONTHLY LIMIT', style: AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: colors.primary, width: 1.5))),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(symbol, style: AppTypography.labelLarge.copyWith(fontSize: 18, color: colors.textSecondary)),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: TextField(
+                              controller: _overallCtrl,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                              style: AppTypography.headlineMoney.copyWith(
+                                fontSize: 30,
+                                letterSpacing: -0.8,
+                                color: colors.textPrimary,
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'No limit',
+                                hintStyle: AppTypography.headlineMoney.copyWith(fontSize: 30, letterSpacing: -0.8, color: colors.textDisabled),
+                                isCollapsed: true,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                filled: false,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: Icon(getCategoryIcon(cat['icon'] as String),
-                        color: Color(cat['color'] as int), size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildField(
-                        _catCtrls[name]!, 'No limit', label: name),
-                  ),
+                    if (overall > 0) ...[
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('${AppMoneyFormat.currency(symbol, spent)} spent',
+                              style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary)),
+                          Text(
+                            ratio >= 1 ? 'Over budget' : '${(ratio * 100).round()}% used',
+                            style: AppTypography.labelMedium.copyWith(
+                              fontSize: 12,
+                              color: ratio >= 1 ? colors.danger : (ratio >= 0.8 ? colors.warningInk : colors.textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      AppProgressBar(value: ratio, color: budgetColor(colors, ratio), height: 10),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('CATEGORY LIMITS', style: AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
+                  Text('Leave empty for no limit',
+                      style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textDisabled)),
                 ],
               ),
-            );
-          }),
-          const SizedBox(height: 32),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _saving ? null : _save,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+              const SizedBox(height: 16),
+              for (final cat in cats)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _categoryRow(context, cat, spentByCat[cat['name'] as String] ?? 0),
+                ),
+              if (overall > 0 && catSum > overall) ...[
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(color: colors.warningTint, borderRadius: BorderRadius.circular(16)),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_rounded, size: 20, color: colors.warningInk),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Category limits add up to ${AppMoneyFormat.currency(symbol, catSum)}, which is more than your monthly limit.',
+                          style: AppTypography.labelMedium.copyWith(fontSize: 12, fontWeight: FontWeight.w500, color: colors.warningInk),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              AppButton(label: 'Save Budget', loading: _saving, onPressed: _saving ? null : _save),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _categoryRow(BuildContext context, Map<String, dynamic> cat, double spent) {
+    final colors = context.colors;
+    final name = cat['name'] as String;
+    final ctrl = _ctrl(name);
+    final limit = _num(ctrl);
+    final ratio = limit > 0 ? spent / limit : 0.0;
+    return AppCard(
+      radius: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CategoryIcon(icon: getCategoryIcon(cat['icon'] as String), color: Color(cat['color'] as int)),
+              const SizedBox(width: 11),
+              Expanded(child: Text(name, style: AppTypography.labelMedium.copyWith(fontSize: 14, color: colors.textPrimary))),
+              SizedBox(
+                width: 104,
+                child: TextField(
+                  controller: ctrl,
+                  textAlign: TextAlign.right,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                  style: AppTypography.labelMedium.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colors.textPrimary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'No limit',
+                    hintStyle: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textDisabled),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+                    filled: false,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.primary, width: 1.5)),
+                  ),
+                ),
               ),
-              child: _saving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          color: Colors.white, strokeWidth: 2))
-                  : const Text('Save Budget',
-                      style: TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
+            ],
           ),
+          const SizedBox(height: 9),
+          AppProgressBar(value: ratio, color: budgetColor(colors, ratio), height: 5),
         ],
       ),
     );
   }
-
-  Widget _sectionLabel(String text) => Text(text,
-      style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-          color: Theme.of(context).colorScheme.onSurface));
-
-  Widget _buildField(TextEditingController ctrl, String hint,
-      {String? label}) {
-    return TextField(
-      controller: ctrl,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        filled: true,
-        fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      ),
-    );
-  }
-
-  String _monthName(int m) => const [
-        '',
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-      ][m];
 }

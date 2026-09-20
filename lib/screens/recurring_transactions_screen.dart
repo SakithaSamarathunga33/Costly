@@ -2,259 +2,327 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/auth_provider.dart';
+import '../providers/category_provider.dart';
 import '../providers/recurring_transaction_provider.dart';
 import '../models/recurring_transaction_model.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../utils/top_toast.dart';
+import '../widgets/feedback/app_button.dart';
+import '../widgets/feedback/confirm_dialog.dart';
+import '../widgets/feedback/empty_state.dart';
+import '../widgets/inputs/app_switch.dart';
+import '../widgets/inputs/app_text_field.dart';
+import '../widgets/inputs/category_selector.dart';
+import '../widgets/inputs/filter_chip_row.dart';
+import '../widgets/inputs/segmented_toggle.dart';
+import '../widgets/layout/app_bottom_sheet.dart';
+import '../widgets/layout/app_card.dart';
+import '../widgets/layout/app_scaffold.dart';
+import '../widgets/layout/app_top_bar.dart';
+import '../widgets/money/category_icon.dart';
+import '../widgets/money/money_text.dart';
 
-class RecurringTransactionsScreen extends StatelessWidget {
+class RecurringTransactionsScreen extends StatefulWidget {
   const RecurringTransactionsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    const primary = Color(0xFF5D3891);
-    final cs = Theme.of(context).colorScheme;
+  State<RecurringTransactionsScreen> createState() => _RecurringTransactionsScreenState();
+}
 
+class _RecurringTransactionsScreenState extends State<RecurringTransactionsScreen> {
+  String _tab = 'all';
+
+  /// Monthly-equivalent amount of an active item (daily ×30, weekly ×52/12).
+  double _monthly(RecurringTransactionModel r) => r.amount *
+      switch (r.frequency) {
+        'daily' => 30.0,
+        'weekly' => 52 / 12,
+        _ => 1.0,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
     final provider = context.watch<RecurringTransactionProvider>();
     final auth = context.watch<AuthProvider>();
-    final currencySymbol = auth.currencySymbol;
+    final customCats = context.watch<CategoryProvider>().customCategories;
+    final symbol = auth.currencySymbol;
+    final all = provider.items;
+    final active = all.where((r) => r.isActive);
+    final income = active.where((r) => r.type == 'income').fold<double>(0, (s, r) => s + _monthly(r));
+    final expense = active.where((r) => r.type == 'expense').fold<double>(0, (s, r) => s + _monthly(r));
+    final list = all.where((r) => _tab == 'all' || r.type == _tab).toList();
 
-    return Scaffold(
-      backgroundColor: cs.surface,
-      appBar: AppBar(
-        backgroundColor: cs.surface,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text('Recurring',
-            style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: cs.onSurface)),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_rounded, color: primary),
-            onPressed: () => _showSheet(context, auth.userId),
+    return AppScaffold(
+      topBar: const AppTopBar.standard(title: 'Recurring'),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          provider.isLoading && all.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : all.isEmpty
+                  ? Center(
+                      child: EmptyState(
+                        icon: Icons.autorenew_rounded,
+                        title: 'No recurring transactions',
+                        subtitle: 'Add salary, subscriptions and bills once',
+                        actionLabel: 'Add recurring',
+                        onAction: () => _showSheet(context, auth.userId),
+                      ),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.only(top: 6, bottom: 110),
+                      children: [
+                        AppCard(
+                          radius: 20,
+                          padding: const EdgeInsets.all(15),
+                          child: Row(
+                            children: [
+                              Icon(Icons.autorenew_rounded, size: 21, color: colors.primary),
+                              const SizedBox(width: 10),
+                              Text('Monthly impact:',
+                                  style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary)),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text.rich(
+                                    TextSpan(
+                                      style: AppTypography.labelMedium.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                      ),
+                                      children: [
+                                        TextSpan(
+                                          text: '+${AppMoneyFormat.currency(symbol, income)}',
+                                          style: TextStyle(color: colors.income),
+                                        ),
+                                        const TextSpan(text: '  '),
+                                        TextSpan(
+                                          text: '−${AppMoneyFormat.currency(symbol, expense)}',
+                                          style: TextStyle(color: colors.expense),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SegmentedToggle<String>(
+                          options: const [
+                            SegmentOption('all', 'All'),
+                            SegmentOption('income', 'Income'),
+                            SegmentOption('expense', 'Expenses'),
+                          ],
+                          value: _tab,
+                          onChanged: (v) => setState(() => _tab = v),
+                        ),
+                        const SizedBox(height: 16),
+                        for (final item in list)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: _RecurringTile(
+                              item: item,
+                              symbol: symbol,
+                              customCats: customCats,
+                              onToggle: () => provider.toggleActive(item),
+                              onEdit: () => _showSheet(context, auth.userId, existing: item),
+                              onDelete: () async {
+                                final ok = await showConfirmDialog(
+                                  context,
+                                  title: 'Delete "${item.title}"?',
+                                  message: "Future transactions won't be created. Past ones stay.",
+                                  confirmLabel: 'Delete',
+                                  destructive: true,
+                                );
+                                if (!ok || !context.mounted) return;
+                                await provider.delete(item.id);
+                                if (context.mounted) showTopToast(context, '${item.title} deleted');
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+          Positioned(
+            right: 0,
+            bottom: 24,
+            child: GestureDetector(
+              onTap: () => _showSheet(context, auth.userId),
+              child: Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: colors.gradient,
+                  boxShadow: AppShadows.floating(Theme.of(context).brightness),
+                ),
+                child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+              ),
+            ),
           ),
         ],
       ),
-      body: provider.isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: primary))
-          : provider.items.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.repeat_rounded,
-                          size: 56, color: primary.withValues(alpha: 0.3)),
-                      const SizedBox(height: 16),
-                      Text('No recurring transactions',
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: cs.onSurface)),
-                      const SizedBox(height: 8),
-                      Text('Tap + to add one',
-                          style: TextStyle(
-                              fontSize: 13,
-                              color: cs.onSurfaceVariant)),
-                    ],
-                  ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.all(20),
-                  itemCount: provider.items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final item = provider.items[index];
-                    return _RecurringTile(
-                        item: item,
-                        currencySymbol: currencySymbol,
-                        onEdit: () => _showSheet(context, auth.userId,
-                            existing: item),
-                        onToggle: () => provider.toggleActive(item),
-                        onDelete: () async {
-                          await provider.delete(item.id);
-                          if (context.mounted) {
-                            showTopToast(context, '${item.title} deleted');
-                          }
-                        });
-                  },
-                ),
     );
   }
 
-  void _showSheet(BuildContext context, String userId,
-      {RecurringTransactionModel? existing}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _RecurringSheet(userId: userId, existing: existing),
+  void _showSheet(BuildContext context, String userId, {RecurringTransactionModel? existing}) {
+    showAppBottomSheet<void>(
+      context,
+      title: existing != null ? 'Edit Recurring Transaction' : 'Add Recurring Transaction',
+      child: _RecurringForm(userId: userId, existing: existing),
     );
   }
 }
 
 class _RecurringTile extends StatelessWidget {
   final RecurringTransactionModel item;
-  final String currencySymbol;
-  final VoidCallback onEdit;
+  final String symbol;
+  final List<Map<String, dynamic>> customCats;
   final VoidCallback onToggle;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const _RecurringTile({
     required this.item,
-    required this.currencySymbol,
-    required this.onEdit,
+    required this.symbol,
+    required this.customCats,
     required this.onToggle,
+    required this.onEdit,
     required this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final isIncome = item.type == 'income';
-    final color =
-        isIncome ? const Color(0xFF2ECC71) : const Color(0xFFE74C3C);
-    final catColor = getCategoryColor(item.category);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2)),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: catColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(getCategoryIconByName(item.category),
-                color: catColor, size: 22),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final freq = item.frequency[0].toUpperCase() + item.frequency.substring(1);
+    return Opacity(
+      opacity: item.isActive ? 1 : 0.5,
+      child: AppCard(
+        radius: 22,
+        padding: const EdgeInsets.all(16),
+        onTap: onEdit,
+        child: Column(
+          children: [
+            Row(
               children: [
-                Text(item.title,
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: cs.onSurface)),
-                const SizedBox(height: 3),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF5D3891).withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(8),
+                CategoryIcon(
+                  icon: getCategoryIconByName(item.category, customCats),
+                  color: getCategoryColor(item.category, customCats),
+                  size: 42,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelLarge.copyWith(color: colors.textPrimary)),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(6)),
+                            child: Text(
+                              freq.toUpperCase(),
+                              style: AppTypography.labelSmall.copyWith(fontSize: 10, letterSpacing: 0.4, color: colors.primary),
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              'Next: ${DateFormat('d MMM yyyy').format(item.nextDueDate)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary),
+                            ),
+                          ),
+                        ],
                       ),
-                      child: Text(
-                        _capitalize(item.frequency),
-                        style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF5D3891)),
-                      ),
-                    ),
-                    Text(
-                      'Next: ${DateFormat('MMM d').format(item.nextDueDate)}',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurfaceVariant),
-                    ),
-                    if (item.endDate != null)
-                      Text(
-                        'Ends: ${DateFormat('MMM yyyy').format(item.endDate!)}',
-                        style: TextStyle(
-                            fontSize: 11, color: cs.onSurfaceVariant),
-                      ),
-                  ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                MoneyText(
+                  amount: item.amount,
+                  type: isIncome ? MoneyType.income : MoneyType.expense,
+                  currencySymbol: symbol,
                 ),
               ],
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${isIncome ? '+' : '-'}$currencySymbol ${item.amount.toStringAsFixed(0)}',
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: color),
-              ),
-              const SizedBox(height: 6),
-              Row(
+            const SizedBox(height: 4),
+            Container(
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: colors.border))),
+              margin: const EdgeInsets.only(top: 7),
+              child: Row(
                 children: [
-                  GestureDetector(
-                    onTap: onEdit,
-                    child: const Icon(Icons.edit_outlined,
-                        size: 22, color: Color(0xFF5D3891)),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: onToggle,
-                    child: Icon(
-                      item.isActive
-                          ? Icons.pause_circle_outline_rounded
-                          : Icons.play_circle_outline_rounded,
-                      size: 22,
-                      color: item.isActive
-                          ? Colors.orange
-                          : const Color(0xFF5D3891),
+                  Expanded(
+                    child: Text(
+                      item.endDate == null ? 'No end' : 'Ends ${DateFormat('MMM yyyy').format(item.endDate!)}',
+                      style: AppTypography.labelMedium.copyWith(fontSize: 11, color: colors.textSecondary),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: onDelete,
-                    child: const Icon(Icons.delete_outline_rounded,
-                        size: 22, color: Colors.red),
+                  AppSwitch(value: item.isActive, onChanged: (_) => onToggle(), width: 44, height: 26),
+                  PopupMenuButton<String>(
+                    tooltip: 'More',
+                    icon: Icon(Icons.more_vert_rounded, size: 21, color: colors.textDisabled),
+                    color: colors.surface,
+                    surfaceTintColor: Colors.transparent,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Row(children: [
+                          Icon(Icons.edit_rounded, size: 20, color: colors.textPrimary),
+                          const SizedBox(width: 10),
+                          const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600)),
+                        ]),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(children: [
+                          Icon(Icons.delete_rounded, size: 20, color: colors.danger),
+                          const SizedBox(width: 10),
+                          Text('Delete', style: TextStyle(color: colors.danger, fontWeight: FontWeight.w600)),
+                        ]),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
-
-  String _capitalize(String s) =>
-      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
 
-class _RecurringSheet extends StatefulWidget {
+class _RecurringForm extends StatefulWidget {
   final String userId;
   final RecurringTransactionModel? existing;
-  const _RecurringSheet({required this.userId, this.existing});
+  const _RecurringForm({required this.userId, this.existing});
 
   @override
-  State<_RecurringSheet> createState() => _RecurringSheetState();
+  State<_RecurringForm> createState() => _RecurringFormState();
 }
 
-class _RecurringSheetState extends State<_RecurringSheet> {
+class _RecurringFormState extends State<_RecurringForm> {
+  static const _freqs = ['daily', 'weekly', 'monthly'];
+  static const _durations = ['3m', '6m', '12m', 'custom', 'none'];
+  static const _durationLabels = ['3 months', '6 months', '12 months', 'Custom', 'No end'];
+
   late final TextEditingController _titleCtrl;
   late final TextEditingController _amountCtrl;
   final TextEditingController _customMonthsCtrl = TextEditingController();
@@ -277,14 +345,14 @@ class _RecurringSheetState extends State<_RecurringSheet> {
     _startDate = e?.nextDueDate ?? DateTime.now();
     _titleCtrl = TextEditingController(text: e?.title ?? '');
     _amountCtrl = TextEditingController(
-        text: e != null ? e.amount.toStringAsFixed(2) : '');
+      text: e == null ? '' : (e.amount == e.amount.roundToDouble() ? e.amount.toStringAsFixed(0) : e.amount.toStringAsFixed(2)),
+    );
 
     // Determine initial duration from existing endDate
     if (e == null || e.endDate == null) {
       _duration = e == null ? '3m' : 'none';
     } else {
-      final months = (e.endDate!.year - e.nextDueDate.year) * 12 +
-          (e.endDate!.month - e.nextDueDate.month);
+      final months = (e.endDate!.year - e.nextDueDate.year) * 12 + (e.endDate!.month - e.nextDueDate.month);
       if (months == 3) {
         _duration = '3m';
       } else if (months == 6) {
@@ -306,8 +374,8 @@ class _RecurringSheetState extends State<_RecurringSheet> {
     super.dispose();
   }
 
-  List<Map<String, dynamic>> get _categories =>
-      _type == 'expense' ? kExpenseCategories : kIncomeCategories;
+  List<CategoryOption> _options(CategoryProvider cats) =>
+      (_type == 'expense' ? cats.allExpenseCategories : cats.allIncomeCategories).map(CategoryOption.fromMap).toList();
 
   DateTime? get _computedEndDate {
     if (_duration == 'none') return null;
@@ -377,239 +445,98 @@ class _RecurringSheetState extends State<_RecurringSheet> {
 
   @override
   Widget build(BuildContext context) {
-    const primary = Color(0xFF5D3891);
-    final cs = Theme.of(context).colorScheme;
-    return DraggableScrollableSheet(
-      initialChildSize: 0.9,
-      maxChildSize: 0.95,
-      minChildSize: 0.5,
-      expand: false,
-      builder: (_, scrollCtrl) => Container(
-        decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    final colors = context.colors;
+    final cats = context.watch<CategoryProvider>();
+    final options = _options(cats);
+    Widget label(String t) => Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: Text(t, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SegmentedToggle<String>(
+          options: const [SegmentOption('expense', 'Expense'), SegmentOption('income', 'Income')],
+          value: _type,
+          onChanged: (t) => setState(() {
+            _type = t;
+            final o = _options(cats);
+            _category = o.isEmpty ? '' : o.first.name;
+          }),
         ),
-        padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 16,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24),
-        child: ListView(
-          controller: scrollCtrl,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(2)),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-                _isEdit
-                    ? 'Edit Recurring Transaction'
-                    : 'Add Recurring Transaction',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: cs.onSurface)),
-            const SizedBox(height: 20),
-            // Type toggle
-            Row(
-              children: ['expense', 'income'].map((t) {
-                final selected = _type == t;
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() {
-                      _type = t;
-                      _category = _categories.first['name'] as String;
-                    }),
-                    child: Container(
-                      margin: EdgeInsets.only(
-                          right: t == 'expense' ? 6 : 0,
-                          left: t == 'income' ? 6 : 0),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? primary
-                            : primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        t == 'expense' ? 'Expense' : 'Income',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: selected ? Colors.white : primary),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 16),
-            _field(_titleCtrl, 'Title', cs),
-            const SizedBox(height: 12),
-            _field(_amountCtrl, 'Amount', cs,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true)),
-            const SizedBox(height: 12),
-            // Category
-            DropdownButtonFormField<String>(
-              value: _category,
-              decoration: _inputDeco('Category', cs),
-              dropdownColor: cs.surfaceContainerHighest,
-              items: _categories
-                  .map((c) => DropdownMenuItem(
-                      value: c['name'] as String,
-                      child: Text(c['name'] as String,
-                          style: TextStyle(color: cs.onSurface))))
-                  .toList(),
-              onChanged: (v) => setState(() => _category = v!),
-            ),
-            const SizedBox(height: 12),
-            // Frequency
-            DropdownButtonFormField<String>(
-              value: _frequency,
-              decoration: _inputDeco('Frequency', cs),
-              dropdownColor: cs.surfaceContainerHighest,
-              items: [
-                DropdownMenuItem(
-                    value: 'daily',
-                    child: Text('Daily',
-                        style: TextStyle(color: cs.onSurface))),
-                DropdownMenuItem(
-                    value: 'weekly',
-                    child: Text('Weekly',
-                        style: TextStyle(color: cs.onSurface))),
-                DropdownMenuItem(
-                    value: 'monthly',
-                    child: Text('Monthly',
-                        style: TextStyle(color: cs.onSurface))),
-              ],
-              onChanged: (v) => setState(() => _frequency = v!),
-            ),
-            const SizedBox(height: 12),
-            // Duration
-            DropdownButtonFormField<String>(
-              value: _duration,
-              decoration: _inputDeco('Duration', cs),
-              dropdownColor: cs.surfaceContainerHighest,
-              items: [
-                DropdownMenuItem(
-                    value: '3m',
-                    child: Text('3 months',
-                        style: TextStyle(color: cs.onSurface))),
-                DropdownMenuItem(
-                    value: '6m',
-                    child: Text('6 months',
-                        style: TextStyle(color: cs.onSurface))),
-                DropdownMenuItem(
-                    value: '12m',
-                    child: Text('12 months',
-                        style: TextStyle(color: cs.onSurface))),
-                DropdownMenuItem(
-                    value: 'custom',
-                    child: Text('Custom months',
-                        style: TextStyle(color: cs.onSurface))),
-                DropdownMenuItem(
-                    value: 'none',
-                    child: Text('No end',
-                        style: TextStyle(color: cs.onSurface))),
-              ],
-              onChanged: (v) => setState(() => _duration = v!),
-            ),
-            if (_duration == 'custom') ...[
-              const SizedBox(height: 12),
-              _field(_customMonthsCtrl, 'Number of months', cs,
-                  keyboardType: TextInputType.number),
-            ],
-            const SizedBox(height: 12),
-            // Start date
-            GestureDetector(
-              onTap: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: _startDate,
-                  firstDate: DateTime.now()
-                      .subtract(const Duration(days: 365)),
-                  lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-                );
-                if (picked != null) setState(() => _startDate = picked);
-              },
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                        'Next due: ${DateFormat('MMM d, yyyy').format(_startDate)}',
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: cs.onSurface)),
-                    const Icon(Icons.calendar_today_outlined,
-                        size: 18, color: primary),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2))
-                    : Text(_isEdit ? 'Update' : 'Save',
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
-              ),
-            ),
-          ],
+        const SizedBox(height: 16),
+        AppTextField(label: 'Title', controller: _titleCtrl, hint: 'e.g. Netflix'),
+        const SizedBox(height: 16),
+        AppTextField(
+          label: 'Amount',
+          controller: _amountCtrl,
+          hint: '0',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
-      ),
+        const SizedBox(height: 16),
+        label('Category'),
+        CategorySelector(
+          options: options,
+          selected: _category,
+          onSelected: (n) => setState(() => _category = n),
+        ),
+        const SizedBox(height: 16),
+        label('Frequency'),
+        FilterChipRow(
+          labels: const ['Daily', 'Weekly', 'Monthly'],
+          selectedIndex: _freqs.indexOf(_frequency),
+          onSelected: (i) => setState(() => _frequency = _freqs[i]),
+        ),
+        const SizedBox(height: 8),
+        label('Duration'),
+        FilterChipRow(
+          labels: _durationLabels,
+          selectedIndex: _durations.indexOf(_duration),
+          onSelected: (i) => setState(() => _duration = _durations[i]),
+        ),
+        if (_duration == 'custom') ...[
+          const SizedBox(height: 8),
+          AppTextField(
+            label: 'Number of months',
+            controller: _customMonthsCtrl,
+            hint: 'e.g. 9',
+            keyboardType: TextInputType.number,
+          ),
+        ],
+        const SizedBox(height: 8),
+        label('Next due'),
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: _startDate,
+              firstDate: DateTime.now().subtract(const Duration(days: 365)),
+              lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+            );
+            if (picked != null) setState(() => _startDate = picked);
+          },
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: colors.border),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.calendar_today_rounded, size: 18, color: colors.textSecondary),
+                const SizedBox(width: 8),
+                Text(DateFormat('d MMM yyyy').format(_startDate),
+                    style: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textPrimary)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxl),
+        AppButton(label: _isEdit ? 'Update' : 'Save', loading: _saving, onPressed: _saving ? null : _save),
+      ],
     );
   }
-
-  Widget _field(TextEditingController ctrl, String label, ColorScheme cs,
-      {TextInputType? keyboardType}) {
-    return TextField(
-      controller: ctrl,
-      keyboardType: keyboardType,
-      style: TextStyle(color: cs.onSurface),
-      decoration: _inputDeco(label, cs),
-    );
-  }
-
-  InputDecoration _inputDeco(String label, ColorScheme cs) => InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(color: cs.onSurfaceVariant),
-        filled: true,
-        fillColor: cs.surfaceContainerHighest,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      );
 }

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import 'money_text.dart';
 
+/// Day header from the design: 12/700 label left, signed net (same muted style) right.
 class DateGroupHeader extends StatelessWidget {
   const DateGroupHeader({
     super.key,
@@ -31,18 +31,20 @@ class DateGroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final style = AppTypography.labelSmall.copyWith(
+      fontSize: 12,
+      letterSpacing: 0,
+      color: colors.textSecondary,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final sign = net > 0 ? '+' : (net < 0 ? '−' : '');
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.sm),
+      padding: const EdgeInsets.only(top: 16, bottom: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(_label, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
-          MoneyText(
-            amount: net,
-            type: net == 0 ? MoneyType.neutral : (net > 0 ? MoneyType.income : MoneyType.expense),
-            size: MoneySize.body,
-            currencySymbol: currencySymbol,
-          ),
+          Text(_label, style: style),
+          Text('$sign${AppMoneyFormat.currency(currencySymbol, net.abs())}', style: style),
         ],
       ),
     );

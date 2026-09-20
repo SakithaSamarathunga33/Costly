@@ -76,6 +76,7 @@ void main() {
     await tester.drag(find.text('T-b'), const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(swiped, isNull);
-    expect(find.byType(Checkbox), findsNWidgets(2));
+    expect(find.byIcon(Icons.check_box_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.check_box_outline_blank_rounded), findsOneWidget);
   });
 }

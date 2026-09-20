@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
+/// Design search pill: surface, 1px border, muted search icon.
 class SearchField extends StatelessWidget {
   const SearchField({
     super.key,
@@ -21,23 +21,27 @@ class SearchField extends StatelessWidget {
     return Container(
       height: 48,
       decoration: BoxDecoration(
-        color: colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(AppRadius.full),
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: colors.border),
       ),
       child: Row(
         children: [
-          const SizedBox(width: AppSpacing.lg),
-          Icon(Icons.search, color: colors.textSecondary, size: 20),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 16),
+          Icon(Icons.search_rounded, color: colors.textDisabled, size: 20),
+          const SizedBox(width: 10),
           Expanded(
             child: TextField(
               controller: controller,
               onChanged: onChanged,
-              style: AppTypography.bodyLarge.copyWith(color: colors.textPrimary),
+              style: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textPrimary),
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: AppTypography.bodyLarge.copyWith(color: colors.textDisabled),
+                hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textDisabled),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
                 isCollapsed: true,
               ),
             ),
@@ -45,7 +49,7 @@ class SearchField extends StatelessWidget {
           ListenableBuilder(
             listenable: controller,
             builder: (context, _) => controller.text.isEmpty
-                ? const SizedBox(width: AppSpacing.lg)
+                ? const SizedBox(width: 16)
                 : IconButton(
                     tooltip: 'Clear search',
                     icon: Icon(Icons.close, color: colors.textSecondary, size: 18),

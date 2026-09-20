@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../layout/app_card.dart';
 import 'money_text.dart';
 
+/// Design stat card: r20 bordered card — icon, uppercase label, amount, trend line.
 class StatCard extends StatelessWidget {
   const StatCard({
     super.key,
@@ -13,6 +14,7 @@ class StatCard extends StatelessWidget {
     this.type = MoneyType.neutral,
     this.currencySymbol = '\$',
     this.trendText,
+    this.trendColor,
     this.onTap,
   });
 
@@ -22,6 +24,7 @@ class StatCard extends StatelessWidget {
   final MoneyType type;
   final String currencySymbol;
   final String? trendText;
+  final Color? trendColor;
   final VoidCallback? onTap;
 
   @override
@@ -33,33 +36,30 @@ class StatCard extends StatelessWidget {
             ? colors.expense
             : colors.primary;
 
-    return InkWell(
+    return AppCard(
+      radius: 20,
+      padding: const EdgeInsets.all(14),
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: AppShadows.card(Theme.of(context).brightness),
-        ),
+      child: SizedBox(
+        width: double.infinity,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, color: accent, size: 14),
-                const SizedBox(width: AppSpacing.xs),
-                Text(label, style: AppTypography.labelSmall.copyWith(color: accent)),
-                const Spacer(),
-                if (onTap != null) Icon(Icons.chevron_right, color: accent.withValues(alpha: 0.5), size: 16),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            MoneyText(amount: amount, type: type, size: MoneySize.title, currencySymbol: currencySymbol),
+            Icon(icon, color: accent, size: 20),
+            const SizedBox(height: 8),
+            Text(label.toUpperCase(), style: AppTypography.labelSmall.copyWith(color: colors.textSecondary, letterSpacing: 0.6)),
+            const SizedBox(height: 8),
+            MoneyText(amount: amount, size: MoneySize.title, currencySymbol: currencySymbol, showSign: false),
             if (trendText != null) ...[
-              const SizedBox(height: AppSpacing.xs),
-              Text(trendText!, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
+              const SizedBox(height: 8),
+              Text(
+                trendText!,
+                style: AppTypography.labelSmall.copyWith(
+                  letterSpacing: 0,
+                  fontWeight: FontWeight.w600,
+                  color: trendColor ?? colors.textSecondary,
+                ),
+              ),
             ],
           ],
         ),

@@ -10,7 +10,7 @@ void main() {
       home: Scaffold(body: DateGroupHeader(date: DateTime(2026, 3, 14), net: -5)),
     ));
     expect(find.text('Sat, 14 Mar'), findsOneWidget);
-    expect(find.textContaining('5.00'), findsOneWidget);
+    expect(find.text('−\$ 5'), findsOneWidget);
   });
 
   testWidgets('today shows Today', (tester) async {
@@ -34,7 +34,7 @@ void main() {
       theme: AppTheme.light,
       home: Scaffold(body: DateGroupHeader(date: DateTime(2026, 3, 14), net: 0)),
     ));
-    expect(find.textContaining('0.00'), findsOneWidget);
+    expect(find.text('\$ 0'), findsOneWidget);
     expect(find.textContaining('+'), findsNothing);
   });
 }

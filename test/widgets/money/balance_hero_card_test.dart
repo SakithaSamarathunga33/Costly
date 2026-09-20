@@ -12,8 +12,9 @@ void main() {
         body: BalanceHeroCard(balance: 1250.5, income: 3000, expense: 1749.5),
       ),
     ));
-    expect(find.text('\$ 1,250.50'), findsOneWidget);
-    expect(find.text('+\$ 3,000.00'), findsOneWidget);
+    expect(find.text('1,250'), findsOneWidget);
+    expect(find.text('.50'), findsOneWidget);
+    expect(find.text('+\$ 3,000'), findsOneWidget);
     expect(find.text('−\$ 1,749.50'), findsOneWidget);
   });
 }

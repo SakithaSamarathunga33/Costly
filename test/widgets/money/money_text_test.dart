@@ -21,7 +21,7 @@ void main() {
         body: MoneyText(amount: 10, type: MoneyType.income, currencySymbol: 'Rs'),
       ),
     ));
-    expect(find.text('+Rs 10.00'), findsOneWidget);
+    expect(find.text('+Rs 10'), findsOneWidget);
   });
 
   testWidgets('thousands are grouped', (tester) async {
@@ -31,7 +31,7 @@ void main() {
         body: MoneyText(amount: 1234567, type: MoneyType.neutral, currencySymbol: 'Rs'),
       ),
     ));
-    expect(find.text('Rs 1,234,567.00'), findsOneWidget);
+    expect(find.text('Rs 1,234,567'), findsOneWidget);
   });
 
   testWidgets('colorOverride wins over the type colour', (tester) async {
@@ -52,6 +52,7 @@ void main() {
 
   test('currency helper groups thousands and spaces the symbol', () {
     expect(AppMoneyFormat.currency('Rs', 1234567.5), 'Rs 1,234,567.50');
+    expect(AppMoneyFormat.currency('Rs', 1850), 'Rs 1,850');
     expect(AppMoneyFormat.currency('\$', 42, decimalDigits: 0), '\$ 42');
   });
 }

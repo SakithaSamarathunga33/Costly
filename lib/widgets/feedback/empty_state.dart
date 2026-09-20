@@ -4,6 +4,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import 'app_button.dart';
 
+/// Design empty state: 84px sunken circle, 17/700 title, muted subtitle, tinted pill action.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -24,24 +25,30 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Padding(
-      padding: const EdgeInsets.all(AppSpacing.xxl),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: 56),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 72, height: 72,
-            decoration: BoxDecoration(color: colors.primaryContainer, shape: BoxShape.circle),
-            child: Icon(icon, color: colors.primary, size: 32),
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(color: colors.surfaceVariant, shape: BoxShape.circle),
+            child: Icon(icon, color: colors.textDisabled, size: 38),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(title, textAlign: TextAlign.center, style: AppTypography.titleMedium.copyWith(color: colors.textPrimary)),
+          const SizedBox(height: AppSpacing.md),
+          Text(title, textAlign: TextAlign.center, style: AppTypography.titleLarge.copyWith(fontSize: 17, color: colors.textPrimary)),
           if (subtitle != null) ...[
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: AppSpacing.md),
             Text(subtitle!, textAlign: TextAlign.center, style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
           ],
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: AppSpacing.lg),
-            AppButton(label: actionLabel!, onPressed: onAction, expand: false, size: AppButtonSize.medium),
+            PillButton(
+              label: actionLabel!,
+              onPressed: onAction,
+              fontSize: 14,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            ),
           ],
         ],
       ),

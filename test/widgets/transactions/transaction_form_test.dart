@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/inputs/amount_input.dart';
 import 'package:expense_tracker/widgets/inputs/category_selector.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_form.dart';
 
@@ -38,6 +39,20 @@ Widget _host({
   );
 }
 
+/// Tall surface so the keypad and Save button are on screen.
+Future<void> _tall(WidgetTester tester) async {
+  await tester.binding.setSurfaceSize(const Size(800, 1800));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+}
+
+/// Types [value] on the on-screen keypad.
+Future<void> _keys(WidgetTester tester, String value) async {
+  for (final k in value.split('')) {
+    await tester.tap(find.descendant(of: find.byType(AmountKeypad), matching: find.text(k)));
+  }
+  await tester.pump();
+}
+
 Future<void> _flushToast(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 4));
   await tester.pump(const Duration(milliseconds: 400));
@@ -45,6 +60,7 @@ Future<void> _flushToast(WidgetTester tester) async {
 
 void main() {
   testWidgets('empty title and invalid amount show the original toast texts', (tester) async {
+    await _tall(tester);
     var submitted = false;
     await tester.pumpWidget(_host(onSubmit: (r) async => submitted = true));
     await tester.tap(find.text('Save Expense'));
@@ -61,13 +77,14 @@ void main() {
   });
 
   testWidgets('valid submit passes trimmed fields and the default category', (tester) async {
+    await _tall(tester);
     TransactionFormResult? got;
     await tester.pumpWidget(_host(onSubmit: (r) async {
       got = r;
       return true;
     }));
     await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery Shopping'), '  Lunch ');
-    await tester.enterText(find.widgetWithText(TextField, '0.00'), '12.5');
+    await _keys(tester, '12.5');
     await tester.tap(find.text('Save Expense'));
     await tester.pump();
     expect(got!.title, 'Lunch');
@@ -78,6 +95,7 @@ void main() {
   });
 
   testWidgets('type switch resets category and changes the title hint', (tester) async {
+    await _tall(tester);
     TransactionFormResult? got;
     await tester.pumpWidget(_host(allowTypeSwitch: true, onSubmit: (r) async {
       got = r;
@@ -87,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('e.g. Monthly Salary'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'e.g. Monthly Salary'), 'Pay');
-    await tester.enterText(find.widgetWithText(TextField, '0.00'), '100');
+    await _keys(tester, '100');
     await tester.tap(find.text('Save Expense'));
     await tester.pump();
     expect(got!.type, 'income');
@@ -95,18 +113,20 @@ void main() {
   });
 
   testWidgets('edit mode prefills fields', (tester) async {
+    await _tall(tester);
     final tx = TransactionModel(
       id: '1', userId: 'u', title: 'Rent', amount: 500, type: 'expense',
       category: 'Bills', date: DateTime(2026, 3, 1), notes: 'March', tags: const ['home'],
     );
     await tester.pumpWidget(_host(initial: tx, onSubmit: (r) async => true));
     expect(find.text('Rent'), findsOneWidget);
-    expect(find.text('500.00'), findsOneWidget);
+    expect(find.text('500'), findsOneWidget);
     expect(find.text('March'), findsOneWidget);
     expect(find.text('#home'), findsOneWidget);
   });
 
   testWidgets('back with unsaved changes asks to discard', (tester) async {
+    await _tall(tester);
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: Builder(
@@ -145,6 +165,7 @@ void main() {
   });
 
   testWidgets('deleting a custom category confirms, calls back and toasts', (tester) async {
+    await _tall(tester);
     const custom = CategoryOption(name: 'Gym', iconKey: 'fitness_center', colorValue: 0xFF4CAF50, id: 'c1');
     CategoryOption? deleted;
     await tester.pumpWidget(MaterialApp(
@@ -179,10 +200,11 @@ void main() {
 
   Future<void> fill(WidgetTester tester) async {
     await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery Shopping'), 'Lunch');
-    await tester.enterText(find.widgetWithText(TextField, '0.00'), '12.5');
+    await _keys(tester, '12.5');
   }
 
   testWidgets('onSubmit returning false re-enables the button', (tester) async {
+    await _tall(tester);
     var calls = 0;
     await tester.pumpWidget(_host(onSubmit: (r) async {
       calls++;
@@ -198,6 +220,7 @@ void main() {
   });
 
   testWidgets('onSubmit throwing re-enables the button and propagates', (tester) async {
+    await _tall(tester);
     var calls = 0;
     await tester.pumpWidget(_host(onSubmit: (r) async {
       calls++;
@@ -220,6 +243,7 @@ void main() {
   });
 
   testWidgets('successful submit keeps the button busy (no duplicate submit)', (tester) async {
+    await _tall(tester);
     var calls = 0;
     await tester.pumpWidget(_host(onSubmit: (r) async {
       calls++;
@@ -240,6 +264,7 @@ void main() {
       );
 
   testWidgets('edit keeps a stored category that is missing from the options', (tester) async {
+    await _tall(tester);
     TransactionFormResult? got;
     await tester.pumpWidget(_host(initial: gymTx(), onSubmit: (r) async {
       got = r;
@@ -251,6 +276,7 @@ void main() {
   });
 
   testWidgets('edit: choosing another category chip overrides the stored one', (tester) async {
+    await _tall(tester);
     TransactionFormResult? got;
     await tester.pumpWidget(_host(initial: gymTx(), onSubmit: (r) async {
       got = r;

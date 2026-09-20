@@ -18,9 +18,9 @@ void main() {
       theme: AppTheme.light,
       home: const Scaffold(body: AppTextField(label: 'Password', obscureText: true, showObscureToggle: true)),
     ));
-    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.visibility_outlined));
-    await tester.pump();
     expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.visibility_off_outlined));
+    await tester.pump();
+    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
   });
 }

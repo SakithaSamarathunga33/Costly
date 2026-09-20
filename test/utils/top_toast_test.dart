@@ -5,7 +5,7 @@ import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/utils/top_toast.dart';
 
 void main() {
-  testWidgets('toast uses theme danger color for errors and primary otherwise', (tester) async {
+  testWidgets('toast is green for success and theme danger for errors', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: Builder(
@@ -23,7 +23,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Saved ok'), findsOneWidget);
     var box = tester.widget<Container>(find.ancestor(of: find.text('Saved ok'), matching: find.byType(Container)).first);
-    expect((box.decoration as BoxDecoration).color, colors.primary);
+    expect((box.decoration as BoxDecoration).color, const Color(0xFF16A34A));
 
     await tester.tap(find.text('err'));
     await tester.pump(const Duration(milliseconds: 400));

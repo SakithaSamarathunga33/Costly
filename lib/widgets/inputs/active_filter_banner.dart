@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
+/// Design active-filter pill: tinted primary container, icon · label · close.
 class ActiveFilterBanner extends StatelessWidget {
   const ActiveFilterBanner({
     super.key,
     required this.label,
     required this.onClear,
-    this.icon = Icons.label_outline,
+    this.icon = Icons.sell_rounded,
     this.color,
   });
 
@@ -19,29 +19,29 @@ class ActiveFilterBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = color ?? context.colors.primary;
+    final colors = context.colors;
+    final fg = color ?? colors.primary;
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        padding: const EdgeInsets.only(left: AppSpacing.md),
+        padding: const EdgeInsets.only(left: 14),
         decoration: BoxDecoration(
-          color: tint.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(AppRadius.full),
-          border: Border.all(color: tint.withValues(alpha: 0.3)),
+          color: color == null ? colors.primaryContainer : color!.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: tint),
-            const SizedBox(width: AppSpacing.xs),
-            Text(label, style: AppTypography.labelMedium.copyWith(color: tint)),
+            Icon(icon, size: 17, color: fg),
+            const SizedBox(width: 8),
+            Text(label, style: AppTypography.labelMedium.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: fg)),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onClear,
               child: SizedBox(
                 width: 48,
                 height: 48,
-                child: Center(child: Icon(Icons.close, size: 16, color: tint)),
+                child: Center(child: Icon(Icons.close_rounded, size: 17, color: fg)),
               ),
             ),
           ],

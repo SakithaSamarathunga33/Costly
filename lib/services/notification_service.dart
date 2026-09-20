@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -125,6 +126,8 @@ class NotificationService {
     required double spent,
     required double limit,
   }) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool('notif_budget_alerts') ?? true)) return;
     await showInstant(
       id: 2,
       title: percent >= 100 ? 'Budget exceeded!' : 'Budget warning',

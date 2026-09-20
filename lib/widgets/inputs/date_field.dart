@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
+/// Design date row: bordered calendar field (flex) + "Today" / "Yest." quick pills.
 class DateField extends StatelessWidget {
   const DateField({
     super.key,
@@ -44,20 +44,20 @@ class DateField extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onChanged(day),
-      child: SizedBox(
+      child: Container(
         height: 48,
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: active ? colors.primaryContainer : colors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              border: Border.all(color: active ? colors.primary : colors.border),
-            ),
-            child: Text(
-              text,
-              style: AppTypography.labelMedium.copyWith(color: active ? colors.primary : colors.textSecondary),
-            ),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: active ? colors.primaryContainer : colors.surfaceVariant,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          text,
+          style: AppTypography.labelMedium.copyWith(
+            fontSize: 12,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+            color: active ? colors.primary : colors.textSecondary,
           ),
         ),
       ),
@@ -73,36 +73,40 @@ class DateField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
-        const SizedBox(height: AppSpacing.xs),
-        InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          onTap: () => _pick(context),
-          child: Container(
-            height: 56,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            decoration: BoxDecoration(
-              color: colors.surfaceVariant,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.calendar_today_outlined, color: colors.textSecondary, size: 20),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    DateFormat('MMM d, yyyy').format(value),
-                    style: AppTypography.bodyLarge.copyWith(color: colors.textPrimary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        const SizedBox(height: 7),
         Row(
           children: [
-            if (_inRange(yesterday)) _chip(context, 'Yesterday', yesterday),
-            if (_inRange(yesterday) && _inRange(now)) const SizedBox(width: AppSpacing.sm),
-            if (_inRange(now)) _chip(context, 'Today', now),
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => _pick(context),
+                child: Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.calendar_today_rounded, color: colors.textSecondary, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          DateFormat('d MMM yyyy').format(value),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textPrimary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_inRange(now)) ...[const SizedBox(width: 6), _chip(context, 'Today', now)],
+            if (_inRange(yesterday)) ...[const SizedBox(width: 6), _chip(context, 'Yest.', yesterday)],
           ],
         ),
       ],
