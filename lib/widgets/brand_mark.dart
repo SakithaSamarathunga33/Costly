@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// App logo emblem (coins + arrow) cropped from `logo2.png`, which also has the
-/// wordmark baked in below it. Rounded tile with a soft light rim so it reads on the purple gradient.
+/// App icon displayed on the splash screen and auth screens.
+/// Uses the `newicon.png` asset which is a pre-composed square icon with
+/// rounded corners baked in. A subtle white rim is added so it reads clearly
+/// on the purple gradient backgrounds.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 84});
 
@@ -9,22 +11,29 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(size * 0.33);
+    final radius = BorderRadius.circular(size * 0.22);
     return Container(
       width: size,
       height: size,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: radius,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.30), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: size * 0.18,
+            offset: Offset(0, size * 0.06),
+          ),
+        ],
       ),
       child: ClipRRect(
         borderRadius: radius,
-        // ponytail: crop numbers tuned to logo2.png (677x558, emblem centred at ~50%/34%); retune if the asset changes.
-        child: Transform.scale(
-          scale: 2.05,
-          alignment: const Alignment(0, -0.32),
-          child: Image.asset('assets/images/logo2.png', width: size, height: size, fit: BoxFit.cover),
+        child: Image.asset(
+          'assets/images/newicon.png',
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
         ),
       ),
     );
