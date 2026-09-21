@@ -181,7 +181,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                               ),
                               decoration: InputDecoration(
                                 hintText: 'No limit',
-                                hintStyle: AppTypography.headlineMoney.copyWith(fontSize: 30, letterSpacing: -0.8, color: colors.textDisabled),
+                                hintStyle: AppTypography.headlineMoney.copyWith(fontSize: 30, letterSpacing: -0.8, color: colors.textSecondary),
                                 isCollapsed: true,
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
@@ -222,7 +222,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                 children: [
                   Text('CATEGORY LIMITS', style: AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
                   Text('Leave empty for no limit',
-                      style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textDisabled)),
+                      style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -290,7 +290,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                   ),
                   decoration: InputDecoration(
                     hintText: 'No limit',
-                    hintStyle: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textDisabled),
+                    hintStyle: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textSecondary),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
                     filled: false,

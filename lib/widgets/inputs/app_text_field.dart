@@ -91,7 +91,7 @@ class _AppTextFieldState extends State<AppTextField> {
           style: AppTypography.bodyLarge.copyWith(fontSize: 15, color: colors.textPrimary),
           decoration: InputDecoration(
             hintText: widget.hint,
-            hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 15, color: colors.textDisabled),
+            hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 15, color: colors.textSecondary),
             filled: true,
             fillColor: colors.surface,
             prefixIcon: widget.prefixIcon != null
@@ -108,8 +108,8 @@ class _AppTextFieldState extends State<AppTextField> {
                   )
                 : null,
             contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-            border: border(colors.border),
-            enabledBorder: border(hasError ? colors.danger : colors.border),
+            border: border(colors.borderStrong),
+            enabledBorder: border(hasError ? colors.danger : colors.borderStrong),
             disabledBorder: border(colors.border),
             focusedBorder: border(hasError ? colors.danger : colors.primary, 1.5),
           ),

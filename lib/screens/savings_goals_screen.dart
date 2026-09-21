@@ -245,7 +245,7 @@ class _GoalCard extends StatelessWidget {
                           TextSpan(text: AppMoneyFormat.currency(symbol, goal.savedAmount)),
                           TextSpan(
                             text: ' of ${AppMoneyFormat.currency(symbol, goal.targetAmount)}',
-                            style: TextStyle(color: colors.textDisabled),
+                            style: TextStyle(color: colors.textSecondary),
                           ),
                         ],
                       ),
@@ -300,7 +300,7 @@ class _GoalCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   due,
-                  style: AppTypography.labelMedium.copyWith(fontSize: 11, color: done ? colors.income : colors.textSecondary),
+                  style: AppTypography.labelMedium.copyWith(fontSize: 12, color: done ? colors.income : colors.textSecondary),
                 ),
               ),
               if (!done) PillButton(label: '+ Add', onPressed: onContribute),
@@ -457,7 +457,7 @@ class _AddGoalFormState extends State<_AddGoalForm> {
                   _deadline == null ? 'Optional' : DateFormat('d MMM yyyy').format(_deadline!),
                   style: AppTypography.bodyLarge.copyWith(
                     fontSize: 14,
-                    color: _deadline == null ? colors.textDisabled : colors.textPrimary,
+                    color: _deadline == null ? colors.textSecondary : colors.textPrimary,
                   ),
                 ),
               ],
@@ -558,7 +558,7 @@ class _ContributeFormState extends State<_ContributeForm> {
                     style: numStyle,
                     decoration: InputDecoration(
                       hintText: '0',
-                      hintStyle: numStyle.copyWith(color: colors.textDisabled),
+                      hintStyle: numStyle.copyWith(color: colors.textSecondary),
                       isCollapsed: true,
                       filled: false,
                       border: InputBorder.none,

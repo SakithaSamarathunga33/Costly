@@ -207,7 +207,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                 Positioned(
                   bottom: 46,
                   child: Text(note,
-                      style: AppTypography.labelMedium.copyWith(fontSize: 11, letterSpacing: 0.4, color: Colors.white.withValues(alpha: 0.7))),
+                      style: AppTypography.labelMedium.copyWith(fontSize: 12, letterSpacing: 0.4, color: Colors.white.withValues(alpha: 0.7))),
                 ),
               ],
             ),

@@ -71,7 +71,7 @@ class MonthBars extends StatelessWidget {
                             AppMoneyFormat.compact(values[i]),
                             maxLines: 1,
                             style: AppTypography.labelSmall.copyWith(
-                              fontSize: 9,
+                              fontSize: 12,
                               height: 1,
                               letterSpacing: 0,
                               color: colors.textSecondary,

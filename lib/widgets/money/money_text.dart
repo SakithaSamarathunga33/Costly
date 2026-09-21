@@ -23,6 +23,16 @@ class MoneyText extends StatelessWidget {
   final String currencySymbol;
   final Color? colorOverride;
 
+  /// Screen-reader wording; the +/− glyphs alone are read inconsistently.
+  static String spoken(MoneyType type, double amount, String symbol) {
+    final kind = switch (type) {
+      MoneyType.income => 'income ',
+      MoneyType.expense => 'expense ',
+      MoneyType.neutral => '',
+    };
+    return '$kind${AppMoneyFormat.currency(symbol, amount.abs())}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;

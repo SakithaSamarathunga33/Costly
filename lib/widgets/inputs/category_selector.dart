@@ -68,7 +68,7 @@ class CategorySelector extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: o.name == selected ? o.color.withValues(alpha: 0.14) : colors.surface,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: o.name == selected ? o.color : colors.border),
+                        border: Border.all(color: o.name == selected ? o.color : colors.borderStrong),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,

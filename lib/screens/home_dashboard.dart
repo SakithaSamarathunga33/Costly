@@ -15,7 +15,6 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/money/balance_hero_card.dart';
-import '../widgets/money/stat_card.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/money/transaction_tile.dart';
 import '../widgets/progress/app_progress_bar.dart';
@@ -77,18 +76,30 @@ class _HomeDashboardState extends State<HomeDashboard>
     return 'Good evening,';
   }
 
-  /// "+12% vs last month" style trend; null when there is no previous month to compare.
-  String? _trend(double now, double before) {
+  /// "+12%" style change; null when there is no previous month to compare.
+  String? _pct(double now, double before) {
     if (before <= 0) return null;
     final pct = ((now - before) / before * 100).round();
-    return '${pct >= 0 ? '+' : '−'}${pct.abs()}% vs last month';
+    return '${pct >= 0 ? '+' : '−'}${pct.abs()}%';
+  }
+
+  /// "vs last month: income +12% · expenses −4%" (parts omitted when unknown).
+  String? _footnote(TransactionProvider tx, DateTime prevMonth) {
+    final inc = _pct(tx.totalIncome, tx.totalForMonth(prevMonth, 'income'));
+    final exp = _pct(tx.totalExpenses, tx.totalForMonth(prevMonth, 'expense'));
+    final parts = [
+      if (inc != null) 'income $inc',
+      if (exp != null) 'expenses $exp'
+    ];
+    return parts.isEmpty ? null : 'vs last month: ${parts.join(' · ')}';
   }
 
   String _rowSubtitle(DateTime date, String category) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(date.year, date.month, date.day);
-    final recent = day == today || day == today.subtract(const Duration(days: 1));
+    final recent =
+        day == today || day == today.subtract(const Duration(days: 1));
     return '$category · ${DateFormat(recent ? 'h:mm a' : 'EEE, d MMM').format(date)}';
   }
 
@@ -125,8 +136,8 @@ class _HomeDashboardState extends State<HomeDashboard>
                   : FadeTransition(
                       opacity: _enterFade,
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.xl, 6, AppSpacing.xl, kFloatingNavBarClearance),
+                        padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 6,
+                            AppSpacing.xl, kFloatingNavBarClearance),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -148,11 +159,13 @@ class _HomeDashboardState extends State<HomeDashboard>
                                 children: [
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           _greeting,
-                                          style: AppTypography.labelMedium.copyWith(
+                                          style: AppTypography.labelMedium
+                                              .copyWith(
                                             fontWeight: FontWeight.w500,
                                             color: colors.textSecondary,
                                           ),
@@ -162,7 +175,8 @@ class _HomeDashboardState extends State<HomeDashboard>
                                           firstName,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: AppTypography.titleLarge.copyWith(
+                                          style:
+                                              AppTypography.titleLarge.copyWith(
                                             fontSize: 20,
                                             letterSpacing: -0.4,
                                             color: colors.textPrimary,
@@ -172,74 +186,82 @@ class _HomeDashboardState extends State<HomeDashboard>
                                     ),
                                   ),
                                   const SizedBox(width: 10),
-                                  GestureDetector(
-                                    onTap: () => Navigator.pushNamed(
-                                        context, '/notification_settings'),
-                                    child: Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: colors.surface,
-                                        border: Border.all(color: colors.border),
-                                        boxShadow: AppShadows.card(
-                                            Theme.of(context).brightness),
-                                      ),
-                                      child: Stack(
-                                        alignment: Alignment.center,
-                                        children: [
-                                          Icon(Icons.notifications_rounded,
-                                              size: 22, color: colors.textSecondary),
-                                          Positioned(
-                                            top: 10,
-                                            right: 11,
-                                            child: Container(
-                                              width: 9,
-                                              height: 9,
-                                              decoration: BoxDecoration(
-                                                color: colors.accent,
-                                                shape: BoxShape.circle,
-                                                border: Border.all(
-                                                    color: colors.surface, width: 2),
-                                              ),
+                                  Semantics(
+                                    button: true,
+                                    label: 'Notification settings',
+                                    excludeSemantics: true,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => Navigator.pushNamed(
+                                          context, '/notification_settings'),
+                                      child: SizedBox(
+                                        width: 48,
+                                        height: 48,
+                                        child: Center(
+                                          child: Container(
+                                            width: 44,
+                                            height: 44,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: colors.surface,
+                                              border: Border.all(
+                                                  color: colors.border),
+                                              boxShadow: AppShadows.card(
+                                                  Theme.of(context).brightness),
                                             ),
+                                            child: Icon(
+                                                Icons.notifications_rounded,
+                                                size: 22,
+                                                color: colors.textSecondary),
                                           ),
-                                        ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
-                                  GestureDetector(
-                                    onTap: () =>
-                                        Navigator.pushNamed(context, '/profile'),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        boxShadow: AppShadows.card(
-                                            Theme.of(context).brightness),
-                                      ),
-                                      child: CircleAvatar(
-                                        radius: 22,
-                                        backgroundColor: colors.primaryContainer,
-                                        backgroundImage:
-                                            authProvider.userProfilePicUrl != null
-                                                ? NetworkImage(
-                                                    authProvider.userProfilePicUrl!)
+                                  Semantics(
+                                      button: true,
+                                      label: 'Profile',
+                                      excludeSemantics: true,
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => Navigator.pushNamed(
+                                            context, '/profile'),
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            boxShadow: AppShadows.card(
+                                                Theme.of(context).brightness),
+                                          ),
+                                          child: CircleAvatar(
+                                            radius: 22,
+                                            backgroundColor:
+                                                colors.primaryContainer,
+                                            backgroundImage: authProvider
+                                                        .userProfilePicUrl !=
+                                                    null
+                                                ? NetworkImage(authProvider
+                                                    .userProfilePicUrl!)
                                                 : null,
-                                        child:
-                                            authProvider.userProfilePicUrl == null
+                                            child: authProvider
+                                                        .userProfilePicUrl ==
+                                                    null
                                                 ? Text(
-                                                    initials.isEmpty ? 'U' : initials,
-                                                    style: AppTypography.labelLarge
+                                                    initials.isEmpty
+                                                        ? 'U'
+                                                        : initials,
+                                                    style: AppTypography
+                                                        .labelLarge
                                                         .copyWith(
                                                             fontWeight:
                                                                 FontWeight.w700,
-                                                            color: colors.primary),
+                                                            color:
+                                                                colors.primary),
                                                   )
                                                 : null,
-                                      ),
-                                    ),
-                                  ),
+                                          ),
+                                        ),
+                                      )),
                                 ],
                               ),
                             ),
@@ -249,6 +271,7 @@ class _HomeDashboardState extends State<HomeDashboard>
                               income: txProvider.totalIncome,
                               expense: txProvider.totalExpenses,
                               currencySymbol: currencySymbol,
+                              footnote: _footnote(txProvider, prevMonth),
                               title: txProvider.isViewingCurrentMonth
                                   ? 'Balance this month'
                                   : 'Net balance',
@@ -302,43 +325,12 @@ class _HomeDashboardState extends State<HomeDashboard>
                             ),
                             if (budgetProvider.hasOverallBudget) ...[
                               const SizedBox(height: 18),
-                              _budgetCard(context, txProvider.totalExpenses,
-                                  budgetProvider.budget!.overall, currencySymbol),
+                              _budgetCard(
+                                  context,
+                                  txProvider.totalExpenses,
+                                  budgetProvider.budget!.overall,
+                                  currencySymbol),
                             ],
-                            const SizedBox(height: 18),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: StatCard(
-                                    icon: Icons.trending_up_rounded,
-                                    label: 'Income',
-                                    amount: txProvider.totalIncome,
-                                    type: MoneyType.income,
-                                    currencySymbol: currencySymbol,
-                                    trendText: _trend(txProvider.totalIncome,
-                                        txProvider.totalForMonth(prevMonth, 'income')),
-                                    trendColor: colors.income,
-                                    onTap: () =>
-                                        Navigator.pushNamed(context, '/income_list'),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: StatCard(
-                                    icon: Icons.trending_down_rounded,
-                                    label: 'Expenses',
-                                    amount: txProvider.totalExpenses,
-                                    type: MoneyType.expense,
-                                    currencySymbol: currencySymbol,
-                                    trendText: _trend(txProvider.totalExpenses,
-                                        txProvider.totalForMonth(prevMonth, 'expense')),
-                                    onTap: () =>
-                                        Navigator.pushNamed(context, '/expense_list'),
-                                  ),
-                                ),
-                              ],
-                            ),
                             const SizedBox(height: 18),
                             SectionHeader(
                               label: 'Recent transactions',
@@ -351,7 +343,8 @@ class _HomeDashboardState extends State<HomeDashboard>
                               const EmptyState(
                                 icon: Icons.receipt_long_rounded,
                                 title: 'No transactions yet',
-                                subtitle: 'Add your first expense to get started',
+                                subtitle:
+                                    'Add your first expense to get started',
                               )
                             else
                               ...txProvider.recentTransactions
@@ -370,8 +363,8 @@ class _HomeDashboardState extends State<HomeDashboard>
                                       : MoneyType.expense,
                                   icon: getCategoryIconByName(
                                       tx.category, customCats),
-                                  iconColor: getCategoryColor(
-                                      tx.category, customCats),
+                                  iconColor:
+                                      getCategoryColor(tx.category, customCats),
                                   currencySymbol: currencySymbol,
                                   animationDelay:
                                       Duration(milliseconds: 60 * i),
@@ -402,96 +395,70 @@ class _HomeDashboardState extends State<HomeDashboard>
     final daysLeft = DateTime(now.year, now.month + 1, 0).day - now.day;
     final left = AppMoneyFormat.currency(symbol, (limit - spent).abs());
     return AppCard(
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.all(16),
       onTap: () => Navigator.pushNamed(context, '/budget_settings'),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Left colour bar
-              Container(width: 4, color: color.withValues(alpha: 0.8)),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Monthly Budget',
-                            style: AppTypography.labelLarge
-                                .copyWith(color: colors.textPrimary),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: ratio >= 1
-                                  ? colors.dangerTint
-                                  : ratio >= 0.8
-                                      ? colors.warningTint
-                                      : colors.primaryContainer,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              over
-                                  ? 'Over budget'
-                                  : '${(ratio * 100).round()}% used',
-                              style: AppTypography.labelMedium.copyWith(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: ratio >= 1
-                                    ? colors.danger
-                                    : (ratio >= 0.8
-                                        ? colors.warningInk
-                                        : colors.primary),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: AppMoneyFormat.currency(symbol, spent),
-                              style: AppTypography.moneyStyle(MoneySize.title)
-                                  .copyWith(color: colors.textPrimary),
-                            ),
-                            TextSpan(
-                              text:
-                                  ' / ${AppMoneyFormat.currency(symbol, limit)}',
-                              style: AppTypography.labelMedium.copyWith(
-                                  fontWeight: FontWeight.w500,
-                                  color: colors.textSecondary),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      AppProgressBar(value: ratio, color: color, height: 8),
-                      const SizedBox(height: 8),
-                      Text(
-                        over
-                            ? 'Over by $left'
-                            : '$left left · $daysLeft days remaining',
-                        style: AppTypography.labelMedium.copyWith(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: colors.textSecondary),
-                      ),
-                    ],
+              Text(
+                'Monthly Budget',
+                style: AppTypography.labelLarge
+                    .copyWith(color: colors.textPrimary),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: ratio >= 1
+                      ? colors.dangerTint
+                      : ratio >= 0.8
+                          ? colors.warningTint
+                          : colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  over ? 'Over budget' : '${(ratio * 100).round()}% used',
+                  style: AppTypography.labelMedium.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: ratio >= 1
+                        ? colors.danger
+                        : (ratio >= 0.8 ? colors.warningInk : colors.primary),
                   ),
                 ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 10),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: AppMoneyFormat.currency(symbol, spent),
+                  style: AppTypography.moneyStyle(MoneySize.title)
+                      .copyWith(color: colors.textPrimary),
+                ),
+                TextSpan(
+                  text: ' / ${AppMoneyFormat.currency(symbol, limit)}',
+                  style: AppTypography.labelMedium.copyWith(
+                      fontWeight: FontWeight.w500, color: colors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          AppProgressBar(value: ratio, color: color, height: 8),
+          const SizedBox(height: 8),
+          Text(
+            over ? 'Over by $left' : '$left left · $daysLeft days remaining',
+            style: AppTypography.labelMedium.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: colors.textSecondary),
+          ),
+        ],
       ),
     );
   }
@@ -583,7 +550,7 @@ class _AnimatedQuickActionState extends State<_AnimatedQuickAction>
             Text(
               widget.label,
               style: AppTypography.labelSmall.copyWith(
-                fontSize: 11,
+                fontSize: 12,
                 letterSpacing: 0,
                 fontWeight: FontWeight.w600,
                 color: colors.textSecondary,

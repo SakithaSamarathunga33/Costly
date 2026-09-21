@@ -86,7 +86,7 @@ class DateField extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: colors.surface,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: colors.border),
+                    border: Border.all(color: colors.borderStrong),
                   ),
                   child: Row(
                     children: [

@@ -41,7 +41,7 @@ class FilterChipRow extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: i == selectedIndex ? colors.primary : colors.surface,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: i == selectedIndex ? colors.primary : colors.border),
+                        border: Border.all(color: i == selectedIndex ? colors.primary : colors.borderStrong),
                       ),
                       child: Text(
                         labels[i],
@@ -85,7 +85,7 @@ class FilterDropdownChip extends StatelessWidget {
               decoration: BoxDecoration(
                 color: active ? colors.primaryContainer : colors.surface,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: active ? colors.primary : colors.border),
+                border: Border.all(color: active ? colors.primary : colors.borderStrong),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

@@ -29,6 +29,8 @@ class ProgressBarWithLabel extends StatelessWidget {
         : rawPct >= 80
             ? colors.warning
             : colors.primary;
+    // Amber fails contrast as small text on light surfaces; use its ink variant.
+    final captionColor = color == colors.warning ? colors.warningInk : color;
     final caption = over
         ? 'Over by ${AppMoneyFormat.currency(currencySymbol, spent - limit, decimalDigits: 0)}'
         : '${rawPct.toStringAsFixed(0)}% used';
@@ -40,7 +42,7 @@ class ProgressBarWithLabel extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(label, style: AppTypography.titleMedium.copyWith(color: colors.textPrimary)),
-            Text(caption, style: AppTypography.labelMedium.copyWith(color: color)),
+            Text(caption, style: AppTypography.labelMedium.copyWith(color: captionColor)),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -49,7 +51,7 @@ class ProgressBarWithLabel extends StatelessWidget {
           child: LinearProgressIndicator(
             value: pct == 0 ? 0.02 : pct,
             minHeight: 8,
-            backgroundColor: colors.surfaceVariant,
+            backgroundColor: colors.border,
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
         ),

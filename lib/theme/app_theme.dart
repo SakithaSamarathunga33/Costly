@@ -29,7 +29,7 @@ class AppTheme {
       surfaceContainerHighest: c.border,
       error: c.danger,
       onError: c.onPrimary,
-      outline: c.border,
+      outline: c.borderStrong,
       outlineVariant: c.border,
     );
     return ThemeData(

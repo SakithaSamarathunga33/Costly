@@ -8,8 +8,11 @@ void main() {
     expect(AppRadius.lg, 24);
   });
 
-  test('dark mode has no card shadow, light mode does', () {
-    expect(AppShadows.card(Brightness.dark), isEmpty);
-    expect(AppShadows.card(Brightness.light), isNotEmpty);
+  test('card shadow exists in both modes and is heavier on dark', () {
+    final dark = AppShadows.card(Brightness.dark);
+    final light = AppShadows.card(Brightness.light);
+    expect(dark, isNotEmpty);
+    expect(light, isNotEmpty);
+    expect(dark.first.color.a, greaterThan(light.first.color.a));
   });
 }

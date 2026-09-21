@@ -116,7 +116,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
             children: [
               Text(title, style: AppTypography.labelMedium.copyWith(fontSize: 14, color: colors.textPrimary)),
               const SizedBox(height: 2),
-              Text(sub, style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary)),
+              Text(sub, style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary)),
             ],
           ),
         ),
@@ -209,7 +209,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                         children: [
                           Text('Costly', style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textPrimary)),
                           const SizedBox(width: 8),
-                          Text('now', style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary)),
+                          Text('now', style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary)),
                         ],
                       ),
                       const SizedBox(height: 3),

@@ -4,8 +4,8 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import 'app_button.dart';
 
-/// Premium empty state: layered double-ring icon, 17/700 title, muted subtitle,
-/// tinted pill action, with a fade + slide entrance animation.
+/// Empty state: layered icon, title, muted subtitle, tinted pill action, with a
+/// short fade + slide entrance (skipped when the OS asks to reduce motion).
 class EmptyState extends StatefulWidget {
   const EmptyState({
     super.key,
@@ -39,9 +39,13 @@ class _EmptyStateState extends State<EmptyState> with SingleTickerProviderStateM
   ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
 
   @override
-  void initState() {
-    super.initState();
-    _ctrl.forward();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _ctrl.value = 1;
+    } else if (!_ctrl.isAnimating && _ctrl.value == 0) {
+      _ctrl.forward();
+    }
   }
 
   @override
@@ -89,7 +93,7 @@ class _EmptyStateState extends State<EmptyState> with SingleTickerProviderStateM
               Text(
                 widget.title,
                 textAlign: TextAlign.center,
-                style: AppTypography.titleLarge.copyWith(fontSize: 17, color: colors.textPrimary),
+                style: AppTypography.titleLarge.copyWith(color: colors.textPrimary),
               ),
               if (widget.subtitle != null) ...[
                 const SizedBox(height: AppSpacing.sm),

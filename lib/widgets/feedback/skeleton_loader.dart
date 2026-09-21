@@ -28,9 +28,14 @@ class _SkeletonBoxState extends State<SkeletonBox> with SingleTickerProviderStat
     duration: const Duration(milliseconds: 1100),
   );
 
+  bool _started = false;
+
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduced motion: keep the static block, skip the endless shimmer.
+    if (_started || MediaQuery.disableAnimationsOf(context)) return;
+    _started = true;
     Future.delayed(widget.delay, () {
       if (mounted) _controller.repeat();
     });

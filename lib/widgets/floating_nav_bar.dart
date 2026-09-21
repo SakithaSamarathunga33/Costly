@@ -11,16 +11,37 @@ const double kFloatingNavBarClearance = 110;
 /// Active tab expands into a tinted pill with label. Dark mode uses glassmorphism.
 /// "+" opens the quick-add sheet with a press-scale animation.
 class FloatingNavBar extends StatelessWidget {
-  const FloatingNavBar({super.key, required this.currentIndex, this.visible = true});
+  const FloatingNavBar(
+      {super.key, required this.currentIndex, this.visible = true});
 
   final int currentIndex;
   final bool visible;
 
   static const _tabs = [
-    (label: 'Home', route: '/home_dashboard', icon: Icons.home_outlined, iconFilled: Icons.home_rounded),
-    (label: 'History', route: '/transactions_history', icon: Icons.receipt_long_outlined, iconFilled: Icons.receipt_long_rounded),
-    (label: 'Stats', route: '/analytics', icon: Icons.insert_chart_outlined_rounded, iconFilled: Icons.insert_chart_rounded),
-    (label: 'You', route: '/profile', icon: Icons.person_outline_rounded, iconFilled: Icons.person_rounded),
+    (
+      label: 'Home',
+      route: '/home_dashboard',
+      icon: Icons.home_outlined,
+      iconFilled: Icons.home_rounded
+    ),
+    (
+      label: 'History',
+      route: '/transactions_history',
+      icon: Icons.receipt_long_outlined,
+      iconFilled: Icons.receipt_long_rounded
+    ),
+    (
+      label: 'Stats',
+      route: '/analytics',
+      icon: Icons.insert_chart_outlined_rounded,
+      iconFilled: Icons.insert_chart_rounded
+    ),
+    (
+      label: 'You',
+      route: '/profile',
+      icon: Icons.person_outline_rounded,
+      iconFilled: Icons.person_rounded
+    ),
   ];
 
   @override
@@ -82,11 +103,13 @@ class FloatingNavBar extends StatelessWidget {
       selected: active,
       label: tab.label,
       child: GestureDetector(
-        onTap: active ? null : () => Navigator.pushReplacementNamed(context, tab.route),
+        onTap: active
+            ? null
+            : () => Navigator.pushReplacementNamed(context, tab.route),
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          constraints: const BoxConstraints(minHeight: 40, minWidth: 44),
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: active ? colors.primaryContainer : Colors.transparent,
@@ -108,11 +131,8 @@ class FloatingNavBar extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       tab.label,
-                      style: AppTypography.labelMedium.copyWith(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: colors.primary,
-                      ),
+                      style: AppTypography.labelMedium
+                          .copyWith(color: colors.primary),
                     ),
                   ],
                 ],
@@ -157,25 +177,30 @@ class _AddFabState extends State<_AddFab> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
-      onTap: () => showQuickAddSheet(context),
-      child: ScaleTransition(
-        scale: _ctrl,
-        child: Container(
-          width: 54,
-          height: 54,
-          margin: const EdgeInsets.symmetric(horizontal: 2),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: widget.colors.heroGradient,
-            boxShadow: AppShadows.glow(widget.colors.cardGlow),
+    return Semantics(
+        button: true,
+        label: 'Add transaction',
+        excludeSemantics: true,
+        child: GestureDetector(
+          onTapDown: _onTapDown,
+          onTapUp: _onTapUp,
+          onTapCancel: _onTapCancel,
+          onTap: () => showQuickAddSheet(context),
+          child: ScaleTransition(
+            scale: _ctrl,
+            child: Container(
+              width: 54,
+              height: 54,
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: widget.colors.heroGradient,
+                boxShadow: AppShadows.glow(widget.colors.cardGlow),
+              ),
+              child:
+                  const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+            ),
           ),
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
-        ),
-      ),
-    );
+        ));
   }
 }

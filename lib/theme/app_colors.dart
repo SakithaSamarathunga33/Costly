@@ -17,6 +17,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.surface,
     required this.surfaceVariant,
     required this.border,
+    required this.borderStrong,
     required this.textPrimary,
     required this.textSecondary,
     required this.textDisabled,
@@ -39,6 +40,10 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color surface;
   final Color surfaceVariant;
   final Color border;
+
+  /// Component outlines (inputs, outlined controls). WCAG 1.4.11 wants 3:1; [border]
+  /// is decorative (cards, dividers) and intentionally softer.
+  final Color borderStrong;
   final Color textPrimary;
   final Color textSecondary;
   final Color textDisabled;
@@ -105,16 +110,17 @@ class AppColors extends ThemeExtension<AppColors> {
         onPrimary: Color(0xFFFFFFFF),
         accent: Color(0xFFF99417),
         accentContainer: Color(0xFFFFF1DE),
-        income: Color(0xFF16A34A),
-        expense: Color(0xFFE5484D),
+        income: Color(0xFF15803D),
+        expense: Color(0xFFD32F2F),
         warning: Color(0xFFF59E0B),
         danger: Color(0xFFDC2626),
         info: Color(0xFF3B82F6),
-        success: Color(0xFF16A34A),
+        success: Color(0xFF15803D),
         background: Color(0xFFF7F6FB),
         surface: Color(0xFFFFFFFF),
         surfaceVariant: Color(0xFFF1EEF6),
         border: Color(0xFFE7E3EF),
+        borderStrong: Color(0xFF858199),
         textPrimary: Color(0xFF1E1B26),
         textSecondary: Color(0xFF6B6577),
         textDisabled: Color(0xFFB3ADBF),
@@ -125,7 +131,7 @@ class AppColors extends ThemeExtension<AppColors> {
   // Dark gradient has no explicit hex in the spec ("slightly deeper"); derived
   // from the dark primaryContainer/primary so it stays inside the dark palette.
   factory AppColors.dark() => const AppColors(
-        primary: Color(0xFF9B7BD1),
+        primary: Color(0xFFA78BDD),
         primaryContainer: Color(0xFF2E2340),
         onPrimary: Color(0xFF140E1F),
         accent: Color(0xFFFFA940),
@@ -140,6 +146,7 @@ class AppColors extends ThemeExtension<AppColors> {
         surface: Color(0xFF161422),
         surfaceVariant: Color(0xFF211E2E),
         border: Color(0xFF2A2638),
+        borderStrong: Color(0xFF756F8A),
         textPrimary: Color(0xFFF4F2F8),
         textSecondary: Color(0xFFA39DB0),
         textDisabled: Color(0xFF5E5869),
@@ -164,6 +171,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? surface,
     Color? surfaceVariant,
     Color? border,
+    Color? borderStrong,
     Color? textPrimary,
     Color? textSecondary,
     Color? textDisabled,
@@ -186,6 +194,7 @@ class AppColors extends ThemeExtension<AppColors> {
       surface: surface ?? this.surface,
       surfaceVariant: surfaceVariant ?? this.surfaceVariant,
       border: border ?? this.border,
+      borderStrong: borderStrong ?? this.borderStrong,
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
       textDisabled: textDisabled ?? this.textDisabled,
@@ -214,6 +223,7 @@ class AppColors extends ThemeExtension<AppColors> {
       surface: c(surface, other.surface),
       surfaceVariant: c(surfaceVariant, other.surfaceVariant),
       border: c(border, other.border),
+      borderStrong: c(borderStrong, other.borderStrong),
       textPrimary: c(textPrimary, other.textPrimary),
       textSecondary: c(textSecondary, other.textSecondary),
       textDisabled: c(textDisabled, other.textDisabled),

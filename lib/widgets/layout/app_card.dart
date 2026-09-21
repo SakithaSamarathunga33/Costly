@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 
-/// Surface card from the design: 1px border + soft shadow.
-/// In dark mode, adds a 1px top-edge highlight simulating ambient light.
+/// Surface card: 1px border + soft shadow, r24. The border is uniform so it
+/// follows the corner radius (a per-side Border cannot be rounded).
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
@@ -27,14 +27,7 @@ class AppCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: shape,
-        border: brightness == Brightness.dark
-            ? Border(
-                top: BorderSide(color: colors.glassStroke, width: 1),
-                left: BorderSide(color: colors.border, width: 1),
-                right: BorderSide(color: colors.border, width: 1),
-                bottom: BorderSide(color: colors.border, width: 1),
-              )
-            : Border.all(color: colors.border),
+        border: Border.all(color: colors.border),
         boxShadow: AppShadows.card(brightness),
       ),
       child: Material(

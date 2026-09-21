@@ -92,7 +92,7 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
               child: Text(
                 name.isEmpty ? 'Preview' : name,
                 style: AppTypography.titleMedium.copyWith(
-                  color: name.isEmpty ? colors.textDisabled : colors.textPrimary,
+                  color: name.isEmpty ? colors.textSecondary : colors.textPrimary,
                 ),
               ),
             ),

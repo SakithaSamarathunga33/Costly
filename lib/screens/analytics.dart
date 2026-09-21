@@ -253,7 +253,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text('TOTAL',
-                                    style: AppTypography.labelSmall.copyWith(fontSize: 9, color: colors.textSecondary)),
+                                    style: AppTypography.labelSmall.copyWith(fontSize: 12, color: colors.textSecondary)),
                                 const SizedBox(height: 2),
                                 Text(
                                   NumberFormat('#,##0').format(total),
@@ -297,7 +297,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                     Text(
                                       '${(e.value / total * 100).round()}%',
                                       style: AppTypography.labelSmall.copyWith(
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         letterSpacing: 0,
                                         color: colors.textSecondary,
                                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -361,7 +361,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       Text(name, style: AppTypography.labelMedium.copyWith(fontSize: 14, color: colors.textPrimary)),
                       const SizedBox(height: 1),
                       Text('$n transaction${n == 1 ? '' : 's'}',
-                          style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary)),
+                          style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary)),
                     ],
                   ),
                 ),
@@ -373,7 +373,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             const SizedBox(height: 10),
             Text(
               hasLimit ? '${(ratio * 100).round()}% of limit' : 'No limit set',
-              style: AppTypography.labelMedium.copyWith(fontSize: 11, color: colors.textSecondary),
+              style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary),
             ),
           ],
         ),
@@ -462,7 +462,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                             const SizedBox(height: 7),
                             Text(
                               tx.rollingSixMonthLabels[i],
-                              style: AppTypography.labelSmall.copyWith(fontSize: 10, letterSpacing: 0, color: colors.textDisabled),
+                              style: AppTypography.labelSmall.copyWith(fontSize: 12, letterSpacing: 0, color: colors.textSecondary),
                             ),
                           ],
                         ),
@@ -521,7 +521,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                             child: Text(
                               '${income <= 0 ? 0 : (s.value / income * 100).round()}%',
                               textAlign: TextAlign.right,
-                              style: AppTypography.labelSmall.copyWith(fontSize: 11, letterSpacing: 0, color: colors.textSecondary),
+                              style: AppTypography.labelSmall.copyWith(fontSize: 12, letterSpacing: 0, color: colors.textSecondary),
                             ),
                           ),
                         ],
@@ -553,7 +553,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         children: [
           Container(width: 9, height: 9, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
           const SizedBox(width: 6),
-          Text(label, style: AppTypography.labelSmall.copyWith(fontSize: 11, letterSpacing: 0, fontWeight: FontWeight.w600, color: context.colors.textSecondary)),
+          Text(label, style: AppTypography.labelSmall.copyWith(fontSize: 12, letterSpacing: 0, fontWeight: FontWeight.w600, color: context.colors.textSecondary)),
         ],
       );
 

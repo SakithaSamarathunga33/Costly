@@ -30,7 +30,7 @@ class AppSwitch extends StatelessWidget {
               padding: const EdgeInsets.all(3),
               alignment: value ? Alignment.centerRight : Alignment.centerLeft,
               decoration: BoxDecoration(
-                color: value ? colors.primary : colors.border,
+                color: value ? colors.primary : colors.borderStrong,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Container(

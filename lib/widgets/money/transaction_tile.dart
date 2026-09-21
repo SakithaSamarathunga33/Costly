@@ -4,9 +4,11 @@ import '../../theme/app_typography.dart';
 import 'category_icon.dart';
 import 'money_text.dart';
 
-/// Premium transaction row: scale-in entrance animation, 40px tinted icon,
-/// 15/600 title, 12 subtitle with optional #tag chips, 15/700 amount.
-/// Selection mode swaps in a checkbox icon and tints the row.
+/// Transaction row: 40px tinted icon, 15/600 title, 12 subtitle with optional
+/// #tag chips, 15/700 amount. Selection mode swaps in a checkbox icon and tints
+/// the row. Passing [animationDelay] plays a short fade-in (used by the Home
+/// preview list only; long lists must not re-animate on every scroll-in). The
+/// animation is skipped when the user asked the OS to reduce motion.
 class TransactionTile extends StatefulWidget {
   const TransactionTile({
     super.key,
@@ -23,7 +25,7 @@ class TransactionTile extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.onTagTap,
-    this.animationDelay = Duration.zero,
+    this.animationDelay,
   });
 
   final String title;
@@ -39,7 +41,7 @@ class TransactionTile extends StatefulWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final ValueChanged<String>? onTagTap;
-  final Duration animationDelay;
+  final Duration? animationDelay;
 
   @override
   State<TransactionTile> createState() => _TransactionTileState();
@@ -47,44 +49,39 @@ class TransactionTile extends StatefulWidget {
 
 class _TransactionTileState extends State<TransactionTile>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 300),
-  );
-
-  late final Animation<double> _scale = CurvedAnimation(
-    parent: _ctrl,
-    curve: Curves.easeOutBack,
-  );
-
-  late final Animation<double> _fade = CurvedAnimation(
-    parent: _ctrl,
-    curve: Curves.easeOut,
-  );
+  static const _fade = Duration(milliseconds: 220);
+  AnimationController? _ctrl;
+  Animation<double>? _opacity;
 
   @override
-  void initState() {
-    super.initState();
-    Future.delayed(widget.animationDelay, () {
-      if (mounted) _ctrl.forward();
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final delay = widget.animationDelay;
+    if (_ctrl != null || delay == null || MediaQuery.disableAnimationsOf(context)) return;
+    // One controller, delay folded in as an Interval: no timers to leak.
+    final total = delay + _fade;
+    _ctrl = AnimationController(vsync: this, duration: total)..forward();
+    _opacity = CurvedAnimation(
+      parent: _ctrl!,
+      curve: Interval(delay.inMilliseconds / total.inMilliseconds, 1, curve: Curves.easeOut),
+    );
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _ctrl?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return FadeTransition(
-      opacity: _fade,
-      child: ScaleTransition(
-        scale: _scale,
-        child: Semantics(
+    final row = Semantics(
+          container: true,
+          button: widget.onTap != null,
           selected: widget.selected,
+          label: '${widget.title}, ${widget.subtitle}, ${MoneyText.spoken(widget.type, widget.amount, widget.currencySymbol)}',
+          excludeSemantics: true,
           child: InkWell(
             onTap: widget.onTap,
             onLongPress: widget.onLongPress,
@@ -153,7 +150,6 @@ class _TransactionTileState extends State<TransactionTile>
                                     child: Text(
                                       '#$t',
                                       style: AppTypography.labelSmall.copyWith(
-                                        fontSize: 10,
                                         letterSpacing: 0,
                                         color: colors.primary,
                                       ),
@@ -177,8 +173,7 @@ class _TransactionTileState extends State<TransactionTile>
               ),
             ),
           ),
-        ),
-      ),
-    );
+        );
+    return _opacity == null ? row : FadeTransition(opacity: _opacity!, child: row);
   }
 }

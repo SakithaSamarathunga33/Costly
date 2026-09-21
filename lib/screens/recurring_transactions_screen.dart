@@ -235,7 +235,7 @@ class _RecurringTile extends StatelessWidget {
                             decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(6)),
                             child: Text(
                               freq.toUpperCase(),
-                              style: AppTypography.labelSmall.copyWith(fontSize: 10, letterSpacing: 0.4, color: colors.primary),
+                              style: AppTypography.labelSmall.copyWith(fontSize: 12, letterSpacing: 0.4, color: colors.primary),
                             ),
                           ),
                           const SizedBox(width: 7),
@@ -244,7 +244,7 @@ class _RecurringTile extends StatelessWidget {
                               'Next: ${DateFormat('d MMM yyyy').format(item.nextDueDate)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary),
+                              style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary),
                             ),
                           ),
                         ],
@@ -269,7 +269,7 @@ class _RecurringTile extends StatelessWidget {
                   Expanded(
                     child: Text(
                       item.endDate == null ? 'No end' : 'Ends ${DateFormat('MMM yyyy').format(item.endDate!)}',
-                      style: AppTypography.labelMedium.copyWith(fontSize: 11, color: colors.textSecondary),
+                      style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary),
                     ),
                   ),
                   AppSwitch(value: item.isActive, onChanged: (_) => onToggle(), width: 44, height: 26),

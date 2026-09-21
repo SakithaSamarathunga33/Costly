@@ -16,12 +16,12 @@ void main() {
     final light = AppTheme.light.extension<AppColors>();
     final dark = AppTheme.dark.extension<AppColors>();
     expect(light!.primary, const Color(0xFF5D3891));
-    expect(dark!.primary, const Color(0xFF9B7BD1));
+    expect(dark!.primary, const Color(0xFFA78BDD));
   });
 
   testWidgets('money styles carry tabular figures', (tester) async {
     final style = AppTypography.moneyStyle(MoneySize.display);
-    expect(style.fontSize, 40);
+    expect(style.fontSize, 38);
     expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
   });
 
@@ -34,7 +34,7 @@ void main() {
     expect(light.surfaceContainerHighest, c.border);
     expect(light.surfaceContainerHighest, isNot(light.surfaceContainerLow));
     expect(light.error, c.danger);
-    expect(light.outline, c.border);
+    expect(light.outline, c.borderStrong);
     expect(light.outlineVariant, c.border);
     expect(light.primaryContainer, c.primaryContainer);
     final dark = AppTheme.dark.colorScheme;

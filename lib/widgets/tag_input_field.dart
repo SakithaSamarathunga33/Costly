@@ -39,7 +39,7 @@ class _TagInputFieldState extends State<TagInputField> {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: colors.border),
+        border: Border.all(color: colors.borderStrong),
       ),
       child: Wrap(
         spacing: 7,
@@ -82,7 +82,7 @@ class _TagInputFieldState extends State<TagInputField> {
                 onSubmitted: _add,
                 decoration: InputDecoration(
                   hintText: 'Add a tag…',
-                  hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 13, color: colors.textDisabled),
+                  hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 13, color: colors.textSecondary),
                   isDense: true,
                   filled: false,
                   contentPadding: const EdgeInsets.symmetric(vertical: 10),

@@ -271,7 +271,7 @@ class _DebtCard extends StatelessWidget {
                   TextSpan(text: AppMoneyFormat.currency(symbol, debt.paidAmount)),
                   TextSpan(
                     text: ' of ${AppMoneyFormat.currency(symbol, debt.totalAmount)}',
-                    style: TextStyle(color: colors.textDisabled, fontWeight: FontWeight.w500),
+                    style: TextStyle(color: colors.textSecondary, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -292,7 +292,7 @@ class _DebtCard extends StatelessWidget {
                   child: Text(
                     dueText,
                     style: AppTypography.labelMedium.copyWith(
-                      fontSize: 11,
+                      fontSize: 12,
                       color: overdue ? colors.danger : colors.textSecondary,
                     ),
                   ),
@@ -434,7 +434,7 @@ class _AddDebtFormState extends State<_AddDebtForm> {
                   _dueDate == null ? 'Optional' : DateFormat('d MMM yyyy').format(_dueDate!),
                   style: AppTypography.bodyLarge.copyWith(
                     fontSize: 14,
-                    color: _dueDate == null ? colors.textDisabled : colors.textPrimary,
+                    color: _dueDate == null ? colors.textSecondary : colors.textPrimary,
                   ),
                 ),
               ],

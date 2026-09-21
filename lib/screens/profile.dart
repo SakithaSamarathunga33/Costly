@@ -458,7 +458,7 @@ class ProfileScreen extends StatelessWidget {
                       future: PackageInfo.fromPlatform(),
                       builder: (context, snap) => Text(
                         snap.hasData ? 'Costly v${snap.data!.version}' : 'Costly',
-                        style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textDisabled),
+                        style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary),
                       ),
                     ),
                   ),
@@ -506,7 +506,7 @@ class ProfileScreen extends StatelessWidget {
                         snap.hasData ? 'Installed v${snap.data!.version} · ${item.sub}' : item.sub,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary),
+                        style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary),
                       ),
                     )
                   else
@@ -514,7 +514,7 @@ class ProfileScreen extends StatelessWidget {
                       item.sub,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary),
+                      style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary),
                     ),
                 ],
               ),
@@ -647,7 +647,7 @@ class _CurrencyListState extends State<_CurrencyList> {
                   style: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textPrimary),
                   decoration: InputDecoration(
                     hintText: 'Search currency',
-                    hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textDisabled),
+                    hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textSecondary),
                     isCollapsed: true,
                     filled: false,
                     border: InputBorder.none,
@@ -691,7 +691,7 @@ class _CurrencyListState extends State<_CurrencyList> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(c['name'] ?? '', style: AppTypography.labelMedium.copyWith(fontSize: 14, color: colors.textPrimary)),
-                        Text(c['code'] ?? '', style: AppTypography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary)),
+                        Text(c['code'] ?? '', style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary)),
                       ],
                     ),
                   ),

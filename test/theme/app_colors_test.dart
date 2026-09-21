@@ -6,15 +6,15 @@ void main() {
   test('light tokens match spec', () {
     final c = AppColors.light();
     expect(c.primary, const Color(0xFF5D3891));
-    expect(c.income, const Color(0xFF16A34A));
-    expect(c.expense, const Color(0xFFE5484D));
+    expect(c.income, const Color(0xFF15803D));
+    expect(c.expense, const Color(0xFFD32F2F));
     expect(c.categoryPalette.length, 10);
   });
 
   test('dark tokens match spec', () {
     final c = AppColors.dark();
-    expect(c.primary, const Color(0xFF9B7BD1));
-    expect(c.background, const Color(0xFF0F0D14));
+    expect(c.primary, const Color(0xFFA78BDD));
+    expect(c.background, const Color(0xFF0B0A12));
   });
 
   test('lerp interpolates between light and dark', () {

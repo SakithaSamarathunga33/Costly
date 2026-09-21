@@ -4,6 +4,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
 enum AppButtonVariant { primary, secondary, outline, text, destructive, google }
+
 enum AppButtonSize { large, medium }
 
 /// Buttons per the design: gradient primary (r16, h56), outline (1.5px border),
@@ -44,22 +45,38 @@ class AppButton extends StatelessWidget {
 
     final (Color bg, Color fg, BoxBorder? border) = switch (variant) {
       AppButtonVariant.primary => (colors.primary, Colors.white, null),
-      AppButtonVariant.secondary => (colors.primaryContainer, colors.primary, null),
-      AppButtonVariant.outline => (Colors.transparent, colors.textPrimary, Border.all(color: colors.border, width: 1.5)),
+      AppButtonVariant.secondary => (
+          colors.primaryContainer,
+          colors.primary,
+          null
+        ),
+      AppButtonVariant.outline => (
+          Colors.transparent,
+          colors.textPrimary,
+          Border.all(color: colors.borderStrong, width: 1.5)
+        ),
       AppButtonVariant.text => (Colors.transparent, colors.primary, null),
       AppButtonVariant.destructive => (colors.danger, Colors.white, null),
-      AppButtonVariant.google => (Colors.transparent, colors.textPrimary, Border.all(color: colors.border, width: 1.5)),
+      AppButtonVariant.google => (
+          Colors.transparent,
+          colors.textPrimary,
+          Border.all(color: colors.borderStrong, width: 1.5)
+        ),
     };
 
     final radius = BorderRadius.circular(_radius);
     final off = (onPressed == null && !loading) || muted;
-    final labelColor = off && !isPrimary && variant != AppButtonVariant.destructive ? fg.withValues(alpha: 0.5) : fg;
+    final labelColor =
+        off && !isPrimary && variant != AppButtonVariant.destructive
+            ? fg.withValues(alpha: 0.5)
+            : fg;
 
     final child = loading
         ? SizedBox(
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2.4, valueColor: AlwaysStoppedAnimation(fg)),
+            child: CircularProgressIndicator(
+                strokeWidth: 2.4, valueColor: AlwaysStoppedAnimation(fg)),
           )
         : Row(
             mainAxisSize: MainAxisSize.min,
@@ -71,37 +88,53 @@ class AppButton extends StatelessWidget {
                 Icon(icon, color: labelColor, size: 20),
                 const SizedBox(width: 9),
               ],
-              Text(label, style: AppTypography.labelLarge.copyWith(color: labelColor, fontWeight: FontWeight.w700)),
+              Text(label,
+                  style: AppTypography.labelLarge.copyWith(
+                      color: labelColor, fontWeight: FontWeight.w700)),
             ],
           );
 
-    return Opacity(
-      opacity: onPressed == null && !loading && (isPrimary || variant == AppButtonVariant.destructive) ? 0.55 : 1,
-      child: SizedBox(
-        width: expand ? double.infinity : null,
-        height: _height,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: isPrimary ? (off ? colors.textDisabled : null) : bg,
-            gradient: isPrimary && !off ? colors.gradient : null,
-            borderRadius: radius,
-            border: border,
-            boxShadow: isPrimary && !off && size == AppButtonSize.large ? AppShadows.floating(brightness) : null,
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: radius,
-              onTap: disabled ? null : onPressed,
-              child: Padding(
-                padding: expand ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                child: Center(child: child),
+    return Semantics(
+        button: true,
+        enabled: !disabled,
+        label: loading ? '$label, loading' : label,
+        excludeSemantics: true,
+        child: Opacity(
+          opacity: onPressed == null &&
+                  !loading &&
+                  (isPrimary || variant == AppButtonVariant.destructive)
+              ? 0.55
+              : 1,
+          child: SizedBox(
+            width: expand ? double.infinity : null,
+            height: _height,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: isPrimary ? (off ? colors.textDisabled : null) : bg,
+                gradient: isPrimary && !off ? colors.gradient : null,
+                borderRadius: radius,
+                border: border,
+                boxShadow: isPrimary && !off && size == AppButtonSize.large
+                    ? AppShadows.floating(brightness)
+                    : null,
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: radius,
+                  onTap: disabled ? null : onPressed,
+                  child: Padding(
+                    padding: expand
+                        ? EdgeInsets.zero
+                        : const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xxl),
+                    child: Center(child: child),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
-    );
+        ));
   }
 }
 
@@ -109,12 +142,18 @@ class _GoogleDot extends StatelessWidget {
   const _GoogleDot();
 
   @override
-  Widget build(BuildContext context) => Image.asset('assets/images/glogo.png', width: 22, height: 22);
+  Widget build(BuildContext context) =>
+      Image.asset('assets/images/glogo.png', width: 22, height: 22);
 }
 
 /// Small tinted pill action ("+ Add", "Record Payment", "Edit Profile").
 class PillButton extends StatelessWidget {
-  const PillButton({super.key, required this.label, this.onPressed, this.padding, this.fontSize = 12});
+  const PillButton(
+      {super.key,
+      required this.label,
+      this.onPressed,
+      this.padding,
+      this.fontSize = 12});
 
   final String label;
   final VoidCallback? onPressed;
@@ -131,10 +170,14 @@ class PillButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.full),
         onTap: onPressed,
         child: Padding(
-          padding: padding ?? const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+          padding: padding ??
+              const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
           child: Text(
             label,
-            style: AppTypography.labelMedium.copyWith(color: colors.primary, fontSize: fontSize, fontWeight: FontWeight.w700),
+            style: AppTypography.labelMedium.copyWith(
+                color: colors.primary,
+                fontSize: fontSize,
+                fontWeight: FontWeight.w700),
           ),
         ),
       ),

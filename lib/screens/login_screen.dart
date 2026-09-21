@@ -230,7 +230,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Text('or',
-                              style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textDisabled)),
+                              style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary)),
                         ),
                         Expanded(child: Divider(height: 1, color: colors.border)),
                       ],

@@ -126,7 +126,7 @@ class AmountKeypad extends StatelessWidget {
             color: colors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: colors.border),
+              side: BorderSide(color: colors.borderStrong),
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(16),

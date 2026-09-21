@@ -23,7 +23,7 @@ class SearchField extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: colors.border),
+        border: Border.all(color: colors.borderStrong),
       ),
       child: Row(
         children: [
@@ -37,7 +37,7 @@ class SearchField extends StatelessWidget {
               style: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textPrimary),
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textDisabled),
+                hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textSecondary),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
