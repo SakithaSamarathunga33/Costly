@@ -18,10 +18,11 @@ class CategoryIcon extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(12),
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.22), width: 1),
       ),
-      child: Icon(icon, color: color, size: size * 0.5),
+      child: Icon(icon, color: color, size: size * 0.48),
     );
   }
 }

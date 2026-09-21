@@ -4,8 +4,9 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import 'app_button.dart';
 
-/// Design empty state: 84px sunken circle, 17/700 title, muted subtitle, tinted pill action.
-class EmptyState extends StatelessWidget {
+/// Premium empty state: layered double-ring icon, 17/700 title, muted subtitle,
+/// tinted pill action, with a fade + slide entrance animation.
+class EmptyState extends StatefulWidget {
   const EmptyState({
     super.key,
     required this.icon,
@@ -22,35 +23,94 @@ class EmptyState extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
+  State<EmptyState> createState() => _EmptyStateState();
+}
+
+class _EmptyStateState extends State<EmptyState> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 500),
+  );
+
+  late final Animation<double> _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
+  late final Animation<Offset> _slide = Tween<Offset>(
+    begin: const Offset(0, 0.12),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: 56),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 84,
-            height: 84,
-            decoration: BoxDecoration(color: colors.surfaceVariant, shape: BoxShape.circle),
-            child: Icon(icon, color: colors.textDisabled, size: 38),
+    return FadeTransition(
+      opacity: _fade,
+      child: SlideTransition(
+        position: _slide,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: 56),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Layered double-ring icon
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      color: colors.surfaceVariant,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer.withValues(alpha: 0.6),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  Icon(widget.icon, color: colors.primary.withValues(alpha: 0.6), size: 36),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                widget.title,
+                textAlign: TextAlign.center,
+                style: AppTypography.titleLarge.copyWith(fontSize: 17, color: colors.textPrimary),
+              ),
+              if (widget.subtitle != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  widget.subtitle!,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary),
+                ),
+              ],
+              if (widget.actionLabel != null && widget.onAction != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                PillButton(
+                  label: widget.actionLabel!,
+                  onPressed: widget.onAction,
+                  fontSize: 14,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          Text(title, textAlign: TextAlign.center, style: AppTypography.titleLarge.copyWith(fontSize: 17, color: colors.textPrimary)),
-          if (subtitle != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            Text(subtitle!, textAlign: TextAlign.center, style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
-          ],
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: AppSpacing.lg),
-            PillButton(
-              label: actionLabel!,
-              onPressed: onAction,
-              fontSize: 14,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

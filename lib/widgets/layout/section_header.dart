@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
 class SectionHeader extends StatelessWidget {
@@ -14,17 +15,37 @@ class SectionHeader extends StatelessWidget {
     final colors = context.colors;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(label.toUpperCase(), style: AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
+        Text(
+          label,
+          style: AppTypography.labelLarge.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: colors.textPrimary,
+            letterSpacing: -0.2,
+          ),
+        ),
         if (trailingText != null)
-          TextButton(
-            onPressed: onTrailingTap,
-            style: TextButton.styleFrom(
-              padding: EdgeInsets.zero,
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.padded,
+          GestureDetector(
+            onTap: onTrailingTap,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(AppRadius.full),
+              ),
+              child: Text(
+                trailingText!,
+                style: AppTypography.labelSmall.copyWith(
+                  fontSize: 11,
+                  letterSpacing: 0,
+                  color: colors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-            child: Text(trailingText!, style: AppTypography.labelMedium.copyWith(color: colors.primary)),
           ),
       ],
     );

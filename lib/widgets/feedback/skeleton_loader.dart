@@ -3,9 +3,15 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../floating_nav_bar.dart';
 
-/// Skeleton block: sunken colour pulsing 0.45 → 1 opacity (design `c-skel`).
+/// Shimmer skeleton block: a LinearGradient sweep animates left→right.
 class SkeletonBox extends StatefulWidget {
-  const SkeletonBox({super.key, required this.width, required this.height, this.radius = AppRadius.sm, this.delay = Duration.zero});
+  const SkeletonBox({
+    super.key,
+    required this.width,
+    required this.height,
+    this.radius = AppRadius.sm,
+    this.delay = Duration.zero,
+  });
 
   final double width;
   final double height;
@@ -17,14 +23,16 @@ class SkeletonBox extends StatefulWidget {
 }
 
 class _SkeletonBoxState extends State<SkeletonBox> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
 
   @override
   void initState() {
     super.initState();
     Future.delayed(widget.delay, () {
-      if (mounted) _controller.repeat(reverse: true);
+      if (mounted) _controller.repeat();
     });
   }
 
@@ -39,17 +47,25 @@ class _SkeletonBoxState extends State<SkeletonBox> with SingleTickerProviderStat
     final colors = context.colors;
     return AnimatedBuilder(
       animation: _controller,
-      builder: (context, _) => Opacity(
-        opacity: 0.45 + 0.55 * _controller.value,
-        child: Container(
+      builder: (context, _) {
+        final t = _controller.value;
+        return Container(
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: colors.surfaceVariant,
             borderRadius: BorderRadius.circular(widget.radius),
+            gradient: LinearGradient(
+              begin: Alignment(-1.6 + t * 3.2, 0),
+              end: Alignment(-0.6 + t * 3.2, 0),
+              colors: [
+                colors.shimmerBase,
+                colors.shimmerHighlight,
+                colors.shimmerBase,
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -63,7 +79,7 @@ class SkeletonListTile extends StatelessWidget {
       padding: EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: [
-          SkeletonBox(width: 40, height: 40, radius: 12),
+          SkeletonBox(width: 40, height: 40, radius: 14),
           SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -71,18 +87,18 @@ class SkeletonListTile extends StatelessWidget {
               children: [
                 SkeletonBox(width: 120, height: 12, radius: 6),
                 SizedBox(height: 6),
-                SkeletonBox(width: 96, height: 9, radius: 5),
+                SkeletonBox(width: 96, height: 9, radius: 5, delay: Duration(milliseconds: 80)),
               ],
             ),
           ),
-          SkeletonBox(width: 64, height: 13, radius: 6),
+          SkeletonBox(width: 64, height: 13, radius: 6, delay: Duration(milliseconds: 140)),
         ],
       ),
     );
   }
 }
 
-/// Home placeholder shown while the first fetch is in flight (design "Home skeleton").
+/// Home placeholder shown while the first fetch is in flight.
 class HomeSkeleton extends StatelessWidget {
   const HomeSkeleton({super.key});
 
@@ -116,7 +132,7 @@ class HomeSkeleton extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 18),
-                SkeletonBox(width: w, height: 178, radius: 24),
+                SkeletonBox(width: w, height: 188, radius: 24),
                 const SizedBox(height: 18),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -132,7 +148,7 @@ class HomeSkeleton extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 18),
-                SkeletonBox(width: w, height: 108, radius: 24, delay: const Duration(milliseconds: 200)),
+                SkeletonBox(width: w, height: 112, radius: 24, delay: const Duration(milliseconds: 200)),
                 const SizedBox(height: 18),
                 const SkeletonBox(width: 130, height: 10, radius: 5),
                 const SizedBox(height: 8),

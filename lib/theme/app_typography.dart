@@ -8,12 +8,14 @@ class AppTypography {
 
   static TextStyle get _base => GoogleFonts.plusJakartaSans();
 
+  static TextStyle get displayLarge => _base.copyWith(
+      fontSize: 48, fontWeight: FontWeight.w800, height: 1.05, letterSpacing: -1.8);
   static TextStyle get displayMoney => _base.copyWith(
       fontSize: 40, fontWeight: FontWeight.w700, height: 1.1);
   static TextStyle get headlineMoney => _base.copyWith(
       fontSize: 28, fontWeight: FontWeight.w700, height: 1.15);
   static TextStyle get titleLarge =>
-      _base.copyWith(fontSize: 22, fontWeight: FontWeight.w700);
+      _base.copyWith(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5);
   static TextStyle get titleMedium =>
       _base.copyWith(fontSize: 17, fontWeight: FontWeight.w600);
   static TextStyle get bodyLarge =>

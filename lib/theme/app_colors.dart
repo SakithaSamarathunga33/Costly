@@ -56,10 +56,41 @@ class AppColors extends ThemeExtension<AppColors> {
   Color get accentInk => isDark ? accent : const Color(0xFFB45309);
   Color get scrim => isDark ? const Color(0x99000000) : const Color(0x6B1E1B26);
 
+  // ── Glassmorphism & shimmer tokens ─────────────────────────────────────────
+  /// Translucent white/dark fill for glass-style layers.
+  Color get glassSurface => isDark
+      ? Colors.white.withValues(alpha: 0.07)
+      : Colors.white.withValues(alpha: 0.72);
+
+  /// 1-px stroke for glass card edges.
+  Color get glassStroke => isDark
+      ? Colors.white.withValues(alpha: 0.10)
+      : Colors.white.withValues(alpha: 0.60);
+
+  /// Soft primary-tinted glow colour used in box shadows.
+  Color get cardGlow => primary.withValues(alpha: isDark ? 0.28 : 0.18);
+
+  /// Base colour for skeleton shimmer.
+  Color get shimmerBase => isDark ? const Color(0xFF1E1A2A) : const Color(0xFFEDE9F4);
+
+  /// Highlight colour for skeleton shimmer sweep.
+  Color get shimmerHighlight => isDark ? const Color(0xFF2E2840) : const Color(0xFFF6F3FB);
+  // ───────────────────────────────────────────────────────────────────────────
+
   LinearGradient get gradient => LinearGradient(
         colors: brandGradient,
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
+      );
+
+  /// Richer 3-stop hero gradient (slight indigo shift at the bottom).
+  LinearGradient get heroGradient => LinearGradient(
+        colors: isDark
+            ? [const Color(0xFF2A1850), const Color(0xFF4A2880), const Color(0xFF3820A0)]
+            : [brandGradient[0], brandGradient[1], const Color(0xFF6A3FCC)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        stops: const [0.0, 0.55, 1.0],
       );
 
   static const List<Color> _categoryPalette = [
@@ -105,10 +136,10 @@ class AppColors extends ThemeExtension<AppColors> {
         danger: Color(0xFFF87171),
         info: Color(0xFF60A5FA),
         success: Color(0xFF4ADE80),
-        background: Color(0xFF0F0D14),
-        surface: Color(0xFF1A1722),
-        surfaceVariant: Color(0xFF24202E),
-        border: Color(0xFF2E2A38),
+        background: Color(0xFF0B0A12),
+        surface: Color(0xFF161422),
+        surfaceVariant: Color(0xFF211E2E),
+        border: Color(0xFF2A2638),
         textPrimary: Color(0xFFF4F2F8),
         textSecondary: Color(0xFFA39DB0),
         textDisabled: Color(0xFF5E5869),

@@ -81,7 +81,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
             width: double.infinity,
             height: double.infinity,
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(gradient: colors.gradient),
+            decoration: BoxDecoration(gradient: colors.heroGradient),
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -181,10 +181,20 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                 Positioned(
                   bottom: 74,
                   child: Container(
-                    width: 132,
-                    height: 4,
+                    width: 160,
+                    height: 5,
                     clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(999)),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.20),
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.white.withValues(alpha: 0.40),
+                          blurRadius: 8,
+                          spreadRadius: 0,
+                        ),
+                      ],
+                    ),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: FractionallySizedBox(

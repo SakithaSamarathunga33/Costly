@@ -150,8 +150,16 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Welcome back',
-                      style: AppTypography.titleLarge.copyWith(fontSize: 23, letterSpacing: -0.4, color: colors.textPrimary)),
+                  ShaderMask(
+                    shaderCallback: (bounds) => context.colors.heroGradient
+                        .createShader(Rect.fromLTWH(0, 0, bounds.width, bounds.height)),
+                    blendMode: BlendMode.srcIn,
+                    child: Text(
+                      'Welcome back',
+                      style: AppTypography.titleLarge.copyWith(
+                          fontSize: 23, letterSpacing: -0.4, color: Colors.white),
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Text('Sign in to continue tracking',
                       style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
@@ -235,17 +243,24 @@ class _LoginScreenState extends State<LoginScreen> {
                     onPressed: (authProvider.isLoading || _googleLoading) ? null : _handleGoogleSignIn,
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text("Don't have an account? ",
-                          style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w400, color: colors.textSecondary)),
-                      GestureDetector(
-                        onTap: () => Navigator.pushNamed(context, '/register_screen'),
-                        child: Text('Sign up',
-                            style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.primary)),
-                      ),
-                    ],
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceVariant,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text("Don't have an account? ",
+                            style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w400, color: colors.textSecondary)),
+                        GestureDetector(
+                          onTap: () => Navigator.pushNamed(context, '/register_screen'),
+                          child: Text('Sign up',
+                              style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.primary)),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
