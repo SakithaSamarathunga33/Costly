@@ -1,32 +1,53 @@
-// Dev-only visual harness (not shipped): renders shared widgets in light + dark
-// with real fonts so the design can be reviewed without Firebase login.
-//   flutter build web --target tool/preview_main.dart
+// Dev-only visual harness (not shipped): renders shared widgets and a few
+// screens in light + dark with real fonts, so the design can be reviewed without
+// a Firebase login.
+//   flutter build web --target tool/preview_main.dart --release --output build/preview
+// then open index.html?page=home|history|login  (&ts=1.3 for text scale).
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:expense_tracker/models/transaction_model.dart';
+import 'package:expense_tracker/providers/auth_provider.dart';
+import 'package:expense_tracker/screens/login_screen.dart';
 import 'package:expense_tracker/theme/app_colors.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/theme/app_typography.dart';
+import 'package:expense_tracker/utils/transaction_grouping.dart';
 import 'package:expense_tracker/widgets/feedback/app_button.dart';
 import 'package:expense_tracker/widgets/feedback/empty_state.dart';
 import 'package:expense_tracker/widgets/floating_nav_bar.dart';
 import 'package:expense_tracker/widgets/inputs/app_text_field.dart';
 import 'package:expense_tracker/widgets/inputs/filter_chip_row.dart';
+import 'package:expense_tracker/widgets/inputs/search_field.dart';
 import 'package:expense_tracker/widgets/layout/app_card.dart';
+import 'package:expense_tracker/widgets/layout/app_top_bar.dart';
 import 'package:expense_tracker/widgets/layout/section_header.dart';
 import 'package:expense_tracker/widgets/money/balance_hero_card.dart';
 import 'package:expense_tracker/widgets/money/date_group_header.dart';
 import 'package:expense_tracker/widgets/money/money_text.dart';
 import 'package:expense_tracker/widgets/money/transaction_tile.dart';
 import 'package:expense_tracker/widgets/progress/progress_bar_with_label.dart';
+import 'package:expense_tracker/widgets/transactions/transaction_grouped_sliver.dart';
+import 'package:expense_tracker/widgets/transactions/transaction_summary_strip.dart';
 
 void main() => runApp(const _Preview());
+
+/// AuthProvider without Firebase: only what the login screen reads while building.
+class _FakeAuth extends ChangeNotifier implements AuthProvider {
+  @override
+  bool get isLoading => false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _Preview extends StatelessWidget {
   const _Preview();
 
   @override
   Widget build(BuildContext context) {
-    // ?ts=1.3 previews the clamped maximum system font scale.
-    final ts = double.tryParse(Uri.base.queryParameters['ts'] ?? '') ?? 1.0;
+    final q = Uri.base.queryParameters;
+    final ts = double.tryParse(q['ts'] ?? '') ?? 1.0;
+    final page = q['page'] ?? 'home';
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       builder: (context, child) => MediaQuery(
@@ -39,9 +60,9 @@ class _Preview extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Frame(theme: AppTheme.light),
+            _Frame(theme: AppTheme.light, page: page),
             const SizedBox(width: 16),
-            _Frame(theme: AppTheme.dark),
+            _Frame(theme: AppTheme.dark, page: page),
           ],
         ),
       ),
@@ -50,8 +71,9 @@ class _Preview extends StatelessWidget {
 }
 
 class _Frame extends StatelessWidget {
-  const _Frame({required this.theme});
+  const _Frame({required this.theme, required this.page});
   final ThemeData theme;
+  final String page;
 
   @override
   Widget build(BuildContext context) {
@@ -61,57 +83,145 @@ class _Frame extends StatelessWidget {
         final c = context.colors;
         return SizedBox(
           width: 390,
+          height: 844,
           child: Material(
             color: c.background,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-              children: [
-                Text('Good evening', style: AppTypography.bodyMedium.copyWith(color: c.textSecondary)),
-                Text('Sakitha', style: AppTypography.titleLarge.copyWith(color: c.textPrimary)),
-                const SizedBox(height: 16),
-                const BalanceHeroCard(
-                  balance: 12450.75,
-                  income: 18200,
-                  expense: 5749.25,
-                  monthLabel: 'Sep 2026',
-                  footnote: 'vs last month: income +12% · expenses −4%',
-                  currencySymbol: 'Rs',
-                ),
-                const SizedBox(height: 16),
-                const SizedBox(height: 20),
-                const SectionHeader(label: 'Budget', trailingText: 'Edit'),
-                const AppCard(
-                  child: Column(children: [
-                    ProgressBarWithLabel(label: 'Food & Dining', spent: 8200, limit: 10000, currencySymbol: 'Rs'),
-                    SizedBox(height: 14),
-                    ProgressBarWithLabel(label: 'Transport', spent: 4200, limit: 8000, currencySymbol: 'Rs'),
-                    SizedBox(height: 14),
-                    ProgressBarWithLabel(label: 'Shopping', spent: 12000, limit: 10000, currencySymbol: 'Rs'),
-                  ]),
-                ),
-                const SizedBox(height: 20),
-                const SectionHeader(label: 'Recent', trailingText: 'See all'),
-                DateGroupHeader(date: DateTime.now(), net: -1250, currencySymbol: 'Rs'),
-                const TransactionTile(title: 'Groceries', subtitle: 'Food · Today', amount: 1850, type: MoneyType.expense, icon: Icons.shopping_basket_rounded, iconColor: Color(0xFFF99417), currencySymbol: 'Rs', tags: ['weekly']),
-                const TransactionTile(title: 'Salary', subtitle: 'Income · Yesterday', amount: 18200, type: MoneyType.income, icon: Icons.payments_rounded, iconColor: Color(0xFF14B8A6), currencySymbol: 'Rs'),
-                const TransactionTile(title: 'Uber to office', subtitle: 'Transport · Sep 18', amount: 640.5, type: MoneyType.expense, icon: Icons.directions_car_rounded, iconColor: Color(0xFF3B82F6), currencySymbol: 'Rs'),
-                const SizedBox(height: 16),
-                FilterChipRow(labels: const ['All', 'Expenses', 'Income'], selectedIndex: 0, onSelected: (_) {}),
-                const SizedBox(height: 16),
-                const AppTextField(label: 'Title', hint: 'e.g. Lunch'),
-                const SizedBox(height: 16),
-                AppButton(label: 'Save transaction', onPressed: () {}),
-                const SizedBox(height: 10),
-                AppButton(label: 'Cancel', variant: AppButtonVariant.outline, onPressed: () {}),
-                const SizedBox(height: 16),
-                const EmptyState(icon: Icons.receipt_long_rounded, title: 'No transactions yet', subtitle: 'Add your first expense to get started', actionLabel: 'Add expense'),
-                const SizedBox(height: 8),
-                SizedBox(height: 90, child: Stack(children: const [FloatingNavBar(currentIndex: 0)])),
-              ],
-            ),
+            child: switch (page) {
+              'login' => ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuth(), child: const LoginScreen()),
+              'history' => const _HistoryPage(),
+              _ => const _HomePage(),
+            },
           ),
         );
       }),
+    );
+  }
+}
+
+TransactionModel _tx(String id, String title, String cat, String type, double amt, DateTime d, {List<String> tags = const []}) =>
+    TransactionModel(id: id, userId: 'u', title: title, amount: amt, type: type, category: cat, date: d, tags: tags);
+
+class _HistoryPage extends StatelessWidget {
+  const _HistoryPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final now = DateTime.now();
+    DateTime at(int daysAgo, int h, int m) => DateTime(now.year, now.month, now.day - daysAgo, h, m);
+    final txs = [
+      _tx('1', 'Groceries', 'Food', 'expense', 1850, at(0, 14, 15), tags: ['weekly']),
+      _tx('2', 'Coffee', 'Food', 'expense', 420, at(0, 9, 5)),
+      _tx('3', 'Salary', 'Salary', 'income', 18200, at(1, 9, 0)),
+      _tx('4', 'Uber to office', 'Transport', 'expense', 640.5, at(2, 8, 30)),
+      _tx('5', 'Netflix', 'Entertainment', 'expense', 1190, at(2, 20, 0), tags: ['subscription']),
+      _tx('6', 'Electricity bill', 'Utilities', 'expense', 4300, at(3, 11, 45)),
+    ];
+    final totalIn = txs.where((t) => t.type == 'income').fold(0.0, (s, t) => s + t.amount);
+    final totalOut = txs.where((t) => t.type == 'expense').fold(0.0, (s, t) => s + t.amount);
+    return Scaffold(
+      backgroundColor: c.background,
+      appBar: AppTopBar.large(
+        title: 'History',
+        actions: [
+          TextButton(
+            onPressed: () {},
+            child: Text('Select', style: AppTypography.labelLarge.copyWith(color: c.primary)),
+          ),
+        ],
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: CustomScrollView(
+              slivers: [
+                const SliverToBoxAdapter(child: SizedBox(height: 4)),
+                SliverToBoxAdapter(child: SearchField(controller: TextEditingController(), hint: 'Search title, category, notes')),
+                SliverToBoxAdapter(
+                  child: FilterChipRow(
+                    labels: const ['All', 'Income', 'Expenses'],
+                    selectedIndex: 0,
+                    onSelected: (_) {},
+                    trailing: [
+                      FilterDropdownChip(label: 'Category', onTap: () {}),
+                      FilterDropdownChip(label: 'Date range', onTap: () {}),
+                    ],
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: TransactionSummaryStrip(income: totalIn, expense: totalOut, count: txs.length, currencySymbol: 'Rs'),
+                  ),
+                ),
+                TransactionGroupedSliver(
+                  groups: groupByDay(txs),
+                  currencySymbol: 'Rs',
+                  customCategories: const [],
+                  selectedIds: const {},
+                  selectionMode: false,
+                  useRelativeDayLabels: true,
+                  onTap: (_) {},
+                  onLongPress: (_) {},
+                  onSwipeDelete: (_) {},
+                  onTagTap: (_) {},
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: kFloatingNavBarClearance)),
+              ],
+            ),
+          ),
+          const FloatingNavBar(currentIndex: 1),
+        ],
+      ),
+    );
+  }
+}
+
+class _HomePage extends StatelessWidget {
+  const _HomePage();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+      children: [
+        Text('Good evening', style: AppTypography.bodyMedium.copyWith(color: c.textSecondary)),
+        Text('Sakitha', style: AppTypography.titleLarge.copyWith(color: c.textPrimary)),
+        const SizedBox(height: 16),
+        const BalanceHeroCard(
+          balance: 12450.75,
+          income: 18200,
+          expense: 5749.25,
+          monthLabel: 'Sep 2026',
+          footnote: 'vs last month: income +12% · expenses −4%',
+          currencySymbol: 'Rs',
+        ),
+        const SizedBox(height: 20),
+        const SectionHeader(label: 'Budget', trailingText: 'Edit'),
+        const AppCard(
+          child: Column(children: [
+            ProgressBarWithLabel(label: 'Food & Dining', spent: 8200, limit: 10000, currencySymbol: 'Rs'),
+            SizedBox(height: 14),
+            ProgressBarWithLabel(label: 'Shopping', spent: 12000, limit: 10000, currencySymbol: 'Rs'),
+          ]),
+        ),
+        const SizedBox(height: 20),
+        const SectionHeader(label: 'Recent', trailingText: 'See all'),
+        DateGroupHeader(date: DateTime.now(), net: -1250, currencySymbol: 'Rs'),
+        const TransactionTile(title: 'Groceries', subtitle: 'Food · Today', amount: 1850, type: MoneyType.expense, icon: Icons.shopping_basket_rounded, iconColor: Color(0xFFF99417), currencySymbol: 'Rs', tags: ['weekly']),
+        const TransactionTile(title: 'Salary', subtitle: 'Income · Yesterday', amount: 18200, type: MoneyType.income, icon: Icons.payments_rounded, iconColor: Color(0xFF14B8A6), currencySymbol: 'Rs'),
+        const SizedBox(height: 16),
+        FilterChipRow(labels: const ['All', 'Expenses', 'Income'], selectedIndex: 0, onSelected: (_) {}),
+        const AppTextField(label: 'Title', hint: 'e.g. Lunch'),
+        const SizedBox(height: 16),
+        AppButton(label: 'Save transaction', onPressed: () {}),
+        const SizedBox(height: 10),
+        AppButton(label: 'Delete', variant: AppButtonVariant.destructive, onPressed: () {}),
+        const EmptyState(icon: Icons.receipt_long_rounded, title: 'No transactions yet', subtitle: 'Add your first expense to get started'),
+      ],
     );
   }
 }

@@ -56,7 +56,7 @@ class AppButton extends StatelessWidget {
           Border.all(color: colors.borderStrong, width: 1.5)
         ),
       AppButtonVariant.text => (Colors.transparent, colors.primary, null),
-      AppButtonVariant.destructive => (colors.danger, Colors.white, null),
+      AppButtonVariant.destructive => (colors.danger, colors.onPrimary, null),
       AppButtonVariant.google => (
           Colors.transparent,
           colors.textPrimary,

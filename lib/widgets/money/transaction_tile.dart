@@ -26,6 +26,7 @@ class TransactionTile extends StatefulWidget {
     this.onLongPress,
     this.onTagTap,
     this.animationDelay,
+    this.radius = 16,
   });
 
   final String title;
@@ -42,6 +43,9 @@ class TransactionTile extends StatefulWidget {
   final VoidCallback? onLongPress;
   final ValueChanged<String>? onTagTap;
   final Duration? animationDelay;
+
+  /// Corner radius of the row's highlight; 0 when rows sit inside a grouped card.
+  final double radius;
 
   @override
   State<TransactionTile> createState() => _TransactionTileState();
@@ -85,7 +89,7 @@ class _TransactionTileState extends State<TransactionTile>
           child: InkWell(
             onTap: widget.onTap,
             onLongPress: widget.onLongPress,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(widget.radius),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
@@ -93,7 +97,7 @@ class _TransactionTileState extends State<TransactionTile>
                 color: widget.selected
                     ? colors.primaryContainer
                     : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(widget.radius),
               ),
               child: Row(
                 children: [

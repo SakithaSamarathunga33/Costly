@@ -21,9 +21,9 @@ import '../widgets/inputs/search_field.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/category_icon.dart';
-import '../widgets/money/money_text.dart';
 import '../widgets/root_back_handler.dart';
 import '../widgets/transactions/transaction_grouped_sliver.dart';
+import '../widgets/transactions/transaction_summary_strip.dart';
 import 'edit_transaction.dart';
 
 class TransactionsHistoryScreen extends StatefulWidget {
@@ -221,8 +221,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                       onPressed: () => setState(() => _selecting = true),
                       child: Text(
                         'Select',
-                        style: AppTypography.labelMedium
-                            .copyWith(color: colors.primary, fontSize: 12, fontWeight: FontWeight.w700),
+                        style: AppTypography.labelLarge.copyWith(color: colors.primary),
                       ),
                     ),
                   ],
@@ -276,25 +275,12 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                         ),
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text.rich(
-                            TextSpan(
-                              style: AppTypography.labelMedium.copyWith(
-                                fontWeight: FontWeight.w700,
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: 'In +${AppMoneyFormat.currency(symbol, totalIn)}',
-                                  style: TextStyle(color: colors.income),
-                                ),
-                                TextSpan(text: '  ·  ', style: TextStyle(color: colors.textDisabled)),
-                                TextSpan(
-                                  text: 'Out −${AppMoneyFormat.currency(symbol, totalOut)}',
-                                  style: TextStyle(color: colors.expense),
-                                ),
-                              ],
-                            ),
+                          padding: const EdgeInsets.only(top: 4),
+                          child: TransactionSummaryStrip(
+                            income: totalIn,
+                            expense: totalOut,
+                            count: filtered.length,
+                            currencySymbol: symbol,
                           ),
                         ),
                       ),

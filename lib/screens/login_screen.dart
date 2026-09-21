@@ -129,8 +129,10 @@ class _LoginScreenState extends State<LoginScreen> {
     showAppBottomSheet<void>(
       context,
       title: 'Reset password',
-      subtitle: "Enter your email and we'll send you a reset link. Works for email/password accounts, not Google sign-in.",
-      child: _ResetForm(initialEmail: _emailController.text.trim(), parentContext: context),
+      subtitle:
+          "Enter your email and we'll send you a reset link. Works for email/password accounts, not Google sign-in.",
+      child: _ResetForm(
+          initialEmail: _emailController.text.trim(), parentContext: context),
     );
   }
 
@@ -141,29 +143,30 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       backgroundColor: colors.background,
-      body: Column(
-        children: [
-          const AuthHeader(),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
+      // The whole page scrolls (header included) so the keyboard never squeezes
+      // the form into a sliver of screen.
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AuthHeader(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ShaderMask(
-                    shaderCallback: (bounds) => context.colors.heroGradient
-                        .createShader(Rect.fromLTWH(0, 0, bounds.width, bounds.height)),
-                    blendMode: BlendMode.srcIn,
-                    child: Text(
-                      'Welcome back',
-                      style: AppTypography.titleLarge.copyWith(
-                          fontSize: 23, letterSpacing: -0.4, color: Colors.white),
-                    ),
+                  Semantics(
+                    header: true,
+                    child: Text('Welcome back',
+                        style: AppTypography.titleLarge
+                            .copyWith(fontSize: 26, color: colors.textPrimary)),
                   ),
                   const SizedBox(height: 4),
                   Text('Sign in to continue tracking',
-                      style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
-                  const SizedBox(height: 16),
+                      style: AppTypography.bodyMedium
+                          .copyWith(color: colors.textSecondary)),
+                  const SizedBox(height: 22),
                   AppTextField(
                     label: 'Email',
                     controller: _emailController,
@@ -180,59 +183,81 @@ class _LoginScreenState extends State<LoginScreen> {
                     obscureText: true,
                     showObscureToggle: true,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _rememberMe = !_rememberMe),
-                        child: SizedBox(
-                          height: 44,
-                          child: Row(
-                            children: [
-                              Icon(
-                                _rememberMe ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
-                                size: 20,
-                                color: _rememberMe ? colors.primary : colors.textDisabled,
-                              ),
-                              const SizedBox(width: 9),
-                              Text('Remember me',
-                                  style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w500, color: colors.textPrimary)),
-                            ],
+                      Semantics(
+                        container: true,
+                        checked: _rememberMe,
+                        label: 'Remember me',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () =>
+                              setState(() => _rememberMe = !_rememberMe),
+                          child: SizedBox(
+                            height: 48,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _rememberMe
+                                      ? Icons.check_box_rounded
+                                      : Icons.check_box_outline_blank_rounded,
+                                  size: 22,
+                                  color: _rememberMe
+                                      ? colors.primary
+                                      : colors.borderStrong,
+                                ),
+                                const SizedBox(width: 8),
+                                Text('Remember me',
+                                    style: AppTypography.labelMedium.copyWith(
+                                        fontWeight: FontWeight.w500,
+                                        color: colors.textPrimary)),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                       const Spacer(),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _showForgotPasswordDialog(context),
-                        child: SizedBox(
-                          height: 44,
-                          child: Center(
-                            child: Text('Forgot password?',
-                                style: AppTypography.labelMedium.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: colors.primary)),
+                      Semantics(
+                        button: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _showForgotPasswordDialog(context),
+                          child: SizedBox(
+                            height: 48,
+                            child: Center(
+                              child: Text('Forgot password?',
+                                  style: AppTypography.labelMedium
+                                      .copyWith(color: colors.primary)),
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   AppButton(
                     label: 'Sign In',
                     loading: authProvider.isLoading && !_googleLoading,
-                    onPressed: (authProvider.isLoading || _googleLoading) ? null : _handleLogin,
+                    onPressed: (authProvider.isLoading || _googleLoading)
+                        ? null
+                        : _handleLogin,
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: const EdgeInsets.symmetric(vertical: 18),
                     child: Row(
                       children: [
-                        Expanded(child: Divider(height: 1, color: colors.border)),
+                        Expanded(
+                            child: Divider(height: 1, color: colors.border)),
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Text('or',
-                              style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary)),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Text('or continue with',
+                              style: AppTypography.bodySmall
+                                  .copyWith(color: colors.textSecondary)),
                         ),
-                        Expanded(child: Divider(height: 1, color: colors.border)),
+                        Expanded(
+                            child: Divider(height: 1, color: colors.border)),
                       ],
                     ),
                   ),
@@ -240,33 +265,43 @@ class _LoginScreenState extends State<LoginScreen> {
                     label: 'Continue with Google',
                     variant: AppButtonVariant.google,
                     loading: _googleLoading,
-                    onPressed: (authProvider.isLoading || _googleLoading) ? null : _handleGoogleSignIn,
+                    onPressed: (authProvider.isLoading || _googleLoading)
+                        ? null
+                        : _handleGoogleSignIn,
                   ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text("Don't have an account? ",
-                            style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w400, color: colors.textSecondary)),
-                        GestureDetector(
-                          onTap: () => Navigator.pushNamed(context, '/register_screen'),
-                          child: Text('Sign up',
-                              style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.primary)),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text("Don't have an account?",
+                          style: AppTypography.bodyMedium
+                              .copyWith(color: colors.textSecondary)),
+                      Semantics(
+                        button: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () =>
+                              Navigator.pushNamed(context, '/register_screen'),
+                          child: SizedBox(
+                            height: 48,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Text('Sign up',
+                                    style: AppTypography.labelLarge
+                                        .copyWith(color: colors.primary)),
+                              ),
+                            ),
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -304,12 +339,14 @@ class _ResetFormState extends State<_ResetForm> {
       if (!mounted) return;
       Navigator.pop(context);
       if (widget.parentContext.mounted) {
-        showTopToast(widget.parentContext, 'Password reset email sent! Check your inbox.');
+        showTopToast(widget.parentContext,
+            'Password reset email sent! Check your inbox.');
       }
     } catch (e) {
       if (mounted) {
         setState(() => _sending = false);
-        showTopToast(context, e.toString().replaceFirst('Exception: ', ''), isError: true);
+        showTopToast(context, e.toString().replaceFirst('Exception: ', ''),
+            isError: true);
       }
     }
   }
@@ -326,7 +363,10 @@ class _ResetFormState extends State<_ResetForm> {
           keyboardType: TextInputType.emailAddress,
         ),
         const SizedBox(height: AppSpacing.xxl),
-        AppButton(label: 'Send Reset Link', loading: _sending, onPressed: _sending ? null : _send),
+        AppButton(
+            label: 'Send Reset Link',
+            loading: _sending,
+            onPressed: _sending ? null : _send),
       ],
     );
   }

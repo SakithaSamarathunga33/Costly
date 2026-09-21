@@ -38,54 +38,74 @@ class TransactionGroupedSliver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final rows = <Object>[for (final g in groups) ...[g, ...g.items]];
+    // Divider starts after the category icon (10 pad + 40 icon + 12 gap), plus the
+    // checkbox column while selecting.
+    final dividerIndent = selectionMode ? 96.0 : 62.0;
+
+    Widget rowFor(TransactionModel tx) {
+      final tile = TransactionTile(
+        title: tx.title,
+        subtitle: '${tx.category} · ${DateFormat('h:mm a').format(tx.date)}',
+        amount: tx.amount,
+        type: tx.type == 'income' ? MoneyType.income : MoneyType.expense,
+        icon: getCategoryIconByName(tx.category, customCategories),
+        iconColor: getCategoryColor(tx.category, customCategories),
+        currencySymbol: currencySymbol,
+        tags: tx.tags,
+        selected: selectedIds.contains(tx.id),
+        selectionMode: selectionMode,
+        radius: 0,
+        onTap: () => onTap(tx),
+        onLongPress: () => onLongPress(tx),
+        onTagTap: onTagTap,
+      );
+      if (selectionMode) return tile;
+      return Dismissible(
+        key: ValueKey(tx.id),
+        direction: DismissDirection.endToStart,
+        onDismissed: (_) => onSwipeDelete(tx),
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: AppSpacing.xxl),
+          color: colors.danger,
+          child: Icon(Icons.delete_outline, color: colors.onPrimary),
+        ),
+        child: tile,
+      );
+    }
+
+    // One card per day: header above, rows inside separated by hairlines.
     return SliverList.builder(
-      itemCount: rows.length,
-      itemBuilder: (context, i) {
-        final row = rows[i];
-        if (row is DayGroup) {
-          return DateGroupHeader(
-            date: row.day,
-            net: row.net,
-            currencySymbol: currencySymbol,
-            useRelativeLabels: useRelativeDayLabels,
-          );
-        }
-        final tx = row as TransactionModel;
-        final tile = TransactionTile(
-          title: tx.title,
-          subtitle: '${tx.category} · ${DateFormat('h:mm a').format(tx.date)}',
-          amount: tx.amount,
-          type: tx.type == 'income' ? MoneyType.income : MoneyType.expense,
-          icon: getCategoryIconByName(tx.category, customCategories),
-          iconColor: getCategoryColor(tx.category, customCategories),
-          currencySymbol: currencySymbol,
-          tags: tx.tags,
-          selected: selectedIds.contains(tx.id),
-          selectionMode: selectionMode,
-          onTap: () => onTap(tx),
-          onLongPress: () => onLongPress(tx),
-          onTagTap: onTagTap,
-        );
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 2),
-          child: selectionMode
-              ? tile
-              : Dismissible(
-                  key: ValueKey(tx.id),
-                  direction: DismissDirection.endToStart,
-                  onDismissed: (_) => onSwipeDelete(tx),
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: AppSpacing.xxl),
-                    decoration: BoxDecoration(
-                      color: colors.danger,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(Icons.delete_outline, color: colors.onPrimary),
-                  ),
-                  child: tile,
-                ),
+      itemCount: groups.length,
+      itemBuilder: (context, gi) {
+        final g = groups[gi];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DateGroupHeader(
+              date: g.day,
+              net: g.net,
+              currencySymbol: currencySymbol,
+              useRelativeLabels: useRelativeDayLabels,
+            ),
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: colors.border),
+              ),
+              child: Column(
+                children: [
+                  for (var i = 0; i < g.items.length; i++) ...[
+                    if (i > 0)
+                      Divider(height: 1, thickness: 1, indent: dividerIndent, color: colors.border),
+                    rowFor(g.items[i]),
+                  ],
+                ],
+              ),
+            ),
+          ],
         );
       },
     );

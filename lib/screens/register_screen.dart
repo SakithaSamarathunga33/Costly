@@ -88,16 +88,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final authProvider = Provider.of<AuthProvider>(context);
 
     return AppScaffold(
-      topBar: AppTopBar.standard(title: 'Create your account', onBack: () => Navigator.pop(context)),
+      topBar: AppTopBar.standard(
+          title: 'Create your account', onBack: () => Navigator.pop(context)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text('Create your account',
+                style: AppTypography.titleLarge
+                    .copyWith(fontSize: 26, color: colors.textPrimary)),
+            const SizedBox(height: 4),
             Text('Start tracking in less than a minute',
-                style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
+                style: AppTypography.bodyMedium
+                    .copyWith(color: colors.textSecondary)),
             const SizedBox(height: AppSpacing.xxl),
-            AppTextField(label: 'Full name', controller: _nameController, hint: 'John Doe', prefixIcon: Icons.person_outline),
+            AppTextField(
+                label: 'Full name',
+                controller: _nameController,
+                hint: 'John Doe',
+                prefixIcon: Icons.person_outline),
             const SizedBox(height: AppSpacing.lg),
             AppTextField(
               label: 'Email',
@@ -125,10 +135,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('Already have an account? ', style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Text('Sign in', style: AppTypography.labelMedium.copyWith(color: colors.primary)),
+                Text('Already have an account? ',
+                    style: AppTypography.bodyMedium
+                        .copyWith(color: colors.textSecondary)),
+                Semantics(
+                  button: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.pop(context),
+                    child: SizedBox(
+                      height: 48,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: Text('Sign in',
+                              style: AppTypography.labelLarge
+                                  .copyWith(color: colors.primary)),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),

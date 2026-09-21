@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
-/// Design filter chips: r10, 13/600; selected = solid primary, else bordered surface.
+/// Filter chips: pill shape, 13/600; selected = solid primary, else bordered surface.
 class FilterChipRow extends StatelessWidget {
   const FilterChipRow({
     super.key,
@@ -29,7 +30,12 @@ class FilterChipRow extends StatelessWidget {
           for (var i = 0; i < labels.length; i++)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: GestureDetector(
+              child: Semantics(
+                button: true,
+                selected: i == selectedIndex,
+                excludeSemantics: true,
+                label: labels[i],
+                child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => onSelected(i),
                 child: SizedBox(
@@ -40,19 +46,19 @@ class FilterChipRow extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                       decoration: BoxDecoration(
                         color: i == selectedIndex ? colors.primary : colors.surface,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppRadius.full),
                         border: Border.all(color: i == selectedIndex ? colors.primary : colors.borderStrong),
                       ),
                       child: Text(
                         labels[i],
                         style: AppTypography.labelMedium.copyWith(
-                          color: i == selectedIndex ? Colors.white : colors.textSecondary,
+                          color: i == selectedIndex ? colors.onPrimary : colors.textSecondary,
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              )),
             ),
           ...trailing,
         ],
@@ -84,7 +90,7 @@ class FilterDropdownChip extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               decoration: BoxDecoration(
                 color: active ? colors.primaryContainer : colors.surface,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.full),
                 border: Border.all(color: active ? colors.primary : colors.borderStrong),
               ),
               child: Row(

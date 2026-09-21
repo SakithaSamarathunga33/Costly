@@ -3,11 +3,11 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import '../brand_mark.dart';
 
-/// Gradient brand header used by the auth screens (design "Login" top block).
-/// Includes entrance scale animation on the brand mark, two decorative blobs,
-/// and a bottom fade blending into the form below.
+/// Brand header for the auth screens: gradient with rounded bottom corners, the
+/// brand mark, wordmark and tagline. The mark fades/scales in once (skipped
+/// when the OS asks to reduce motion).
 class AuthHeader extends StatefulWidget {
-  const AuthHeader({super.key, this.height = 300});
+  const AuthHeader({super.key, this.height = 250});
 
   final double height;
 
@@ -15,27 +15,22 @@ class AuthHeader extends StatefulWidget {
   State<AuthHeader> createState() => _AuthHeaderState();
 }
 
-class _AuthHeaderState extends State<AuthHeader>
-    with SingleTickerProviderStateMixin {
+class _AuthHeaderState extends State<AuthHeader> with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 520),
+    duration: const Duration(milliseconds: 420),
   );
-
-  late final Animation<double> _scale = CurvedAnimation(
-    parent: _ctrl,
-    curve: Curves.easeOutBack,
-  );
-
-  late final Animation<double> _fade = CurvedAnimation(
-    parent: _ctrl,
-    curve: Curves.easeOut,
-  );
+  late final Animation<double> _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
+  late final Animation<double> _scale = Tween<double>(begin: 0.92, end: 1).animate(_fade);
 
   @override
-  void initState() {
-    super.initState();
-    _ctrl.forward();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _ctrl.value = 1;
+    } else if (!_ctrl.isAnimating && _ctrl.value == 0) {
+      _ctrl.forward();
+    }
   }
 
   @override
@@ -51,80 +46,52 @@ class _AuthHeaderState extends State<AuthHeader>
       height: widget.height,
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
-      foregroundDecoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.transparent, colors.background.withValues(alpha: 0.0), colors.background],
-          stops: const [0.0, 0.72, 1.0],
-        ),
+      decoration: BoxDecoration(
+        gradient: colors.heroGradient,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
       ),
-      decoration: BoxDecoration(gradient: colors.heroGradient),
       child: Stack(
-        alignment: Alignment.center,
         children: [
-          // Blob — bottom-left
+          // One soft highlight (static radial gradient: no blur, no extra layers).
           Positioned(
-            left: -50,
-            bottom: -70,
+            right: -70,
+            top: -90,
             child: Container(
-              width: 200,
-              height: 200,
+              width: 260,
+              height: 260,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.08),
-              ),
-            ),
-          ),
-          // Blob — top-right
-          Positioned(
-            right: -40,
-            top: -30,
-            child: Container(
-              width: 160,
-              height: 160,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.06),
+                gradient: RadialGradient(
+                  colors: [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0)],
+                ),
               ),
             ),
           ),
           SafeArea(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ScaleTransition(
+            bottom: false,
+            child: Center(
+              child: FadeTransition(
+                opacity: _fade,
+                child: ScaleTransition(
                   scale: _scale,
-                  child: FadeTransition(
-                    opacity: _fade,
-                    child: const BrandMark(size: 92),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const BrandMark(size: 76),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Costly',
+                        style: AppTypography.displayMoney.copyWith(fontSize: 32, color: Colors.white),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Know where your money goes.',
+                        style: AppTypography.bodyMedium.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                FadeTransition(
-                  opacity: _fade,
-                  child: Text(
-                    'Costly',
-                    style: AppTypography.displayMoney.copyWith(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.8,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                FadeTransition(
-                  opacity: _fade,
-                  child: Text(
-                    'Know where your money goes.',
-                    style: AppTypography.labelMedium.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.82),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],

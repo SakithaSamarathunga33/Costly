@@ -4,7 +4,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import 'money_text.dart';
 
-/// Day header from the design: 12/700 label left, signed net (same muted style) right.
+/// Day header: label left, signed net (same muted style) right.
 class DateGroupHeader extends StatelessWidget {
   const DateGroupHeader({
     super.key,
@@ -31,15 +31,13 @@ class DateGroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final style = AppTypography.labelSmall.copyWith(
-      fontSize: 12,
-      letterSpacing: 0,
+    final style = AppTypography.labelMedium.copyWith(
       color: colors.textSecondary,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     final sign = net > 0 ? '+' : (net < 0 ? '−' : '');
     return Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 6),
+      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
