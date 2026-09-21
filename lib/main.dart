@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'models/transaction_model.dart';
 import 'theme/app_theme.dart';
 import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
@@ -22,6 +23,7 @@ import 'screens/register_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/add_expense.dart';
 import 'screens/add_income.dart';
+import 'screens/edit_transaction.dart';
 import 'screens/transactions_history.dart';
 import 'screens/analytics.dart';
 import 'screens/profile.dart';
@@ -44,6 +46,14 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
       return _slideUpRoute(const AddExpenseScreen());
     case '/add_income':
       return _slideUpRoute(const AddIncomeScreen());
+    case '/edit_transaction':
+      // Pushed from Home's recent list with the TransactionModel as argument.
+      // (It used to be unregistered, so tapping a recent row fell through to the splash.)
+      final tx = settings.arguments;
+      if (tx is TransactionModel) {
+        return _slideUpRoute(EditTransactionScreen(transaction: tx));
+      }
+      return _slideUpRoute(const HomeDashboard());
     case '/transactions_history':
       return _slideUpRoute(const TransactionsHistoryScreen());
     case '/analytics':

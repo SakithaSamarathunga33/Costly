@@ -2,7 +2,7 @@
 // screens in light + dark with real fonts, so the design can be reviewed without
 // a Firebase login.
 //   flutter build web --target tool/preview_main.dart --release --output build/preview
-// then open index.html?page=home|history|login|download  (&ts=1.3 for text scale).
+// then open index.html?page=home|history|login|download|kit  (&ts=1.3 for text scale).
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
@@ -26,6 +26,7 @@ import 'package:expense_tracker/widgets/money/balance_hero_card.dart';
 import 'package:expense_tracker/widgets/money/date_group_header.dart';
 import 'package:expense_tracker/widgets/money/money_text.dart';
 import 'package:expense_tracker/widgets/money/transaction_tile.dart';
+import 'package:expense_tracker/widgets/progress/app_progress_bar.dart';
 import 'package:expense_tracker/widgets/progress/progress_bar_with_label.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_grouped_sliver.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_summary_strip.dart';
@@ -96,6 +97,7 @@ class _Frame extends StatelessWidget {
                     onCancel: () {},
                   ),
                 ),
+              'kit' => const _KitPage(),
               _ => const _HomePage(),
             },
           ),
@@ -186,8 +188,8 @@ class _HistoryPage extends StatelessWidget {
   }
 }
 
-class _HomePage extends StatelessWidget {
-  const _HomePage();
+class _KitPage extends StatelessWidget {
+  const _KitPage();
 
   @override
   Widget build(BuildContext context) {
@@ -230,5 +232,133 @@ class _HomePage extends StatelessWidget {
         const EmptyState(icon: Icons.receipt_long_rounded, title: 'No transactions yet', subtitle: 'Add your first expense to get started'),
       ],
     );
+  }
+}
+
+/// Mirrors the real Home dashboard (header, hero, quick actions, budget, recent).
+class _HomePage extends StatelessWidget {
+  const _HomePage();
+
+  Widget _quick(BuildContext context, IconData icon, String label, Color fg, Color bg) {
+    final c = context.colors;
+    return Expanded(
+      child: Column(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: fg.withValues(alpha: 0.18)),
+            ),
+            child: Icon(icon, color: fg, size: 24),
+          ),
+          const SizedBox(height: 7),
+          Text(label, style: AppTypography.labelMedium.copyWith(color: c.textSecondary)),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final now = DateTime.now();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ListView(
+          padding: const EdgeInsets.fromLTRB(20, 30, 20, 120),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Good evening,', style: AppTypography.labelMedium.copyWith(color: c.textSecondary)),
+                      Text('Sakitha', style: AppTypography.titleLarge.copyWith(color: c.textPrimary)),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.surface, border: Border.all(color: c.border)),
+                  child: Icon(Icons.notifications_rounded, size: 22, color: c.textSecondary),
+                ),
+                const SizedBox(width: 10),
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: c.primaryContainer,
+                  child: Text('SS', style: AppTypography.labelLarge.copyWith(color: c.primary)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            const BalanceHeroCard(
+              balance: 12450.75,
+              income: 18200,
+              expense: 5749.25,
+              monthLabel: 'Sep 2026',
+              footnote: 'vs last month: income +12% · expenses −4%',
+              currencySymbol: 'Rs',
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                _quick(context, Icons.remove_rounded, 'Expense', c.expense, c.expenseTint),
+                _quick(context, Icons.add_rounded, 'Income', c.income, c.incomeTint),
+                _quick(context, Icons.donut_small_rounded, 'Budgets', c.primary, c.primaryContainer),
+                _quick(context, Icons.savings_rounded, 'Goals', c.accentInk, c.accentContainer),
+              ],
+            ),
+            const SizedBox(height: 18),
+            AppCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Monthly Budget', style: AppTypography.labelLarge.copyWith(color: c.textPrimary)),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(color: c.warningTint, borderRadius: BorderRadius.circular(999)),
+                        child: Text('82% used', style: AppTypography.labelMedium.copyWith(color: c.warningInk)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text.rich(TextSpan(children: [
+                    TextSpan(text: 'Rs 24,500', style: AppTypography.moneyStyle(MoneySize.title).copyWith(color: c.textPrimary)),
+                    TextSpan(text: ' / Rs 30,000', style: AppTypography.labelMedium.copyWith(color: c.textSecondary)),
+                  ])),
+                  const SizedBox(height: 10),
+                  AppProgressBar(value: 0.82, color: c.warning, height: 8),
+                  const SizedBox(height: 8),
+                  Text('Rs 5,500 left · 9 days remaining', style: AppTypography.bodySmall.copyWith(color: c.textSecondary)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            const SectionHeader(label: 'Recent transactions', trailingText: 'See all'),
+            TransactionTile(title: 'Groceries', subtitle: 'Food · 2:15 PM', amount: 1850, type: MoneyType.expense, icon: Icons.shopping_basket_rounded, iconColor: const Color(0xFFF99417), currencySymbol: 'Rs'),
+            TransactionTile(title: 'Salary', subtitle: 'Income · Yesterday', amount: 18200, type: MoneyType.income, icon: Icons.payments_rounded, iconColor: const Color(0xFF14B8A6), currencySymbol: 'Rs'),
+            TransactionTile(title: 'Uber to office', subtitle: 'Transport · ${_d(now, 2)}', amount: 640.5, type: MoneyType.expense, icon: Icons.directions_car_rounded, iconColor: const Color(0xFF3B82F6), currencySymbol: 'Rs'),
+          ],
+        ),
+        const FloatingNavBar(currentIndex: 0),
+      ],
+    );
+  }
+
+  static String _d(DateTime now, int back) {
+    final d = now.subtract(Duration(days: back));
+    const w = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${w[d.weekday - 1]}, ${d.day} ${m[d.month - 1]}';
   }
 }
