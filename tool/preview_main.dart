@@ -2,11 +2,23 @@
 // screens in light + dark with real fonts, so the design can be reviewed without
 // a Firebase login.
 //   flutter build web --target tool/preview_main.dart --release --output build/preview
-// then open index.html?page=home|history|login|download|kit  (&ts=1.3 for text scale).
+// then open index.html?page=home|history|login|download|kit|analytics|profile|debts|savings|budget|notifications (&h=1400 for a taller frame)  (&ts=1.3 for text scale).
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/providers/auth_provider.dart';
+import 'package:expense_tracker/providers/budget_provider.dart';
+import 'package:expense_tracker/providers/category_provider.dart';
+import 'package:expense_tracker/providers/debt_provider.dart';
+import 'package:expense_tracker/providers/savings_goal_provider.dart';
+import 'package:expense_tracker/providers/theme_provider.dart';
+import 'package:expense_tracker/providers/transaction_provider.dart';
+import 'package:expense_tracker/screens/analytics.dart';
+import 'package:expense_tracker/screens/budget_settings.dart';
+import 'package:expense_tracker/screens/debts_screen.dart';
+import 'package:expense_tracker/screens/notification_settings_screen.dart';
+import 'package:expense_tracker/screens/profile.dart';
+import 'package:expense_tracker/screens/savings_goals_screen.dart';
 import 'package:expense_tracker/screens/login_screen.dart';
 import 'package:expense_tracker/theme/app_colors.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
@@ -30,17 +42,9 @@ import 'package:expense_tracker/widgets/progress/app_progress_bar.dart';
 import 'package:expense_tracker/widgets/progress/progress_bar_with_label.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_grouped_sliver.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_summary_strip.dart';
+import 'preview_fakes.dart';
 
 void main() => runApp(const _Preview());
-
-/// AuthProvider without Firebase: only what the login screen reads while building.
-class _FakeAuth extends ChangeNotifier implements AuthProvider {
-  @override
-  bool get isLoading => false;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _Preview extends StatelessWidget {
   const _Preview();
@@ -50,6 +54,7 @@ class _Preview extends StatelessWidget {
     final q = Uri.base.queryParameters;
     final ts = double.tryParse(q['ts'] ?? '') ?? 1.0;
     final page = q['page'] ?? 'home';
+    final h = double.tryParse(q['h'] ?? '') ?? 844;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       builder: (context, child) => MediaQuery(
@@ -62,9 +67,9 @@ class _Preview extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Frame(theme: AppTheme.light, page: page),
+            _Frame(theme: AppTheme.light, page: page, height: h),
             const SizedBox(width: 16),
-            _Frame(theme: AppTheme.dark, page: page),
+            _Frame(theme: AppTheme.dark, page: page, height: h),
           ],
         ),
       ),
@@ -73,9 +78,10 @@ class _Preview extends StatelessWidget {
 }
 
 class _Frame extends StatelessWidget {
-  const _Frame({required this.theme, required this.page});
+  const _Frame({required this.theme, required this.page, required this.height});
   final ThemeData theme;
   final String page;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -85,11 +91,38 @@ class _Frame extends StatelessWidget {
         final c = context.colors;
         return SizedBox(
           width: 390,
-          height: 844,
-          child: Material(
+          height: height,
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(size: Size(390, height)),
+            child: Material(
             color: c.background,
-            child: switch (page) {
-              'login' => ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuth(), child: const LoginScreen()),
+            child: MultiProvider(
+              providers: [
+                ChangeNotifierProvider<AuthProvider>(create: (_) => FakeAuth()),
+                ChangeNotifierProvider<TransactionProvider>(create: (_) => FakeTransactions()),
+                ChangeNotifierProvider<CategoryProvider>(create: (_) => FakeCategories()),
+                ChangeNotifierProvider<BudgetProvider>(create: (_) => FakeBudget()),
+                ChangeNotifierProvider<SavingsGoalProvider>(create: (_) => FakeSavings()),
+                ChangeNotifierProvider<DebtProvider>(create: (_) => FakeDebts()),
+                ChangeNotifierProvider<ThemeProvider>(create: (_) => ThemeProvider()),
+              ],
+              child: _page(page),
+            ),
+          ),
+          ),
+        );
+      }),
+    );
+  }
+
+  static Widget _page(String page) => switch (page) {
+              'login' => const LoginScreen(),
+              'analytics' => const AnalyticsScreen(),
+              'profile' => const ProfileScreen(),
+              'debts' => const DebtsScreen(),
+              'savings' => const SavingsGoalsScreen(),
+              'budget' => const BudgetSettingsScreen(),
+              'notifications' => const NotificationSettingsScreen(),
               'history' => const _HistoryPage(),
               'download' => Center(
                   child: DownloadProgressDialog(
@@ -99,12 +132,7 @@ class _Frame extends StatelessWidget {
                 ),
               'kit' => const _KitPage(),
               _ => const _HomePage(),
-            },
-          ),
-        );
-      }),
-    );
-  }
+            };
 }
 
 TransactionModel _tx(String id, String title, String cat, String type, double amt, DateTime d, {List<String> tags = const []}) =>

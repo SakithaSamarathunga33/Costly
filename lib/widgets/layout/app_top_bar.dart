@@ -58,19 +58,23 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           colors,
           title: Row(
             children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onBack ?? () => Navigator.maybePop(context),
-                child: SizedBox(
-                  width: 36,
-                  height: 44,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Icon(closeIcon ? Icons.close_rounded : Icons.arrow_back_rounded, size: 24, color: colors.textPrimary),
+              Semantics(
+                button: true,
+                label: closeIcon ? 'Close' : 'Back',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onBack ?? () => Navigator.maybePop(context),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Icon(closeIcon ? Icons.close_rounded : Icons.arrow_back_rounded, size: 24, color: colors.textPrimary),
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   title!,
@@ -87,25 +91,29 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           colors,
           title: Row(
             children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onClose,
-                child: SizedBox(
-                  width: 36,
-                  height: 44,
-                  child: Align(alignment: Alignment.centerLeft, child: Icon(Icons.close_rounded, size: 24, color: colors.textPrimary)),
+              Semantics(
+                button: true,
+                label: 'Cancel selection',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onClose,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Align(alignment: Alignment.centerLeft, child: Icon(Icons.close_rounded, size: 24, color: colors.textPrimary)),
+                  ),
                 ),
               ),
-              const SizedBox(width: 4),
               Text('$count selected', style: AppTypography.titleLarge.copyWith(fontSize: 17, color: colors.textPrimary)),
             ],
           ),
           actions: [
             TextButton(
               onPressed: onSelectAll,
-              child: Text('Select all', style: AppTypography.labelMedium.copyWith(color: colors.primary, fontSize: 12, fontWeight: FontWeight.w700)),
+              child: Text('Select all', style: AppTypography.labelMedium.copyWith(color: colors.primary)),
             ),
-            IconButton(icon: Icon(Icons.delete_rounded, size: 23, color: colors.danger), onPressed: onDelete),
+            IconButton(tooltip: 'Delete selected', icon: Icon(Icons.delete_rounded, size: 23, color: colors.danger), onPressed: onDelete),
           ],
         ),
     };

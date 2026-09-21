@@ -5,7 +5,6 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/top_toast.dart';
-import '../widgets/feedback/app_button.dart';
 import '../widgets/inputs/app_switch.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_scaffold.dart';
@@ -92,20 +91,6 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     if (mounted) showTopToast(context, 'Reminder time updated');
   }
 
-  Future<void> _testNotification() async {
-    final granted = await NotificationService().requestPermission();
-    if (!granted) {
-      if (mounted) showTopToast(context, 'Permission denied', isError: true);
-      return;
-    }
-    await NotificationService().showInstant(
-      id: 99,
-      title: 'Costly Test Notification',
-      body: 'Notifications are working correctly!',
-    );
-    if (mounted) showTopToast(context, 'Test notification sent!');
-  }
-
   Widget _switchRow(BuildContext context, String title, String sub, bool value, ValueChanged<bool> onChanged) {
     final colors = context.colors;
     return Row(
@@ -182,51 +167,6 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
             radius: 22,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: _switchRow(context, 'Budget exceeded alerts', 'Get notified when you go over a limit', _budgetAlerts, _toggleAlerts),
-          ),
-          const SizedBox(height: 16),
-          Text('PREVIEW', style: AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: colors.surfaceVariant, borderRadius: BorderRadius.circular(22)),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(gradient: colors.gradient, borderRadius: BorderRadius.circular(11)),
-                  child: const Icon(Icons.savings_rounded, size: 19, color: Colors.white),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text('Costly', style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textPrimary)),
-                          const SizedBox(width: 8),
-                          Text('now', style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary)),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text('Did you spend anything today? Takes 10 seconds to log.',
-                          style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w500, color: colors.textPrimary)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          AppButton(
-            label: 'Send test notification',
-            icon: Icons.notifications_active_rounded,
-            variant: AppButtonVariant.outline,
-            onPressed: _testNotification,
           ),
         ],
       ),

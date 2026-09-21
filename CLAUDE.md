@@ -126,10 +126,12 @@ Named route navigation defined in `main.dart`'s `generateRoute()`. Two transitio
 ### Notifications
 
 `NotificationService` is a singleton initialized in `main()` before `runApp()`. Uses `flutter_local_notifications` + `timezone`. Channels:
-- `costly_general` — instant alerts (budget exceeded)
+- `costly_general` — instant alerts (budget warning / exceeded)
 - `costly_daily` — daily scheduled reminder (ID 1, `matchDateTimeComponents: time`)
 
-Settings persisted in `SharedPreferences` keys: `notif_daily_enabled`, `notif_daily_hour`, `notif_daily_minute`.
+Settings persisted in `SharedPreferences` keys: `notif_daily_enabled`, `notif_daily_hour`, `notif_daily_minute`, `notif_budget_alerts`.
+
+Budget alerts: `AddExpenseScreen` calls `NotificationService.showBudgetAlert` once when an expense takes the month's overall budget past 80% or 100% (`crossedBudgetThreshold` in `lib/utils/budget_alert.dart`); the switch in Notification settings gates it. The old preview card and "Send test notification" button were removed.
 
 Android manifest has the required `ScheduledNotificationReceiver` and `ScheduledNotificationBootReceiver`.
 

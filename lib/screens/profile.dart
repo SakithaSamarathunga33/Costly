@@ -159,8 +159,12 @@ class ProfileScreen extends StatelessWidget {
   }
 
   bool _isGoogleUser() {
-    final user = FirebaseAuth.instance.currentUser;
-    return user?.providerData.any((p) => p.providerId == 'google.com') ?? false;
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      return user?.providerData.any((p) => p.providerId == 'google.com') ?? false;
+    } catch (_) {
+      return false; // Firebase not initialised (tests, preview harness)
+    }
   }
 
   // ── Preferences ────────────────────────────────────────────────────────
@@ -284,24 +288,24 @@ class ProfileScreen extends StatelessWidget {
       (
         'Money tools',
         [
-          _Item(Icons.donut_small_rounded, const Color(0xFF7B52AB), 'Budget Settings', 'Set monthly spending limits',
+          _Item(Icons.donut_small_rounded, colors.categoryPalette[0], 'Budget Settings', 'Set monthly spending limits',
               () => Navigator.pushNamed(context, '/budget_settings')),
-          _Item(Icons.autorenew_rounded, const Color(0xFF3B82F6), 'Recurring Transactions',
+          _Item(Icons.autorenew_rounded, colors.categoryPalette[2], 'Recurring Transactions',
               'Manage repeating income & expenses', () => Navigator.pushNamed(context, '/recurring_transactions')),
-          _Item(Icons.savings_rounded, const Color(0xFF14B8A6), 'Savings Goals', 'Track progress toward financial goals',
+          _Item(Icons.savings_rounded, colors.categoryPalette[3], 'Savings Goals', 'Track progress toward financial goals',
               () => Navigator.pushNamed(context, '/savings_goals')),
-          _Item(Icons.handshake_rounded, const Color(0xFFF99417), 'Debts & Loans', 'Track money you owe or are owed',
+          _Item(Icons.handshake_rounded, colors.categoryPalette[1], 'Debts & Loans', 'Track money you owe or are owed',
               () => Navigator.pushNamed(context, '/debts')),
         ],
       ),
       (
         'Preferences',
         [
-          _Item(Icons.notifications_rounded, const Color(0xFFEC4899), 'Notifications', 'Daily reminders & budget alerts',
+          _Item(Icons.notifications_rounded, colors.categoryPalette[4], 'Notifications', 'Daily reminders & budget alerts',
               () => Navigator.pushNamed(context, '/notification_settings')),
           _Item(
             Icons.contrast_rounded,
-            const Color(0xFF8B5CF6),
+            colors.categoryPalette[7],
             'Appearance',
             'Light, dark or system',
             () => _showThemePicker(context, themeProvider),
@@ -313,7 +317,7 @@ class ProfileScreen extends StatelessWidget {
           ),
           _Item(
             Icons.payments_rounded,
-            const Color(0xFF16A34A),
+            colors.income,
             'Currency',
             '${getCurrencySymbol(authProvider.userCurrency)} (${authProvider.userCurrency})',
             () => _showCurrencyPicker(context, authProvider),
@@ -324,7 +328,7 @@ class ProfileScreen extends StatelessWidget {
       (
         'About',
         [
-          _Item(Icons.system_update_rounded, const Color(0xFF0EA5E9), 'Check for updates', 'GitHub releases',
+          _Item(Icons.system_update_rounded, colors.categoryPalette[8], 'Check for updates', 'GitHub releases',
               () => AppUpdateService.checkForUpdate(context)),
         ],
       ),
@@ -332,9 +336,9 @@ class ProfileScreen extends StatelessWidget {
         'Account',
         [
           if (!_isGoogleUser())
-            _Item(Icons.lock_rounded, const Color(0xFF6B6577), 'Change Password', 'Update your account password',
+            _Item(Icons.lock_rounded, colors.textSecondary, 'Change Password', 'Update your account password',
                 () => _showChangePasswordSheet(context, authProvider)),
-          _Item(Icons.delete_forever_rounded, colors.danger, 'Delete Account', 'Permanently remove your account and data',
+          _Item(Icons.delete_forever_rounded, colors.danger, 'Delete Account', 'Permanently delete your account and data',
               () => _showDeleteAccountDialog(context, authProvider),
               destructive: true),
         ],
@@ -360,7 +364,11 @@ class ProfileScreen extends StatelessWidget {
                       width: double.infinity,
                       child: Column(
                         children: [
-                          GestureDetector(
+                          Semantics(
+                            button: true,
+                            label: 'Change profile photo',
+                            excludeSemantics: true,
+                            child: GestureDetector(
                             onTap: () => showPhotoOptions(context),
                             child: Stack(
                               clipBehavior: Clip.none,
@@ -392,7 +400,7 @@ class ProfileScreen extends StatelessWidget {
                                 ),
                               ],
                             ),
-                          ),
+                          )),
                           const SizedBox(height: 12),
                           Text(name, style: AppTypography.titleLarge.copyWith(fontSize: 18, color: colors.textPrimary)),
                           const SizedBox(height: 2),

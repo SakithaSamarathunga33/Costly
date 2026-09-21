@@ -9,6 +9,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
+import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/inputs/app_text_field.dart';
@@ -32,7 +33,6 @@ class _DebtsScreenState extends State<DebtsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final provider = context.watch<DebtProvider>();
     final auth = context.watch<AuthProvider>();
     final symbol = auth.currencySymbol;
@@ -48,17 +48,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
               : ListView(
                   padding: const EdgeInsets.only(top: 6, bottom: 110),
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _summary(context, Icons.call_made_rounded, 'I owe', provider.totalOwedByMe, colors.expense, symbol),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _summary(context, Icons.call_received_rounded, 'Owed to me', provider.totalOwedToMe, colors.income, symbol),
-                        ),
-                      ],
-                    ),
+                    _DebtHero(owedByMe: provider.totalOwedByMe, owedToMe: provider.totalOwedToMe, symbol: symbol),
                     const SizedBox(height: 16),
                     SegmentedToggle<String>(
                       options: const [SegmentOption('owed_by_me', 'Owed by me'), SegmentOption('owed_to_me', 'Owed to me')],
@@ -101,49 +91,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
           Positioned(
             right: 0,
             bottom: 24,
-            child: GestureDetector(
-              onTap: () => _showAddSheet(context, auth.userId),
-              child: Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: colors.gradient,
-                  boxShadow: AppShadows.floating(Theme.of(context).brightness),
-                ),
-                child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
-              ),
-            ),
+            child: AppFab(label: 'Add debt or loan', onPressed: () => _showAddSheet(context, auth.userId)),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _summary(BuildContext context, IconData icon, String label, double amount, Color color, String symbol) {
-    final colors = context.colors;
-    return AppCard(
-      radius: 20,
-      padding: const EdgeInsets.all(15),
-      child: SizedBox(
-        width: double.infinity,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(height: 7),
-            Text(label.toUpperCase(), style: AppTypography.labelSmall.copyWith(letterSpacing: 0.6, color: colors.textSecondary)),
-            const SizedBox(height: 7),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                AppMoneyFormat.currency(symbol, amount),
-                style: AppTypography.moneyStyle(MoneySize.title).copyWith(fontSize: 19, color: color),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -162,6 +112,102 @@ class _DebtsScreenState extends State<DebtsScreen> {
       title: 'Record Payment',
       subtitle: '${debt.name} · ${AppMoneyFormat.currency(symbol, debt.remainingAmount)} remaining',
       child: _PaymentForm(debt: debt, symbol: symbol),
+    );
+  }
+}
+
+/// Net position card: what you are owed minus what you owe, with both totals.
+class _DebtHero extends StatelessWidget {
+  const _DebtHero({required this.owedByMe, required this.owedToMe, required this.symbol});
+
+  final double owedByMe;
+  final double owedToMe;
+  final String symbol;
+
+  Widget _tile(IconData icon, Color tint, String label, double amount) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: tint.withValues(alpha: 0.22)),
+                child: Icon(icon, size: 16, color: tint),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: AppTypography.bodySmall.copyWith(color: Colors.white.withValues(alpha: 0.78))),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        AppMoneyFormat.currency(symbol, amount),
+                        style: AppTypography.moneyStyle(MoneySize.body).copyWith(color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final net = owedToMe - owedByMe;
+    final caption = net == 0
+        ? 'All square'
+        : (net > 0 ? "You're owed more than you owe" : 'You owe more than you are owed');
+    final sign = net > 0 ? '+' : (net < 0 ? '−' : '');
+    return Semantics(
+      container: true,
+      label: 'Net position ${net < 0 ? 'minus ' : ''}${AppMoneyFormat.currency(symbol, net.abs())}. '
+          'I owe ${AppMoneyFormat.currency(symbol, owedByMe)}, owed to me ${AppMoneyFormat.currency(symbol, owedToMe)}. $caption',
+      excludeSemantics: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: colors.heroGradient,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          boxShadow: AppShadows.floating(Theme.of(context).brightness),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Net position', style: AppTypography.labelMedium.copyWith(color: Colors.white.withValues(alpha: 0.78))),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '$sign${AppMoneyFormat.currency(symbol, net.abs())}',
+                style: AppTypography.displayMoney.copyWith(color: Colors.white),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(caption, style: AppTypography.bodySmall.copyWith(color: Colors.white.withValues(alpha: 0.82))),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                _tile(Icons.call_made_rounded, const Color(0xFFFCA5A5), 'I owe', owedByMe),
+                const SizedBox(width: 10),
+                _tile(Icons.call_received_rounded, const Color(0xFF86EFAC), 'Owed to me', owedToMe),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

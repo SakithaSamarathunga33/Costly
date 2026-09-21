@@ -148,12 +148,7 @@ class _GoogleDot extends StatelessWidget {
 
 /// Small tinted pill action ("+ Add", "Record Payment", "Edit Profile").
 class PillButton extends StatelessWidget {
-  const PillButton(
-      {super.key,
-      required this.label,
-      this.onPressed,
-      this.padding,
-      this.fontSize = 12});
+  const PillButton({super.key, required this.label, this.onPressed, this.padding, this.fontSize = 12});
 
   final String label;
   final VoidCallback? onPressed;
@@ -163,21 +158,34 @@ class PillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Material(
-      color: colors.primaryContainer,
-      borderRadius: BorderRadius.circular(AppRadius.full),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.full),
+    // The pill keeps its compact look; the surrounding 48dp-tall box is tappable too.
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onPressed,
-        child: Padding(
-          padding: padding ??
-              const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-          child: Text(
-            label,
-            style: AppTypography.labelMedium.copyWith(
-                color: colors.primary,
-                fontSize: fontSize,
-                fontWeight: FontWeight.w700),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Center(
+            widthFactor: 1,
+            child: Material(
+              color: colors.primaryContainer,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.full),
+                onTap: onPressed,
+                child: Padding(
+                  padding: padding ?? const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+                  child: Text(
+                    label,
+                    style: AppTypography.labelMedium.copyWith(color: colors.primary, fontSize: fontSize, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

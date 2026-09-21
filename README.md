@@ -53,6 +53,18 @@ Light theme on the left, dark theme on the right of each pair. These are renders
     <td align="center"><img src="docs/readme_images/preview-login.png" alt="Login in light and dark"/><br/><sub><b>Sign in</b>: email/password and Google</sub></td>
     <td align="center"><img src="docs/readme_images/preview-update.png" alt="In-app update download progress"/><br/><sub><b>In-app update</b>: live download progress with size, speed and time left</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/readme_images/preview-analytics.png" alt="Analytics in light and dark"/><br/><sub><b>Analytics</b>: six-month chart, category donut, grouped top categories</sub></td>
+    <td align="center"><img src="docs/readme_images/preview-budget.png" alt="Budget settings in light and dark"/><br/><sub><b>Budget</b>: monthly limit, one card of category limits, pinned Save</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/readme_images/preview-debts.png" alt="Debts and loans in light and dark"/><br/><sub><b>Debts and loans</b>: net position, owed by me / owed to me</sub></td>
+    <td align="center"><img src="docs/readme_images/preview-savings.png" alt="Savings goals in light and dark"/><br/><sub><b>Savings goals</b>: total progress ring and per-goal cards</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/readme_images/preview-profile.png" alt="Profile in light and dark"/><br/><sub><b>Profile</b>: grouped settings, appearance, currency, updates</sub></td>
+    <td></td>
+  </tr>
 </table>
 
 ---
@@ -76,12 +88,12 @@ Light theme on the left, dark theme on the right of each pair. These are renders
 - Dedicated **Income** and **Expense** lists with a month total, search and the same selection tools.
 
 ### Money management
-- **Budgets**: one overall monthly limit plus per-category limits, with progress bars that turn amber at 80% and red when exceeded.
+- **Budgets**: one overall monthly limit plus per-category limits (each row shows what was spent), with progress bars that turn amber at 80% and red when exceeded. Save stays pinned to the bottom.
 - **Recurring transactions**: daily, weekly or monthly templates that are turned into real transactions automatically when the app opens.
 - **Savings goals**: targets, contributions and progress bars.
-- **Debts and loans**: track money you owe and money owed to you, record payments.
+- **Debts and loans**: a net-position card (what you are owed minus what you owe), separate lists for money you owe and money owed to you, due dates with an overdue marker, and payments with progress.
 - **Analytics** with three tabs: *Expenses* (six-month bars, category donut, top categories with budget bars), *Income* (six-month bars, income vs expenses, income by source) and *Trends* (per-category six-month charts). A custom date range filters the totals.
-- **Notifications**: a daily reminder at a time you choose, a budget-alerts switch and a test notification button. (The budget-exceeded alert itself is not yet sent automatically when an expense is added; see the roadmap.)
+- **Notifications**: a daily reminder at a time you choose, and **budget alerts**: adding an expense that takes the month's overall budget past 80% (warning) and again past 100% (exceeded) sends one notification each time the line is crossed. Both can be switched off in Notification settings.
 
 ### Account and preferences
 - **Email/password and Google sign-in**, Remember me, password reset by email.
@@ -443,11 +455,10 @@ Ideas, not commitments:
 - Export to CSV / PDF
 - Multi-currency conversion and per-account currencies
 - Biometric app lock
-- Send the budget-exceeded notification automatically when an expense crosses a limit
 - Undo for deleted transactions
 - Home-screen widgets
 - iOS release pipeline
-- Bring the remaining screens (Analytics, Profile, Budgets, Goals, Debts) up to the newest visual polish
+- Per-category budget alerts (today only the overall monthly budget notifies)
 
 ---
 

@@ -103,10 +103,18 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           style: AppTypography.titleLarge.copyWith(fontSize: 26, letterSpacing: -0.6, color: colors.textPrimary),
                         ),
                       ),
-                      GestureDetector(
+                      Semantics(
+                        button: true,
+                        label: 'Date range: $rangeLabel',
+                        child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: () => _pickDateRange(tx),
-                        child: Container(
-                          padding: const EdgeInsets.fromLTRB(13, 8, 8, 8),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Center(
+                            widthFactor: 1,
+                            child: Container(
+                          padding: const EdgeInsets.fromLTRB(13, 4, 4, 4),
                           decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(999)),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -117,15 +125,30 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               ),
                               const SizedBox(width: 2),
                               hasRange
-                                  ? GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: tx.clearCustomDateRange,
-                                      child: Icon(Icons.close_rounded, size: 18, color: colors.primary),
+                                  ? Semantics(
+                                      button: true,
+                                      label: 'Clear date range',
+                                      excludeSemantics: true,
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: tx.clearCustomDateRange,
+                                        child: SizedBox(
+                                          width: 40,
+                                          height: 40,
+                                          child: Icon(Icons.close_rounded, size: 18, color: colors.primary),
+                                        ),
+                                      ),
                                     )
-                                  : Icon(Icons.arrow_drop_down_rounded, size: 18, color: colors.primary),
+                                  : Padding(
+                                      padding: const EdgeInsets.only(right: 4),
+                                      child: Icon(Icons.arrow_drop_down_rounded, size: 20, color: colors.primary),
+                                    ),
                             ],
                           ),
                         ),
+                          ),
+                        ),
+                      ),
                       ),
                     ],
                   ),
@@ -318,17 +341,28 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           const SizedBox(height: 16),
           const SectionHeader(label: 'Top categories'),
           const SizedBox(height: 10),
-          for (final e in sorted)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _topCategoryCard(context, e.key, e.value, counts[e.key] ?? 0, total, budget, customCats, money),
+          // One card, hairline dividers: reads as a single list instead of a stack of boxes.
+          AppCard(
+            radius: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              children: [
+                for (var i = 0; i < sorted.length; i++) ...[
+                  if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: _topCategoryRow(context, sorted[i].key, sorted[i].value, counts[sorted[i].key] ?? 0, total, budget, customCats, money),
+                  ),
+                ],
+              ],
             ),
+          ),
         ],
       ],
     );
   }
 
-  Widget _topCategoryCard(
+  Widget _topCategoryRow(
     BuildContext context,
     String name,
     double amount,
@@ -342,10 +376,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final limit = budget.categoryLimit(name);
     final hasLimit = limit > 0;
     final ratio = hasLimit ? amount / limit : (total <= 0 ? 0.0 : amount / total);
-    return AppCard(
-      radius: 20,
-      padding: const EdgeInsets.all(14),
-      child: SizedBox(
+    return SizedBox(
         width: double.infinity,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -372,12 +403,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             AppProgressBar(value: ratio, color: hasLimit ? budgetColor(colors, ratio) : colors.primary, height: 6),
             const SizedBox(height: 10),
             Text(
-              hasLimit ? '${(ratio * 100).round()}% of limit' : 'No limit set',
+              hasLimit ? '${(ratio * 100).round()}% of limit' : '${(ratio * 100).round()}% of total spending',
               style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary),
             ),
           ],
         ),
-      ),
     );
   }
 

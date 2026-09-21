@@ -128,6 +128,9 @@ class NotificationService {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     if (!(prefs.getBool('notif_budget_alerts') ?? true)) return;
+    // Android 13+ drops notifications silently until permission is granted; asking here
+    // shows the system prompt once and is a no-op when already granted.
+    if (!await requestPermission()) return;
     await showInstant(
       id: 2,
       title: percent >= 100 ? 'Budget exceeded!' : 'Budget warning',

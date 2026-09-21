@@ -115,6 +115,14 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
 
     return AppScaffold(
       topBar: const AppTopBar.standard(title: 'Budget Settings'),
+      // Pinned so Save is always reachable without scrolling past nine categories.
+      bottomNav: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: AppButton(label: 'Save Budget', loading: _saving, onPressed: _saving ? null : _save),
+        ),
+      ),
       body: ListenableBuilder(
         listenable: Listenable.merge([_overallCtrl, ..._catCtrls.values]),
         builder: (context, _) {
@@ -136,14 +144,14 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Previous month',
                         onPressed: () => _shiftMonth(-1),
                         icon: Icon(Icons.chevron_left_rounded, size: 19, color: colors.textSecondary),
                       ),
                       Text(DateFormat('MMMM yyyy').format(_month),
                           style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textPrimary)),
                       IconButton(
-                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Next month',
                         onPressed: canNext ? () => _shiftMonth(1) : null,
                         icon: Icon(Icons.chevron_right_rounded, size: 19, color: colors.textSecondary),
                       ),
@@ -225,12 +233,21 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                       style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary)),
                 ],
               ),
-              const SizedBox(height: 16),
-              for (final cat in cats)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _categoryRow(context, cat, spentByCat[cat['name'] as String] ?? 0),
+              const SizedBox(height: 12),
+              // One card with hairline dividers instead of nine separate boxes.
+              AppCard(
+                radius: 20,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < cats.length; i++) ...[
+                      if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
+                      _categoryRow(context, cats[i], spentByCat[cats[i]['name'] as String] ?? 0, symbol),
+                    ],
+                  ],
                 ),
+              ),
+              const SizedBox(height: 16),
               if (overall > 0 && catSum > overall) ...[
                 const SizedBox(height: 6),
                 Container(
@@ -251,8 +268,6 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
-              AppButton(label: 'Save Budget', loading: _saving, onPressed: _saving ? null : _save),
             ],
           );
         },
@@ -260,24 +275,34 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     );
   }
 
-  Widget _categoryRow(BuildContext context, Map<String, dynamic> cat, double spent) {
+  Widget _categoryRow(BuildContext context, Map<String, dynamic> cat, double spent, String symbol) {
     final colors = context.colors;
     final name = cat['name'] as String;
     final ctrl = _ctrl(name);
     final limit = _num(ctrl);
     final ratio = limit > 0 ? spent / limit : 0.0;
-    return AppCard(
-      radius: 20,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
         children: [
           Row(
             children: [
               CategoryIcon(icon: getCategoryIcon(cat['icon'] as String), color: Color(cat['color'] as int)),
               const SizedBox(width: 11),
-              Expanded(child: Text(name, style: AppTypography.labelMedium.copyWith(fontSize: 14, color: colors.textPrimary))),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: AppTypography.labelMedium.copyWith(fontSize: 14, color: colors.textPrimary)),
+                    Text(
+                      spent > 0 ? '${AppMoneyFormat.currency(symbol, spent)} spent' : 'No spending yet',
+                      style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
               SizedBox(
-                width: 104,
+                width: 108,
                 child: TextField(
                   controller: ctrl,
                   textAlign: TextAlign.right,
@@ -292,18 +317,20 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                     hintText: 'No limit',
                     hintStyle: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textSecondary),
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 13),
                     filled: false,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.primary, width: 1.5)),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.borderStrong)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.borderStrong)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.primary, width: 1.5)),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 9),
-          AppProgressBar(value: ratio, color: budgetColor(colors, ratio), height: 5),
+          if (limit > 0) ...[
+            const SizedBox(height: 10),
+            AppProgressBar(value: ratio, color: budgetColor(colors, ratio), height: 6),
+          ],
         ],
       ),
     );

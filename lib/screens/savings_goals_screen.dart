@@ -11,6 +11,7 @@ import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
+import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/inputs/app_text_field.dart';
@@ -26,7 +27,6 @@ class SavingsGoalsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final provider = context.watch<SavingsGoalProvider>();
     final auth = context.watch<AuthProvider>();
     final symbol = auth.currencySymbol;
@@ -84,19 +84,7 @@ class SavingsGoalsScreen extends StatelessWidget {
           Positioned(
             right: 0,
             bottom: 24,
-            child: GestureDetector(
-              onTap: () => _showAddSheet(context, auth.userId),
-              child: Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: colors.gradient,
-                  boxShadow: AppShadows.floating(Theme.of(context).brightness),
-                ),
-                child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
-              ),
-            ),
+            child: AppFab(label: 'Add savings goal', onPressed: () => _showAddSheet(context, auth.userId)),
           ),
         ],
       ),
@@ -253,21 +241,6 @@ class _GoalCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (done)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: colors.incomeTint, borderRadius: BorderRadius.circular(999)),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle_rounded, size: 15, color: colors.income),
-                      const SizedBox(width: 5),
-                      Text('Done!',
-                          style: AppTypography.labelSmall
-                              .copyWith(letterSpacing: 0, color: colors.income)),
-                    ],
-                  ),
-                ),
               PopupMenuButton<String>(
                 tooltip: 'More',
                 icon: Icon(Icons.more_vert_rounded, size: 21, color: colors.textDisabled),
@@ -298,9 +271,19 @@ class _GoalCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  due,
-                  style: AppTypography.labelMedium.copyWith(fontSize: 12, color: done ? colors.income : colors.textSecondary),
+                child: Row(
+                  children: [
+                    if (done) ...[
+                      Icon(Icons.check_circle_rounded, size: 16, color: colors.income),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        due,
+                        style: AppTypography.labelMedium.copyWith(fontSize: 12, color: done ? colors.income : colors.textSecondary),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (!done) PillButton(label: '+ Add', onPressed: onContribute),

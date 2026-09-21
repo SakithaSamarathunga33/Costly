@@ -3,7 +3,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import '../money/money_text.dart';
 
-/// Six-month bar strip from the design: sunken bars, the highlighted one in [color].
+/// Six-month bar strip: the highlighted bar in [color], the others a soft tint of it.
 ///
 /// Fills the height it is given (wrap in a `SizedBox`). Value and month labels get
 /// fixed-height rows, and bars only use the space left over, so bars never overlap
@@ -52,7 +52,7 @@ class MonthBars extends StatelessWidget {
         final reserved = (showLabels ? _labelRow + _labelGap : 0) + (showValues ? _valueRow + _valueGap : 0);
         final barMax = (total - reserved).clamp(_minBar, double.infinity);
 
-        return Row(
+        final row = Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             for (var i = 0; i < values.length; i++) ...[
@@ -88,7 +88,7 @@ class MonthBars extends StatelessWidget {
                       width: double.infinity,
                       height: max <= 0 ? _minBar : (values[i] / max * barMax).clamp(_minBar, barMax),
                       decoration: BoxDecoration(
-                        color: i == hi ? color : colors.surfaceVariant,
+                        color: i == hi ? color : color.withValues(alpha: colors.isDark ? 0.30 : 0.22),
                         borderRadius: BorderRadius.vertical(
                           top: Radius.circular(large ? 8 : 6),
                           bottom: Radius.circular(large ? 4 : 3),
@@ -103,10 +103,10 @@ class MonthBars extends StatelessWidget {
                           labels[i],
                           maxLines: 1,
                           style: AppTypography.labelSmall.copyWith(
-                            fontSize: large ? 10 : 9,
+                            fontSize: 12,
                             height: 1.2,
                             letterSpacing: 0,
-                            color: colors.textDisabled,
+                            color: colors.textSecondary,
                           ),
                         ),
                       ),
@@ -116,6 +116,13 @@ class MonthBars extends StatelessWidget {
               ),
             ],
           ],
+        );
+        if (!showLabels || labels.every((l) => l.isEmpty)) return row;
+        return Semantics(
+          container: true,
+          label: 'Six month chart: ${[for (var i = 0; i < values.length; i++) '${labels[i]} ${AppMoneyFormat.compact(values[i])}'].join(', ')}',
+          excludeSemantics: true,
+          child: row,
         );
       },
     );
