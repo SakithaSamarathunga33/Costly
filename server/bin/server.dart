@@ -4,42 +4,22 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_router/shelf_router.dart';
 import 'package:mongo_dart/mongo_dart.dart';
-import 'package:crypto/crypto.dart';
 import 'package:uuid/uuid.dart';
+import 'package:expense_tracker_server/security.dart';
 
-// MongoDB connection URL - uses Railway internal hostname (accessible from Railway network)
-const String mongoDbUrl =
-    'mongodb://mongo:TNhehzeCnyBFbADXkXNUroawWkqWJPGi@mongodb.railway.internal:27017/test2?authSource=admin';
-
-const String usersCollection = 'users';
 const String transactionsCollection = 'transactions';
 
 late Db db;
 final uuid = const Uuid();
 
-/// Hash password using SHA-256
-String hashPassword(String password) {
-  return sha256.convert(utf8.encode(password)).toString();
+/// Log the real error server-side; never echo it to the client.
+Response serverError(String what, Object e) {
+  stderr.writeln('$what failed: $e');
+  return errorResponse('$what failed', statusCode: 500);
 }
 
-/// JSON response helper
-Response jsonResponse(Object? body, {int statusCode = 200}) {
-  return Response(
-    statusCode,
-    body: jsonEncode(body),
-    headers: {
-      'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-    },
-  );
-}
-
-/// Error response helper
-Response errorResponse(String message, {int statusCode = 400}) {
-  return jsonResponse({'error': message}, statusCode: statusCode);
-}
+/// The caller's Firebase uid, set by [requireFirebaseAuth].
+String uidOf(Request request) => request.context['uid'] as String;
 
 /// Convert MongoDB document - handle ObjectId
 Map<String, dynamic> cleanDoc(Map<String, dynamic> doc) {
@@ -51,7 +31,12 @@ Map<String, dynamic> cleanDoc(Map<String, dynamic> doc) {
 }
 
 void main() async {
-  // Connect to MongoDB
+  // Connection string comes from the environment, never from source control.
+  final mongoDbUrl = Platform.environment['MONGO_URL'];
+  if (mongoDbUrl == null || mongoDbUrl.isEmpty) {
+    stderr.writeln('MONGO_URL is not set');
+    exit(1);
+  }
   print('Connecting to MongoDB...');
   db = await Db.create(mongoDbUrl);
   await db.open();
@@ -61,11 +46,7 @@ void main() async {
 
   // CORS preflight handler
   router.options('/<ignored|.*>', (Request request) {
-    return Response.ok('', headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-    });
+    return Response.ok('', headers: corsHeaders);
   });
 
   // Health check
@@ -73,98 +54,13 @@ void main() async {
     return jsonResponse({'status': 'ok'});
   });
 
-  // ==================== AUTH ROUTES ====================
-
-  /// POST /auth/register - Register a new user
-  router.post('/auth/register', (Request request) async {
-    try {
-      final body = jsonDecode(await request.readAsString());
-      final name = (body['name'] ?? '').toString().trim();
-      final email = (body['email'] ?? '').toString().toLowerCase().trim();
-      final password = (body['password'] ?? '').toString();
-
-      if (name.isEmpty) return errorResponse('Name is required');
-      if (email.isEmpty) return errorResponse('Email is required');
-      if (password.length < 6) {
-        return errorResponse('Password must be at least 6 characters');
-      }
-
-      // Check if user already exists
-      final existing = await db.collection(usersCollection).findOne({'email': email});
-      if (existing != null) {
-        return errorResponse('An account with this email already exists');
-      }
-
-      final userId = uuid.v4();
-      final user = {
-        'userId': userId,
-        'name': name,
-        'email': email,
-        'passwordHash': hashPassword(password),
-      };
-
-      await db.collection(usersCollection).insertOne(user);
-
-      return jsonResponse({
-        'userId': userId,
-        'name': name,
-        'email': email,
-      });
-    } catch (e) {
-      return errorResponse('Registration failed: $e', statusCode: 500);
-    }
-  });
-
-  /// POST /auth/login - Login with email and password
-  router.post('/auth/login', (Request request) async {
-    try {
-      final body = jsonDecode(await request.readAsString());
-      final email = (body['email'] ?? '').toString().toLowerCase().trim();
-      final password = (body['password'] ?? '').toString();
-
-      if (email.isEmpty) return errorResponse('Email is required');
-      if (password.isEmpty) return errorResponse('Password is required');
-
-      final result = await db.collection(usersCollection).findOne({
-        'email': email,
-        'passwordHash': hashPassword(password),
-      });
-
-      if (result == null) {
-        return errorResponse('Invalid email or password', statusCode: 401);
-      }
-
-      return jsonResponse({
-        'userId': result['userId'],
-        'name': result['name'],
-        'email': result['email'],
-      });
-    } catch (e) {
-      return errorResponse('Login failed: $e', statusCode: 500);
-    }
-  });
-
-  /// GET /auth/user/:userId - Get user by ID
-  router.get('/auth/user/<userId>', (Request request, String userId) async {
-    try {
-      final result = await db.collection(usersCollection).findOne({'userId': userId});
-      if (result == null) {
-        return errorResponse('User not found', statusCode: 404);
-      }
-      return jsonResponse({
-        'userId': result['userId'],
-        'name': result['name'],
-        'email': result['email'],
-      });
-    } catch (e) {
-      return errorResponse('Failed to get user: $e', statusCode: 500);
-    }
-  });
-
   // ==================== TRANSACTION ROUTES ====================
+  // Identity comes only from the verified Firebase ID token. A caller can only
+  // read, write or delete their own transactions.
 
-  /// GET /transactions/:userId - Get all transactions for a user
+  /// GET /transactions/:userId - Get all transactions for the caller
   router.get('/transactions/<userId>', (Request request, String userId) async {
+    if (userId != uidOf(request)) return errorResponse('Forbidden', statusCode: 403);
     try {
       final results = await db
           .collection(transactionsCollection)
@@ -180,37 +76,47 @@ void main() async {
 
       return jsonResponse(results.map(cleanDoc).toList());
     } catch (e) {
-      return errorResponse('Failed to fetch transactions: $e', statusCode: 500);
+      return serverError('Fetching transactions', e);
     }
   });
 
-  /// POST /transactions - Add a new transaction
+  /// POST /transactions - Add a transaction for the caller
   router.post('/transactions', (Request request) async {
     try {
       final body = jsonDecode(await request.readAsString());
+      if (body is! Map) return errorResponse('Invalid body');
       final title = (body['title'] ?? '').toString().trim();
-      final amount = (body['amount'] ?? 0).toDouble();
+      final amount = body['amount'];
+      final type = body['type'] ?? 'expense';
 
-      if (title.isEmpty) return errorResponse('Title is required');
-      if (amount <= 0) return errorResponse('Amount must be greater than zero');
+      if (title.isEmpty || title.length > 200) {
+        return errorResponse('Title is required (max 200 characters)');
+      }
+      if (amount is! num || !amount.isFinite || amount <= 0) {
+        return errorResponse('Amount must be greater than zero');
+      }
+      if (type != 'income' && type != 'expense') {
+        return errorResponse('Type must be income or expense');
+      }
 
-      final transactionId = uuid.v4();
       final transaction = {
-        'transactionId': transactionId,
-        'userId': body['userId'],
+        'transactionId': uuid.v4(),
+        'userId': uidOf(request),
         'title': title,
-        'amount': amount,
-        'type': body['type'] ?? 'expense',
-        'category': body['category'] ?? 'Other',
-        'date': body['date'] ?? DateTime.now().toIso8601String(),
+        'amount': amount.toDouble(),
+        'type': type,
+        'category': (body['category'] ?? 'Other').toString(),
+        'date': (body['date'] ?? DateTime.now().toIso8601String()).toString(),
         'notes': (body['notes'] ?? '').toString().trim(),
       };
 
       await db.collection(transactionsCollection).insertOne(transaction);
 
       return jsonResponse(transaction);
+    } on FormatException {
+      return errorResponse('Invalid JSON');
     } catch (e) {
-      return errorResponse('Failed to add transaction: $e', statusCode: 500);
+      return serverError('Adding transaction', e);
     }
   });
 
@@ -224,6 +130,7 @@ void main() async {
       if (userId.isEmpty || month.isEmpty) {
         return errorResponse('userId and month are required');
       }
+      if (userId != uidOf(request)) return errorResponse('Forbidden', statusCode: 403);
 
       // Parse month prefix for date filtering (stored as ISO strings)
       final results = await db
@@ -263,26 +170,27 @@ void main() async {
         'transactionCount': monthResults.length,
       });
     } catch (e) {
-      return errorResponse('Failed to get analytics: $e', statusCode: 500);
+      return serverError('Analytics', e);
     }
   });
 
-  /// DELETE /transactions/:transactionId - Delete a transaction
+  /// DELETE /transactions/:transactionId - Delete one of the caller's transactions
   router.delete('/transactions/<transactionId>',
       (Request request, String transactionId) async {
     try {
-      await db
-          .collection(transactionsCollection)
-          .deleteOne({'transactionId': transactionId});
+      await db.collection(transactionsCollection).deleteOne({
+        'transactionId': transactionId,
+        'userId': uidOf(request),
+      });
       return jsonResponse({'message': 'Transaction deleted'});
     } catch (e) {
-      return errorResponse('Failed to delete transaction: $e', statusCode: 500);
+      return serverError('Deleting transaction', e);
     }
   });
 
-  // Add CORS middleware
   final handler = const Pipeline()
       .addMiddleware(logRequests())
+      .addMiddleware(requireFirebaseAuth())
       .addHandler(router.call);
 
   // Start the server

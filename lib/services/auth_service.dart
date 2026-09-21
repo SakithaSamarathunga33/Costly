@@ -58,8 +58,8 @@ class AuthService {
   }) async {
     if (name.trim().isEmpty) throw Exception('Name is required');
     if (email.trim().isEmpty) throw Exception('Email is required');
-    if (password.length < 6) {
-      throw Exception('Password must be at least 6 characters');
+    if (password.length < 8) {
+      throw Exception('Password must be at least 8 characters');
     }
 
     // Create user in Firebase Auth
@@ -238,14 +238,47 @@ class AuthService {
     await user.updatePassword(newPassword);
   }
 
-  /// Delete account (requires re-authentication, then deletes Firestore data + Auth account)
+  /// Top-level collections whose docs carry their owner in `userId`.
+  static const _userOwnedCollections = [
+    'transactions',
+    'recurring_transactions',
+    'savings_goals',
+    'debts',
+    'budgets',
+  ];
+
+  /// Delete everything [uid] owns in Firestore, the profile doc last.
+  Future<void> _deleteUserData(String uid) async {
+    final userDoc = _firestore.collection('users').doc(uid);
+    final refs = <DocumentReference>[];
+    for (final name in _userOwnedCollections) {
+      final snap =
+          await _firestore.collection(name).where('userId', isEqualTo: uid).get();
+      refs.addAll(snap.docs.map((d) => d.reference));
+    }
+    final categories = await userDoc.collection('custom_categories').get();
+    refs.addAll(categories.docs.map((d) => d.reference));
+    refs.add(userDoc);
+
+    // Firestore batches hold at most 500 writes.
+    for (var i = 0; i < refs.length; i += 450) {
+      final batch = _firestore.batch();
+      for (final ref in refs.skip(i).take(450)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+  }
+
+  /// Delete account (requires re-authentication, then deletes all Firestore data + Auth account)
   Future<void> deleteAccount({required String password}) async {
     final user = _auth.currentUser;
     if (user == null || user.email == null) throw Exception('Not signed in');
     final cred = EmailAuthProvider.credential(
         email: user.email!, password: password);
     await user.reauthenticateWithCredential(cred);
-    await _firestore.collection('users').doc(user.uid).delete();
+    // Data first: security rules need the signed-in user, so the Auth account goes last.
+    await _deleteUserData(user.uid);
     await user.delete();
   }
 

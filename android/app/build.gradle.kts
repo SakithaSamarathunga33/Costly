@@ -10,6 +10,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Env var, or [fallback] when unset/empty (GitHub Actions sets missing secrets to "").
+fun env(name: String, fallback: String) =
+    System.getenv(name)?.takeIf { it.isNotEmpty() } ?: fallback
+
 android {
     namespace = "com.example.expense_tracker"
     compileSdk = flutter.compileSdkVersion
@@ -41,11 +45,13 @@ android {
             // CI restores the shared keystore and points COSTLY_KEYSTORE at it so every
             // release is signed with the same key (Google Sign-In SHA-1 + in-app updates).
             // Locally the default ~/.android/debug.keystore is used.
+            // The "android" defaults only fit the stock debug keystore: for a real release
+            // key set COSTLY_STORE_PASSWORD / COSTLY_KEY_ALIAS / COSTLY_KEY_PASSWORD.
             System.getenv("COSTLY_KEYSTORE")?.let {
                 storeFile = file(it)
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
+                storePassword = env("COSTLY_STORE_PASSWORD", "android")
+                keyAlias = env("COSTLY_KEY_ALIAS", "androiddebugkey")
+                keyPassword = env("COSTLY_KEY_PASSWORD", "android")
             }
         }
     }

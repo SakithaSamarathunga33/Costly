@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:http/http.dart' as http;
 import '../utils/constants.dart';
 
@@ -11,6 +13,19 @@ class BackendService {
 
   final _client = http.Client();
   final String _base = kBackendBaseUrl;
+
+  /// Request headers with the caller's Firebase ID token, or null when the call
+  /// must be skipped: signed out, or a non-HTTPS backend outside debug builds
+  /// (the token must never cross cleartext).
+  Future<Map<String, String>?> _headers() async {
+    if (!kDebugMode && !_base.startsWith('https://')) return null;
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    if (token == null) return null;
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
 
   /// Returns true if the backend server is reachable.
   Future<bool> isReachable() async {
@@ -32,6 +47,8 @@ class BackendService {
     required int month,
   }) async {
     try {
+      final headers = await _headers();
+      if (headers == null) return null;
       final uri = Uri.parse('$_base/analytics/summary').replace(
         queryParameters: {
           'userId': userId,
@@ -39,7 +56,7 @@ class BackendService {
         },
       );
       final res = await _client
-          .get(uri, headers: {'Content-Type': 'application/json'})
+          .get(uri, headers: headers)
           .timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         return json.decode(res.body) as Map<String, dynamic>;
@@ -51,10 +68,12 @@ class BackendService {
   /// Mirror a transaction write to MongoDB (best-effort, fire-and-forget).
   Future<void> syncTransaction(Map<String, dynamic> txData) async {
     try {
+      final headers = await _headers();
+      if (headers == null) return;
       await _client
           .post(
             Uri.parse('$_base/transactions'),
-            headers: {'Content-Type': 'application/json'},
+            headers: headers,
             body: json.encode(txData),
           )
           .timeout(const Duration(seconds: 5));

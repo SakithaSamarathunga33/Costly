@@ -1,3 +1,4 @@
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -81,5 +82,31 @@ void main() {
       throwsA(isA<DownloadCancelled>()),
     );
     expect(written.length, 400);
+  });
+
+  group('checksum', () {
+    final all = chunks.expand((c) => c).toList();
+    final good = 'sha256:${sha256.convert(all)}';
+
+    Future<void> run(String? expected) => streamDownload(
+          client: _client(chunks: chunks, contentLength: 1000),
+          url: Uri.parse('https://example.com/a.apk'),
+          expectedSha256: expected,
+          write: (_) {},
+          onProgress: (_, __) {},
+        );
+
+    test('accepts the right digest (any case)', () async {
+      await run(good);
+      await run(good.toUpperCase().replaceFirst('SHA256', 'sha256'));
+    });
+
+    test('a wrong digest throws IntegrityFailed', () async {
+      await expectLater(run('sha256:${'0' * 64}'), throwsA(isA<IntegrityFailed>()));
+    });
+
+    test('no digest published (old release) still downloads', () async {
+      await run(null);
+    });
   });
 }

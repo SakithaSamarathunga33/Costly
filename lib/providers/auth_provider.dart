@@ -151,9 +151,6 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final cloudinary = CloudinaryService();
-      final previousUrl = _user!.profilePicUrl;
-      await cloudinary.deleteImageBySecureUrl(previousUrl);
-
       final url = await cloudinary.uploadImage(
         imageFile,
         folder: 'profile_pictures',
@@ -311,10 +308,9 @@ class AuthProvider extends ChangeNotifier {
         return 'Invalid email address';
       case 'weak-password':
         return 'Password is too weak';
+      // Same text for unknown email and wrong password: no account enumeration.
       case 'user-not-found':
-        return 'No account found with this email';
       case 'wrong-password':
-        return 'Invalid email or password';
       case 'invalid-credential':
         return 'Invalid email or password';
       case 'user-disabled':

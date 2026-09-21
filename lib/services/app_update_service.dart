@@ -155,6 +155,7 @@ class AppUpdateService {
     required String url,
     required String fileName,
     int? size,
+    String? sha256,
   }) async {
     final progress = ValueNotifier(DownloadProgressState(0, size ?? 0));
     final client = http.Client();
@@ -179,6 +180,7 @@ class AppUpdateService {
         client: client,
         url: Uri.parse(url),
         expectedTotal: size,
+        expectedSha256: sha256,
         isCancelled: () => cancelled,
         write: file.add,
         onProgress: (received, total) {
@@ -202,7 +204,7 @@ class AppUpdateService {
           context,
           stopped
               ? 'Download cancelled'
-              : (e is DownloadFailed
+              : (e is DownloadFailed || e is IntegrityFailed
                   ? '$e'
                   : 'Download failed. Check your connection and try again.'),
           isError: !stopped,
@@ -332,6 +334,7 @@ class AppUpdateService {
       String? apkUrl;
       String? apkName;
       int? apkSize;
+      String? apkDigest;
       for (final raw in assets) {
         final a = raw as Map<String, dynamic>;
         final name = a['name'] as String? ?? '';
@@ -340,6 +343,7 @@ class AppUpdateService {
           apkUrl = url;
           apkName = name;
           apkSize = (a['size'] as num?)?.toInt();
+          apkDigest = a['digest'] as String?;
           break;
         }
       }
@@ -369,9 +373,9 @@ class AppUpdateService {
               'Latest: $tagName\nInstalled: v$currentLabel\n'
               '${sizeLabel != null ? 'Download size: $sizeLabel\n' : ''}\n'
               '${body.length > 400 ? '${body.substring(0, 400)}…' : body}\n\n'
-              'If Android says the package conflicts, the installed app was signed '
-              'with a different key—uninstall once, then install this APK. '
-              'Future updates install normally when the key matches.',
+              'If Android says the package conflicts, do not uninstall and retry: '
+              'the file was not signed by the same key as your installed app. '
+              'Get Costly only from the official GitHub releases page.',
             ),
           ),
           actions: [
@@ -396,6 +400,7 @@ class AppUpdateService {
         url: apkUrl,
         fileName: apkName ?? 'Costly-update.apk',
         size: apkSize,
+        sha256: apkDigest,
       );
       if (path == null || !context.mounted) return;
 
@@ -425,7 +430,7 @@ class AppUpdateService {
       if (context.mounted) {
         showTopToast(
           context,
-          'Update check failed: $e',
+          'Update check failed. Check your connection and try again.',
           isError: true,
         );
       }

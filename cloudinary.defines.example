@@ -1,17 +1,18 @@
 # Do not put real values in a committed file. Copy to cloudinary.local.env (gitignored)
 # or pass on the command line / GitHub Actions secrets.
 #
+# Profile photos use an UNSIGNED upload preset, so no API secret is ever built into the app.
+# Create it in Cloudinary: Settings -> Upload -> Upload presets -> Add -> Signing mode: Unsigned.
+# Lock it down there: allowed formats (jpg, png, webp), max file size, fixed folder.
+#
 # Local release APK:
 #   flutter build apk --release ^
 #     --dart-define=CLOUDINARY_CLOUD_NAME=your_cloud_name ^
-#     --dart-define=CLOUDINARY_API_KEY=your_api_key ^
-#     --dart-define=CLOUDINARY_API_SECRET=your_api_secret
+#     --dart-define=CLOUDINARY_UPLOAD_PRESET=your_unsigned_preset
 #
-# GitHub: Settings → Secrets and variables → Actions → New repository secret
+# GitHub: Settings -> Secrets and variables -> Actions -> New repository secret
 #   CLOUDINARY_CLOUD_NAME
-#   CLOUDINARY_API_KEY
-#   CLOUDINARY_API_SECRET
+#   CLOUDINARY_UPLOAD_PRESET
 #
 CLOUDINARY_CLOUD_NAME=
-CLOUDINARY_API_KEY=
-CLOUDINARY_API_SECRET=
+CLOUDINARY_UPLOAD_PRESET=

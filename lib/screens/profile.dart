@@ -569,8 +569,8 @@ class _ChangePasswordFormState extends State<_ChangePasswordForm> {
       showTopToast(context, 'Passwords do not match', isError: true);
       return;
     }
-    if (_new.text.length < 6) {
-      showTopToast(context, 'Password must be at least 6 characters', isError: true);
+    if (_new.text.length < 8) {
+      showTopToast(context, 'Password must be at least 8 characters', isError: true);
       return;
     }
     final parent = widget.parentContext;

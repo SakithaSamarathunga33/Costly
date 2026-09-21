@@ -272,8 +272,7 @@ With optional build-time settings:
 ```bash
 flutter run \
   --dart-define=CLOUDINARY_CLOUD_NAME=xxx \
-  --dart-define=CLOUDINARY_API_KEY=xxx \
-  --dart-define=CLOUDINARY_API_SECRET=xxx \
+  --dart-define=CLOUDINARY_UPLOAD_PRESET=xxx \
   --dart-define=BACKEND_URL=https://your-backend.example.com
 ```
 
@@ -287,12 +286,22 @@ Nothing secret is stored in the repository. Values are injected at build time wi
 
 | Setting | Purpose | Where |
 |---|---|---|
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Profile photo uploads. Without them the app builds but uploads fail silently. See `cloudinary.defines.example`. | `--dart-define` / repo secrets |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET` | Profile photo uploads (unsigned preset). Without them the app builds but uploads fail. See `cloudinary.defines.example`. | `--dart-define` / repo secrets |
 | `BACKEND_URL` | Base URL of the optional backend. Defaults to `http://10.0.2.2:8080` (the Android emulator's localhost). | `--dart-define` |
 | `kGitHubRepoOwner`, `kGitHubRepoName` | Which GitHub repo "Check for updates" reads releases from. | `lib/utils/constants.dart` |
 | `DEBUG_KEYSTORE_BASE64` | The permanent signing keystore for release builds. | GitHub repo secret |
 
-> **Note on Cloudinary:** uploads are signed on the device, so the API secret is compiled into the APK. That is acceptable for a personal project; for a public release prefer an unsigned upload preset or signing on a server.
+> **Note on Cloudinary:** anything passed with `--dart-define` is compiled into the APK and can be extracted, so the app never gets the API secret. It uploads with an *unsigned preset*; restrict the preset in the Cloudinary console (formats, max size, folder). Old profile photos are therefore not deleted from Cloudinary by the app.
+
+### Firestore security rules
+
+All user data is protected only by `firestore.rules` (each document is readable and writable only by its owner). Deploy them after every change and whenever you add a collection:
+
+```bash
+firebase deploy --only firestore:rules
+```
+
+Also restrict the Firebase API keys in Google Cloud Console (Android package + SHA-1, web referrers). App Check with Play Integrity is not usable here because releases are sideloaded from GitHub, not installed from Google Play.
 
 ---
 
@@ -352,7 +361,8 @@ What the workflow does:
 | Secret | Required | Purpose |
 |---|---|---|
 | `DEBUG_KEYSTORE_BASE64` | Yes | Permanent signing keystore (base64) |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional | Profile photo uploads in the built APK |
+| `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD` | Optional | Keystore credentials. Default to the stock debug keystore (`android` / `androiddebugkey`); set them when you move to a real release key |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET` | Optional | Profile photo uploads in the built APK |
 
 If pushing a tag does not start a run, enable Actions under *Settings → Actions → General*.
 
@@ -380,13 +390,15 @@ On iOS and web the releases page opens in the browser instead. The logic lives i
 
 `server/` contains a standalone Dart server (Shelf, `shelf_router`, MongoDB via `mongo_dart`) that the app talks to through `BackendService`. **It is optional**: the app works without it, and every backend call is best-effort with a short timeout and fails silently.
 
+Every endpoint except `/health` needs `Authorization: Bearer <Firebase ID token>`. The server verifies the token against Google's signing keys and only lets a caller touch their own data (`userId` must equal the token's uid; a mismatch is `403`).
+
 | Endpoint | Purpose |
 |---|---|
-| `GET /health` | Liveness check |
-| `POST /transactions` | Store a transaction (mirrored from Firestore by `BackendService.syncTransaction`) |
-| `GET /transactions/:userId` | List a user's transactions |
+| `GET /health` | Liveness check (no auth) |
+| `POST /transactions` | Store a transaction for the caller (mirrored from Firestore by `BackendService.syncTransaction`) |
+| `GET /transactions/:userId` | List the caller's transactions |
+| `DELETE /transactions/:transactionId` | Delete one of the caller's transactions |
 | `GET /analytics/summary?userId=&month=YYYY-MM` | Monthly totals by category |
-| `POST /auth/register`, `POST /auth/login`, `GET /auth/user/:userId` | Standalone auth (the Flutter app uses Firebase Auth instead) |
 
 ```bash
 cd server
@@ -395,7 +407,15 @@ dart run bin/server.dart          # listens on $PORT (default 8080)
 docker build -t costly-server .   # or build the container image
 ```
 
-Point the app at it with `--dart-define=BACKEND_URL=...`. The MongoDB connection string is the `mongoDbUrl` constant in `server/bin/server.dart`; keep real credentials out of version control and supply your own.
+Point the app at it with `--dart-define=BACKEND_URL=https://...`. Outside debug builds the app only calls an `https://` backend, so the ID token never travels in cleartext.
+
+| Environment variable | Purpose |
+|---|---|
+| `MONGO_URL` | MongoDB connection string. **Required**; the server exits without it. Never commit it. |
+| `FIREBASE_PROJECT_ID` | Firebase project whose ID tokens are accepted (default `costly-fe754`) |
+| `PORT` | Listen port (default `8080`) |
+
+Check the auth gate without MongoDB: `cd server && dart run test/auth_check.dart`.
 
 ---
 

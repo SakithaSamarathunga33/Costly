@@ -1,27 +1,26 @@
 import 'dart:convert';
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// Service for uploading images to Cloudinary.
+/// Service for uploading images to Cloudinary with an **unsigned upload preset**.
 ///
-/// Credentials are **not** stored in the repo. Pass at build/run time:
-/// `--dart-define=CLOUDINARY_CLOUD_NAME=... --dart-define=CLOUDINARY_API_KEY=... --dart-define=CLOUDINARY_API_SECRET=...`
+/// No API secret ships in the app: anything compiled into an APK can be extracted.
+/// Create the preset in Cloudinary (Settings → Upload → Upload presets → Signing mode:
+/// Unsigned) and restrict it there: allowed formats (jpg/png/webp), max file size,
+/// a fixed folder. Then pass, at build/run time:
+/// `--dart-define=CLOUDINARY_CLOUD_NAME=... --dart-define=CLOUDINARY_UPLOAD_PRESET=...`
 /// GitHub Actions: set repository secrets with the same names.
 class CloudinaryService {
   static const String _cloudName =
       String.fromEnvironment('CLOUDINARY_CLOUD_NAME');
-  static const String _apiKey = String.fromEnvironment('CLOUDINARY_API_KEY');
-  static const String _apiSecret =
-      String.fromEnvironment('CLOUDINARY_API_SECRET');
+  static const String _uploadPreset =
+      String.fromEnvironment('CLOUDINARY_UPLOAD_PRESET');
 
-  /// True when all three compile-time defines are non-empty.
+  /// True when both compile-time defines are non-empty.
   static bool get isConfigured =>
-      _cloudName.isNotEmpty &&
-      _apiKey.isNotEmpty &&
-      _apiSecret.isNotEmpty;
+      _cloudName.isNotEmpty && _uploadPreset.isNotEmpty;
 
   static final CloudinaryService _instance = CloudinaryService._internal();
   factory CloudinaryService() => _instance;
@@ -32,8 +31,7 @@ class CloudinaryService {
       throw Exception(
         'Cloudinary is not configured. Build or run with '
         '--dart-define=CLOUDINARY_CLOUD_NAME=... '
-        '--dart-define=CLOUDINARY_API_KEY=... '
-        '--dart-define=CLOUDINARY_API_SECRET=...',
+        '--dart-define=CLOUDINARY_UPLOAD_PRESET=...',
       );
     }
   }
@@ -53,28 +51,12 @@ class CloudinaryService {
   Future<String?> uploadImage(XFile imageFile, {String? folder}) async {
     _ensureConfigured();
     try {
-      final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-
-      // Build parameters for signature
-      final params = <String, String>{
-        'timestamp': timestamp.toString(),
-      };
-      if (folder != null) {
-        params['folder'] = folder;
-      }
-
-      // Generate signature
-      final signature = _generateSignature(params);
-
-      // Build multipart request
       final uri = Uri.parse(
         'https://api.cloudinary.com/v1_1/$_cloudName/image/upload',
       );
 
       final request = http.MultipartRequest('POST', uri);
-      request.fields['api_key'] = _apiKey;
-      request.fields['timestamp'] = timestamp.toString();
-      request.fields['signature'] = signature;
+      request.fields['upload_preset'] = _uploadPreset;
       if (folder != null) {
         request.fields['folder'] = folder;
       }
@@ -97,9 +79,6 @@ class CloudinaryService {
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
 
-      debugPrint('Cloudinary response status: ${response.statusCode}');
-      debugPrint('Cloudinary response body: ${response.body}');
-
       if (response.statusCode == 200) {
         final responseData = json.decode(response.body);
         return responseData['secure_url'] as String;
@@ -113,98 +92,6 @@ class CloudinaryService {
     } catch (e) {
       debugPrint('Cloudinary upload exception: $e');
       rethrow;
-    }
-  }
-
-  /// Parses [public_id] from a `res.cloudinary.com` delivery URL (supports optional transforms + version).
-  static String? publicIdFromSecureUrl(String? url) {
-    if (url == null || url.isEmpty) return null;
-    final uri = Uri.tryParse(url);
-    if (uri == null || !uri.host.contains('cloudinary.com')) return null;
-    final segs = uri.pathSegments;
-    final u = segs.indexOf('upload');
-    if (u < 0 || u + 1 >= segs.length) return null;
-    var rest = segs.sublist(u + 1);
-    while (rest.isNotEmpty) {
-      final s = rest.first;
-      if (RegExp(r'^v\d+$').hasMatch(s)) {
-        rest = rest.sublist(1);
-        break;
-      }
-      if (s.contains(',') || _looksLikeCloudinaryTransformSegment(s)) {
-        rest = rest.sublist(1);
-        continue;
-      }
-      break;
-    }
-    if (rest.isEmpty) return null;
-    final lastSeg = rest.last;
-    final withoutExt =
-        lastSeg.replaceFirst(RegExp(r'\.[a-z0-9]+$', caseSensitive: false), '');
-    if (rest.length == 1) return withoutExt;
-    return '${rest.sublist(0, rest.length - 1).join('/')}/$withoutExt';
-  }
-
-  static bool _looksLikeCloudinaryTransformSegment(String s) {
-    if (s.isEmpty) return false;
-    return s.startsWith('c_') ||
-        s.startsWith('w_') ||
-        s.startsWith('h_') ||
-        s.startsWith('q_') ||
-        s.startsWith('f_') ||
-        s.startsWith('e_') ||
-        s.startsWith('b_') ||
-        s.startsWith('t_') ||
-        s.startsWith('a_') ||
-        s.startsWith('d_') ||
-        s.startsWith('l_') ||
-        s.startsWith('u_') ||
-        s.startsWith('x_') ||
-        s.startsWith('y_') ||
-        s.startsWith('z_') ||
-        s.startsWith('fl_') ||
-        s.startsWith('ar_') ||
-        s.startsWith('bo_') ||
-        s.startsWith('pg_') ||
-        s.startsWith('so_');
-  }
-
-  /// Deletes the asset at [secureUrl] from Cloudinary (no-op if URL is null or not Cloudinary).
-  /// Errors are logged only; callers should not depend on success for UX.
-  Future<void> deleteImageBySecureUrl(String? secureUrl) async {
-    final publicId = publicIdFromSecureUrl(secureUrl);
-    if (publicId == null) return;
-    if (!isConfigured) return;
-
-    try {
-      final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      final params = <String, String>{
-        'public_id': publicId,
-        'timestamp': timestamp.toString(),
-      };
-      final signature = _generateSignature(params);
-
-      final response = await http.post(
-        Uri.parse('https://api.cloudinary.com/v1_1/$_cloudName/image/destroy'),
-        body: {
-          'public_id': publicId,
-          'api_key': _apiKey,
-          'timestamp': timestamp.toString(),
-          'signature': signature,
-        },
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body) as Map<String, dynamic>;
-        final result = data['result'] as String?;
-        debugPrint('Cloudinary destroy: $result ($publicId)');
-      } else {
-        debugPrint(
-          'Cloudinary destroy failed: ${response.statusCode} ${response.body}',
-        );
-      }
-    } catch (e) {
-      debugPrint('Cloudinary destroy exception: $e');
     }
   }
 
@@ -224,20 +111,5 @@ class CloudinaryService {
       default:
         return ('image', 'jpeg');
     }
-  }
-
-  /// Generate SHA-1 signature for Cloudinary signed upload
-  String _generateSignature(Map<String, String> params) {
-    // Sort parameters alphabetically and join with &
-    final sortedKeys = params.keys.toList()..sort();
-    final paramString = sortedKeys.map((k) => '$k=${params[k]}').join('&');
-
-    // Append API secret
-    final toSign = '$paramString$_apiSecret';
-
-    // Generate SHA-1 hash
-    final bytes = utf8.encode(toSign);
-    final digest = sha1.convert(bytes);
-    return digest.toString();
   }
 }

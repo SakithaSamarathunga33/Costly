@@ -16,8 +16,8 @@ There is also a standalone Dart backend server in `server/` (Shelf + MongoDB) th
 # Run on a connected device/emulator
 flutter run
 
-# Run with Cloudinary credentials (required for profile photo uploads)
-flutter run --dart-define=CLOUDINARY_CLOUD_NAME=xxx --dart-define=CLOUDINARY_API_KEY=xxx --dart-define=CLOUDINARY_API_SECRET=xxx
+# Run with Cloudinary settings (required for profile photo uploads; unsigned preset, no secret)
+flutter run --dart-define=CLOUDINARY_CLOUD_NAME=xxx --dart-define=CLOUDINARY_UPLOAD_PRESET=xxx
 
 # Run with a custom backend URL (optional, defaults to Android emulator localhost)
 flutter run --dart-define=BACKEND_URL=https://your-backend.example.com
@@ -79,7 +79,7 @@ Uses `provider` with `ChangeNotifier` providers registered at app root (`main.da
   - `DebtService` — CRUD for `debts` collection
   - `NotificationService` — singleton wrapping `flutter_local_notifications`; daily scheduled reminders + instant budget alerts
   - `BackendService` — singleton HTTP client for the optional Dart/Shelf backend; all calls are best-effort (fail silently)
-- **Cloudinary** — profile photo uploads via `CloudinaryService`; credentials injected at build time via `--dart-define`
+- **Cloudinary** — profile photo uploads via `CloudinaryService` using an unsigned upload preset; cloud name + preset injected at build time via `--dart-define`. No API secret in the app (it would ship in the APK), so old photos are not deleted.
 
 ### Transaction Tags
 
@@ -95,7 +95,7 @@ In `transactions_history.dart`, `income_list_screen.dart`, and `expense_list_scr
 
 ### Password Change / Account Deletion
 
-`AuthService.changePassword()` and `AuthService.deleteAccount()` re-authenticate with `EmailAuthProvider.credential` before calling Firebase Auth methods. The profile screen shows these in an ACCOUNT section above the logout button. Account deletion also removes the Firestore `users` document.
+`AuthService.changePassword()` and `AuthService.deleteAccount()` re-authenticate with `EmailAuthProvider.credential` before calling Firebase Auth methods. The profile screen shows these in an ACCOUNT section above the logout button. Account deletion first deletes all the user's Firestore data (transactions, recurring, goals, debts, budgets, custom categories), then the `users` document, then the Auth account.
 
 ### Navigation
 
@@ -141,14 +141,16 @@ Android manifest has the required `ScheduledNotificationReceiver` and `Scheduled
 
 ### Backend Server (`server/`)
 
-Standalone Dart HTTP server using Shelf + shelf_router with MongoDB (`mongo_dart`). Endpoints:
-- `GET /health` — liveness check
+Standalone Dart HTTP server using Shelf + shelf_router with MongoDB (`mongo_dart`). Env: `MONGO_URL` (required), `FIREBASE_PROJECT_ID`, `PORT`. All routes except `/health` need `Authorization: Bearer <Firebase ID token>` and are scoped to the token's uid. Endpoints:
+- `GET /health` — liveness check (no auth)
 - `POST /transactions` — store a transaction in MongoDB (mirrored from Firestore via `BackendService.syncTransaction`)
 - `GET /analytics/summary?userId=X&month=YYYY-MM` — monthly totals by category from MongoDB
-- `GET /transactions/:userId` — list all transactions for a user
-- `POST /auth/register` / `POST /auth/login` — standalone auth (not used by the Flutter app which uses Firebase Auth)
+- `GET /transactions/:userId` — list the caller's transactions (`userId` must be the caller's uid, else 403)
+- `DELETE /transactions/:transactionId` — delete one of the caller's transactions
 
-`BackendService` (`lib/services/backend_service.dart`) is a singleton HTTP client. `kBackendBaseUrl` defaults to `http://10.0.2.2:8080` (Android emulator local). Override with `--dart-define=BACKEND_URL=...`. All calls have 3–5 second timeouts and fail silently.
+The old `/auth/*` routes (SHA-256 password hashes, no sessions) were removed; the app uses Firebase Auth.
+
+`BackendService` (`lib/services/backend_service.dart`) is a singleton HTTP client that attaches the Firebase ID token. `kBackendBaseUrl` defaults to `http://10.0.2.2:8080` (Android emulator local); outside debug builds only an `https://` URL is called. Override with `--dart-define=BACKEND_URL=...`. All calls have 3–5 second timeouts and fail silently.
 
 ## Firebase Setup
 
@@ -156,12 +158,22 @@ The app requires a configured Firebase project. `lib/firebase_options.dart` is a
 
 ## Cloudinary Setup
 
-Profile photo uploads use `--dart-define` at build time. See `cloudinary.defines.example` for the three required defines: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. Without them the app builds but uploads fail silently.
+Profile photo uploads use `--dart-define` at build time. See `cloudinary.defines.example` for the two required defines: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET` (an *unsigned* preset created in the Cloudinary console and restricted there). Never pass the API secret: it would be compiled into the public APK. Without the defines the app builds but uploads fail.
+
+## Security Notes
+
+- `firestore.rules` is the only thing protecting user data (owner-only per document). Deploy with `firebase deploy --only firestore:rules`; add a `match` block for every new collection.
+- Server (`server/`): every route except `/health` requires a Firebase ID token (`server/lib/security.dart`); the Mongo URL comes from env `MONGO_URL`. `dart run test/auth_check.dart` checks the gate offline.
+- `BackendService` only sends the ID token to an `https://` backend outside debug builds.
+- In-app update verifies the APK against GitHub's asset `digest` (SHA-256) when the release has one; Android's same-signer check is the real authenticity guard.
+- `android:allowBackup="false"` — app data is not included in adb/cloud backups.
+- App Check is deliberately not used: releases are sideloaded, so Play Integrity attestation would fail for every user.
 
 ## CI Notes
 
 - GitHub Actions workflow in `.github/workflows/github_release_on_tag.yml` — fires only on version tags
-- Required GitHub secrets: `DEBUG_KEYSTORE_BASE64`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+- Required GitHub secrets: `DEBUG_KEYSTORE_BASE64`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET`. Optional: `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD` (default to the stock debug keystore's `android` / `androiddebugkey`).
+- The workflow only accepts tags shaped `vMAJOR[.MINOR[.PATCH]]`.
 - `versionCode` is set from Unix time (not `run_number`) to guarantee strictly increasing codes across re-tags
 - The release APK is arm64-only (`--target-platform android-arm64 --split-debug-info=build/symbols`): ~22 MB instead of the old 63.5 MB fat APK. 32-bit-only phones and x86 emulators need a debug build (`flutter run`). The keystore is passed via `COSTLY_KEYSTORE` and the workflow verifies the APK's signer before publishing.
 - Original app icon lives in `assets/source/newicon.png` (not bundled); `assets/images/newicon.png` is a 336px runtime copy. Regenerate launcher icons from the source file.
