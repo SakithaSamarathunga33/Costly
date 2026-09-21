@@ -2,7 +2,7 @@
 // screens in light + dark with real fonts, so the design can be reviewed without
 // a Firebase login.
 //   flutter build web --target tool/preview_main.dart --release --output build/preview
-// then open index.html?page=home|history|login  (&ts=1.3 for text scale).
+// then open index.html?page=home|history|login|download  (&ts=1.3 for text scale).
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
@@ -13,6 +13,7 @@ import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/theme/app_typography.dart';
 import 'package:expense_tracker/utils/transaction_grouping.dart';
 import 'package:expense_tracker/widgets/feedback/app_button.dart';
+import 'package:expense_tracker/widgets/feedback/download_progress_dialog.dart';
 import 'package:expense_tracker/widgets/feedback/empty_state.dart';
 import 'package:expense_tracker/widgets/floating_nav_bar.dart';
 import 'package:expense_tracker/widgets/inputs/app_text_field.dart';
@@ -89,6 +90,12 @@ class _Frame extends StatelessWidget {
             child: switch (page) {
               'login' => ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuth(), child: const LoginScreen()),
               'history' => const _HistoryPage(),
+              'download' => Center(
+                  child: DownloadProgressDialog(
+                    progress: ValueNotifier(const DownloadProgressState(8000000, 22658136, 2400000)),
+                    onCancel: () {},
+                  ),
+                ),
               _ => const _HomePage(),
             },
           ),

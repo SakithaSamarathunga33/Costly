@@ -126,8 +126,14 @@ jobs:
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+        # arm64 only: a fat APK also carries armeabi-v7a + x86_64 copies of libflutter/libapp
+        # (~40 MB of the old 63 MB). Every phone from ~2017 on is arm64; 32-bit-only phones and
+        # emulators need a debug/`flutter run` build instead. --split-debug-info strips Dart
+        # symbol tables from libapp.so (stack traces then need build/symbols; none is kept).
         run: |
           flutter build apk --release \
+            --target-platform android-arm64 \
+            --split-debug-info=build/symbols \
             --dart-define=CLOUDINARY_CLOUD_NAME="${CLOUDINARY_CLOUD_NAME}" \
             --dart-define=CLOUDINARY_API_KEY="${CLOUDINARY_API_KEY}" \
             --dart-define=CLOUDINARY_API_SECRET="${CLOUDINARY_API_SECRET}"

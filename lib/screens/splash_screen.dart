@@ -21,7 +21,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
   /// Minimum splash duration; drives the entrance animations and progress bar.
   late final AnimationController _gate =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
 
   /// Looping ambient motion (rings, coins, drifting blobs).
   late final AnimationController _loop =
@@ -35,19 +35,27 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
   Future<void> _initializeApp() async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    await Future.wait([authProvider.initialize(), _gate.forward()]);
+    final txProvider = Provider.of<TransactionProvider>(context, listen: false);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _gate.duration = const Duration(milliseconds: 300);
+    }
+
+    // Load the account and its transactions while the intro plays (they used to
+    // start only after the intro finished, adding the whole fetch to the wait).
+    Future<void> load() async {
+      await authProvider.initialize();
+      if (authProvider.isLoggedIn) await txProvider.fetchTransactions(authProvider.userId);
+    }
+
+    await Future.wait([load(), _gate.forward()]);
 
     if (!mounted || _hasNavigated) return;
     _hasNavigated = true;
-
-    if (authProvider.isLoggedIn) {
-      final txProvider = Provider.of<TransactionProvider>(context, listen: false);
-      await txProvider.fetchTransactions(authProvider.userId);
-      if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(context, '/home_dashboard', (route) => false);
-    } else {
-      Navigator.pushNamedAndRemoveUntil(context, '/login_screen', (route) => false);
-    }
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      authProvider.isLoggedIn ? '/home_dashboard' : '/login_screen',
+      (route) => false,
+    );
   }
 
   @override

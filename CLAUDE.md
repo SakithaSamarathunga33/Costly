@@ -161,6 +161,10 @@ Profile photo uploads use `--dart-define` at build time. See `cloudinary.defines
 - GitHub Actions workflow in `.github/workflows/github_release_on_tag.yml` — fires only on version tags
 - Required GitHub secrets: `DEBUG_KEYSTORE_BASE64`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
 - `versionCode` is set from Unix time (not `run_number`) to guarantee strictly increasing codes across re-tags
+- The release APK is arm64-only (`--target-platform android-arm64 --split-debug-info=build/symbols`): ~22 MB instead of the old 63.5 MB fat APK. 32-bit-only phones and x86 emulators need a debug build (`flutter run`). The keystore is passed via `COSTLY_KEYSTORE` and the workflow verifies the APK's signer before publishing.
+- Original app icon lives in `assets/source/newicon.png` (not bundled); `assets/images/newicon.png` is a 336px runtime copy. Regenerate launcher icons from the source file.
+- `tool/preview_main.dart` is a dev-only web harness (widgets/login/history/download dialog in light+dark with real fonts, no Firebase login): `flutter build web --target tool/preview_main.dart`.
+- In-app update (`AppUpdateService`) streams the APK with a live progress dialog (`DownloadProgressDialog`: bytes, percent, speed, time left, Cancel).
 
 ## All Features Implemented
 

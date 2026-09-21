@@ -72,8 +72,8 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
 }
 
 PageRouteBuilder<T> _slideUpRoute<T>(Widget page) {
-  const duration = Duration(milliseconds: 400);
-  const reverseDuration = Duration(milliseconds: 340);
+  const duration = Duration(milliseconds: 320);
+  const reverseDuration = Duration(milliseconds: 280);
   return PageRouteBuilder<T>(
     pageBuilder: (context, animation, secondaryAnimation) => page,
     transitionDuration: duration,
@@ -133,12 +133,13 @@ PageRouteBuilder<T> _fadeRoute<T>(Widget page) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  await NotificationService().init();
   final themeProvider = ThemeProvider();
-  await themeProvider.init();
+  // Independent start-up work runs together instead of one after another.
+  await Future.wait([
+    Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
+    NotificationService().init(),
+    themeProvider.init(),
+  ]);
   runApp(ExpenseTrackerApp(themeProvider: themeProvider));
 }
 

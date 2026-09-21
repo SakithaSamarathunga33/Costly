@@ -61,11 +61,11 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/newicon.png"
+  image_path: "assets/source/newicon.png"
   adaptive_icon_background: "#0F0D14"
-  adaptive_icon_foreground: "assets/images/newicon.png"
+  adaptive_icon_foreground: "assets/source/newicon.png"
   web:
     generate: true
-    image_path: "assets/images/newicon.png"
+    image_path: "assets/source/newicon.png"
     background_color: "#0F0D14"
     theme_color: "#5D3891"

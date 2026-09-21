@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_file/open_file.dart';
@@ -10,8 +11,14 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../utils/constants.dart';
+import '../utils/format_bytes.dart';
 import '../utils/top_toast.dart';
+import '../widgets/feedback/download_progress_dialog.dart';
+import 'apk_downloader.dart';
 import 'app_update_storage.dart';
 
 /// Checks GitHub Releases for a newer APK and offers download + install (Android).
@@ -37,6 +44,7 @@ class AppUpdateService {
       kGitHubRepoOwner.trim().isNotEmpty && kGitHubRepoName.trim().isNotEmpty;
 
   @visibleForTesting
+
   /// Lenient version parse: "v2.7", "2.7.0", "v2.7.1-beta+5" -> Version. Missing parts are 0
   /// (CI builds tag v2.7 as 2.7.0), so a two-part tag must not be treated as "unparseable".
   static Version? parseVersion(String raw) {
@@ -127,6 +135,87 @@ class AppUpdateService {
     return false;
   }
 
+  /// Shows a non-dismissible dialog and returns an idempotent closer.
+  static VoidCallback _openDialog(BuildContext context, WidgetBuilder builder) {
+    var open = true;
+    showDialog<void>(
+        context: context, barrierDismissible: false, builder: builder);
+    return () {
+      if (open && context.mounted) {
+        open = false;
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+    };
+  }
+
+  /// Streams the APK to a temp file behind a live progress dialog (bytes, percent,
+  /// speed, time left, Cancel). Returns the file path, or null after showing a toast.
+  static Future<String?> _downloadApk(
+    BuildContext context, {
+    required String url,
+    required String fileName,
+    int? size,
+  }) async {
+    final progress = ValueNotifier(DownloadProgressState(0, size ?? 0));
+    final client = http.Client();
+    var cancelled = false;
+    final closeDialog = _openDialog(
+      context,
+      (_) => DownloadProgressDialog(
+        progress: progress,
+        onCancel: () {
+          cancelled = true;
+          client.close(); // aborts a stalled connection immediately
+        },
+      ),
+    );
+    final clock = Stopwatch()..start();
+    var lastPushMs = -1000;
+    ApkFile? file;
+    try {
+      final dir = await getTemporaryDirectory();
+      file = await createApkFile(dir.path, fileName);
+      await streamDownload(
+        client: client,
+        url: Uri.parse(url),
+        expectedTotal: size,
+        isCancelled: () => cancelled,
+        write: file.add,
+        onProgress: (received, total) {
+          final ms = clock.elapsedMilliseconds;
+          // ~10 UI updates per second is plenty for a progress bar.
+          if (received != total && ms - lastPushMs < 100) {
+            return;
+          }
+          lastPushMs = ms;
+          progress.value = DownloadProgressState(
+              received, total, ms > 0 ? received * 1000 / ms : 0);
+        },
+      );
+      await file.close();
+      return file.path;
+    } catch (e) {
+      await file?.discard();
+      if (context.mounted) {
+        final stopped = cancelled || e is DownloadCancelled;
+        showTopToast(
+          context,
+          stopped
+              ? 'Download cancelled'
+              : (e is DownloadFailed
+                  ? '$e'
+                  : 'Download failed. Check your connection and try again.'),
+          isError: !stopped,
+        );
+      }
+      return null;
+    } finally {
+      closeDialog();
+      client.close();
+      progress.dispose();
+    }
+  }
+
   static Future<void> checkForUpdate(BuildContext context) async {
     if (!_repoConfigured) {
       showTopToast(
@@ -167,28 +256,8 @@ class AppUpdateService {
     }
 
     if (!context.mounted) return;
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => const Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(color: Color(0xFF5D3891)),
-                SizedBox(height: 16),
-                Text(
-                  'Checking for updates…',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    final closeChecking = _openDialog(
+        context, (_) => const _BusyDialog(label: 'Checking for updates…'));
 
     try {
       final info = await PackageInfo.fromPlatform();
@@ -201,7 +270,7 @@ class AppUpdateService {
       );
 
       if (!context.mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
+      closeChecking();
 
       if (res.statusCode == 404) {
         showTopToast(
@@ -229,7 +298,9 @@ class AppUpdateService {
         final v = parseVersion(r['tag_name'] as String? ?? '');
         if (v == null) continue;
         final hasApk = (r['assets'] as List<dynamic>? ?? []).any(
-          (a) => ((a as Map<String, dynamic>)['name'] as String? ?? '').toLowerCase().endsWith('.apk'),
+          (a) => ((a as Map<String, dynamic>)['name'] as String? ?? '')
+              .toLowerCase()
+              .endsWith('.apk'),
         );
         if (!hasApk) continue;
         if (best == null || v > best) {
@@ -260,6 +331,7 @@ class AppUpdateService {
 
       String? apkUrl;
       String? apkName;
+      int? apkSize;
       for (final raw in assets) {
         final a = raw as Map<String, dynamic>;
         final name = a['name'] as String? ?? '';
@@ -267,6 +339,7 @@ class AppUpdateService {
         if (url != null && name.toLowerCase().endsWith('.apk')) {
           apkUrl = url;
           apkName = name;
+          apkSize = (a['size'] as num?)?.toInt();
           break;
         }
       }
@@ -285,14 +358,16 @@ class AppUpdateService {
       }
 
       if (!context.mounted) return;
+      final sizeLabel =
+          apkSize != null && apkSize > 0 ? formatBytes(apkSize) : null;
       final go = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Update available'),
           content: SingleChildScrollView(
             child: Text(
-              'Latest: $tagName\nInstalled: v$currentLabel\n\n'
-              '${apkName != null ? 'File: $apkName\n\n' : ''}'
+              'Latest: $tagName\nInstalled: v$currentLabel\n'
+              '${sizeLabel != null ? 'Download size: $sizeLabel\n' : ''}\n'
               '${body.length > 400 ? '${body.substring(0, 400)}…' : body}\n\n'
               'If Android says the package conflicts, the installed app was signed '
               'with a different key—uninstall once, then install this APK. '
@@ -306,7 +381,9 @@ class AppUpdateService {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Download & install'),
+              child: Text(sizeLabel != null
+                  ? 'Download ($sizeLabel)'
+                  : 'Download & install'),
             ),
           ],
         ),
@@ -314,47 +391,14 @@ class AppUpdateService {
 
       if (go != true || !context.mounted) return;
 
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => const Center(
-          child: Card(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(color: Color(0xFF5D3891)),
-                  SizedBox(height: 16),
-                  Text(
-                    'Downloading…',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      final path = await _downloadApk(
+        context,
+        url: apkUrl,
+        fileName: apkName ?? 'Costly-update.apk',
+        size: apkSize,
       );
+      if (path == null || !context.mounted) return;
 
-      final apkRes = await http.get(Uri.parse(apkUrl));
-      if (!context.mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-
-      if (apkRes.statusCode != 200) {
-        showTopToast(
-          context,
-          'Download failed (${apkRes.statusCode}).',
-          isError: true,
-        );
-        return;
-      }
-
-      final dir = await getTemporaryDirectory();
-      final fileName = apkName ?? 'Costly-update.apk';
-      final path = await saveApkToTemp(dir.path, fileName, apkRes.bodyBytes);
-
-      if (!context.mounted) return;
       final allowed = await _ensureInstallPackagesPermission(context);
       if (!context.mounted) return;
       if (!allowed) {
@@ -377,10 +421,8 @@ class AppUpdateService {
       }
     } catch (e, st) {
       debugPrint('AppUpdateService: $e\n$st');
+      closeChecking();
       if (context.mounted) {
-        try {
-          Navigator.of(context, rootNavigator: true).pop();
-        } catch (_) {}
         showTopToast(
           context,
           'Update check failed: $e',
@@ -388,5 +430,41 @@ class AppUpdateService {
         );
       }
     }
+  }
+}
+
+/// Small themed "busy" dialog (spinner + label) for the update check.
+class _BusyDialog extends StatelessWidget {
+  const _BusyDialog({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return PopScope(
+      canPop: false,
+      child: Dialog(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xxl),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                    strokeWidth: 3, color: colors.primary),
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              Flexible(
+                  child: Text(label,
+                      style: AppTypography.labelLarge
+                          .copyWith(color: colors.textPrimary))),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
