@@ -7,6 +7,7 @@ import '../providers/category_provider.dart';
 import '../utils/constants.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/app_menu_drawer.dart';
+import '../widgets/notifications_bell.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/root_back_handler.dart';
 import '../providers/budget_provider.dart';
@@ -189,6 +190,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                     ],
                                   ),
                                 ),
+                                const SizedBox(width: 10),
+                                const NotificationsBell(),
                                 const SizedBox(width: 10),
                                 Semantics(
                                     button: true,

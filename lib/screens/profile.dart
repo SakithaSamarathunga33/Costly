@@ -324,23 +324,8 @@ class ProfileScreen extends StatelessWidget {
 
     final groups = <(String, List<_Item>)>[
       (
-        'Money tools',
-        [
-          _Item(Symbols.donut_small_rounded, colors.categoryPalette[0], 'Budget Settings', 'Set monthly spending limits',
-              () => Navigator.pushNamed(context, '/budget_settings')),
-          _Item(Symbols.autorenew_rounded, colors.categoryPalette[2], 'Recurring Transactions',
-              'Manage repeating income & expenses', () => Navigator.pushNamed(context, '/recurring_transactions')),
-          _Item(Symbols.savings_rounded, colors.categoryPalette[3], 'Savings Goals', 'Track progress toward financial goals',
-              () => Navigator.pushNamed(context, '/savings_goals')),
-          _Item(Symbols.handshake_rounded, colors.categoryPalette[1], 'Debts & Loans', 'Track money you owe or are owed',
-              () => Navigator.pushNamed(context, '/debts')),
-        ],
-      ),
-      (
         'Preferences',
         [
-          _Item(Symbols.notifications_rounded, colors.categoryPalette[4], 'Notifications', 'Daily reminders & budget alerts',
-              () => Navigator.pushNamed(context, '/notification_settings')),
           _Item(
             Symbols.contrast_rounded,
             colors.categoryPalette[7],
