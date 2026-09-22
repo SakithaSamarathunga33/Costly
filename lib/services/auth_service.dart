@@ -248,7 +248,7 @@ class AuthService {
   ];
 
   /// Delete everything [uid] owns in Firestore, the profile doc last.
-  Future<void> _deleteUserData(String uid) async {
+  Future<void> _deleteUserData(String uid, {bool keepProfile = false}) async {
     final userDoc = _firestore.collection('users').doc(uid);
     final refs = <DocumentReference>[];
     for (final name in _userOwnedCollections) {
@@ -258,7 +258,7 @@ class AuthService {
     }
     final categories = await userDoc.collection('custom_categories').get();
     refs.addAll(categories.docs.map((d) => d.reference));
-    refs.add(userDoc);
+    if (!keepProfile) refs.add(userDoc);
 
     // Firestore batches hold at most 500 writes.
     for (var i = 0; i < refs.length; i += 450) {
@@ -280,6 +280,16 @@ class AuthService {
     // Data first: security rules need the signed-in user, so the Auth account goes last.
     await _deleteUserData(user.uid);
     await user.delete();
+  }
+
+  /// Wipe every document this user owns (transactions, budgets, recurring,
+  /// goals, debts, custom categories) while keeping the account and its
+  /// profile document. No re-authentication: the caller is already signed in
+  /// and the confirmation lives in the UI.
+  Future<void> eraseUserData() async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('Not signed in');
+    await _deleteUserData(user.uid, keepProfile: true);
   }
 
   /// Send a password reset email (only works for email/password accounts)

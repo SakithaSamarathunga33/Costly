@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_menu_drawer.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -89,6 +90,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return RootBackHandler(
       child: Scaffold(
         backgroundColor: colors.background,
+        endDrawer: const AppMenuDrawer(),
         body: Stack(
           fit: StackFit.expand,
           children: [

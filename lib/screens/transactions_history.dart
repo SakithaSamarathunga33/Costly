@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_menu_drawer.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
@@ -209,6 +210,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
       child: RootBackHandler(
         child: Scaffold(
           backgroundColor: colors.background,
+          endDrawer: const AppMenuDrawer(),
           appBar: _selectionActive
               ? AppTopBar.selection(
                   count: _selectedIds.length,

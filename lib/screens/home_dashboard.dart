@@ -190,40 +190,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   ),
                                 ),
                                 const SizedBox(width: 10),
-                                Builder(
-                                  builder: (context) => Semantics(
-                                    button: true,
-                                    label: 'Menu',
-                                    excludeSemantics: true,
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () =>
-                                          Scaffold.of(context).openEndDrawer(),
-                                      child: SizedBox(
-                                        width: 48,
-                                        height: 48,
-                                        child: Center(
-                                          child: Container(
-                                            width: 44,
-                                            height: 44,
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: colors.surface,
-                                              border: Border.all(
-                                                  color: colors.border),
-                                              boxShadow: AppShadows.card(
-                                                  Theme.of(context).brightness),
-                                            ),
-                                            child: Icon(Symbols.menu_rounded,
-                                                size: 22,
-                                                color: colors.textSecondary),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
                                 Semantics(
                                     button: true,
                                     label: 'Profile',

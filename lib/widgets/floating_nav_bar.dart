@@ -29,7 +29,8 @@ class FloatingNavBar extends StatelessWidget {
       icon: Symbols.receipt_long_rounded
     ),
     (label: 'Stats', route: '/analytics', icon: Symbols.insert_chart_rounded),
-    (label: 'You', route: '/profile', icon: Symbols.person_rounded),
+    // No route: this one opens the AppMenuDrawer every host Scaffold carries.
+    (label: 'You', route: null, icon: Symbols.person_rounded),
   ];
 
   @override
@@ -95,6 +96,7 @@ class FloatingNavBar extends StatelessWidget {
   Widget _tab(BuildContext context, int index) {
     final colors = context.colors;
     final tab = _tabs[index];
+    final route = tab.route;
     final active = index == currentIndex;
     final d =
         noMotion(context) ? Duration.zero : const Duration(milliseconds: 280);
@@ -104,9 +106,11 @@ class FloatingNavBar extends StatelessWidget {
       label: tab.label,
       child: AnimatedTap(
         pressedScale: active ? 1.0 : 0.9,
-        onTap: active
-            ? null
-            : () => Navigator.pushReplacementNamed(context, tab.route),
+        onTap: route == null
+            ? () => Scaffold.of(context).openEndDrawer()
+            : active
+                ? null
+                : () => Navigator.pushReplacementNamed(context, route),
         child: AnimatedContainer(
           duration: d,
           curve: Curves.easeOutCubic,
