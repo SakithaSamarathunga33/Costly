@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Shown in launcher (Android/iOS) via native config; keep in sync with UI copy.
 const String kAppDisplayName = 'Costly';
@@ -40,48 +41,48 @@ const List<Map<String, dynamic>> kIncomeCategories = [
 
 // Icon pool for custom categories — users pick from these
 const Map<String, IconData> kIconPool = {
-  'restaurant': Icons.restaurant,
-  'directions_car': Icons.directions_car,
-  'shopping_bag': Icons.shopping_bag,
-  'receipt_long': Icons.receipt_long,
-  'movie': Icons.movie,
-  'local_hospital': Icons.local_hospital,
-  'school': Icons.school,
-  'flight': Icons.flight,
-  'payments': Icons.payments,
-  'work': Icons.work,
-  'trending_up': Icons.trending_up,
-  'card_giftcard': Icons.card_giftcard,
-  'bolt': Icons.bolt,
-  'home': Icons.home,
-  'more_horiz': Icons.more_horiz,
-  'pets': Icons.pets,
-  'fitness_center': Icons.fitness_center,
-  'coffee': Icons.coffee,
-  'wifi': Icons.wifi,
-  'phone_android': Icons.phone_android,
-  'laptop': Icons.laptop,
-  'brush': Icons.brush,
-  'music_note': Icons.music_note,
-  'sports_esports': Icons.sports_esports,
-  'child_care': Icons.child_care,
-  'checkroom': Icons.checkroom,
-  'local_grocery_store': Icons.local_grocery_store,
-  'local_gas_station': Icons.local_gas_station,
-  'local_parking': Icons.local_parking,
-  'build': Icons.build,
-  'savings': Icons.savings,
-  'attach_money': Icons.attach_money,
-  'account_balance': Icons.account_balance,
-  'store': Icons.store,
-  'favorite': Icons.favorite,
-  'sports_soccer': Icons.sports_soccer,
-  'cake': Icons.cake,
-  'local_laundry_service': Icons.local_laundry_service,
-  'book': Icons.book,
-  'handyman': Icons.handyman,
-  'psychology': Icons.psychology,
-  'smart_toy': Icons.smart_toy,
+  'restaurant': Symbols.restaurant_rounded,
+  'directions_car': Symbols.directions_car_rounded,
+  'shopping_bag': Symbols.shopping_bag_rounded,
+  'receipt_long': Symbols.receipt_long_rounded,
+  'movie': Symbols.movie_rounded,
+  'local_hospital': Symbols.local_hospital_rounded,
+  'school': Symbols.school_rounded,
+  'flight': Symbols.flight_rounded,
+  'payments': Symbols.payments_rounded,
+  'work': Symbols.work_rounded,
+  'trending_up': Symbols.trending_up_rounded,
+  'card_giftcard': Symbols.card_giftcard_rounded,
+  'bolt': Symbols.bolt_rounded,
+  'home': Symbols.home_rounded,
+  'more_horiz': Symbols.more_horiz_rounded,
+  'pets': Symbols.pets_rounded,
+  'fitness_center': Symbols.fitness_center_rounded,
+  'coffee': Symbols.coffee_rounded,
+  'wifi': Symbols.wifi_rounded,
+  'phone_android': Symbols.phone_android_rounded,
+  'laptop': Symbols.laptop_rounded,
+  'brush': Symbols.brush_rounded,
+  'music_note': Symbols.music_note_rounded,
+  'sports_esports': Symbols.sports_esports_rounded,
+  'child_care': Symbols.child_care_rounded,
+  'checkroom': Symbols.checkroom_rounded,
+  'local_grocery_store': Symbols.local_grocery_store_rounded,
+  'local_gas_station': Symbols.local_gas_station_rounded,
+  'local_parking': Symbols.local_parking_rounded,
+  'build': Symbols.build_rounded,
+  'savings': Symbols.savings_rounded,
+  'attach_money': Symbols.attach_money_rounded,
+  'account_balance': Symbols.account_balance_rounded,
+  'store': Symbols.store_rounded,
+  'favorite': Symbols.favorite_rounded,
+  'sports_soccer': Symbols.sports_soccer_rounded,
+  'cake': Symbols.cake_rounded,
+  'local_laundry_service': Symbols.local_laundry_service_rounded,
+  'book': Symbols.book_rounded,
+  'handyman': Symbols.handyman_rounded,
+  'psychology': Symbols.psychology_rounded,
+  'smart_toy': Symbols.smart_toy_rounded,
 };
 
 // Color pool for custom categories
@@ -125,7 +126,7 @@ String getCurrencySymbol(String code) {
 
 // Helper to get icon data from string name
 IconData getCategoryIcon(String iconName) {
-  return kIconPool[iconName] ?? Icons.more_horiz;
+  return kIconPool[iconName] ?? Symbols.more_horiz_rounded;
 }
 
 // Helper to get category color (checks built-in + optional custom list)
@@ -155,5 +156,5 @@ IconData getCategoryIconByName(String category,
       return getCategoryIcon(cat['icon'] as String);
     }
   }
-  return Icons.more_horiz;
+  return Symbols.more_horiz_rounded;
 }

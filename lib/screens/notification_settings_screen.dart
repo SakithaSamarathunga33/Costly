@@ -9,6 +9,7 @@ import '../widgets/inputs/app_switch.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
@@ -144,7 +145,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                             width: 38,
                             height: 38,
                             decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(11)),
-                            child: Icon(Icons.schedule_rounded, size: 19, color: colors.primary),
+                            child: Icon(Symbols.schedule_rounded, size: 19, color: colors.primary),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -153,7 +154,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                           ),
                           Text(_reminderTime.format(context),
                               style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.primary)),
-                          Icon(Icons.chevron_right_rounded, size: 19, color: colors.textDisabled),
+                          Icon(Symbols.chevron_right_rounded, size: 19, color: colors.textDisabled),
                         ],
                       ),
                     ),

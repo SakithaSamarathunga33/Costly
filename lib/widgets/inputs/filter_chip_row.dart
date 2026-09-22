@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Filter chips: pill shape, 13/600; selected = solid primary, else bordered surface.
 class FilterChipRow extends StatelessWidget {
@@ -98,7 +99,7 @@ class FilterDropdownChip extends StatelessWidget {
                 children: [
                   Text(label, style: AppTypography.labelMedium.copyWith(color: active ? colors.primary : colors.textSecondary)),
                   const SizedBox(width: 2),
-                  Icon(Icons.arrow_drop_down_rounded, size: 18, color: active ? colors.primary : colors.textSecondary),
+                  Icon(Symbols.arrow_drop_down_rounded, size: 18, color: active ? colors.primary : colors.textSecondary),
                 ],
               ),
             ),

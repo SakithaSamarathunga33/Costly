@@ -21,6 +21,7 @@ import '../widgets/money/category_icon.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/progress/app_progress_bar.dart';
 import '../widgets/root_back_handler.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 enum _Tab { expenses, income, trends }
 
@@ -136,13 +137,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                         child: SizedBox(
                                           width: 40,
                                           height: 40,
-                                          child: Icon(Icons.close_rounded, size: 18, color: colors.primary),
+                                          child: Icon(Symbols.close_rounded, size: 18, color: colors.primary),
                                         ),
                                       ),
                                     )
                                   : Padding(
                                       padding: const EdgeInsets.only(right: 4),
-                                      child: Icon(Icons.arrow_drop_down_rounded, size: 20, color: colors.primary),
+                                      child: Icon(Symbols.arrow_drop_down_rounded, size: 20, color: colors.primary),
                                     ),
                             ],
                           ),
@@ -219,7 +220,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     }
     if (sorted.isEmpty && total == 0 && tx.rollingSixMonthExpenseTotals.every((v) => v == 0)) {
       return const EmptyState(
-        icon: Icons.insert_chart_outlined_rounded,
+        icon: Symbols.insert_chart_rounded,
         title: 'No expenses yet',
         subtitle: 'Add expenses to see where your money goes',
       );
@@ -617,7 +618,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ..sort((a, b) => b.value.last.compareTo(a.value.last));
     if (trends.isEmpty) {
       return const EmptyState(
-        icon: Icons.show_chart_rounded,
+        icon: Symbols.show_chart_rounded,
         title: 'No trends yet',
         subtitle: 'Category history appears once you add expenses',
       );

@@ -24,6 +24,7 @@ import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/category_icon.dart';
 import '../widgets/money/money_text.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class RecurringTransactionsScreen extends StatefulWidget {
   const RecurringTransactionsScreen({super.key});
@@ -66,7 +67,7 @@ class _RecurringTransactionsScreenState extends State<RecurringTransactionsScree
               : all.isEmpty
                   ? Center(
                       child: EmptyState(
-                        icon: Icons.autorenew_rounded,
+                        icon: Symbols.autorenew_rounded,
                         title: 'No recurring transactions',
                         subtitle: 'Add salary, subscriptions and bills once',
                         actionLabel: 'Add recurring',
@@ -81,7 +82,7 @@ class _RecurringTransactionsScreenState extends State<RecurringTransactionsScree
                           padding: const EdgeInsets.all(15),
                           child: Row(
                             children: [
-                              Icon(Icons.autorenew_rounded, size: 21, color: colors.primary),
+                              Icon(Symbols.autorenew_rounded, size: 21, color: colors.primary),
                               const SizedBox(width: 10),
                               Text('Monthly impact:',
                                   style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary)),
@@ -163,7 +164,7 @@ class _RecurringTransactionsScreenState extends State<RecurringTransactionsScree
                   gradient: colors.gradient,
                   boxShadow: AppShadows.floating(Theme.of(context).brightness),
                 ),
-                child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+                child: const Icon(Symbols.add_rounded, color: Colors.white, size: 28),
               ),
             ),
           ),
@@ -275,7 +276,7 @@ class _RecurringTile extends StatelessWidget {
                   AppSwitch(value: item.isActive, onChanged: (_) => onToggle(), width: 44, height: 26),
                   PopupMenuButton<String>(
                     tooltip: 'More',
-                    icon: Icon(Icons.more_vert_rounded, size: 21, color: colors.textDisabled),
+                    icon: Icon(Symbols.more_vert_rounded, size: 21, color: colors.textDisabled),
                     color: colors.surface,
                     surfaceTintColor: Colors.transparent,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -284,7 +285,7 @@ class _RecurringTile extends StatelessWidget {
                       PopupMenuItem(
                         value: 'edit',
                         child: Row(children: [
-                          Icon(Icons.edit_rounded, size: 20, color: colors.textPrimary),
+                          Icon(Symbols.edit_rounded, size: 20, color: colors.textPrimary),
                           const SizedBox(width: 10),
                           const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600)),
                         ]),
@@ -292,7 +293,7 @@ class _RecurringTile extends StatelessWidget {
                       PopupMenuItem(
                         value: 'delete',
                         child: Row(children: [
-                          Icon(Icons.delete_rounded, size: 20, color: colors.danger),
+                          Icon(Symbols.delete_rounded, size: 20, color: colors.danger),
                           const SizedBox(width: 10),
                           Text('Delete', style: TextStyle(color: colors.danger, fontWeight: FontWeight.w600)),
                         ]),
@@ -526,7 +527,7 @@ class _RecurringFormState extends State<_RecurringForm> {
             ),
             child: Row(
               children: [
-                Icon(Icons.calendar_today_rounded, size: 18, color: colors.textSecondary),
+                Icon(Symbols.calendar_today_rounded, size: 18, color: colors.textSecondary),
                 const SizedBox(width: 8),
                 Text(DateFormat('d MMM yyyy').format(_startDate),
                     style: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textPrimary)),

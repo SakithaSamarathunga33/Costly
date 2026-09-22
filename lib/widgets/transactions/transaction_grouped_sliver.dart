@@ -8,6 +8,7 @@ import '../../utils/transaction_grouping.dart';
 import '../money/date_group_header.dart';
 import '../money/money_text.dart';
 import '../money/transaction_tile.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class TransactionGroupedSliver extends StatelessWidget {
   const TransactionGroupedSliver({
@@ -68,7 +69,7 @@ class TransactionGroupedSliver extends StatelessWidget {
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.only(right: AppSpacing.xxl),
           color: colors.danger,
-          child: Icon(Icons.delete_outline, color: colors.onPrimary),
+          child: Icon(Symbols.delete_rounded, color: colors.onPrimary),
         ),
         child: tile,
       );

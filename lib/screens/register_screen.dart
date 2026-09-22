@@ -10,6 +10,7 @@ import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/feedback/app_button.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -107,13 +108,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 label: 'Full name',
                 controller: _nameController,
                 hint: 'John Doe',
-                prefixIcon: Icons.person_outline),
+                prefixIcon: Symbols.person_rounded),
             const SizedBox(height: AppSpacing.lg),
             AppTextField(
               label: 'Email',
               controller: _emailController,
               hint: 'name@example.com',
-              prefixIcon: Icons.mail_outline,
+              prefixIcon: Symbols.mail_rounded,
               keyboardType: TextInputType.emailAddress,
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -121,7 +122,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               label: 'Password',
               controller: _passwordController,
               hint: '••••••••',
-              prefixIcon: Icons.lock_outline,
+              prefixIcon: Symbols.lock_rounded,
               obscureText: true,
               showObscureToggle: true,
             ),

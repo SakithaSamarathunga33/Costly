@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Design active-filter pill: tinted primary container, icon · label · close.
 class ActiveFilterBanner extends StatelessWidget {
@@ -8,7 +9,7 @@ class ActiveFilterBanner extends StatelessWidget {
     super.key,
     required this.label,
     required this.onClear,
-    this.icon = Icons.sell_rounded,
+    this.icon = Symbols.sell_rounded,
     this.color,
   });
 
@@ -41,7 +42,7 @@ class ActiveFilterBanner extends StatelessWidget {
               child: SizedBox(
                 width: 48,
                 height: 48,
-                child: Center(child: Icon(Icons.close_rounded, size: 17, color: fg)),
+                child: Center(child: Icon(Symbols.close_rounded, size: 17, color: fg)),
               ),
             ),
           ],

@@ -9,7 +9,7 @@ class ScreenEntrance extends StatefulWidget {
   const ScreenEntrance({
     super.key,
     required this.child,
-    this.duration = const Duration(milliseconds: 480),
+    this.duration = const Duration(milliseconds: 300),
     this.beginOffset = const Offset(0, 0.09),
   });
 
@@ -72,8 +72,8 @@ class StaggeredColumn extends StatelessWidget {
     this.crossAxisAlignment = CrossAxisAlignment.start,
     this.mainAxisAlignment = MainAxisAlignment.start,
     this.beginSlideY = 0.14,
-    this.staggerMs = 52,
-    this.baseDurationMs = 440,
+    this.staggerMs = 30,
+    this.baseDurationMs = 280,
     required this.children,
   });
 
@@ -127,7 +127,7 @@ class _StaggeredColumnBodyState extends State<_StaggeredColumnBody>
         widget.baseDurationMs + (n > 0 ? (n - 1) * widget.staggerMs : 0);
     _c = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: totalMs.clamp(380, 1400)),
+      duration: Duration(milliseconds: totalMs.clamp(260, 700)),
     );
 
     _itemAnims = List.generate(n, (i) {
@@ -279,7 +279,7 @@ class FadeSlideIn extends StatefulWidget {
     super.key,
     required this.child,
     this.delay = Duration.zero,
-    this.duration = const Duration(milliseconds: 420),
+    this.duration = const Duration(milliseconds: 260),
     this.beginSlideY = 0.12,
   });
 
@@ -334,20 +334,26 @@ class _FadeSlideInState extends State<FadeSlideIn>
 }
 
 /// Staggers an existing child list — for `ListView(children: staggered([...]))`.
-/// The delay stops growing after [maxStaggered] items so long lists stay snappy.
+///
+/// Only the first [maxStaggered] children animate. The rest are returned as
+/// they are: they start below the fold, and wrapping them would spin up an
+/// AnimationController per row (Profile alone has about twenty) for motion
+/// nobody sees.
 List<Widget> staggered(
   List<Widget> children, {
-  int staggerMs = 55,
-  int maxStaggered = 10,
+  int staggerMs = 28,
+  int maxStaggered = 6,
   double beginSlideY = 0.12,
 }) {
   return [
     for (int i = 0; i < children.length; i++)
-      FadeSlideIn(
-        delay: Duration(
-            milliseconds: (i < maxStaggered ? i : maxStaggered) * staggerMs),
-        beginSlideY: beginSlideY,
-        child: children[i],
-      ),
+      if (i < maxStaggered)
+        FadeSlideIn(
+          delay: Duration(milliseconds: i * staggerMs),
+          beginSlideY: beginSlideY,
+          child: children[i],
+        )
+      else
+        children[i],
   ];
 }

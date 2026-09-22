@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 OverlayEntry? _currentToast;
 
@@ -88,10 +89,10 @@ class _TopToastWidgetState extends State<_TopToastWidget>
   Widget build(BuildContext context) {
     final colors = context.colors;
     final (bgColor, icon) = switch (widget.kind) {
-      ToastKind.success => (const Color(0xFF16A34A), Icons.check_circle_rounded),
-      ToastKind.warning => (const Color(0xFFB45309), Icons.warning_rounded),
-      ToastKind.info => (const Color(0xFF3B82F6), Icons.info_rounded),
-      ToastKind.error => (colors.danger, Icons.error_rounded),
+      ToastKind.success => (const Color(0xFF16A34A), Symbols.check_circle_rounded),
+      ToastKind.warning => (const Color(0xFFB45309), Symbols.warning_rounded),
+      ToastKind.info => (const Color(0xFF3B82F6), Symbols.info_rounded),
+      ToastKind.error => (colors.danger, Symbols.error_rounded),
     };
     final topPadding = MediaQuery.of(context).padding.top;
 

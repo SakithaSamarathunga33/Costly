@@ -9,6 +9,7 @@ import '../widgets/inputs/app_text_field.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
 import 'profile.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -107,7 +108,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           shape: BoxShape.circle,
                           border: Border.all(color: colors.background, width: 3),
                         ),
-                        child: Icon(Icons.photo_camera_rounded, size: 16, color: colors.isDark ? colors.onPrimary : Colors.white),
+                        child: Icon(Symbols.photo_camera_rounded, size: 16, color: colors.isDark ? colors.onPrimary : Colors.white),
                       ),
                     ),
                   ],
@@ -115,12 +116,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            AppTextField(label: 'Full name', controller: _nameController, hint: 'Your name', prefixIcon: Icons.person_rounded),
+            AppTextField(label: 'Full name', controller: _nameController, hint: 'Your name', prefixIcon: Symbols.person_rounded),
             const SizedBox(height: 16),
             AppTextField(
               label: 'Email',
               controller: _emailController,
-              prefixIcon: Icons.mail_rounded,
+              prefixIcon: Symbols.mail_rounded,
               enabled: false,
               helperText: "Email can't be changed",
             ),
@@ -129,7 +130,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               label: 'Phone',
               controller: _phoneController,
               hint: 'Optional',
-              prefixIcon: Icons.phone_rounded,
+              prefixIcon: Symbols.phone_rounded,
               keyboardType: TextInputType.phone,
             ),
             const SizedBox(height: 24),

@@ -23,6 +23,7 @@ import '../widgets/feedback/empty_state.dart';
 import '../widgets/feedback/skeleton_loader.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/section_header.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class HomeDashboard extends StatefulWidget {
   const HomeDashboard({super.key});
@@ -31,15 +32,33 @@ class HomeDashboard extends StatefulWidget {
   State<HomeDashboard> createState() => _HomeDashboardState();
 }
 
+/// Which user the boot fetches below have already run for.
+///
+/// The nav bar navigates with pushReplacementNamed, so HomeDashboard is built
+/// from scratch on every visit to the Home tab. Without this the six fetches
+/// re-ran on each tap, and the twelve notifyListeners they produce rebuilt the
+/// whole tree while its entrance animation was still playing.
+///
+/// Providers are app-scoped and every add/edit/delete updates them in place, so
+/// one fetch per session is enough. An empty transaction list also refetches, so
+/// logging out (which clears the providers) and back in still loads.
+// ponytail: session-scoped flag; give the four tabs a persistent IndexedStack
+// shell if screen re-creation ever needs solving properly.
+String? _bootFetchedUserId;
+
 class _HomeDashboardState extends State<HomeDashboard> {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      if (authProvider.isLoggedIn) {
-        Provider.of<TransactionProvider>(context, listen: false)
-            .fetchTransactions(authProvider.userId);
+      final txProvider = Provider.of<TransactionProvider>(context, listen: false);
+      final alreadyLoaded = _bootFetchedUserId == authProvider.userId &&
+          txProvider.transactions.isNotEmpty;
+      if (authProvider.isLoggedIn && !alreadyLoaded) {
+        _bootFetchedUserId = authProvider.userId;
+        txProvider.fetchTransactions(authProvider.userId);
         Provider.of<CategoryProvider>(context, listen: false)
             .fetchCustomCategories(authProvider.userId);
         Provider.of<BudgetProvider>(context, listen: false)
@@ -193,7 +212,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                                 Theme.of(context).brightness),
                                           ),
                                           child: Icon(
-                                              Icons.notifications_rounded,
+                                              Symbols.notifications_rounded,
                                               size: 22,
                                               color: colors.textSecondary),
                                         ),
@@ -277,7 +296,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                               children: [
                                 Expanded(
                                   child: _quickAction(context,
-                                      icon: Icons.remove_rounded,
+                                      icon: Symbols.remove_rounded,
                                       label: 'Expense',
                                       fg: colors.expense,
                                       bg: colors.expenseTint,
@@ -285,7 +304,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                 ),
                                 Expanded(
                                   child: _quickAction(context,
-                                      icon: Icons.add_rounded,
+                                      icon: Symbols.add_rounded,
                                       label: 'Income',
                                       fg: colors.income,
                                       bg: colors.incomeTint,
@@ -293,7 +312,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                 ),
                                 Expanded(
                                   child: _quickAction(context,
-                                      icon: Icons.donut_small_rounded,
+                                      icon: Symbols.donut_small_rounded,
                                       label: 'Budgets',
                                       fg: colors.primary,
                                       bg: colors.primaryContainer,
@@ -301,7 +320,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                 ),
                                 Expanded(
                                   child: _quickAction(context,
-                                      icon: Icons.savings_rounded,
+                                      icon: Symbols.savings_rounded,
                                       label: 'Goals',
                                       fg: colors.accentInk,
                                       bg: colors.accentContainer,
@@ -336,7 +355,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                 const SizedBox(height: 8),
                                 if (txProvider.recentTransactions.isEmpty)
                                   const EmptyState(
-                                    icon: Icons.receipt_long_rounded,
+                                    icon: Symbols.receipt_long_rounded,
                                     title: 'No transactions yet',
                                     subtitle:
                                         'Add your first expense to get started',

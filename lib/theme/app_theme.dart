@@ -39,12 +39,26 @@ class AppTheme {
       colorScheme: scheme,
       textTheme: AppTypography.textTheme(brightness),
       extensions: [c],
+      // Material Symbols is a variable font. Its defaults (weight 400 at
+      // optical size 48) render thin and loose at the 20-24px the app draws
+      // icons at, so set the axes once here instead of per icon.
+      iconTheme: IconThemeData(
+        color: c.textPrimary,
+        weight: 500,
+        opticalSize: 24,
+      ),
       // ── Global component themes ───────────────────────────────────────────
       appBarTheme: AppBarTheme(
         backgroundColor: c.background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        // AppBar resolves its own icon theme from the colour scheme and ignores
+        // ThemeData.iconTheme, so the axes have to be repeated here.
+        iconTheme: IconThemeData(
+            color: c.textPrimary, weight: 500, opticalSize: 24),
+        actionsIconTheme: IconThemeData(
+            color: c.textPrimary, weight: 500, opticalSize: 24),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: c.surface,

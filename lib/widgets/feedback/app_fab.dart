@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Round gradient "add" button used by list screens (goals, debts). Announces
 /// [label] to screen readers and has a 56dp tap target.
@@ -28,7 +29,7 @@ class AppFab extends StatelessWidget {
             gradient: colors.gradient,
             boxShadow: AppShadows.floating(Theme.of(context).brightness),
           ),
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+          child: const Icon(Symbols.add_rounded, color: Colors.white, size: 28),
         ),
       ),
     );

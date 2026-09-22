@@ -4,6 +4,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import 'money_text.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Home hero: gradient r24 card, month switcher, big balance and two flat
 /// translucent income/expense tiles.
@@ -81,7 +82,7 @@ class BalanceHeroCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _monthArrow(Icons.chevron_left_rounded, 'Previous month',
+                      _monthArrow(Symbols.chevron_left_rounded, 'Previous month',
                           onPrevMonth),
                       AnimatedSwitcher(
                         duration: MediaQuery.disableAnimationsOf(context)
@@ -94,7 +95,7 @@ class BalanceHeroCard extends StatelessWidget {
                               .copyWith(color: Colors.white),
                         ),
                       ),
-                      _monthArrow(Icons.chevron_right_rounded, 'Next month',
+                      _monthArrow(Symbols.chevron_right_rounded, 'Next month',
                           onNextMonth),
                     ],
                   ),
@@ -117,7 +118,7 @@ class BalanceHeroCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _tile(
-                    icon: Icons.south_west_rounded,
+                    icon: Symbols.south_west_rounded,
                     iconColor: const Color(0xFF86EFAC),
                     label: 'Income',
                     value:
@@ -128,7 +129,7 @@ class BalanceHeroCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _tile(
-                    icon: Icons.north_east_rounded,
+                    icon: Symbols.north_east_rounded,
                     iconColor: const Color(0xFFFCA5A5),
                     label: 'Expenses',
                     value:

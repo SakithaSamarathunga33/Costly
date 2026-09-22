@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Design tag field: one bordered box holding removable #chips and an inline input.
 class TagInputField extends StatefulWidget {
@@ -64,7 +65,7 @@ class _TagInputFieldState extends State<TagInputField> {
                       style: AppTypography.labelMedium.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: colors.primary),
                     ),
                     const SizedBox(width: 5),
-                    Icon(Icons.close_rounded, size: 15, color: colors.primary),
+                    Icon(Symbols.close_rounded, size: 15, color: colors.primary),
                   ],
                 ),
               ),

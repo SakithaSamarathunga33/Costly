@@ -4,6 +4,7 @@ import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/utils/transaction_grouping.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_grouped_sliver.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 TransactionModel _tx(String id, String type, double amount, DateTime d, {List<String> tags = const []}) =>
     TransactionModel(id: id, userId: 'u', title: 'T-$id', amount: amount, type: type,
@@ -76,7 +77,7 @@ void main() {
     await tester.drag(find.text('T-b'), const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(swiped, isNull);
-    expect(find.byIcon(Icons.check_box_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.check_box_outline_blank_rounded), findsOneWidget);
+    expect(find.byIcon(Symbols.check_box_rounded), findsOneWidget);
+    expect(find.byIcon(Symbols.check_box_outline_blank_rounded), findsOneWidget);
   });
 }

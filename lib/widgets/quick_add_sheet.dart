@@ -7,6 +7,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import 'layout/app_bottom_sheet.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// "What do you want to add?" sheet opened by the nav "+" button.
 Future<void> showQuickAddSheet(BuildContext context) {
@@ -54,9 +55,9 @@ Future<void> showQuickAddSheet(BuildContext context) {
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
-              bigTile('Add Expense', Icons.remove_circle_rounded, colors.expense, colors.expenseTint, '/add_expense'),
+              bigTile('Add Expense', Symbols.remove_circle_rounded, colors.expense, colors.expenseTint, '/add_expense'),
               const SizedBox(width: 12),
-              bigTile('Add Income', Icons.add_circle_rounded, colors.income, colors.incomeTint, '/add_income'),
+              bigTile('Add Income', Symbols.add_circle_rounded, colors.income, colors.incomeTint, '/add_income'),
             ],
           ),
           if (top.isNotEmpty) ...[

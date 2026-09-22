@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Design date row: bordered calendar field (flex) + "Today" / "Yest." quick pills.
 class DateField extends StatelessWidget {
@@ -90,7 +91,7 @@ class DateField extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.calendar_today_rounded, color: colors.textSecondary, size: 18),
+                      Icon(Symbols.calendar_today_rounded, color: colors.textSecondary, size: 18),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(

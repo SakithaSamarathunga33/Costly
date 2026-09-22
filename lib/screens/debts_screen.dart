@@ -20,6 +20,7 @@ import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/progress/app_progress_bar.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class DebtsScreen extends StatefulWidget {
   const DebtsScreen({super.key});
@@ -58,7 +59,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                     const SizedBox(height: 16),
                     if (list.isEmpty)
                       EmptyState(
-                        icon: Icons.handshake_rounded,
+                        icon: Symbols.handshake_rounded,
                         title: 'No debts recorded',
                         subtitle: _tab == 'owed_by_me' ? 'Nothing you owe right now' : 'Nobody owes you right now',
                         actionLabel: 'Add debt',
@@ -200,9 +201,9 @@ class _DebtHero extends StatelessWidget {
             const SizedBox(height: 16),
             Row(
               children: [
-                _tile(Icons.call_made_rounded, const Color(0xFFFCA5A5), 'I owe', owedByMe),
+                _tile(Symbols.call_made_rounded, const Color(0xFFFCA5A5), 'I owe', owedByMe),
                 const SizedBox(width: 10),
-                _tile(Icons.call_received_rounded, const Color(0xFF86EFAC), 'Owed to me', owedToMe),
+                _tile(Symbols.call_received_rounded, const Color(0xFF86EFAC), 'Owed to me', owedToMe),
               ],
             ),
           ],
@@ -287,7 +288,7 @@ class _DebtCard extends StatelessWidget {
                   ),
                 PopupMenuButton<String>(
                   tooltip: 'More',
-                  icon: Icon(Icons.more_vert_rounded, size: 21, color: colors.textDisabled),
+                  icon: Icon(Symbols.more_vert_rounded, size: 21, color: colors.textDisabled),
                   color: colors.surface,
                   surfaceTintColor: Colors.transparent,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -299,7 +300,7 @@ class _DebtCard extends StatelessWidget {
                       value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Icons.delete_rounded, size: 20, color: colors.danger),
+                          Icon(Symbols.delete_rounded, size: 20, color: colors.danger),
                           const SizedBox(width: 10),
                           Text('Delete', style: TextStyle(color: colors.danger, fontWeight: FontWeight.w600)),
                         ],
@@ -352,7 +353,7 @@ class _DebtCard extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.check_circle_rounded, size: 15, color: colors.income),
+                        Icon(Symbols.check_circle_rounded, size: 15, color: colors.income),
                         const SizedBox(width: 5),
                         Text('Paid off', style: AppTypography.labelSmall.copyWith(letterSpacing: 0, color: colors.income)),
                       ],
@@ -474,7 +475,7 @@ class _AddDebtFormState extends State<_AddDebtForm> {
             ),
             child: Row(
               children: [
-                Icon(Icons.calendar_today_rounded, size: 18, color: colors.textSecondary),
+                Icon(Symbols.calendar_today_rounded, size: 18, color: colors.textSecondary),
                 const SizedBox(width: 8),
                 Text(
                   _dueDate == null ? 'Optional' : DateFormat('d MMM yyyy').format(_dueDate!),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import '../../utils/constants.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class CategoryOption {
   const CategoryOption({
@@ -100,7 +101,7 @@ class CategorySelector extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.add_rounded, size: 18, color: colors.textSecondary),
+                        Icon(Symbols.add_rounded, size: 18, color: colors.textSecondary),
                         const SizedBox(width: 6),
                         Text('New', style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
                       ],

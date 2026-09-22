@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/layout/app_top_bar.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 void main() {
   testWidgets('standard variant shows back button and title', (tester) async {
@@ -13,7 +14,7 @@ void main() {
       ),
     ));
     expect(find.text('Edit Profile'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.tap(find.byIcon(Symbols.arrow_back_rounded));
     expect(backed, isTrue);
   });
 
@@ -23,7 +24,7 @@ void main() {
       theme: AppTheme.light,
       home: const Scaffold(appBar: AppTopBar.standard(title: 'Budget')),
     ));
-    final target = tester.getSize(find.ancestor(of: find.byIcon(Icons.arrow_back_rounded), matching: find.byType(SizedBox)).first);
+    final target = tester.getSize(find.ancestor(of: find.byIcon(Symbols.arrow_back_rounded), matching: find.byType(SizedBox)).first);
     expect(target.width, greaterThanOrEqualTo(48));
     expect(target.height, greaterThanOrEqualTo(48));
     expect(find.bySemanticsLabel(RegExp('Back')), findsOneWidget);

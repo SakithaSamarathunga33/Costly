@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/money/money_text.dart';
 import 'package:expense_tracker/widgets/money/transaction_tile.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 void main() {
   testWidgets('shows title, subtitle, and signed amount; tap fires callback', (tester) async {
@@ -15,7 +16,7 @@ void main() {
           subtitle: 'Food · Today',
           amount: 24.5,
           type: MoneyType.expense,
-          icon: Icons.fastfood,
+          icon: Symbols.fastfood_rounded,
           iconColor: Colors.orange,
           onTap: () => tapped = true,
         ),
@@ -37,13 +38,13 @@ void main() {
           subtitle: 'Income · Today',
           amount: 100,
           type: MoneyType.income,
-          icon: Icons.payments,
+          icon: Symbols.payments_rounded,
           iconColor: Colors.green,
           selectionMode: true,
           selected: true,
         ),
       ),
     ));
-    expect(find.byIcon(Icons.check_box_rounded), findsOneWidget);
+    expect(find.byIcon(Symbols.check_box_rounded), findsOneWidget);
   });
 }

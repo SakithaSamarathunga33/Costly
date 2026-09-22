@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/inputs/amount_input.dart';
 import 'package:expense_tracker/widgets/money/money_text.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 void main() {
   testWidgets('keypad builds the amount and the card shows it grouped', (tester) async {
@@ -25,7 +26,7 @@ void main() {
     await tester.pump();
     expect(controller.text, '1234.5');
     expect(find.text('1,234.5'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.backspace_outlined));
+    await tester.tap(find.byIcon(Symbols.backspace_rounded));
     await tester.pump();
     expect(controller.text, '1234.');
   });

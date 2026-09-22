@@ -43,6 +43,7 @@ import 'package:expense_tracker/widgets/progress/progress_bar_with_label.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_grouped_sliver.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_summary_strip.dart';
 import 'preview_fakes.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 void main() => runApp(const _Preview());
 
@@ -248,8 +249,8 @@ class _KitPage extends StatelessWidget {
         const SizedBox(height: 20),
         const SectionHeader(label: 'Recent', trailingText: 'See all'),
         DateGroupHeader(date: DateTime.now(), net: -1250, currencySymbol: 'Rs'),
-        const TransactionTile(title: 'Groceries', subtitle: 'Food · Today', amount: 1850, type: MoneyType.expense, icon: Icons.shopping_basket_rounded, iconColor: Color(0xFFF99417), currencySymbol: 'Rs', tags: ['weekly']),
-        const TransactionTile(title: 'Salary', subtitle: 'Income · Yesterday', amount: 18200, type: MoneyType.income, icon: Icons.payments_rounded, iconColor: Color(0xFF14B8A6), currencySymbol: 'Rs'),
+        const TransactionTile(title: 'Groceries', subtitle: 'Food · Today', amount: 1850, type: MoneyType.expense, icon: Symbols.shopping_basket_rounded, iconColor: Color(0xFFF99417), currencySymbol: 'Rs', tags: ['weekly']),
+        const TransactionTile(title: 'Salary', subtitle: 'Income · Yesterday', amount: 18200, type: MoneyType.income, icon: Symbols.payments_rounded, iconColor: Color(0xFF14B8A6), currencySymbol: 'Rs'),
         const SizedBox(height: 16),
         FilterChipRow(labels: const ['All', 'Expenses', 'Income'], selectedIndex: 0, onSelected: (_) {}),
         const AppTextField(label: 'Title', hint: 'e.g. Lunch'),
@@ -257,7 +258,7 @@ class _KitPage extends StatelessWidget {
         AppButton(label: 'Save transaction', onPressed: () {}),
         const SizedBox(height: 10),
         AppButton(label: 'Delete', variant: AppButtonVariant.destructive, onPressed: () {}),
-        const EmptyState(icon: Icons.receipt_long_rounded, title: 'No transactions yet', subtitle: 'Add your first expense to get started'),
+        const EmptyState(icon: Symbols.receipt_long_rounded, title: 'No transactions yet', subtitle: 'Add your first expense to get started'),
       ],
     );
   }
@@ -314,7 +315,7 @@ class _HomePage extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(shape: BoxShape.circle, color: c.surface, border: Border.all(color: c.border)),
-                  child: Icon(Icons.notifications_rounded, size: 22, color: c.textSecondary),
+                  child: Icon(Symbols.notifications_rounded, size: 22, color: c.textSecondary),
                 ),
                 const SizedBox(width: 10),
                 CircleAvatar(
@@ -336,10 +337,10 @@ class _HomePage extends StatelessWidget {
             const SizedBox(height: 18),
             Row(
               children: [
-                _quick(context, Icons.remove_rounded, 'Expense', c.expense, c.expenseTint),
-                _quick(context, Icons.add_rounded, 'Income', c.income, c.incomeTint),
-                _quick(context, Icons.donut_small_rounded, 'Budgets', c.primary, c.primaryContainer),
-                _quick(context, Icons.savings_rounded, 'Goals', c.accentInk, c.accentContainer),
+                _quick(context, Symbols.remove_rounded, 'Expense', c.expense, c.expenseTint),
+                _quick(context, Symbols.add_rounded, 'Income', c.income, c.incomeTint),
+                _quick(context, Symbols.donut_small_rounded, 'Budgets', c.primary, c.primaryContainer),
+                _quick(context, Symbols.savings_rounded, 'Goals', c.accentInk, c.accentContainer),
               ],
             ),
             const SizedBox(height: 18),
@@ -373,9 +374,9 @@ class _HomePage extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             const SectionHeader(label: 'Recent transactions', trailingText: 'See all'),
-            TransactionTile(title: 'Groceries', subtitle: 'Food · 2:15 PM', amount: 1850, type: MoneyType.expense, icon: Icons.shopping_basket_rounded, iconColor: const Color(0xFFF99417), currencySymbol: 'Rs'),
-            TransactionTile(title: 'Salary', subtitle: 'Income · Yesterday', amount: 18200, type: MoneyType.income, icon: Icons.payments_rounded, iconColor: const Color(0xFF14B8A6), currencySymbol: 'Rs'),
-            TransactionTile(title: 'Uber to office', subtitle: 'Transport · ${_d(now, 2)}', amount: 640.5, type: MoneyType.expense, icon: Icons.directions_car_rounded, iconColor: const Color(0xFF3B82F6), currencySymbol: 'Rs'),
+            TransactionTile(title: 'Groceries', subtitle: 'Food · 2:15 PM', amount: 1850, type: MoneyType.expense, icon: Symbols.shopping_basket_rounded, iconColor: const Color(0xFFF99417), currencySymbol: 'Rs'),
+            TransactionTile(title: 'Salary', subtitle: 'Income · Yesterday', amount: 18200, type: MoneyType.income, icon: Symbols.payments_rounded, iconColor: const Color(0xFF14B8A6), currencySymbol: 'Rs'),
+            TransactionTile(title: 'Uber to office', subtitle: 'Transport · ${_d(now, 2)}', amount: 640.5, type: MoneyType.expense, icon: Symbols.directions_car_rounded, iconColor: const Color(0xFF3B82F6), currencySymbol: 'Rs'),
           ],
         ),
         const FloatingNavBar(currentIndex: 0),

@@ -8,6 +8,7 @@ import '../feedback/app_button.dart';
 import '../layout/app_bottom_sheet.dart';
 import '../money/category_icon.dart';
 import 'app_text_field.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class CategoryEditorResult {
   const CategoryEditorResult({required this.name, required this.iconKey, required this.colorValue});
@@ -124,7 +125,7 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
                         shape: BoxShape.circle,
                         border: c == _colorValue ? Border.all(color: colors.textPrimary, width: 2.5) : null,
                       ),
-                      child: c == _colorValue ? Icon(Icons.check, color: colors.surface, size: 16) : null,
+                      child: c == _colorValue ? Icon(Symbols.check_rounded, color: colors.surface, size: 16) : null,
                     ),
                   ),
                 ),

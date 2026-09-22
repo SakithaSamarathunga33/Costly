@@ -5,6 +5,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import 'app_animations.dart';
 import 'quick_add_sheet.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 const double kFloatingNavBarClearance = 110;
 
@@ -18,31 +19,17 @@ class FloatingNavBar extends StatelessWidget {
   final int currentIndex;
   final bool visible;
 
+  // One icon per tab: Material Symbols carries outlined vs filled on the `fill`
+  // axis, so the active state animates instead of swapping two constants.
   static const _tabs = [
-    (
-      label: 'Home',
-      route: '/home_dashboard',
-      icon: Icons.home_outlined,
-      iconFilled: Icons.home_rounded
-    ),
+    (label: 'Home', route: '/home_dashboard', icon: Symbols.home_rounded),
     (
       label: 'History',
       route: '/transactions_history',
-      icon: Icons.receipt_long_outlined,
-      iconFilled: Icons.receipt_long_rounded
+      icon: Symbols.receipt_long_rounded
     ),
-    (
-      label: 'Stats',
-      route: '/analytics',
-      icon: Icons.insert_chart_outlined_rounded,
-      iconFilled: Icons.insert_chart_rounded
-    ),
-    (
-      label: 'You',
-      route: '/profile',
-      icon: Icons.person_outline_rounded,
-      iconFilled: Icons.person_rounded
-    ),
+    (label: 'Stats', route: '/analytics', icon: Symbols.insert_chart_rounded),
+    (label: 'You', route: '/profile', icon: Symbols.person_rounded),
   ];
 
   @override
@@ -59,13 +46,12 @@ class FloatingNavBar extends StatelessWidget {
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
         offset: visible ? Offset.zero : const Offset(0, 1.6),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.full),
-          child: BackdropFilter(
-            filter: isDark
-                ? ImageFilter.blur(sigmaX: 20, sigmaY: 20)
-                : ImageFilter.blur(sigmaX: 0, sigmaY: 0),
-            child: Container(
+        // Only dark mode gets the glass blur. A BackdropFilter forces a
+        // saveLayer even at sigma 0, and the bar repaints on every frame of
+        // every screen transition, so light mode paid for a blur it never had.
+        child: _maybeGlass(
+          isDark: isDark,
+          child: Container(
               height: 64,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
@@ -90,8 +76,18 @@ class FloatingNavBar extends StatelessWidget {
                 ],
               ),
             ),
-          ),
         ),
+      ),
+    );
+  }
+
+  Widget _maybeGlass({required bool isDark, required Widget child}) {
+    if (!isDark) return child;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.full),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: child,
       ),
     );
   }
@@ -124,22 +120,22 @@ class FloatingNavBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Icon pops a little as the tab takes over, and the outlined /
-              // filled pair cross-fades instead of swapping in one frame.
+              // Icon pops a little as the tab takes over while its `fill` axis
+              // runs 0 -> 1, so the outline solidifies rather than swapping.
               AnimatedScale(
                 scale: active ? 1.12 : 1.0,
                 duration: d,
                 curve: Curves.easeOutBack,
-                child: AnimatedSwitcher(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0, end: active ? 1 : 0),
                   duration: d,
-                  transitionBuilder: (child, anim) => ScaleTransition(
-                    scale: anim,
-                    child: FadeTransition(opacity: anim, child: child),
-                  ),
-                  child: Icon(
-                    active ? tab.iconFilled : tab.icon,
-                    key: ValueKey(active),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, fill, _) => Icon(
+                    tab.icon,
                     size: 22,
+                    fill: fill,
+                    weight: 500,
+                    opticalSize: 24,
                     color: active ? colors.primary : colors.textSecondary,
                   ),
                 ),
@@ -220,7 +216,7 @@ class _AddFabState extends State<_AddFab> with SingleTickerProviderStateMixin {
                 boxShadow: AppShadows.glow(widget.colors.cardGlow),
               ),
               child:
-                  const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+                  const Icon(Symbols.add_rounded, color: Colors.white, size: 28),
             ),
           ),
         ));

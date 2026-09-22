@@ -26,6 +26,7 @@ import '../widgets/root_back_handler.dart';
 import '../widgets/transactions/transaction_grouped_sliver.dart';
 import '../widgets/transactions/transaction_summary_strip.dart';
 import 'edit_transaction.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class TransactionsHistoryScreen extends StatefulWidget {
   const TransactionsHistoryScreen({super.key});
@@ -129,7 +130,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
               child: Row(
                 children: [
                   CategoryIcon(
-                    icon: name == null ? Icons.apps_rounded : getCategoryIconByName(name, customCats),
+                    icon: name == null ? Symbols.apps_rounded : getCategoryIconByName(name, customCats),
                     color: color,
                   ),
                   const SizedBox(width: 12),
@@ -139,7 +140,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                       style: AppTypography.labelLarge.copyWith(color: colors.textPrimary),
                     ),
                   ),
-                  if (name == _categoryFilter) Icon(Icons.check_rounded, color: colors.primary),
+                  if (name == _categoryFilter) Icon(Symbols.check_rounded, color: colors.primary),
                 ],
               ),
             ),
@@ -296,14 +297,14 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                         child: Center(
                           child: _hasFilters
                               ? EmptyState(
-                                  icon: Icons.search_off_rounded,
+                                  icon: Symbols.search_off_rounded,
                                   title: 'No matches',
                                   subtitle: 'Nothing matches the filters you have on right now.',
                                   actionLabel: 'Clear filters',
                                   onAction: _clearFilters,
                                 )
                               : EmptyState(
-                                  icon: Icons.receipt_long_outlined,
+                                  icon: Symbols.receipt_long_rounded,
                                   title: 'No transactions yet',
                                   subtitle: 'Add your first expense to get started',
                                   actionLabel: 'Add Expense',

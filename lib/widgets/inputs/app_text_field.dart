@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Design text field: 13/600 label above, surface box (r10, 1px border, 1.5px
 /// primary on focus), leading icon that turns primary on focus.
@@ -100,7 +101,7 @@ class _AppTextFieldState extends State<AppTextField> {
             suffixIcon: widget.showObscureToggle
                 ? IconButton(
                     icon: Icon(
-                      _obscured ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      _obscured ? Symbols.visibility_off_rounded : Symbols.visibility_rounded,
                       color: colors.textSecondary,
                       size: 19,
                     ),

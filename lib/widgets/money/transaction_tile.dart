@@ -3,6 +3,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import 'category_icon.dart';
 import 'money_text.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Transaction row: 40px tinted icon, 15/600 title, 12 subtitle with optional
 /// #tag chips, 15/700 amount. Selection mode swaps in a checkbox icon and tints
@@ -104,8 +105,8 @@ class _TransactionTileState extends State<TransactionTile>
                   if (widget.selectionMode) ...[
                     Icon(
                       widget.selected
-                          ? Icons.check_box_rounded
-                          : Icons.check_box_outline_blank_rounded,
+                          ? Symbols.check_box_rounded
+                          : Symbols.check_box_outline_blank_rounded,
                       size: 22,
                       color: widget.selected
                           ? colors.primary

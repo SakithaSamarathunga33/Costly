@@ -72,6 +72,24 @@ Uses `provider` with `ChangeNotifier` providers registered at app root (`main.da
 
 `TransactionModel` has a `List<String> tags` field stored as a Firestore array. Tags are added via `TagInputField` widget (lib/widgets/tag_input_field.dart) in the add expense/income screens. In `transactions_history.dart`, tapping a `#tag` chip on a transaction tile sets `_tagFilter`; a purple filter indicator appears at the top.
 
+### Icons
+
+All icons come from `material_symbols_icons` (`Symbols.*`), not Flutter's
+built-in `Icons.*`. The rounded style is used everywhere (`Symbols.<name>_rounded`).
+Material Symbols is a variable font, so outlined vs filled is the `fill` axis
+rather than a separate constant — the nav bar animates `fill` 0 → 1 for the
+active tab. Weight 500 / optical size 24 are set once in `AppTheme._build`
+(`iconTheme`, and again in `appBarTheme` because AppBar ignores the global one).
+
+`main()` calls `MaterialSymbolsBase.forceCompileTimeTreeShaking()`: the package
+ships three ~10 MB variable fonts and the build tools only tree-shake a font
+that is referenced somewhere, so without it the two unused styles ship whole.
+Release build output should show all three fonts reduced by ~98-100%.
+
+Custom-category icons are stored in Firestore as the **string keys** of
+`kIconPool` (`lib/utils/constants.dart`), not as codepoints — changing icon
+library means editing only the right-hand side of that map, no data migration.
+
 ### Dark Mode
 
 `ThemeProvider` stores `ThemeMode` (light/dark/system) in SharedPreferences key `theme_mode`. `MaterialApp` is wrapped in `Consumer<ThemeProvider>` and sets both `theme` and `darkTheme`. The Appearance tile in Profile opens a bottom sheet picker.

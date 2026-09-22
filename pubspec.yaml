@@ -45,6 +45,7 @@ dependencies:
   timezone: ^0.9.4
   # Theme design tokens & icons for redesign
   google_fonts: ^6.2.1
+  material_symbols_icons: ^4.2960.0
 
 dev_dependencies:
   flutter_test:

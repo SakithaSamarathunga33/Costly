@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Design search pill: surface, 1px border, muted search icon.
 class SearchField extends StatelessWidget {
@@ -28,7 +29,7 @@ class SearchField extends StatelessWidget {
       child: Row(
         children: [
           const SizedBox(width: 16),
-          Icon(Icons.search_rounded, color: colors.textDisabled, size: 20),
+          Icon(Symbols.search_rounded, color: colors.textDisabled, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
@@ -52,7 +53,7 @@ class SearchField extends StatelessWidget {
                 ? const SizedBox(width: 16)
                 : IconButton(
                     tooltip: 'Clear search',
-                    icon: Icon(Icons.close, color: colors.textSecondary, size: 18),
+                    icon: Icon(Symbols.close_rounded, color: colors.textSecondary, size: 18),
                     onPressed: () {
                       controller.clear();
                       onChanged?.call('');

@@ -21,6 +21,7 @@ import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/progress/app_progress_bar.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class SavingsGoalsScreen extends StatelessWidget {
   const SavingsGoalsScreen({super.key});
@@ -46,7 +47,7 @@ class SavingsGoalsScreen extends StatelessWidget {
               : goals.isEmpty
                   ? Center(
                       child: EmptyState(
-                        icon: Icons.savings_rounded,
+                        icon: Symbols.savings_rounded,
                         title: 'No savings goals yet',
                         subtitle: 'Create a goal and track your progress',
                         actionLabel: 'New goal',
@@ -243,7 +244,7 @@ class _GoalCard extends StatelessWidget {
               ),
               PopupMenuButton<String>(
                 tooltip: 'More',
-                icon: Icon(Icons.more_vert_rounded, size: 21, color: colors.textDisabled),
+                icon: Icon(Symbols.more_vert_rounded, size: 21, color: colors.textDisabled),
                 color: colors.surface,
                 surfaceTintColor: Colors.transparent,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -255,7 +256,7 @@ class _GoalCard extends StatelessWidget {
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(Icons.delete_rounded, size: 20, color: colors.danger),
+                        Icon(Symbols.delete_rounded, size: 20, color: colors.danger),
                         const SizedBox(width: 10),
                         Text('Delete', style: TextStyle(color: colors.danger, fontWeight: FontWeight.w600)),
                       ],
@@ -274,7 +275,7 @@ class _GoalCard extends StatelessWidget {
                 child: Row(
                   children: [
                     if (done) ...[
-                      Icon(Icons.check_circle_rounded, size: 16, color: colors.income),
+                      Icon(Symbols.check_circle_rounded, size: 16, color: colors.income),
                       const SizedBox(width: 6),
                     ],
                     Flexible(
@@ -434,7 +435,7 @@ class _AddGoalFormState extends State<_AddGoalForm> {
             ),
             child: Row(
               children: [
-                Icon(Icons.calendar_today_rounded, size: 18, color: colors.textSecondary),
+                Icon(Symbols.calendar_today_rounded, size: 18, color: colors.textSecondary),
                 const SizedBox(width: 8),
                 Text(
                   _deadline == null ? 'Optional' : DateFormat('d MMM yyyy').format(_deadline!),

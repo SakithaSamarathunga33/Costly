@@ -18,6 +18,7 @@ import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/category_icon.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/progress/app_progress_bar.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class BudgetSettingsScreen extends StatefulWidget {
   const BudgetSettingsScreen({super.key});
@@ -146,14 +147,14 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                       IconButton(
                         tooltip: 'Previous month',
                         onPressed: () => _shiftMonth(-1),
-                        icon: Icon(Icons.chevron_left_rounded, size: 19, color: colors.textSecondary),
+                        icon: Icon(Symbols.chevron_left_rounded, size: 19, color: colors.textSecondary),
                       ),
                       Text(DateFormat('MMMM yyyy').format(_month),
                           style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textPrimary)),
                       IconButton(
                         tooltip: 'Next month',
                         onPressed: canNext ? () => _shiftMonth(1) : null,
-                        icon: Icon(Icons.chevron_right_rounded, size: 19, color: colors.textSecondary),
+                        icon: Icon(Symbols.chevron_right_rounded, size: 19, color: colors.textSecondary),
                       ),
                     ],
                   ),
@@ -256,7 +257,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.info_rounded, size: 20, color: colors.warningInk),
+                      Icon(Symbols.info_rounded, size: 20, color: colors.warningInk),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(

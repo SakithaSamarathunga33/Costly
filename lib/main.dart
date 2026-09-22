@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'firebase_options.dart';
 import 'models/transaction_model.dart';
 import 'theme/app_theme.dart';
@@ -127,28 +128,18 @@ PageRouteBuilder<T> _slideUpRoute<T>(Widget page) {
 PageRouteBuilder<T> _fadeThroughRoute<T>(Widget page) {
   return PageRouteBuilder<T>(
     pageBuilder: (context, animation, secondaryAnimation) => page,
-    transitionDuration: const Duration(milliseconds: 300),
-    reverseTransitionDuration: const Duration(milliseconds: 240),
+    transitionDuration: const Duration(milliseconds: 220),
+    reverseTransitionDuration: const Duration(milliseconds: 180),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final incoming = CurvedAnimation(
-        parent: animation,
-        // Hold until the outgoing screen has mostly faded, then come in.
-        curve: const Interval(0.35, 1, curve: Curves.easeOutCubic),
-        reverseCurve: const Interval(0.35, 1, curve: Curves.easeOutCubic),
-      );
-      final outgoing = CurvedAnimation(
-        parent: secondaryAnimation,
-        curve: const Interval(0, 0.35, curve: Curves.easeOut),
-      );
+      // A plain fade over the full 0..1 range. An earlier version held the
+      // incoming screen back with an Interval so an outgoing one could fade
+      // first, but the nav bar navigates with pushReplacementNamed: the old
+      // route is gone before this runs, so that window drew nothing at all.
+      // Scaling is left out too — the nav bar's BackdropFilter rides inside
+      // this subtree and re-rasterises the blur on every frame it is scaled.
       return FadeTransition(
-        opacity: Tween<double>(begin: 1, end: 0).animate(outgoing),
-        child: FadeTransition(
-          opacity: incoming,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.94, end: 1).animate(incoming),
-            child: RepaintBoundary(child: child),
-          ),
-        ),
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+        child: RepaintBoundary(child: child),
       );
     },
   );
@@ -176,6 +167,10 @@ PageRouteBuilder<T> _fadeRoute<T>(Widget page) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The package ships three ~10MB variable fonts and the build tools only
+  // tree-shake a font that is referenced somewhere. Without this the two
+  // styles the app never uses would be bundled whole.
+  MaterialSymbolsBase.forceCompileTimeTreeShaking();
   final themeProvider = ThemeProvider();
   // Independent start-up work runs together instead of one after another.
   await Future.wait([

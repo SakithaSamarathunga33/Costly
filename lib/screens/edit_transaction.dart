@@ -9,6 +9,7 @@ import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/transactions/transaction_form.dart';
 import '../widgets/transactions/transaction_form_host.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class EditTransactionScreen extends StatelessWidget {
   final TransactionModel transaction;
@@ -69,7 +70,7 @@ class EditTransactionScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'Delete',
-            icon: Icon(Icons.delete_rounded, size: 23, color: context.colors.danger),
+            icon: Icon(Symbols.delete_rounded, size: 23, color: context.colors.danger),
             onPressed: () => _delete(context),
           ),
         ],

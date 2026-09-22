@@ -13,6 +13,7 @@ import '../widgets/feedback/app_button.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/layout/auth_header.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -172,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     label: 'Email',
                     controller: _emailController,
                     hint: 'name@example.com',
-                    prefixIcon: Icons.mail_rounded,
+                    prefixIcon: Symbols.mail_rounded,
                     keyboardType: TextInputType.emailAddress,
                   ),
                   const SizedBox(height: 16),
@@ -180,7 +181,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     label: 'Password',
                     controller: _passwordController,
                     hint: 'Enter your password',
-                    prefixIcon: Icons.lock_rounded,
+                    prefixIcon: Symbols.lock_rounded,
                     obscureText: true,
                     showObscureToggle: true,
                   ),
@@ -202,8 +203,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               children: [
                                 Icon(
                                   _rememberMe
-                                      ? Icons.check_box_rounded
-                                      : Icons.check_box_outline_blank_rounded,
+                                      ? Symbols.check_box_rounded
+                                      : Symbols.check_box_outline_blank_rounded,
                                   size: 22,
                                   color: _rememberMe
                                       ? colors.primary
@@ -360,7 +361,7 @@ class _ResetFormState extends State<_ResetForm> {
           label: 'Email',
           controller: _email,
           hint: 'name@example.com',
-          prefixIcon: Icons.mail_rounded,
+          prefixIcon: Symbols.mail_rounded,
           keyboardType: TextInputType.emailAddress,
         ),
         const SizedBox(height: AppSpacing.xxl),

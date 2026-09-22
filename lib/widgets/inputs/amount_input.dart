@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import '../money/money_text.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Amount display card from the design: tinted r24 card, "AMOUNT" caption,
 /// currency + big figure. Driven by [controller]; edit it with [AmountKeypad].
@@ -134,7 +135,7 @@ class AmountKeypad extends StatelessWidget {
               onLongPress: k == 'back' ? () => _set('') : null,
               child: Center(
                 child: k == 'back'
-                    ? Icon(Icons.backspace_outlined, size: 22, color: colors.textPrimary)
+                    ? Icon(Symbols.backspace_rounded, size: 22, color: colors.textPrimary)
                     : Text(k, style: AppTypography.titleLarge.copyWith(fontSize: 20, color: colors.textPrimary)),
               ),
             ),

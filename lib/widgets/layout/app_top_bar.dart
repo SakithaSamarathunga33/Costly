@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 enum _Variant { large, standard, selection }
 
@@ -70,7 +71,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                     height: 48,
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: Icon(closeIcon ? Icons.close_rounded : Icons.arrow_back_rounded, size: 24, color: colors.textPrimary),
+                      child: Icon(closeIcon ? Symbols.close_rounded : Symbols.arrow_back_rounded, size: 24, color: colors.textPrimary),
                     ),
                   ),
                 ),
@@ -101,7 +102,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                   child: SizedBox(
                     width: 48,
                     height: 48,
-                    child: Align(alignment: Alignment.centerLeft, child: Icon(Icons.close_rounded, size: 24, color: colors.textPrimary)),
+                    child: Align(alignment: Alignment.centerLeft, child: Icon(Symbols.close_rounded, size: 24, color: colors.textPrimary)),
                   ),
                 ),
               ),
@@ -113,7 +114,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
               onPressed: onSelectAll,
               child: Text('Select all', style: AppTypography.labelMedium.copyWith(color: colors.primary)),
             ),
-            IconButton(tooltip: 'Delete selected', icon: Icon(Icons.delete_rounded, size: 23, color: colors.danger), onPressed: onDelete),
+            IconButton(tooltip: 'Delete selected', icon: Icon(Symbols.delete_rounded, size: 23, color: colors.danger), onPressed: onDelete),
           ],
         ),
     };

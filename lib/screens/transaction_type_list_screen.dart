@@ -19,6 +19,7 @@ import '../widgets/money/money_text.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/money/transaction_tile.dart';
 import 'edit_transaction.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Income / Expenses list: back bar, monthly total + 6-month bars, flat rows.
 class TransactionTypeListScreen extends StatefulWidget {
@@ -141,7 +142,7 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
               for (var i = 0; i < 5; i++) const SkeletonListTile()
             else if (list.isEmpty)
               EmptyState(
-                icon: Icons.receipt_long_outlined,
+                icon: Symbols.receipt_long_rounded,
                 title: _isIncome ? 'No income recorded' : 'No expenses recorded',
                 subtitle: _isIncome ? 'Add your first income to get started' : 'Add your first expense to get started',
                 actionLabel: _isIncome ? 'Add Income' : 'Add Expense',

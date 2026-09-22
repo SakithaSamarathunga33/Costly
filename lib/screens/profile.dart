@@ -22,6 +22,7 @@ import '../widgets/inputs/app_text_field.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/root_back_handler.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class _Item {
   const _Item(this.icon, this.color, this.title, this.sub, this.onTap, {this.value = '', this.destructive = false});
@@ -68,8 +69,8 @@ class ProfileScreen extends StatelessWidget {
               ),
             );
         return Column(children: [
-          row(Icons.photo_library_rounded, 'Choose from Gallery', ImageSource.gallery),
-          row(Icons.photo_camera_rounded, 'Take a Photo', ImageSource.camera),
+          row(Symbols.photo_library_rounded, 'Choose from Gallery', ImageSource.gallery),
+          row(Symbols.photo_camera_rounded, 'Take a Photo', ImageSource.camera),
         ]);
       }),
     );
@@ -138,7 +139,7 @@ class ProfileScreen extends StatelessWidget {
       message: 'This will permanently delete your account and all data. This cannot be undone.',
       confirmLabel: 'Delete',
       destructive: true,
-      icon: Icons.delete_forever_rounded,
+      icon: Symbols.delete_forever_rounded,
       content: AppTextField(
         label: 'Password',
         controller: passwordCtrl,
@@ -289,23 +290,23 @@ class ProfileScreen extends StatelessWidget {
       (
         'Money tools',
         [
-          _Item(Icons.donut_small_rounded, colors.categoryPalette[0], 'Budget Settings', 'Set monthly spending limits',
+          _Item(Symbols.donut_small_rounded, colors.categoryPalette[0], 'Budget Settings', 'Set monthly spending limits',
               () => Navigator.pushNamed(context, '/budget_settings')),
-          _Item(Icons.autorenew_rounded, colors.categoryPalette[2], 'Recurring Transactions',
+          _Item(Symbols.autorenew_rounded, colors.categoryPalette[2], 'Recurring Transactions',
               'Manage repeating income & expenses', () => Navigator.pushNamed(context, '/recurring_transactions')),
-          _Item(Icons.savings_rounded, colors.categoryPalette[3], 'Savings Goals', 'Track progress toward financial goals',
+          _Item(Symbols.savings_rounded, colors.categoryPalette[3], 'Savings Goals', 'Track progress toward financial goals',
               () => Navigator.pushNamed(context, '/savings_goals')),
-          _Item(Icons.handshake_rounded, colors.categoryPalette[1], 'Debts & Loans', 'Track money you owe or are owed',
+          _Item(Symbols.handshake_rounded, colors.categoryPalette[1], 'Debts & Loans', 'Track money you owe or are owed',
               () => Navigator.pushNamed(context, '/debts')),
         ],
       ),
       (
         'Preferences',
         [
-          _Item(Icons.notifications_rounded, colors.categoryPalette[4], 'Notifications', 'Daily reminders & budget alerts',
+          _Item(Symbols.notifications_rounded, colors.categoryPalette[4], 'Notifications', 'Daily reminders & budget alerts',
               () => Navigator.pushNamed(context, '/notification_settings')),
           _Item(
-            Icons.contrast_rounded,
+            Symbols.contrast_rounded,
             colors.categoryPalette[7],
             'Appearance',
             'Light, dark or system',
@@ -317,7 +318,7 @@ class ProfileScreen extends StatelessWidget {
             },
           ),
           _Item(
-            Icons.payments_rounded,
+            Symbols.payments_rounded,
             colors.income,
             'Currency',
             '${getCurrencySymbol(authProvider.userCurrency)} (${authProvider.userCurrency})',
@@ -329,7 +330,7 @@ class ProfileScreen extends StatelessWidget {
       (
         'About',
         [
-          _Item(Icons.system_update_rounded, colors.categoryPalette[8], 'Check for updates', 'GitHub releases',
+          _Item(Symbols.system_update_rounded, colors.categoryPalette[8], 'Check for updates', 'GitHub releases',
               () => AppUpdateService.checkForUpdate(context)),
         ],
       ),
@@ -337,9 +338,9 @@ class ProfileScreen extends StatelessWidget {
         'Account',
         [
           if (!_isGoogleUser())
-            _Item(Icons.lock_rounded, colors.textSecondary, 'Change Password', 'Update your account password',
+            _Item(Symbols.lock_rounded, colors.textSecondary, 'Change Password', 'Update your account password',
                 () => _showChangePasswordSheet(context, authProvider)),
-          _Item(Icons.delete_forever_rounded, colors.danger, 'Delete Account', 'Permanently delete your account and data',
+          _Item(Symbols.delete_forever_rounded, colors.danger, 'Delete Account', 'Permanently delete your account and data',
               () => _showDeleteAccountDialog(context, authProvider),
               destructive: true),
         ],
@@ -396,7 +397,7 @@ class ProfileScreen extends StatelessWidget {
                                       shape: BoxShape.circle,
                                       border: Border.all(color: colors.surface, width: 3),
                                     ),
-                                    child: Icon(Icons.photo_camera_rounded, size: 16, color: colors.isDark ? colors.onPrimary : Colors.white),
+                                    child: Icon(Symbols.photo_camera_rounded, size: 16, color: colors.isDark ? colors.onPrimary : Colors.white),
                                   ),
                                 ),
                               ],
@@ -447,7 +448,7 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 18),
                   AppButton(
                     label: authProvider.isLoading ? 'Logging out...' : 'Log Out',
-                    icon: Icons.logout_rounded,
+                    icon: Symbols.logout_rounded,
                     variant: AppButtonVariant.outline,
                     onPressed: authProvider.isLoading
                         ? null
@@ -534,7 +535,7 @@ class ProfileScreen extends StatelessWidget {
                 child: Text(item.value,
                     style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary)),
               ),
-            Icon(Icons.chevron_right_rounded, size: 19, color: colors.textDisabled),
+            Icon(Symbols.chevron_right_rounded, size: 19, color: colors.textDisabled),
           ],
         ),
       ),
@@ -593,7 +594,7 @@ class _ChangePasswordFormState extends State<_ChangePasswordForm> {
         AppTextField(
           label: 'Current password',
           controller: _current,
-          prefixIcon: Icons.lock_rounded,
+          prefixIcon: Symbols.lock_rounded,
           obscureText: true,
           showObscureToggle: true,
         ),
@@ -601,7 +602,7 @@ class _ChangePasswordFormState extends State<_ChangePasswordForm> {
         AppTextField(
           label: 'New password',
           controller: _new,
-          prefixIcon: Icons.lock_rounded,
+          prefixIcon: Symbols.lock_rounded,
           obscureText: true,
           showObscureToggle: true,
         ),
@@ -609,7 +610,7 @@ class _ChangePasswordFormState extends State<_ChangePasswordForm> {
         AppTextField(
           label: 'Confirm new password',
           controller: _confirm,
-          prefixIcon: Icons.lock_rounded,
+          prefixIcon: Symbols.lock_rounded,
           obscureText: true,
           showObscureToggle: true,
         ),
@@ -648,7 +649,7 @@ class _CurrencyListState extends State<_CurrencyList> {
           decoration: BoxDecoration(color: colors.surfaceVariant, borderRadius: BorderRadius.circular(999)),
           child: Row(
             children: [
-              Icon(Icons.search_rounded, size: 19, color: colors.textDisabled),
+              Icon(Symbols.search_rounded, size: 19, color: colors.textDisabled),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
@@ -704,7 +705,7 @@ class _CurrencyListState extends State<_CurrencyList> {
                       ],
                     ),
                   ),
-                  if (c['code'] == widget.authProvider.userCurrency) Icon(Icons.check_rounded, size: 21, color: colors.primary),
+                  if (c['code'] == widget.authProvider.userCurrency) Icon(Symbols.check_rounded, size: 21, color: colors.primary),
                 ],
               ),
             ),

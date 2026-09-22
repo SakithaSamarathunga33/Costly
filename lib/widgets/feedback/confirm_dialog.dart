@@ -3,6 +3,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import 'app_button.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 Future<bool> showConfirmDialog(
   BuildContext context, {
@@ -70,7 +71,7 @@ class ConfirmDialog extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), shape: BoxShape.circle),
-              child: Icon(icon ?? (destructive ? Icons.delete_rounded : Icons.help_outline_rounded), color: tint, size: 24),
+              child: Icon(icon ?? (destructive ? Symbols.delete_rounded : Symbols.help_rounded), color: tint, size: 24),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(title, style: AppTypography.titleLarge.copyWith(fontSize: 18, color: colors.textPrimary)),

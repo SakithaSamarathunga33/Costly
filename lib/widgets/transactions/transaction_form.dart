@@ -15,6 +15,7 @@ import '../inputs/segmented_toggle.dart';
 import '../layout/app_bottom_sheet.dart';
 import '../money/money_text.dart';
 import '../tag_input_field.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 class TransactionFormResult {
   const TransactionFormResult({
@@ -174,12 +175,12 @@ class _TransactionFormState extends State<TransactionForm> {
         builder: (ctx) => Column(
           children: [
             ListTile(
-              leading: const Icon(Icons.edit_outlined),
+              leading: const Icon(Symbols.edit_rounded),
               title: const Text('Edit'),
               onTap: () => Navigator.of(ctx).pop('edit'),
             ),
             ListTile(
-              leading: Icon(Icons.delete_outline, color: ctx.colors.danger),
+              leading: Icon(Symbols.delete_rounded, color: ctx.colors.danger),
               title: Text('Delete', style: TextStyle(color: ctx.colors.danger)),
               onTap: () => Navigator.of(ctx).pop('delete'),
             ),
@@ -334,7 +335,7 @@ class _TransactionFormState extends State<TransactionForm> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.add_rounded, size: 20, color: colors.primary),
+                              Icon(Symbols.add_rounded, size: 20, color: colors.primary),
                               const SizedBox(width: 8),
                               Text(
                                 'Add note',
