@@ -6,6 +6,7 @@ import '../providers/transaction_provider.dart';
 import '../providers/category_provider.dart';
 import '../utils/constants.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/app_menu_drawer.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/root_back_handler.dart';
 import '../providers/budget_provider.dart';
@@ -131,6 +132,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     return RootBackHandler(
       child: Scaffold(
         backgroundColor: colors.background,
+        endDrawer: const AppMenuDrawer(),
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -188,33 +190,34 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   ),
                                 ),
                                 const SizedBox(width: 10),
-                                Semantics(
-                                  button: true,
-                                  label: 'Notification settings',
-                                  excludeSemantics: true,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () => Navigator.pushNamed(
-                                        context, '/notification_settings'),
-                                    child: SizedBox(
-                                      width: 48,
-                                      height: 48,
-                                      child: Center(
-                                        child: Container(
-                                          width: 44,
-                                          height: 44,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: colors.surface,
-                                            border: Border.all(
-                                                color: colors.border),
-                                            boxShadow: AppShadows.card(
-                                                Theme.of(context).brightness),
+                                Builder(
+                                  builder: (context) => Semantics(
+                                    button: true,
+                                    label: 'Menu',
+                                    excludeSemantics: true,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () =>
+                                          Scaffold.of(context).openEndDrawer(),
+                                      child: SizedBox(
+                                        width: 48,
+                                        height: 48,
+                                        child: Center(
+                                          child: Container(
+                                            width: 44,
+                                            height: 44,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: colors.surface,
+                                              border: Border.all(
+                                                  color: colors.border),
+                                              boxShadow: AppShadows.card(
+                                                  Theme.of(context).brightness),
+                                            ),
+                                            child: Icon(Symbols.menu_rounded,
+                                                size: 22,
+                                                color: colors.textSecondary),
                                           ),
-                                          child: Icon(
-                                              Symbols.notifications_rounded,
-                                              size: 22,
-                                              color: colors.textSecondary),
                                         ),
                                       ),
                                     ),
