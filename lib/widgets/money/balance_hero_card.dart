@@ -43,10 +43,6 @@ class BalanceHeroCard extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     final negative = balance < 0;
     final abs = balance.abs();
-    final whole = NumberFormat('#,##0').format(abs.truncate());
-    final cents =
-        ((abs - abs.truncate()) * 100).round().toString().padLeft(2, '0');
-    const tab = [FontFeature.tabularFigures()];
 
     return Semantics(
       container: true,
@@ -105,39 +101,16 @@ class BalanceHeroCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  '${negative ? '−' : ''}$currencySymbol',
-                  style: AppTypography.titleLarge.copyWith(
-                    color: Colors.white.withValues(alpha: 0.72),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      whole,
-                      style: AppTypography.displayMoney.copyWith(
-                        color: Colors.white,
-                        fontFeatures: tab,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 2),
-                Text(
-                  '.$cents',
-                  style: AppTypography.titleLarge.copyWith(
-                    color: Colors.white.withValues(alpha: 0.65),
-                    fontFeatures: tab,
-                  ),
-                ),
-              ],
+            // The figure counts up on first paint and rolls to the new total
+            // when the month changes, rather than snapping.
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: abs),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 700),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) =>
+                  _amount(value, negative: negative),
             ),
             const SizedBox(height: AppSpacing.lg),
             Row(
@@ -200,6 +173,48 @@ class BalanceHeroCard extends StatelessWidget {
           ),
         ),
       );
+
+  /// Big money figure: sign + symbol, whole part, then the cents at title size.
+  Widget _amount(double value, {required bool negative}) {
+    const tab = [FontFeature.tabularFigures()];
+    final whole = NumberFormat('#,##0').format(value.truncate());
+    final cents =
+        ((value - value.truncate()) * 100).round().toString().padLeft(2, '0');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(
+          '${negative ? '−' : ''}$currencySymbol',
+          style: AppTypography.titleLarge.copyWith(
+            color: Colors.white.withValues(alpha: 0.72),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              whole,
+              style: AppTypography.displayMoney.copyWith(
+                color: Colors.white,
+                fontFeatures: tab,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 2),
+        Text(
+          '.$cents',
+          style: AppTypography.titleLarge.copyWith(
+            color: Colors.white.withValues(alpha: 0.65),
+            fontFeatures: tab,
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _tile({
     required IconData icon,

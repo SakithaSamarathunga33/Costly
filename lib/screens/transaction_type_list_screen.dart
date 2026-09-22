@@ -16,6 +16,7 @@ import '../widgets/feedback/skeleton_loader.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/money_text.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/money/transaction_tile.dart';
 import 'edit_transaction.dart';
 
@@ -108,7 +109,7 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
             : AppTopBar.standard(title: title),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 6, AppSpacing.xl, AppSpacing.huge),
-          children: [
+          children: staggered([
             AppCard(
               padding: const EdgeInsets.all(18),
               child: Column(
@@ -167,7 +168,7 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
                         ),
                   onLongPress: () => setState(() => _selectedIds.add(tx.id)),
                 ),
-          ],
+          ]),
         ),
       ),
     );

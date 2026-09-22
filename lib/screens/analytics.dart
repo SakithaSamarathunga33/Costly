@@ -12,6 +12,7 @@ import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../widgets/charts/month_bars.dart';
 import '../widgets/feedback/empty_state.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_card.dart';
@@ -93,7 +94,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             SafeArea(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 10, AppSpacing.xl, kFloatingNavBarClearance),
-                children: [
+                children: staggered([
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -163,12 +164,28 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     onChanged: (t) => setState(() => _tab = t),
                   ),
                   const SizedBox(height: 16),
-                  switch (_tab) {
-                    _Tab.expenses => _expensesTab(context, tx, budget, customCats, money, prev, hasRange),
-                    _Tab.income => _incomeTab(context, tx, customCats, money, prev, hasRange),
-                    _Tab.trends => _trendsTab(context, tx, customCats, money),
-                  },
-                ],
+                  // Tab bodies cross-fade and lift instead of hard-swapping.
+                  AnimatedSwitcher(
+                    duration: noMotion(context) ? Duration.zero : const Duration(milliseconds: 280),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeIn,
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(anim),
+                        child: child,
+                      ),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey(_tab),
+                      child: switch (_tab) {
+                        _Tab.expenses => _expensesTab(context, tx, budget, customCats, money, prev, hasRange),
+                        _Tab.income => _incomeTab(context, tx, customCats, money, prev, hasRange),
+                        _Tab.trends => _trendsTab(context, tx, customCats, money),
+                      },
+                    ),
+                  ),
+                ]),
               ),
             ),
             const FloatingNavBar(currentIndex: 2),

@@ -37,7 +37,7 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
     case '/splash_screen':
       return _slideUpRoute(const SplashScreen());
     case '/home_dashboard':
-      return _slideUpRoute(const HomeDashboard());
+      return _fadeThroughRoute(const HomeDashboard());
     case '/register_screen':
       return _fadeRoute(const RegisterScreen());
     case '/login_screen':
@@ -55,11 +55,11 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
       }
       return _slideUpRoute(const HomeDashboard());
     case '/transactions_history':
-      return _slideUpRoute(const TransactionsHistoryScreen());
+      return _fadeThroughRoute(const TransactionsHistoryScreen());
     case '/analytics':
-      return _slideUpRoute(const AnalyticsScreen());
+      return _fadeThroughRoute(const AnalyticsScreen());
     case '/profile':
-      return _slideUpRoute(const ProfileScreen());
+      return _fadeThroughRoute(const ProfileScreen());
     case '/edit_profile':
       return _slideUpRoute(const EditProfileScreen());
     case '/income_list':
@@ -114,6 +114,39 @@ PageRouteBuilder<T> _slideUpRoute<T>(Widget page) {
               opacity: Tween<double>(begin: 1, end: 0.94).animate(secondary),
               child: RepaintBoundary(child: child),
             ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Material fade-through: used between the four nav-bar destinations, which are
+/// peers rather than parent/child — a vertical slide there reads as "deeper".
+/// Outgoing fades out first, incoming fades in while scaling 0.94 -> 1.
+PageRouteBuilder<T> _fadeThroughRoute<T>(Widget page) {
+  return PageRouteBuilder<T>(
+    pageBuilder: (context, animation, secondaryAnimation) => page,
+    transitionDuration: const Duration(milliseconds: 300),
+    reverseTransitionDuration: const Duration(milliseconds: 240),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final incoming = CurvedAnimation(
+        parent: animation,
+        // Hold until the outgoing screen has mostly faded, then come in.
+        curve: const Interval(0.35, 1, curve: Curves.easeOutCubic),
+        reverseCurve: const Interval(0.35, 1, curve: Curves.easeOutCubic),
+      );
+      final outgoing = CurvedAnimation(
+        parent: secondaryAnimation,
+        curve: const Interval(0, 0.35, curve: Curves.easeOut),
+      );
+      return FadeTransition(
+        opacity: Tween<double>(begin: 1, end: 0).animate(outgoing),
+        child: FadeTransition(
+          opacity: incoming,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1).animate(incoming),
+            child: RepaintBoundary(child: child),
           ),
         ),
       );

@@ -12,6 +12,8 @@ void main() {
         body: BalanceHeroCard(balance: 1250.5, income: 3000, expense: 1749.5),
       ),
     ));
+    // The balance counts up from 0, so let that animation finish first.
+    await tester.pumpAndSettle();
     expect(find.text('1,250'), findsOneWidget);
     expect(find.text('.50'), findsOneWidget);
     expect(find.text('+\$ 3,000'), findsOneWidget);

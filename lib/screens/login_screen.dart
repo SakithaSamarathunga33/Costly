@@ -11,6 +11,7 @@ import '../theme/app_typography.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/layout/auth_header.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -155,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+                children: staggered([
                   Semantics(
                     header: true,
                     child: Text('Welcome back',
@@ -297,7 +298,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ],
                   ),
-                ],
+                ]),
               ),
             ),
           ],

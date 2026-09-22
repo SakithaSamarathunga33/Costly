@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/category_provider.dart';
 import '../utils/constants.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/root_back_handler.dart';
 import '../providers/budget_provider.dart';
@@ -30,16 +31,7 @@ class HomeDashboard extends StatefulWidget {
   State<HomeDashboard> createState() => _HomeDashboardState();
 }
 
-class _HomeDashboardState extends State<HomeDashboard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _enterCtrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 480),
-  );
-
-  late final Animation<double> _enterFade =
-      CurvedAnimation(parent: _enterCtrl, curve: Curves.easeOut);
-
+class _HomeDashboardState extends State<HomeDashboard> {
   @override
   void initState() {
     super.initState();
@@ -59,14 +51,7 @@ class _HomeDashboardState extends State<HomeDashboard>
         Provider.of<DebtProvider>(context, listen: false)
             .fetchDebts(authProvider.userId);
       }
-      _enterCtrl.forward();
     });
-  }
-
-  @override
-  void dispose() {
-    _enterCtrl.dispose();
-    super.dispose();
   }
 
   String get _greeting {
@@ -133,140 +118,139 @@ class _HomeDashboardState extends State<HomeDashboard>
             SafeArea(
               child: booting
                   ? const HomeSkeleton()
-                  : FadeTransition(
-                      opacity: _enterFade,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 6,
-                            AppSpacing.xl, kFloatingNavBarClearance),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // ── Header gradient wash ──────────────────────
-                            Container(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    colors.primary.withValues(alpha: 0.05),
-                                    Colors.transparent,
-                                  ],
-                                ),
-                                borderRadius: BorderRadius.circular(16),
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 6,
+                          AppSpacing.xl, kFloatingNavBarClearance),
+                      child: StaggeredColumn(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // ── Header gradient wash ──────────────────────
+                          Container(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  colors.primary.withValues(alpha: 0.05),
+                                  Colors.transparent,
+                                ],
                               ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          _greeting,
-                                          style: AppTypography.labelMedium
-                                              .copyWith(
-                                            fontWeight: FontWeight.w500,
-                                            color: colors.textSecondary,
-                                          ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _greeting,
+                                        style:
+                                            AppTypography.labelMedium.copyWith(
+                                          fontWeight: FontWeight.w500,
+                                          color: colors.textSecondary,
                                         ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          firstName,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style:
-                                              AppTypography.titleLarge.copyWith(
-                                            fontSize: 20,
-                                            letterSpacing: -0.4,
-                                            color: colors.textPrimary,
-                                          ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        firstName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style:
+                                            AppTypography.titleLarge.copyWith(
+                                          fontSize: 20,
+                                          letterSpacing: -0.4,
+                                          color: colors.textPrimary,
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 10),
-                                  Semantics(
-                                    button: true,
-                                    label: 'Notification settings',
-                                    excludeSemantics: true,
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () => Navigator.pushNamed(
-                                          context, '/notification_settings'),
-                                      child: SizedBox(
-                                        width: 48,
-                                        height: 48,
-                                        child: Center(
-                                          child: Container(
-                                            width: 44,
-                                            height: 44,
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: colors.surface,
-                                              border: Border.all(
-                                                  color: colors.border),
-                                              boxShadow: AppShadows.card(
-                                                  Theme.of(context).brightness),
-                                            ),
-                                            child: Icon(
-                                                Icons.notifications_rounded,
-                                                size: 22,
-                                                color: colors.textSecondary),
+                                ),
+                                const SizedBox(width: 10),
+                                Semantics(
+                                  button: true,
+                                  label: 'Notification settings',
+                                  excludeSemantics: true,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () => Navigator.pushNamed(
+                                        context, '/notification_settings'),
+                                    child: SizedBox(
+                                      width: 48,
+                                      height: 48,
+                                      child: Center(
+                                        child: Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: colors.surface,
+                                            border: Border.all(
+                                                color: colors.border),
+                                            boxShadow: AppShadows.card(
+                                                Theme.of(context).brightness),
                                           ),
+                                          child: Icon(
+                                              Icons.notifications_rounded,
+                                              size: 22,
+                                              color: colors.textSecondary),
                                         ),
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Semantics(
-                                      button: true,
-                                      label: 'Profile',
-                                      excludeSemantics: true,
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () => Navigator.pushNamed(
-                                            context, '/profile'),
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            boxShadow: AppShadows.card(
-                                                Theme.of(context).brightness),
-                                          ),
-                                          child: CircleAvatar(
-                                            radius: 22,
-                                            backgroundColor:
-                                                colors.primaryContainer,
-                                            backgroundImage: authProvider
-                                                        .userProfilePicUrl !=
-                                                    null
-                                                ? NetworkImage(authProvider
-                                                    .userProfilePicUrl!)
-                                                : null,
-                                            child: authProvider
-                                                        .userProfilePicUrl ==
-                                                    null
-                                                ? Text(
-                                                    initials.isEmpty
-                                                        ? 'U'
-                                                        : initials,
-                                                    style: AppTypography
-                                                        .labelLarge
-                                                        .copyWith(
-                                                            fontWeight:
-                                                                FontWeight.w700,
-                                                            color:
-                                                                colors.primary),
-                                                  )
-                                                : null,
-                                          ),
+                                ),
+                                const SizedBox(width: 10),
+                                Semantics(
+                                    button: true,
+                                    label: 'Profile',
+                                    excludeSemantics: true,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => Navigator.pushNamed(
+                                          context, '/profile'),
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          boxShadow: AppShadows.card(
+                                              Theme.of(context).brightness),
                                         ),
-                                      )),
-                                ],
-                              ),
+                                        child: CircleAvatar(
+                                          radius: 22,
+                                          backgroundColor:
+                                              colors.primaryContainer,
+                                          backgroundImage:
+                                              authProvider.userProfilePicUrl !=
+                                                      null
+                                                  ? NetworkImage(authProvider
+                                                      .userProfilePicUrl!)
+                                                  : null,
+                                          child: authProvider
+                                                      .userProfilePicUrl ==
+                                                  null
+                                              ? Text(
+                                                  initials.isEmpty
+                                                      ? 'U'
+                                                      : initials,
+                                                  style: AppTypography
+                                                      .labelLarge
+                                                      .copyWith(
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color:
+                                                              colors.primary),
+                                                )
+                                              : null,
+                                        ),
+                                      ),
+                                    )),
+                              ],
                             ),
-                            const SizedBox(height: 18),
-                            BalanceHeroCard(
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 18),
+                            child: BalanceHeroCard(
                               balance: txProvider.currentBalance,
                               income: txProvider.totalIncome,
                               expense: txProvider.totalExpenses,
@@ -285,9 +269,11 @@ class _HomeDashboardState extends State<HomeDashboard>
                               onExpenseTap: () =>
                                   Navigator.pushNamed(context, '/expense_list'),
                             ),
-                            const SizedBox(height: 18),
-                            // ── Quick Actions ─────────────────────────────
-                            Row(
+                          ),
+                          // ── Quick Actions ─────────────────────────────
+                          Padding(
+                            padding: const EdgeInsets.only(top: 18),
+                            child: Row(
                               children: [
                                 Expanded(
                                   child: _quickAction(context,
@@ -323,58 +309,70 @@ class _HomeDashboardState extends State<HomeDashboard>
                                 ),
                               ],
                             ),
-                            if (budgetProvider.hasOverallBudget) ...[
-                              const SizedBox(height: 18),
-                              _budgetCard(
-                                  context,
-                                  txProvider.totalExpenses,
-                                  budgetProvider.budget!.overall,
-                                  currencySymbol),
-                            ],
-                            const SizedBox(height: 18),
-                            SectionHeader(
-                              label: 'Recent transactions',
-                              trailingText: 'See all',
-                              onTrailingTap: () => Navigator.pushNamed(
-                                  context, '/transactions_history'),
+                          ),
+                          // Fixed slot: keeping the child count constant stops
+                          // the stagger replaying when the budget loads in.
+                          budgetProvider.hasOverallBudget
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 18),
+                                  child: _budgetCard(
+                                      context,
+                                      txProvider.totalExpenses,
+                                      budgetProvider.budget!.overall,
+                                      currencySymbol),
+                                )
+                              : const SizedBox.shrink(),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SectionHeader(
+                                  label: 'Recent transactions',
+                                  trailingText: 'See all',
+                                  onTrailingTap: () => Navigator.pushNamed(
+                                      context, '/transactions_history'),
+                                ),
+                                const SizedBox(height: 8),
+                                if (txProvider.recentTransactions.isEmpty)
+                                  const EmptyState(
+                                    icon: Icons.receipt_long_rounded,
+                                    title: 'No transactions yet',
+                                    subtitle:
+                                        'Add your first expense to get started',
+                                  )
+                                else
+                                  ...txProvider.recentTransactions
+                                      .asMap()
+                                      .entries
+                                      .map((entry) {
+                                    final i = entry.key;
+                                    final tx = entry.value;
+                                    final isIncome = tx.type == 'income';
+                                    return TransactionTile(
+                                      title: tx.title,
+                                      subtitle:
+                                          _rowSubtitle(tx.date, tx.category),
+                                      amount: tx.amount,
+                                      type: isIncome
+                                          ? MoneyType.income
+                                          : MoneyType.expense,
+                                      icon: getCategoryIconByName(
+                                          tx.category, customCats),
+                                      iconColor: getCategoryColor(
+                                          tx.category, customCats),
+                                      currencySymbol: currencySymbol,
+                                      animationDelay:
+                                          Duration(milliseconds: 60 * i),
+                                      onTap: () => Navigator.pushNamed(
+                                          context, '/edit_transaction',
+                                          arguments: tx),
+                                    );
+                                  }),
+                              ],
                             ),
-                            const SizedBox(height: 8),
-                            if (txProvider.recentTransactions.isEmpty)
-                              const EmptyState(
-                                icon: Icons.receipt_long_rounded,
-                                title: 'No transactions yet',
-                                subtitle:
-                                    'Add your first expense to get started',
-                              )
-                            else
-                              ...txProvider.recentTransactions
-                                  .asMap()
-                                  .entries
-                                  .map((entry) {
-                                final i = entry.key;
-                                final tx = entry.value;
-                                final isIncome = tx.type == 'income';
-                                return TransactionTile(
-                                  title: tx.title,
-                                  subtitle: _rowSubtitle(tx.date, tx.category),
-                                  amount: tx.amount,
-                                  type: isIncome
-                                      ? MoneyType.income
-                                      : MoneyType.expense,
-                                  icon: getCategoryIconByName(
-                                      tx.category, customCats),
-                                  iconColor:
-                                      getCategoryColor(tx.category, customCats),
-                                  currencySymbol: currencySymbol,
-                                  animationDelay:
-                                      Duration(milliseconds: 60 * i),
-                                  onTap: () => Navigator.pushNamed(
-                                      context, '/edit_transaction',
-                                      arguments: tx),
-                                );
-                              }),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
             ),

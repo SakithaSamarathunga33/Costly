@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import 'app_animations.dart';
 import 'quick_add_sheet.dart';
 
 const double kFloatingNavBarClearance = 110;
@@ -55,7 +56,8 @@ class FloatingNavBar extends StatelessWidget {
       right: AppSpacing.xl,
       bottom: 22,
       child: AnimatedSlide(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
         offset: visible ? Offset.zero : const Offset(0, 1.6),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.full),
@@ -98,44 +100,64 @@ class FloatingNavBar extends StatelessWidget {
     final colors = context.colors;
     final tab = _tabs[index];
     final active = index == currentIndex;
+    final d =
+        noMotion(context) ? Duration.zero : const Duration(milliseconds: 280);
     return Semantics(
       button: true,
       selected: active,
       label: tab.label,
-      child: GestureDetector(
+      child: AnimatedTap(
+        pressedScale: active ? 1.0 : 0.9,
         onTap: active
             ? null
             : () => Navigator.pushReplacementNamed(context, tab.route),
-        behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: d,
+          curve: Curves.easeOutCubic,
           constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: active ? colors.primaryContainer : Colors.transparent,
             borderRadius: BorderRadius.circular(AppRadius.full),
           ),
-          child: Column(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
+              // Icon pops a little as the tab takes over, and the outlined /
+              // filled pair cross-fades instead of swapping in one frame.
+              AnimatedScale(
+                scale: active ? 1.12 : 1.0,
+                duration: d,
+                curve: Curves.easeOutBack,
+                child: AnimatedSwitcher(
+                  duration: d,
+                  transitionBuilder: (child, anim) => ScaleTransition(
+                    scale: anim,
+                    child: FadeTransition(opacity: anim, child: child),
+                  ),
+                  child: Icon(
                     active ? tab.iconFilled : tab.icon,
+                    key: ValueKey(active),
                     size: 22,
                     color: active ? colors.primary : colors.textSecondary,
                   ),
-                  if (active) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      tab.label,
-                      style: AppTypography.labelMedium
-                          .copyWith(color: colors.primary),
-                    ),
-                  ],
-                ],
+                ),
+              ),
+              // Label widens out of the pill rather than appearing at once.
+              AnimatedSize(
+                duration: d,
+                curve: Curves.easeOutCubic,
+                child: active
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Text(
+                          tab.label,
+                          style: AppTypography.labelMedium
+                              .copyWith(color: colors.primary),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ],
           ),

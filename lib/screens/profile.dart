@@ -16,6 +16,7 @@ import '../utils/constants.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/confirm_dialog.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
@@ -354,7 +355,7 @@ class ProfileScreen extends StatelessWidget {
             SafeArea(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 10, AppSpacing.xl, kFloatingNavBarClearance),
-                children: [
+                children: staggered([
                   Text('Profile',
                       style: AppTypography.titleLarge.copyWith(fontSize: 26, letterSpacing: -0.6, color: colors.textPrimary)),
                   const SizedBox(height: 18),
@@ -470,7 +471,7 @@ class ProfileScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                ],
+                ]),
               ),
             ),
             const FloatingNavBar(currentIndex: 3),

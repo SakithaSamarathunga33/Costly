@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
+import '../app_animations.dart';
 
 class AppScaffold extends StatelessWidget {
   const AppScaffold({
@@ -22,8 +23,17 @@ class AppScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: context.colors.background,
       appBar: topBar,
+      // Content settles in just behind the route transition, so a pushed screen
+      // reads as its own thing arriving rather than a static page swap.
       body: SafeArea(
-        child: padHorizontal ? Padding(padding: EdgeInsets.symmetric(horizontal: side), child: body) : body,
+        child: ScreenEntrance(
+          beginOffset: const Offset(0, 0.05),
+          duration: const Duration(milliseconds: 420),
+          child: padHorizontal
+              ? Padding(
+                  padding: EdgeInsets.symmetric(horizontal: side), child: body)
+              : body,
+        ),
       ),
       bottomNavigationBar: bottomNav,
     );

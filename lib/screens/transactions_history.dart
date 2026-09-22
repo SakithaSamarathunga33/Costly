@@ -14,6 +14,7 @@ import '../utils/transaction_grouping.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/feedback/skeleton_loader.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/inputs/active_filter_banner.dart';
 import '../widgets/inputs/filter_chip_row.dart';
@@ -231,7 +232,9 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-                child: CustomScrollView(
+                child: ScreenEntrance(
+                  beginOffset: const Offset(0, 0.05),
+                  child: CustomScrollView(
                   slivers: [
                     if (!_selectionActive) ...[
                       const SliverToBoxAdapter(child: SizedBox(height: 4)),
@@ -337,6 +340,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                       ),
                     const SliverToBoxAdapter(child: SizedBox(height: kFloatingNavBarClearance)),
                   ],
+                  ),
                 ),
               ),
               const FloatingNavBar(currentIndex: 1),

@@ -43,7 +43,7 @@ class _ScreenEntranceState extends State<ScreenEntrance>
 
   @override
   Widget build(BuildContext context) {
-    if (!TickerMode.valuesOf(context).enabled) {
+    if (noMotion(context)) {
       return widget.child;
     }
     return RepaintBoundary(
@@ -123,8 +123,8 @@ class _StaggeredColumnBodyState extends State<_StaggeredColumnBody>
   void initState() {
     super.initState();
     final n = widget.children.length;
-    final totalMs = widget.baseDurationMs +
-        (n > 0 ? (n - 1) * widget.staggerMs : 0);
+    final totalMs =
+        widget.baseDurationMs + (n > 0 ? (n - 1) * widget.staggerMs : 0);
     _c = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: totalMs.clamp(380, 1400)),
@@ -165,7 +165,7 @@ class _StaggeredColumnBodyState extends State<_StaggeredColumnBody>
 
   @override
   Widget build(BuildContext context) {
-    if (!TickerMode.valuesOf(context).enabled) {
+    if (noMotion(context)) {
       return Column(
         crossAxisAlignment: widget.crossAxisAlignment,
         mainAxisAlignment: widget.mainAxisAlignment,
@@ -239,8 +239,9 @@ class _AnimatedTapState extends State<AnimatedTap>
 
   @override
   Widget build(BuildContext context) {
-    final animating = TickerMode.valuesOf(context).enabled;
+    final animating = !noMotion(context);
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTapDown: (_) {
         if (animating) _c.forward();
       },
@@ -259,4 +260,94 @@ class _AnimatedTapState extends State<AnimatedTap>
           : widget.child,
     );
   }
+}
+
+/// True when the OS asked for reduced motion, or the subtree's tickers are muted.
+bool noMotion(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context) ||
+    !TickerMode.valuesOf(context).enabled;
+
+/// One item of a staggered reveal: waits [delay], then fades + slides up.
+/// Cheap enough to sprinkle over list children (see [staggered]).
+class FadeSlideIn extends StatefulWidget {
+  final Widget child;
+  final Duration delay;
+  final Duration duration;
+  final double beginSlideY;
+
+  const FadeSlideIn({
+    super.key,
+    required this.child,
+    this.delay = Duration.zero,
+    this.duration = const Duration(milliseconds: 420),
+    this.beginSlideY = 0.12,
+  });
+
+  @override
+  State<FadeSlideIn> createState() => _FadeSlideInState();
+}
+
+class _FadeSlideInState extends State<FadeSlideIn>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _c;
+  Animation<double>? _fade;
+  Animation<Offset>? _slide;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_c != null || noMotion(context)) return;
+    // Delay folded in as an Interval so there is no timer to cancel on dispose.
+    final total = widget.delay + widget.duration;
+    _c = AnimationController(vsync: this, duration: total)..forward();
+    final curve = CurvedAnimation(
+      parent: _c!,
+      curve: Interval(
+        widget.delay.inMilliseconds / total.inMilliseconds,
+        1,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    _fade = curve;
+    _slide = Tween<Offset>(
+      begin: Offset(0, widget.beginSlideY),
+      end: Offset.zero,
+    ).animate(curve);
+  }
+
+  @override
+  void dispose() {
+    _c?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_fade == null) return widget.child;
+    return RepaintBoundary(
+      child: FadeTransition(
+        opacity: _fade!,
+        child: SlideTransition(position: _slide!, child: widget.child),
+      ),
+    );
+  }
+}
+
+/// Staggers an existing child list — for `ListView(children: staggered([...]))`.
+/// The delay stops growing after [maxStaggered] items so long lists stay snappy.
+List<Widget> staggered(
+  List<Widget> children, {
+  int staggerMs = 55,
+  int maxStaggered = 10,
+  double beginSlideY = 0.12,
+}) {
+  return [
+    for (int i = 0; i < children.length; i++)
+      FadeSlideIn(
+        delay: Duration(
+            milliseconds: (i < maxStaggered ? i : maxStaggered) * staggerMs),
+        beginSlideY: beginSlideY,
+        child: children[i],
+      ),
+  ];
 }
