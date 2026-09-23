@@ -81,7 +81,7 @@ class AppTypography {
   static TextTheme textTheme(Brightness brightness) {
     final color = brightness == Brightness.dark
         ? const Color(0xFFF5F3FF)
-        : const Color(0xFF1C1917);
+        : const Color(0xFF1B1922);
     return GoogleFonts.interTextTheme()
         .copyWith(
           displayLarge: displayLarge,

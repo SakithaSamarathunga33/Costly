@@ -87,6 +87,11 @@ Tokens live in `lib/theme/`:
 
 Rules worth knowing before touching colour:
 
+- Light mode keeps Midnight's structure but uses cool neutrals (`#F7F6FA`
+  background, `#F1EFF6` secondary, `#E7E4EF` border) rather than lumen-ui's
+  Warm Minimal paper, which read as brown next to the purple.
+  `test/theme/app_colors_test.dart` pins the blue channel at or above the red
+  one so they cannot drift warm again.
 - `primary` (#6C43A8) is a **fill**: gradients, bars, pills, rings, the FAB.
   `lavender` is the **ink** — violet-300 on Midnight, the brand purple itself on
   Warm Minimal. `primary` as text on dark fails WCAG AA, and
@@ -165,10 +170,17 @@ erased rows.
 ### Navigation
 
 `GlassBottomNav` (`lib/widgets/glass_bottom_nav.dart`) is the app's nav: a
-floating 66px glass pill with five tabs — **Home · Activity · Analytics · Goals
-· Profile**. The active tab expands into a gradient pill carrying its label and
-slides between positions; the rest stay icon-only. Scrollable screens leave
-`kGlassNavClearance` of bottom padding for it.
+floating 66px glass pill with four tabs — **Home · Activity · Analytics ·
+Profile**. Savings goals is reached from the drawer, Profile and Home's quick
+actions. Scrollable screens leave `kGlassNavClearance` of bottom padding.
+
+Switching tabs replays the transition from the design's `Home Animated`
+screen, over 560ms: the pill's leading edge runs on a fast curve and its
+trailing edge on a slow one, so it stretches and settles; a light sweep crosses
+it; a violet ring ripples out of the new tab; its glyph pops (1 → .72 → 1.14 →
+1) and the label grows out of the icon. Because tabs navigate with
+`pushReplacementNamed`, each bar is built fresh — a file-level `_lastIndex`
+records where the pill was so the new bar can animate *from* there.
 
 Named route navigation lives in `main.dart`'s `generateRoute()`, with four
 transition styles:

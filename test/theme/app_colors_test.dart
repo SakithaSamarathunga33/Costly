@@ -3,17 +3,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_colors.dart';
 
 void main() {
-  test('light tokens match the lumen-ui Warm Minimal spec', () {
+  test('light tokens are the cool neutrals, not the warm-paper set', () {
     final c = AppColors.light();
     expect(c.primary, const Color(0xFF6C43A8));
-    expect(c.background, const Color(0xFFFAF7F2));
+    expect(c.background, const Color(0xFFF7F6FA));
     expect(c.surface, const Color(0xFFFFFFFF));
-    expect(c.surfaceVariant, const Color(0xFFF3EDE4));
-    expect(c.border, const Color(0xFFECE6DD));
-    expect(c.textPrimary, const Color(0xFF1C1917));
-    // The brand purple reads as ink on warm paper.
+    expect(c.surfaceVariant, const Color(0xFFF1EFF6));
+    expect(c.border, const Color(0xFFE7E4EF));
+    expect(c.textPrimary, const Color(0xFF1B1922));
+    // The brand purple reads as ink on a light surface.
     expect(c.lavender, c.primary);
     expect(c.categoryPalette.length, 10);
+  });
+
+  test('light neutrals lean cool, never warm', () {
+    final c = AppColors.light();
+    // Blue channel at or above red keeps the greys off brown.
+    for (final s in [c.background, c.surfaceVariant, c.border, c.textPrimary]) {
+      expect(s.b, greaterThanOrEqualTo(s.r), reason: '$s is warm');
+    }
   });
 
   test('dark tokens match the lumen-ui Midnight spec', () {

@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 
 /// Design tokens for the lumen-ui redesign.
 ///
-/// Dark is lumen-ui **Midnight**, light is lumen-ui **Warm Minimal**. The brand
-/// purple is the only per-app identity: neutrals, surfaces and borders come
-/// straight from the design system and are the same hue family in both themes.
+/// Dark is lumen-ui **Midnight**. Light keeps Midnight's structure but swaps
+/// the design system's warm-paper neutrals for cool ones tinted toward the
+/// brand purple — the warm set read as brown next to it.
+///
+/// The brand purple is the only per-app identity; surfaces, borders and inks
+/// derive from it.
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.primary,
@@ -92,7 +95,7 @@ class AppColors extends ThemeExtension<AppColors> {
   Color get warningInk => gold;
   Color get accentInk => gold;
   Color get scrim =>
-      isDark ? const Color(0xA60B0B14) : const Color(0x801C1917);
+      isDark ? const Color(0xA60B0B14) : const Color(0x801B1922);
 
   /// Fill behind the nav bar and modal sheets (blurred).
   Color get glassSurface => surface.withValues(alpha: isDark ? 0.72 : 0.78);
@@ -176,27 +179,27 @@ class AppColors extends ThemeExtension<AppColors> {
         primary: Color(0xFF6C43A8),
         primaryDeep: Color(0xFF3B2360),
         primaryGradientEnd: Color(0xFF9B6BD6),
-        primaryContainer: Color(0xFFEFE7F9),
+        primaryContainer: Color(0xFFEFE9F9),
         onPrimary: Color(0xFFFFFFFF),
         ring: Color(0xFF8557C7),
         lavender: Color(0xFF6C43A8),
         gold: Color(0xFF84630D),
         accent: Color(0xFF84630D),
-        accentContainer: Color(0xFFF7ECD5),
+        accentContainer: Color(0xFFF4EEDE),
         income: Color(0xFF166E4E),
         expense: Color(0xFFD40008),
         warning: Color(0xFF84630D),
         danger: Color(0xFFD40008),
         info: Color(0xFF3E6E84),
         success: Color(0xFF166E4E),
-        background: Color(0xFFFAF7F2),
+        background: Color(0xFFF7F6FA),
         surface: Color(0xFFFFFFFF),
-        surfaceVariant: Color(0xFFF3EDE4),
-        border: Color(0xFFECE6DD),
-        borderStrong: Color(0xFF8A8075),
-        textPrimary: Color(0xFF1C1917),
-        textSecondary: Color(0xFF736D68),
-        textDisabled: Color(0xFFA8A29E),
+        surfaceVariant: Color(0xFFF1EFF6),
+        border: Color(0xFFE7E4EF),
+        borderStrong: Color(0xFF85808F),
+        textPrimary: Color(0xFF1B1922),
+        textSecondary: Color(0xFF6B6777),
+        textDisabled: Color(0xFFA9A5B5),
         categoryPalette: _categoryLight,
       );
 

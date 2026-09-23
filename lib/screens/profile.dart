@@ -285,8 +285,8 @@ class ProfileScreen extends StatelessWidget {
               ),
             );
 
-        const lightBg = Color(0xFFFAF7F2);
-        const lightLine = Color(0xFFECE6DD);
+        const lightBg = Color(0xFFF7F6FA);
+        const lightLine = Color(0xFFE7E4EF);
         const darkBg = Color(0xFF0B0B14);
         const darkLine = Color(0xFF25253A);
         return Row(
@@ -572,7 +572,7 @@ class ProfileScreen extends StatelessWidget {
                 ]),
               ),
             ),
-            const GlassBottomNav(currentIndex: 4),
+            const GlassBottomNav(currentIndex: 3),
           ],
         ),
       ),

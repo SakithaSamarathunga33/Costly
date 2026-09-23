@@ -78,7 +78,10 @@ class _SplashScreenState extends State<SplashScreen>
           animation: entrance,
           builder: (context, child) {
             final t = entrance.value;
+            // Scaffold hands its body loose constraints: without expanding,
+            // the Stack shrink-wraps the orb and the mark lands near the top.
             return Stack(
+              fit: StackFit.expand,
               alignment: Alignment.center,
               children: [
                 Opacity(

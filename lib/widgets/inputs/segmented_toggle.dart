@@ -45,7 +45,10 @@ class SegmentedToggle<T> extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.button),
         border: Border.all(color: colors.border),
       ),
+      // StackFit.expand, or the label row keeps its intrinsic height and the
+      // Stack's default topStart alignment pins the text to the top edge.
       child: Stack(
+        fit: StackFit.expand,
         children: [
           AnimatedAlign(
             duration: AppMotion.of(context, AppMotion.smooth),

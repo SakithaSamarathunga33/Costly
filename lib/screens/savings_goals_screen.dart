@@ -16,7 +16,6 @@ import '../widgets/app_menu_drawer.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
-import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/layout/app_card.dart';
@@ -85,7 +84,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                         )
                       : ListView(
                           padding: const EdgeInsets.fromLTRB(AppSpacing.gutter,
-                              6, AppSpacing.gutter, kGlassNavClearance),
+                              6, AppSpacing.gutter, AppSpacing.huge),
                           children: staggered([
                             _header(context, saved, goals.length, symbol,
                                 auth.userId),
@@ -98,7 +97,6 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                           ]),
                         ),
             ),
-            const GlassBottomNav(currentIndex: 3),
           ],
         ),
       ),
@@ -112,16 +110,29 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
         children: [
+          // Goals left the nav bar, so it needs its own way back.
+          CircleIconButton(
+            icon: Symbols.arrow_back_rounded,
+            label: 'Back',
+            size: 40,
+            iconSize: 18,
+            onTap: () => Navigator.maybePop(context),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('My goals',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: AppTypography.screenTitle
-                        .copyWith(color: colors.textPrimary)),
+                        .copyWith(fontSize: 28, color: colors.textPrimary)),
                 const SizedBox(height: 4),
                 Text(
                   '${AppMoneyFormat.currency(symbol, saved, decimalDigits: 0)} saved across $count goal${count == 1 ? '' : 's'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTypography.bodyMedium
                       .copyWith(color: colors.textSecondary),
                 ),

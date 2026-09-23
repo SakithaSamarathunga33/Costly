@@ -17,7 +17,7 @@ void main() {
     final dark = AppTheme.dark.extension<AppColors>();
     expect(light!.primary, const Color(0xFF6C43A8));
     expect(dark!.primary, const Color(0xFF6C43A8));
-    expect(light.background, const Color(0xFFFAF7F2));
+    expect(light.background, const Color(0xFFF7F6FA));
     expect(dark.background, const Color(0xFF0B0B14));
   });
 
