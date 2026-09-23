@@ -14,6 +14,8 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/app_menu_drawer.dart';
+import '../widgets/notifications_bell.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/feedback/quick_action_button.dart';
 import '../widgets/feedback/skeleton_loader.dart';
@@ -25,7 +27,6 @@ import '../widgets/money/balance_hero_card.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/money/stat_card.dart';
 import '../widgets/money/transaction_tile.dart';
-import '../widgets/layout/app_top_bar.dart';
 import '../widgets/progress/progress_bar_with_label.dart';
 import '../widgets/root_back_handler.dart';
 
@@ -52,6 +53,11 @@ String? _bootFetchedUserId;
 
 class _HomeDashboardState extends State<HomeDashboard> {
   BalancePeriod _period = BalancePeriod.month;
+
+  /// The header is built from this State's context, which sits *above* the
+  /// Scaffold, so `Scaffold.of` cannot find it. The key reaches the state
+  /// directly instead.
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -127,7 +133,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
     return RootBackHandler(
       child: Scaffold(
+        key: _scaffoldKey,
         backgroundColor: colors.background,
+        endDrawer: const AppMenuDrawer(),
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -365,20 +373,19 @@ class _HomeDashboardState extends State<HomeDashboard> {
             ),
           ),
           const SizedBox(width: 10),
-          CircleIconButton(
-            icon: Symbols.notifications_rounded,
-            label: 'Notification settings',
-            badge: true,
-            onTap: () => Navigator.pushNamed(context, '/notification_settings'),
-          ),
+          // The bell lists what needs attention right now; notification
+          // *settings* live in the drawer.
+          const NotificationsBell(),
           const SizedBox(width: 10),
           Semantics(
             button: true,
-            label: 'Profile',
+            label: 'Open menu',
             excludeSemantics: true,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.pushNamed(context, '/profile'),
+              // The avatar is the account menu: it opens the drawer, which
+              // carries every screen plus a "View profile" row.
+              onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
               child: Container(
                 width: 44,
                 height: 44,

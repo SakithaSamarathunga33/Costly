@@ -11,6 +11,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/app_menu_drawer.dart';
 import '../widgets/charts/donut_chart.dart';
 import '../widgets/charts/month_bars.dart';
 import '../widgets/feedback/empty_state.dart';
@@ -132,6 +133,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return RootBackHandler(
       child: Scaffold(
         backgroundColor: colors.background,
+        endDrawer: const AppMenuDrawer(),
         body: Stack(
           fit: StackFit.expand,
           children: [

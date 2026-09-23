@@ -150,6 +150,14 @@ library means editing only the right-hand side of that map, no data migration.
 
 In `transactions_history.dart`, `income_list_screen.dart`, and `expense_list_screen.dart`: long-press a transaction tile (or use the checklist action in the header) to enter selection mode. The top bar switches to count + Select All + Delete. `PopScope` intercepts back-press to exit selection mode instead of navigating away, and a delete offers Undo in the top toast for 5s.
 
+### Erase All Data
+
+`AuthProvider.eraseAllData()` → `AuthService.eraseUserData()` deletes every
+document the user owns while keeping the account and its profile doc
+(`_deleteUserData(uid, keepProfile: true)`). The Profile screen's handler then
+clears or refetches the six providers, otherwise their screens keep showing
+erased rows.
+
 ### Password Change / Account Deletion
 
 `AuthService.changePassword()` and `AuthService.deleteAccount()` re-authenticate with `EmailAuthProvider.credential` before calling Firebase Auth methods. The profile screen shows these in an ACCOUNT section above the logout button. Account deletion first deletes all the user's Firestore data (transactions, recurring, goals, debts, budgets, custom categories), then the `users` document, then the Auth account.
@@ -174,6 +182,18 @@ transition styles:
 
 Adding a transaction is one tap from any main screen: the Activity FAB and
 Home's quick actions both open the add sheet.
+
+`AppMenuDrawer` (`lib/widgets/app_menu_drawer.dart`) is a right-side `endDrawer`
+that every nav-host Scaffold carries — a gradient identity header then MONEY /
+PLANNING / ACCOUNT sections linking to every screen. Home's **avatar** opens it
+(`_scaffoldKey.currentState?.openEndDrawer()`; `Scaffold.of` cannot be used
+there, the header is built from a context above the Scaffold).
+
+`NotificationsBell` sits next to it in the Home header. It shows a gold count
+badge and opens a sheet of live alerts built by `lib/utils/alerts.dart` from
+data the providers already hold — nothing is stored, so the list is always
+current. Notification *settings* live at `/notification_settings`, reached from
+the drawer.
 
 ### Key Screens
 

@@ -278,6 +278,24 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  /// Erase all of this user's data, keeping the account itself.
+  Future<bool> eraseAllData() async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await _authService.eraseUserData();
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Logout the current user
   Future<void> logout() async {
     _isLoading = true;

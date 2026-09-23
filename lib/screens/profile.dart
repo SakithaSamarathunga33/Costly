@@ -7,6 +7,10 @@ import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/category_provider.dart';
+import '../providers/budget_provider.dart';
+import '../providers/recurring_transaction_provider.dart';
+import '../providers/savings_goal_provider.dart';
+import '../providers/debt_provider.dart';
 import '../services/app_update_service.dart';
 import '../services/cloudinary_service.dart';
 import '../theme/app_colors.dart';
@@ -17,6 +21,7 @@ import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/app_menu_drawer.dart';
 import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
@@ -137,6 +142,39 @@ class ProfileScreen extends StatelessWidget {
       title: 'Change Password',
       child: _ChangePasswordForm(authProvider: authProvider, parentContext: context),
     );
+  }
+
+  /// Wipes every record but keeps the account. Providers that only the
+  /// dashboard boot-fetches (recurring, goals, debts, budget) are refreshed
+  /// here, otherwise their screens would keep showing erased rows.
+  Future<void> _showEraseDataDialog(
+      BuildContext context, AuthProvider authProvider) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Erase all data?',
+      message:
+          'Every transaction, budget, recurring entry, savings goal, debt and custom category will be permanently deleted. Your account stays, but this cannot be undone.',
+      confirmLabel: 'Erase',
+      destructive: true,
+      icon: Symbols.mop_rounded,
+    );
+    if (!ok || !context.mounted) return;
+
+    final userId = authProvider.userId;
+    final erased = await authProvider.eraseAllData();
+    if (!context.mounted) return;
+    if (!erased) {
+      showTopToast(context, authProvider.error ?? 'Failed to erase data',
+          isError: true);
+      return;
+    }
+    context.read<TransactionProvider>().clear();
+    context.read<CategoryProvider>().clear();
+    context.read<BudgetProvider>().fetchBudget(userId, DateTime.now());
+    context.read<RecurringTransactionProvider>().fetchAndProcess(userId);
+    context.read<SavingsGoalProvider>().fetchGoals(userId);
+    context.read<DebtProvider>().fetchDebts(userId);
+    showTopToast(context, 'All data erased');
   }
 
   Future<void> _showDeleteAccountDialog(BuildContext context, AuthProvider authProvider) async {
@@ -350,6 +388,9 @@ class ProfileScreen extends StatelessWidget {
           if (!_isGoogleUser())
             _Item(Symbols.lock_rounded, 'Change password',
                 () => _showChangePasswordSheet(context, authProvider)),
+          _Item(Symbols.mop_rounded, 'Erase all data',
+              () => _showEraseDataDialog(context, authProvider),
+              destructive: true),
           _Item(Symbols.delete_forever_rounded, 'Delete account',
               () => _showDeleteAccountDialog(context, authProvider),
               destructive: true),
@@ -360,6 +401,7 @@ class ProfileScreen extends StatelessWidget {
     return RootBackHandler(
       child: Scaffold(
         backgroundColor: colors.background,
+        endDrawer: const AppMenuDrawer(),
         body: Stack(
           fit: StackFit.expand,
           children: [

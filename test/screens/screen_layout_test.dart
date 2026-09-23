@@ -30,6 +30,7 @@ import 'package:expense_tracker/screens/profile.dart';
 import 'package:expense_tracker/screens/savings_goals_screen.dart';
 import 'package:expense_tracker/screens/transactions_history.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/app_menu_drawer.dart';
 
 /// Lays each screen out in both themes and fails on any render exception.
 ///
@@ -118,4 +119,44 @@ void main() {
       });
     }
   }
+
+  /// Home never settles (the ambient orb loops), so drive animations by hand.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('the avatar opens the menu drawer, fully on screen',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_host(const HomeDashboard(), AppTheme.dark, 1.3));
+    await settle(tester);
+
+    await tester.tap(find.bySemanticsLabel('Open menu'));
+    await settle(tester);
+
+    expect(find.byType(AppMenuDrawer), findsOneWidget);
+    // Slid all the way in, not parked off the right edge.
+    final close = tester.getRect(find.bySemanticsLabel('Close menu'));
+    expect(close.right, lessThanOrEqualTo(390));
+    expect(close.left, greaterThanOrEqualTo(0));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the header bell opens the alert sheet', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_host(const HomeDashboard(), AppTheme.light, 1.0));
+    await settle(tester);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Notifications')).first);
+    await settle(tester);
+
+    expect(find.text('Notifications'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }
