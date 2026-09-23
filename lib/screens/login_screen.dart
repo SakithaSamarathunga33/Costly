@@ -182,57 +182,68 @@ class _LoginScreenState extends State<LoginScreen> {
                       obscureText: true,
                       showObscureToggle: true,
                       textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => authProvider.isLoading
-                          ? null
-                          : _handleLogin(),
+                      onSubmitted: (_) =>
+                          authProvider.isLoading ? null : _handleLogin(),
                     ),
                     Row(
                       children: [
-                        Semantics(
-                          container: true,
-                          checked: _rememberMe,
-                          label: 'Remember me',
-                          excludeSemantics: true,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () =>
-                                setState(() => _rememberMe = !_rememberMe),
-                            child: SizedBox(
-                              height: 48,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    _rememberMe
-                                        ? Symbols.check_box_rounded
-                                        : Symbols
-                                            .check_box_outline_blank_rounded,
-                                    fill: _rememberMe ? 1 : 0,
-                                    size: 20,
-                                    color: _rememberMe
-                                        ? colors.lavender
-                                        : colors.textSecondary,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text('Remember me',
-                                      style: AppTypography.labelMedium.copyWith(
-                                          color: colors.textSecondary)),
-                                ],
+                        Flexible(
+                          child: Semantics(
+                            container: true,
+                            checked: _rememberMe,
+                            label: 'Remember me',
+                            excludeSemantics: true,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  setState(() => _rememberMe = !_rememberMe),
+                              child: SizedBox(
+                                height: 48,
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      _rememberMe
+                                          ? Symbols.check_box_rounded
+                                          : Symbols
+                                              .check_box_outline_blank_rounded,
+                                      fill: _rememberMe ? 1 : 0,
+                                      size: 20,
+                                      color: _rememberMe
+                                          ? colors.lavender
+                                          : colors.textSecondary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text('Remember me',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTypography.labelMedium
+                                              .copyWith(
+                                                  color: colors.textSecondary)),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                        const Spacer(),
-                        Semantics(
-                          button: true,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _showForgotPasswordDialog(context),
-                            child: SizedBox(
-                              height: 48,
-                              child: Center(
-                                child: Text('Forgot password?',
-                                    style: AppTypography.labelMedium
-                                        .copyWith(color: colors.lavender)),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Semantics(
+                            button: true,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _showForgotPasswordDialog(context),
+                              child: SizedBox(
+                                height: 48,
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Text('Forgot password?',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.labelMedium
+                                          .copyWith(color: colors.lavender)),
+                                ),
                               ),
                             ),
                           ),
@@ -254,8 +265,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           Expanded(
                               child: Divider(height: 1, color: colors.border)),
                           Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: Text('or',
                                 style: AppTypography.bodySmall
                                     .copyWith(color: colors.textSecondary)),
@@ -277,9 +287,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text("Don't have an account?",
-                            style: AppTypography.bodyMedium
-                                .copyWith(color: colors.textSecondary)),
+                        Flexible(
+                          child: Text("Don't have an account?",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.bodyMedium
+                                  .copyWith(color: colors.textSecondary)),
+                        ),
                         Semantics(
                           button: true,
                           child: GestureDetector(

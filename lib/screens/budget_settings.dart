@@ -41,7 +41,8 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadMonth());
   }
 
-  TextEditingController _ctrl(String name) => _catCtrls.putIfAbsent(name, () => TextEditingController());
+  TextEditingController _ctrl(String name) =>
+      _catCtrls.putIfAbsent(name, () => TextEditingController());
 
   Future<void> _loadMonth() async {
     final auth = context.read<AuthProvider>();
@@ -50,11 +51,14 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     if (!mounted) return;
     final budget = provider.budget;
     setState(() {
-      _overallCtrl.text = budget != null && budget.overall > 0 ? budget.overall.toStringAsFixed(0) : '';
+      _overallCtrl.text = budget != null && budget.overall > 0
+          ? budget.overall.toStringAsFixed(0)
+          : '';
       for (final c in _catCtrls.values) {
         c.clear();
       }
-      for (final e in (budget?.categories ?? const <String, double>{}).entries) {
+      for (final e
+          in (budget?.categories ?? const <String, double>{}).entries) {
         _ctrl(e.key).text = e.value > 0 ? e.value.toStringAsFixed(0) : '';
       }
     });
@@ -94,7 +98,8 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
             categories: cats,
           );
       if (!mounted) return;
-      showTopToast(context, 'Budget saved for ${DateFormat('MMMM').format(_month)}');
+      showTopToast(
+          context, 'Budget saved for ${DateFormat('MMMM').format(_month)}');
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
@@ -134,7 +139,8 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
         builder: (context, _) {
           final overall = _num(_overallCtrl);
           final ratio = overall > 0 ? spent / overall : 0.0;
-          final catSum = _catCtrls.values.fold<double>(0, (s, c) => s + _num(c));
+          final catSum =
+              _catCtrls.values.fold<double>(0, (s, c) => s + _num(c));
           final daysLeft =
               DateTime(_month.year, _month.month + 1, 0).day - now.day;
           return ListView(
@@ -158,7 +164,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                         style: AppTypography.screenTitle
                             .copyWith(fontSize: 30, color: colors.textPrimary)),
                   ),
-                  _monthPill(context, canNext),
+                  Flexible(child: _monthPill(context, canNext)),
                 ],
               ),
               const SizedBox(height: 18),
@@ -186,8 +192,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                           ),
                           Text('used',
                               style: AppTypography.bodySmall.copyWith(
-                                  fontSize: 11,
-                                  color: colors.textSecondary)),
+                                  fontSize: 11, color: colors.textSecondary)),
                         ],
                       ),
                     ),
@@ -197,20 +202,20 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('MONTHLY BUDGET',
-                              style: AppTypography.overline.copyWith(
-                                  color: colors.textSecondary)),
+                              style: AppTypography.overline
+                                  .copyWith(color: colors.textSecondary)),
                           const SizedBox(height: 6),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.baseline,
                             textBaseline: TextBaseline.alphabetic,
                             children: [
                               Text(symbol,
-                                  style: AppTypography.moneyStyle(
-                                          MoneySize.body)
-                                      .copyWith(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w500,
-                                          color: colors.textSecondary)),
+                                  style:
+                                      AppTypography.moneyStyle(MoneySize.body)
+                                          .copyWith(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500,
+                                              color: colors.textSecondary)),
                               const SizedBox(width: 5),
                               Expanded(
                                 child: TextField(
@@ -288,18 +293,21 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                   Text('BY CATEGORY',
                       style: AppTypography.labelSmall.copyWith(
                           letterSpacing: 1.2, color: colors.textSecondary)),
-                  Text('Leave empty for no limit',
-                      style: AppTypography.bodySmall
-                          .copyWith(fontSize: 12, color: colors.textSecondary)),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text('Leave empty for no limit',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: AppTypography.bodySmall.copyWith(
+                            fontSize: 12, color: colors.textSecondary)),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
               for (var i = 0; i < cats.length; i++)
-                _categoryRow(
-                    context,
-                    cats[i],
-                    spentByCat[cats[i]['name'] as String] ?? 0,
-                    symbol,
+                _categoryRow(context, cats[i],
+                    spentByCat[cats[i]['name'] as String] ?? 0, symbol,
                     last: i == cats.length - 1),
               if (overall > 0 && catSum > overall) ...[
                 const SizedBox(height: 16),
@@ -348,9 +356,13 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
         children: [
           _arrow(context, Symbols.chevron_left_rounded, 'Previous month',
               () => _shiftMonth(-1)),
-          Text(DateFormat('MMMM').format(_month),
-              style: AppTypography.labelMedium
-                  .copyWith(color: colors.textPrimary)),
+          Flexible(
+            child: Text(DateFormat('MMMM').format(_month),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.labelMedium
+                    .copyWith(color: colors.textPrimary)),
+          ),
           _arrow(context, Symbols.chevron_right_rounded, 'Next month',
               canNext ? () => _shiftMonth(1) : null),
         ],
@@ -358,8 +370,8 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     );
   }
 
-  Widget _arrow(BuildContext context, IconData icon, String label,
-      VoidCallback? onTap) {
+  Widget _arrow(
+      BuildContext context, IconData icon, String label, VoidCallback? onTap) {
     final colors = context.colors;
     return Semantics(
       button: true,
@@ -374,9 +386,8 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
           height: 38,
           child: Icon(icon,
               size: 18,
-              color: onTap == null
-                  ? colors.textDisabled
-                  : colors.textSecondary),
+              color:
+                  onTap == null ? colors.textDisabled : colors.textSecondary),
         ),
       ),
     );
@@ -484,9 +495,8 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.bodySmall.copyWith(
                               fontSize: 12,
-                              color: over || near
-                                  ? tone
-                                  : colors.textSecondary),
+                              color:
+                                  over || near ? tone : colors.textSecondary),
                         ),
                       ),
                     ],

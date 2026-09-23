@@ -76,8 +76,14 @@ class _QuickActionButtonState extends State<QuickActionButton>
                 child: Icon(widget.icon, size: 22, color: colors.lavender),
               ),
               const SizedBox(height: 8),
+              // The label must never widen the cell: at a large text scale a
+              // word like "Recurring" is wider than the 60px tile and would
+              // push the row past the screen.
               Text(
                 widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: AppTypography.labelMedium
                     .copyWith(fontSize: 12, color: colors.textPrimary),
               ),

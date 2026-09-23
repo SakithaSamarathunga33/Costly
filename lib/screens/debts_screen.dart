@@ -50,33 +50,41 @@ class _DebtsScreenState extends State<DebtsScreen> {
               : ListView(
                   padding: const EdgeInsets.only(top: 6, bottom: 110),
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: StatCard(
-                            label: 'I owe',
-                            amount: provider.totalOwedByMe,
-                            currencySymbol: symbol,
-                            tone: context.colors.expense,
-                            icon: Symbols.call_made_rounded,
+                    // IntrinsicHeight, not CrossAxisAlignment.stretch: the row
+                    // lives in a ListView, so stretching would ask for an
+                    // infinite height.
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: StatCard(
+                              label: 'I owe',
+                              amount: provider.totalOwedByMe,
+                              currencySymbol: symbol,
+                              tone: context.colors.expense,
+                              icon: Symbols.call_made_rounded,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: StatCard(
-                            label: 'Owed to me',
-                            amount: provider.totalOwedToMe,
-                            currencySymbol: symbol,
-                            tone: context.colors.income,
-                            icon: Symbols.call_received_rounded,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: StatCard(
+                              label: 'Owed to me',
+                              amount: provider.totalOwedToMe,
+                              currencySymbol: symbol,
+                              tone: context.colors.income,
+                              icon: Symbols.call_received_rounded,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 16),
                     SegmentedToggle<String>(
-                      options: const [SegmentOption('owed_by_me', 'Owed by me'), SegmentOption('owed_to_me', 'Owed to me')],
+                      options: const [
+                        SegmentOption('owed_by_me', 'Owed by me'),
+                        SegmentOption('owed_to_me', 'Owed to me')
+                      ],
                       value: _tab,
                       onChanged: (v) => setState(() => _tab = v),
                     ),
@@ -85,7 +93,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
                       EmptyState(
                         icon: Symbols.handshake_rounded,
                         title: 'No debts recorded.',
-                        subtitle: _tab == 'owed_by_me' ? 'Nothing you owe right now' : 'Nobody owes you right now',
+                        subtitle: _tab == 'owed_by_me'
+                            ? 'Nothing you owe right now'
+                            : 'Nobody owes you right now',
                         actionLabel: 'Add debt',
                         onAction: () => _showAddSheet(context, auth.userId),
                       )
@@ -96,7 +106,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                           child: _DebtCard(
                             debt: debt,
                             symbol: symbol,
-                            onPayment: () => _showPaymentSheet(context, debt, symbol),
+                            onPayment: () =>
+                                _showPaymentSheet(context, debt, symbol),
                             onDelete: () async {
                               final ok = await showConfirmDialog(
                                 context,
@@ -107,7 +118,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
                               );
                               if (!ok || !context.mounted) return;
                               await provider.deleteDebt(debt.id);
-                              if (context.mounted) showTopToast(context, '${debt.name} deleted');
+                              if (context.mounted) {
+                                showTopToast(context, '${debt.name} deleted');
+                              }
                             },
                           ),
                         ),
@@ -116,7 +129,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
           Positioned(
             right: 0,
             bottom: 24,
-            child: AppFab(label: 'Add debt or loan', onPressed: () => _showAddSheet(context, auth.userId)),
+            child: AppFab(
+                label: 'Add debt or loan',
+                onPressed: () => _showAddSheet(context, auth.userId)),
           ),
         ],
       ),
@@ -135,7 +150,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
     showAppBottomSheet<void>(
       context,
       title: 'Record payment',
-      subtitle: '${debt.name} · ${AppMoneyFormat.currency(symbol, debt.remainingAmount)} remaining',
+      subtitle:
+          '${debt.name} · ${AppMoneyFormat.currency(symbol, debt.remainingAmount)} remaining',
       child: _PaymentForm(debt: debt, symbol: symbol),
     );
   }
@@ -155,7 +171,11 @@ class _DebtCard extends StatelessWidget {
   });
 
   String get _initials {
-    final parts = debt.person.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = debt.person
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return '?';
     return parts.take(2).map((p) => p[0].toUpperCase()).join();
   }
@@ -165,8 +185,11 @@ class _DebtCard extends StatelessWidget {
     final colors = context.colors;
     final settled = debt.isSettled;
     final due = debt.dueDate;
-    final overdue = !settled && due != null && DateUtils.dateOnly(due).isBefore(DateUtils.dateOnly(DateTime.now()));
-    final personLabel = '${debt.debtType == 'owed_by_me' ? 'To' : 'From'}: ${debt.person}';
+    final overdue = !settled &&
+        due != null &&
+        DateUtils.dateOnly(due).isBefore(DateUtils.dateOnly(DateTime.now()));
+    final personLabel =
+        '${debt.debtType == 'owed_by_me' ? 'To' : 'From'}: ${debt.person}';
     final dueText = settled
         ? 'Paid off'
         : due == null
@@ -204,16 +227,21 @@ class _DebtCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(debt.name, style: AppTypography.labelLarge.copyWith(color: colors.textPrimary)),
+                      Text(debt.name,
+                          style: AppTypography.labelLarge
+                              .copyWith(color: colors.textPrimary)),
                       const SizedBox(height: 2),
-                      Text(personLabel, style: AppTypography.bodySmall.copyWith(color: colors.textSecondary)),
+                      Text(personLabel,
+                          style: AppTypography.bodySmall
+                              .copyWith(color: colors.textSecondary)),
                     ],
                   ),
                 ),
                 if (overdue)
                   Container(
                     margin: const EdgeInsets.only(right: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                         color: colors.dangerTint,
                         borderRadius: BorderRadius.circular(999)),
@@ -240,9 +268,11 @@ class _DebtCard extends StatelessWidget {
                       value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Symbols.delete_rounded, size: 20, color: colors.danger),
+                          Icon(Symbols.delete_rounded,
+                              size: 20, color: colors.danger),
                           const SizedBox(width: 10),
-                          Text('Delete', style: TextStyle(color: colors.danger)),
+                          Text('Delete',
+                              style: TextStyle(color: colors.danger)),
                         ],
                       ),
                     ),
@@ -255,10 +285,14 @@ class _DebtCard extends StatelessWidget {
               TextSpan(
                 style: numStyle,
                 children: [
-                  TextSpan(text: AppMoneyFormat.currency(symbol, debt.paidAmount)),
                   TextSpan(
-                    text: ' of ${AppMoneyFormat.currency(symbol, debt.totalAmount)}',
-                    style: TextStyle(color: colors.textSecondary, fontWeight: FontWeight.w500),
+                      text: AppMoneyFormat.currency(symbol, debt.paidAmount)),
+                  TextSpan(
+                    text:
+                        ' of ${AppMoneyFormat.currency(symbol, debt.totalAmount)}',
+                    style: TextStyle(
+                        color: colors.textSecondary,
+                        fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -274,7 +308,8 @@ class _DebtCard extends StatelessWidget {
               Text(debt.notes,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodySmall.copyWith(color: colors.textSecondary)),
+                  style: AppTypography.bodySmall
+                      .copyWith(color: colors.textSecondary)),
             ],
             const SizedBox(height: 12),
             Row(
@@ -292,14 +327,20 @@ class _DebtCard extends StatelessWidget {
                   PillButton(label: 'Record Payment', onPressed: onPayment)
                 else
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                    decoration: BoxDecoration(color: colors.incomeTint, borderRadius: BorderRadius.circular(999)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    decoration: BoxDecoration(
+                        color: colors.incomeTint,
+                        borderRadius: BorderRadius.circular(999)),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Symbols.check_circle_rounded, size: 15, color: colors.income),
+                        Icon(Symbols.check_circle_rounded,
+                            size: 15, color: colors.income),
                         const SizedBox(width: 5),
-                        Text('Paid off', style: AppTypography.labelSmall.copyWith(letterSpacing: 0, color: colors.income)),
+                        Text('Paid off',
+                            style: AppTypography.labelSmall.copyWith(
+                                letterSpacing: 0, color: colors.income)),
                       ],
                     ),
                   ),
@@ -376,15 +417,22 @@ class _AddDebtFormState extends State<_AddDebtForm> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SegmentedToggle<String>(
-          options: const [SegmentOption('owed_by_me', 'I owe'), SegmentOption('owed_to_me', 'Owed to me')],
+          options: const [
+            SegmentOption('owed_by_me', 'I owe'),
+            SegmentOption('owed_to_me', 'Owed to me')
+          ],
           value: _debtType,
           onChanged: (v) => setState(() => _debtType = v),
         ),
         const SizedBox(height: 16),
-        AppTextField(label: 'What is it for?', controller: _nameCtrl, hint: 'e.g. Bike loan'),
+        AppTextField(
+            label: 'What is it for?',
+            controller: _nameCtrl,
+            hint: 'e.g. Bike loan'),
         const SizedBox(height: 16),
         AppTextField(
-          label: _debtType == 'owed_by_me' ? 'Who do you owe?' : 'Who owes you?',
+          label:
+              _debtType == 'owed_by_me' ? 'Who do you owe?' : 'Who owes you?',
           controller: _personCtrl,
           hint: 'Name',
         ),
@@ -396,7 +444,9 @@ class _AddDebtFormState extends State<_AddDebtForm> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
         const SizedBox(height: 16),
-        Text('Due date', style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
+        Text('Due date',
+            style: AppTypography.labelMedium
+                .copyWith(color: colors.textSecondary)),
         const SizedBox(height: 7),
         InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -419,13 +469,18 @@ class _AddDebtFormState extends State<_AddDebtForm> {
             ),
             child: Row(
               children: [
-                Icon(Symbols.calendar_today_rounded, size: 18, color: colors.textSecondary),
+                Icon(Symbols.calendar_today_rounded,
+                    size: 18, color: colors.textSecondary),
                 const SizedBox(width: 8),
                 Text(
-                  _dueDate == null ? 'Optional' : DateFormat('d MMM yyyy').format(_dueDate!),
+                  _dueDate == null
+                      ? 'Optional'
+                      : DateFormat('d MMM yyyy').format(_dueDate!),
                   style: AppTypography.bodyLarge.copyWith(
                     fontSize: 14,
-                    color: _dueDate == null ? colors.textSecondary : colors.textPrimary,
+                    color: _dueDate == null
+                        ? colors.textSecondary
+                        : colors.textPrimary,
                   ),
                 ),
               ],
@@ -433,9 +488,14 @@ class _AddDebtFormState extends State<_AddDebtForm> {
           ),
         ),
         const SizedBox(height: 16),
-        AppTextField(label: 'Notes', controller: _notesCtrl, hint: 'Optional', maxLines: 2),
+        AppTextField(
+            label: 'Notes',
+            controller: _notesCtrl,
+            hint: 'Optional',
+            maxLines: 2),
         const SizedBox(height: AppSpacing.xxl),
-        AppButton(label: 'Save', loading: _saving, onPressed: _saving ? null : _save),
+        AppButton(
+            label: 'Save', loading: _saving, onPressed: _saving ? null : _save),
       ],
     );
   }
@@ -497,13 +557,19 @@ class _PaymentFormState extends State<_PaymentForm> {
         Align(
           alignment: Alignment.centerLeft,
           child: PillButton(
-            label: 'Pay remaining ${AppMoneyFormat.currency(widget.symbol, remaining)}',
-            onPressed: () => setState(() =>
-                _amountCtrl.text = remaining == remaining.roundToDouble() ? remaining.toStringAsFixed(0) : remaining.toString()),
+            label:
+                'Pay remaining ${AppMoneyFormat.currency(widget.symbol, remaining)}',
+            onPressed: () => setState(() => _amountCtrl.text =
+                remaining == remaining.roundToDouble()
+                    ? remaining.toStringAsFixed(0)
+                    : remaining.toString()),
           ),
         ),
-        SizedBox(height: AppSpacing.xxl, child: Divider(color: colors.border, height: 1)),
-        AppButton(label: 'Save', loading: _saving, onPressed: _saving ? null : _save),
+        SizedBox(
+            height: AppSpacing.xxl,
+            child: Divider(color: colors.border, height: 1)),
+        AppButton(
+            label: 'Save', loading: _saving, onPressed: _saving ? null : _save),
       ],
     );
   }

@@ -144,16 +144,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   AppButton(
                     label: 'Create account',
                     loading: authProvider.isLoading,
-                    onPressed:
-                        authProvider.isLoading ? null : _handleRegister,
+                    onPressed: authProvider.isLoading ? null : _handleRegister,
                   ),
                   const SizedBox(height: 18),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('Already have an account?',
-                          style: AppTypography.bodyMedium
-                              .copyWith(color: colors.textSecondary)),
+                      Flexible(
+                        child: Text('Already have an account?',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodyMedium
+                                .copyWith(color: colors.textSecondary)),
+                      ),
                       Semantics(
                         button: true,
                         child: GestureDetector(

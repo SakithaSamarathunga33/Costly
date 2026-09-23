@@ -132,8 +132,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
           fit: StackFit.expand,
           children: [
             // Home is the only screen with the drifting orb.
-            const AmbientOrb(
-                left: -100, top: -140, diameter: 440, drift: true),
+            const AmbientOrb(left: -100, top: -140, diameter: 440, drift: true),
             SafeArea(
               child: booting
                   ? const HomeSkeleton()
@@ -165,76 +164,90 @@ class _HomeDashboardState extends State<HomeDashboard> {
                           ),
                           Padding(
                             padding: const EdgeInsets.only(top: 18),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(
-                                  child: StatCard(
-                                    label: 'Income',
-                                    amount: txProvider.totalIncome,
-                                    currencySymbol: currencySymbol,
-                                    tone: colors.income,
-                                    icon: Symbols.south_west_rounded,
-                                    colorDelta: true,
-                                    deltaPercent: _delta(
-                                        txProvider.totalIncome,
-                                        txProvider.totalForMonth(
-                                            prevMonth, 'income')),
-                                    deltaCaption: 'vs $prevLabel',
-                                    onTap: () => Navigator.pushNamed(
-                                        context, '/income_list'),
+                            // IntrinsicHeight, not CrossAxisAlignment.stretch:
+                            // the row lives in a vertical scroll view, so
+                            // stretching would ask for an infinite height.
+                            child: IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: StatCard(
+                                      label: 'Income',
+                                      amount: txProvider.totalIncome,
+                                      currencySymbol: currencySymbol,
+                                      tone: colors.income,
+                                      icon: Symbols.south_west_rounded,
+                                      colorDelta: true,
+                                      deltaPercent: _delta(
+                                          txProvider.totalIncome,
+                                          txProvider.totalForMonth(
+                                              prevMonth, 'income')),
+                                      deltaCaption: 'vs $prevLabel',
+                                      onTap: () => Navigator.pushNamed(
+                                          context, '/income_list'),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: StatCard(
-                                    label: 'Expenses',
-                                    amount: txProvider.totalExpenses,
-                                    currencySymbol: currencySymbol,
-                                    tone: colors.expense,
-                                    icon: Symbols.north_east_rounded,
-                                    deltaPercent: _delta(
-                                        txProvider.totalExpenses,
-                                        txProvider.totalForMonth(
-                                            prevMonth, 'expense')),
-                                    deltaCaption: 'vs $prevLabel',
-                                    onTap: () => Navigator.pushNamed(
-                                        context, '/expense_list'),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: StatCard(
+                                      label: 'Expenses',
+                                      amount: txProvider.totalExpenses,
+                                      currencySymbol: currencySymbol,
+                                      tone: colors.expense,
+                                      icon: Symbols.north_east_rounded,
+                                      deltaPercent: _delta(
+                                          txProvider.totalExpenses,
+                                          txProvider.totalForMonth(
+                                              prevMonth, 'expense')),
+                                      deltaCaption: 'vs $prevLabel',
+                                      onTap: () => Navigator.pushNamed(
+                                          context, '/expense_list'),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                           Padding(
-                            padding:
-                                const EdgeInsets.only(top: 18, left: 6, right: 6),
+                            padding: const EdgeInsets.only(
+                                top: 18, left: 6, right: 6),
+                            // Equal quarters rather than spaceBetween: the
+                            // cells then share the width instead of being
+                            // sized by their longest label.
                             child: Row(
-                              mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
                               children: [
-                                QuickActionButton(
-                                  icon: Symbols.add_rounded,
-                                  label: 'Income',
-                                  onTap: () => Navigator.pushNamed(
-                                      context, '/add_income'),
+                                Expanded(
+                                  child: QuickActionButton(
+                                    icon: Symbols.add_rounded,
+                                    label: 'Income',
+                                    onTap: () => Navigator.pushNamed(
+                                        context, '/add_income'),
+                                  ),
                                 ),
-                                QuickActionButton(
-                                  icon: Symbols.remove_rounded,
-                                  label: 'Expense',
-                                  onTap: () => Navigator.pushNamed(
-                                      context, '/add_expense'),
+                                Expanded(
+                                  child: QuickActionButton(
+                                    icon: Symbols.remove_rounded,
+                                    label: 'Expense',
+                                    onTap: () => Navigator.pushNamed(
+                                        context, '/add_expense'),
+                                  ),
                                 ),
-                                QuickActionButton(
-                                  icon: Symbols.target_rounded,
-                                  label: 'Budget',
-                                  onTap: () => Navigator.pushNamed(
-                                      context, '/budget_settings'),
+                                Expanded(
+                                  child: QuickActionButton(
+                                    icon: Symbols.target_rounded,
+                                    label: 'Budget',
+                                    onTap: () => Navigator.pushNamed(
+                                        context, '/budget_settings'),
+                                  ),
                                 ),
-                                QuickActionButton(
-                                  icon: Symbols.repeat_rounded,
-                                  label: 'Recurring',
-                                  onTap: () => Navigator.pushNamed(
-                                      context, '/recurring_transactions'),
+                                Expanded(
+                                  child: QuickActionButton(
+                                    icon: Symbols.repeat_rounded,
+                                    label: 'Recurring',
+                                    onTap: () => Navigator.pushNamed(
+                                        context, '/recurring_transactions'),
+                                  ),
                                 ),
                               ],
                             ),
@@ -356,8 +369,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
             icon: Symbols.notifications_rounded,
             label: 'Notification settings',
             badge: true,
-            onTap: () =>
-                Navigator.pushNamed(context, '/notification_settings'),
+            onTap: () => Navigator.pushNamed(context, '/notification_settings'),
           ),
           const SizedBox(width: 10),
           Semantics(
@@ -402,8 +414,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final over = spent > limit;
     final now = DateTime.now();
     final daysLeft = DateTime(now.year, now.month + 1, 0).day - now.day;
-    final left =
-        AppMoneyFormat.currency(symbol, (limit - spent).abs(), decimalDigits: 0);
+    final left = AppMoneyFormat.currency(symbol, (limit - spent).abs(),
+        decimalDigits: 0);
     return AppCard(
       padding: const EdgeInsets.all(18),
       onTap: () => Navigator.pushNamed(context, '/budget_settings'),
@@ -415,9 +427,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
             spent: spent,
             limit: limit,
             currencySymbol: symbol,
-            statusOverride: over
-                ? 'Over by $left'
-                : '$left left · $daysLeft days to go',
+            statusOverride:
+                over ? 'Over by $left' : '$left left · $daysLeft days to go',
           ),
           const SizedBox(height: 4),
           Text(

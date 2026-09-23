@@ -1,0 +1,121 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_core_platform_interface/test.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:expense_tracker/providers/auth_provider.dart';
+import 'package:expense_tracker/providers/budget_provider.dart';
+import 'package:expense_tracker/providers/category_provider.dart';
+import 'package:expense_tracker/providers/debt_provider.dart';
+import 'package:expense_tracker/providers/recurring_transaction_provider.dart';
+import 'package:expense_tracker/providers/savings_goal_provider.dart';
+import 'package:expense_tracker/providers/transaction_provider.dart';
+import 'package:expense_tracker/providers/theme_provider.dart';
+import 'package:expense_tracker/screens/add_expense.dart';
+import 'package:expense_tracker/screens/add_income.dart';
+import 'package:expense_tracker/screens/analytics.dart';
+import 'package:expense_tracker/screens/budget_settings.dart';
+import 'package:expense_tracker/screens/debts_screen.dart';
+import 'package:expense_tracker/screens/expense_list_screen.dart';
+import 'package:expense_tracker/screens/home_dashboard.dart';
+import 'package:expense_tracker/screens/income_list_screen.dart';
+import 'package:expense_tracker/screens/edit_profile.dart';
+import 'package:expense_tracker/screens/login_screen.dart';
+import 'package:expense_tracker/screens/notification_settings_screen.dart';
+import 'package:expense_tracker/screens/recurring_transactions_screen.dart';
+import 'package:expense_tracker/screens/register_screen.dart';
+import 'package:expense_tracker/screens/profile.dart';
+import 'package:expense_tracker/screens/savings_goals_screen.dart';
+import 'package:expense_tracker/screens/transactions_history.dart';
+import 'package:expense_tracker/theme/app_theme.dart';
+
+/// Lays each screen out in both themes and fails on any render exception.
+///
+/// Catches the constraint mistakes that only show up on a device — a Row with
+/// `CrossAxisAlignment.stretch` inside a scroll view, a pinned header whose
+/// child is shorter than its extent, a Flexible under an unbounded parent.
+Widget _host(Widget screen, ThemeData theme, double textScale) => MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => TransactionProvider()),
+        ChangeNotifierProvider(create: (_) => CategoryProvider()),
+        ChangeNotifierProvider(create: (_) => BudgetProvider()),
+        ChangeNotifierProvider(create: (_) => RecurringTransactionProvider()),
+        ChangeNotifierProvider(create: (_) => SavingsGoalProvider()),
+        ChangeNotifierProvider(create: (_) => DebtProvider()),
+      ],
+      child: MaterialApp(
+        theme: theme,
+        home: screen,
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
+          minScaleFactor: textScale,
+          maxScaleFactor: textScale,
+          child: child!,
+        ),
+      ),
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    setupFirebaseCoreMocks();
+    SharedPreferences.setMockInitialValues({});
+    await Firebase.initializeApp();
+  });
+
+  final screens = <String, Widget Function()>{
+    'home': () => const HomeDashboard(),
+    'transactions': () => const TransactionsHistoryScreen(),
+    'analytics': () => const AnalyticsScreen(),
+    'goals': () => const SavingsGoalsScreen(),
+    'debts': () => const DebtsScreen(),
+    'recurring': () => const RecurringTransactionsScreen(),
+    'budgets': () => const BudgetSettingsScreen(),
+    'income list': () => const IncomeListScreen(),
+    'expense list': () => const ExpenseListScreen(),
+    'profile': () => const ProfileScreen(),
+    'edit profile': () => const EditProfileScreen(),
+    'notifications': () => const NotificationSettingsScreen(),
+    'add expense': () => const AddExpenseScreen(),
+    'add income': () => const AddIncomeScreen(),
+    'login': () => const LoginScreen(),
+    'register': () => const RegisterScreen(),
+  };
+
+  for (final entry in screens.entries) {
+    // The ThemeData is built inside the test body: AppTypography pulls Inter
+    // through google_fonts, which must not be touched outside a test zone.
+    // 1.3 is the ceiling main.dart clamps system text scaling to, so it is the
+    // worst case any real device can produce.
+    for (final variant in const [
+      ('light', 1.0),
+      ('dark', 1.0),
+      ('light at 1.3x text', 1.3),
+    ]) {
+      testWidgets('${entry.key} lays out on ${variant.$1} without exceptions',
+          (tester) async {
+        final theme =
+            variant.$1.startsWith('light') ? AppTheme.light : AppTheme.dark;
+        // A phone-sized surface, so overflow shows up rather than being hidden
+        // by the 800x600 default.
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(_host(entry.value(), theme, variant.$2));
+        // Entrance animations and the ambient orb never settle, so pump a few
+        // frames rather than pumpAndSettle.
+        await tester.pump(const Duration(milliseconds: 600));
+        final e = tester.takeException();
+        if (e is FlutterError) {
+          // ignore: avoid_print
+          print(e.diagnostics.map((d) => d.toStringDeep()).join('\n'));
+        }
+        expect(e, isNull);
+      });
+    }
+  }
+}
