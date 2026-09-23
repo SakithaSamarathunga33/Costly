@@ -25,15 +25,15 @@ void main() {
   testWidgets('submit is disabled until a name is entered, then returns the result', (tester) async {
     CategoryEditorResult? result;
     await openSheet(tester, (r) => result = r);
-    expect(find.text('New Category'), findsOneWidget);
-    await tester.tap(find.text('Add Category'));
+    expect(find.text('New category'), findsOneWidget);
+    await tester.tap(find.text('Add category'));
     await tester.pumpAndSettle();
     expect(result, isNull);
-    expect(find.text('New Category'), findsOneWidget);
+    expect(find.text('New category'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '  Pets  ');
     await tester.pump();
-    await tester.tap(find.text('Add Category'));
+    await tester.tap(find.text('Add category'));
     await tester.pumpAndSettle();
     expect(result!.name, 'Pets');
     expect(result!.colorValue, kColorPool.first);

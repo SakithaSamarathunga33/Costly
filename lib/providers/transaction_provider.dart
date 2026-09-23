@@ -56,6 +56,58 @@ class TransactionProvider extends ChangeNotifier {
   List<TransactionModel> get transactions =>
       _transactions.where(_inSelectedMonth).toList();
 
+  /// Every transaction, ignoring the month filter. The balance sparkline walks
+  /// these to build a running balance over 1W / 1M / 3M / 1Y.
+  List<TransactionModel> get allTransactions =>
+      List.unmodifiable(_transactions);
+
+  /// Lifetime income minus expenses — the "total balance" on the hero card.
+  double get lifetimeBalance => _transactions
+      .fold(0.0, (s, t) => s + (t.type == 'income' ? t.amount : -t.amount));
+
+  /// Running balance at the end of each of the last [buckets] slices of
+  /// [window], oldest first. Lifetime income minus expenses, so the curve shows
+  /// the balance itself rather than per-period flow.
+  List<double> balanceSeries(Duration window, {int buckets = 24}) {
+    final now = DateTime.now();
+    final start = now.subtract(window);
+    final step = window.inMilliseconds / buckets;
+    // Opening balance: everything that happened before the window.
+    var running = _transactions
+        .where((t) => t.date.isBefore(start))
+        .fold(0.0, (s, t) => s + (t.type == 'income' ? t.amount : -t.amount));
+    final inWindow = _transactions
+        .where((t) => !t.date.isBefore(start) && !t.date.isAfter(now))
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+
+    final series = <double>[];
+    var i = 0;
+    for (var b = 1; b <= buckets; b++) {
+      final edge = start.add(Duration(milliseconds: (step * b).round()));
+      while (i < inWindow.length && !inWindow[i].date.isAfter(edge)) {
+        final t = inWindow[i++];
+        running += t.type == 'income' ? t.amount : -t.amount;
+      }
+      series.add(running);
+    }
+    return series;
+  }
+
+  /// Percentage change of the balance across [window] — the balance when the
+  /// window opened against the balance now. Null when the opening balance is
+  /// zero, since a percentage of nothing says nothing.
+  double? balanceChangePercent(Duration window) {
+    final start = DateTime.now().subtract(window);
+    final opening = _transactions
+        .where((t) => t.date.isBefore(start))
+        .fold(0.0, (s, t) => s + (t.type == 'income' ? t.amount : -t.amount));
+    if (opening.abs() < 0.01) return null;
+    final now = _transactions
+        .fold(0.0, (s, t) => s + (t.type == 'income' ? t.amount : -t.amount));
+    return (now - opening) / opening.abs() * 100;
+  }
+
   bool get isLoading => _isLoading;
   String? get error => _error;
 

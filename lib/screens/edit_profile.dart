@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
@@ -79,7 +80,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final initials = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).map((p) => p[0].toUpperCase()).join();
 
     return AppScaffold(
-      topBar: const AppTopBar.standard(title: 'Edit Profile'),
+      topBar: const AppTopBar.standard(title: 'Edit profile'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(top: 6, bottom: 24),
         child: Column(
@@ -90,25 +91,40 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    CircleAvatar(
-                      radius: 42,
-                      backgroundColor: colors.primaryContainer,
-                      foregroundImage: auth.userProfilePicUrl != null ? NetworkImage(auth.userProfilePicUrl!) : null,
-                      child: Text(initials.isEmpty ? 'U' : initials,
-                          style: AppTypography.titleLarge.copyWith(fontSize: 28, color: colors.primary)),
+                    Container(
+                      width: 120,
+                      height: 120,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: colors.pillGradient,
+                        image: auth.userProfilePicUrl != null
+                            ? DecorationImage(
+                                image: NetworkImage(auth.userProfilePicUrl!),
+                                fit: BoxFit.cover)
+                            : null,
+                        boxShadow: AppShadows.glow(
+                            colors.primary.withValues(alpha: 0.8)),
+                      ),
+                      child: auth.userProfilePicUrl != null
+                          ? null
+                          : Text(initials.isEmpty ? 'U' : initials,
+                              style: AppTypography.displayLarge
+                                  .copyWith(fontSize: 42, color: Colors.white)),
                     ),
                     Positioned(
-                      right: -2,
-                      bottom: -2,
+                      right: 2,
+                      bottom: 2,
                       child: Container(
-                        width: 30,
-                        height: 30,
+                        width: 34,
+                        height: 34,
                         decoration: BoxDecoration(
-                          color: colors.primary,
+                          color: colors.surfaceVariant,
                           shape: BoxShape.circle,
                           border: Border.all(color: colors.background, width: 3),
                         ),
-                        child: Icon(Symbols.photo_camera_rounded, size: 16, color: colors.isDark ? colors.onPrimary : Colors.white),
+                        child: Icon(Symbols.photo_camera_rounded,
+                            size: 16, color: colors.textPrimary),
                       ),
                     ),
                   ],
@@ -116,25 +132,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            AppTextField(label: 'Full name', controller: _nameController, hint: 'Your name', prefixIcon: Symbols.person_rounded),
-            const SizedBox(height: 16),
+            AppTextField(
+                label: 'Full name',
+                controller: _nameController,
+                hint: 'Enter your full name'),
+            const SizedBox(height: 14),
             AppTextField(
               label: 'Email',
               controller: _emailController,
-              prefixIcon: Symbols.mail_rounded,
+              prefixIcon: Symbols.lock_rounded,
               enabled: false,
-              helperText: "Email can't be changed",
+              readOnly: true,
+              helperText: "Email can't be changed.",
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             AppTextField(
               label: 'Phone',
               controller: _phoneController,
-              hint: 'Optional',
-              prefixIcon: Symbols.phone_rounded,
+              hint: '+1 234 567 890',
               keyboardType: TextInputType.phone,
             ),
-            const SizedBox(height: 24),
-            AppButton(label: 'Save Changes', loading: _isSaving, onPressed: _isSaving ? null : _saveChanges),
+            const SizedBox(height: 32),
+            AppButton(label: 'Save changes', loading: _isSaving, onPressed: _isSaving ? null : _saveChanges),
           ],
         ),
       ),

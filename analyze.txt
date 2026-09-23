@@ -1,0 +1,71 @@
+Analyzing Costly...                                             
+
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:18:3 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:19:3 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:20:3 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:21:3 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:27:5 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:47:9 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:64:11 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:68:9 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:69:9 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:72:9 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:73:9 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:74:9 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:75:9 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:78:7 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:84:5 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:87:5 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:91:5 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:94:5 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:95:5 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:96:5 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:97:5 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:99:5 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:119:3 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:139:5 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:141:5 - avoid_print
+   info - Don't invoke 'print' in production code. Try using a logging framework - create_sample_user.dart:142:5 - avoid_print
+  error - The argument type 'Brightness' can't be assigned to the parameter type 'AppColors'.  - lib\screens\debts_screen.dart:184:42 - argument_type_not_assignable
+  error - The argument type 'Brightness' can't be assigned to the parameter type 'AppColors'.  - lib\screens\home_dashboard.dart:212:49 - argument_type_not_assignable
+  error - The argument type 'Brightness' can't be assigned to the parameter type 'AppColors'.  - lib\screens\home_dashboard.dart:236:47 - argument_type_not_assignable
+  error - The named parameter 'onPeriodChanged' is required, but there's no corresponding argument. Try adding the required argument - lib\screens\home_dashboard.dart:272:36 - missing_required_argument
+  error - The named parameter 'period' is required, but there's no corresponding argument. Try adding the required argument - lib\screens\home_dashboard.dart:272:36 - missing_required_argument
+  error - The named parameter 'series' is required, but there's no corresponding argument. Try adding the required argument - lib\screens\home_dashboard.dart:272:36 - missing_required_argument
+  error - The named parameter 'income' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'income' - lib\screens\home_dashboard.dart:274:31 - undefined_named_parameter
+  error - The named parameter 'expense' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'expense' - lib\screens\home_dashboard.dart:275:31 - undefined_named_parameter
+  error - The named parameter 'footnote' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'footnote' - lib\screens\home_dashboard.dart:277:31 - undefined_named_parameter
+  error - The named parameter 'monthLabel' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'monthLabel' - lib\screens\home_dashboard.dart:281:31 - undefined_named_parameter
+  error - The named parameter 'onPrevMonth' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'onPrevMonth' - lib\screens\home_dashboard.dart:282:31 - undefined_named_parameter
+  error - The named parameter 'onNextMonth' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'onNextMonth' - lib\screens\home_dashboard.dart:283:31 - undefined_named_parameter
+  error - The named parameter 'onIncomeTap' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'onIncomeTap' - lib\screens\home_dashboard.dart:286:31 - undefined_named_parameter
+  error - The named parameter 'onExpenseTap' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'onExpenseTap' - lib\screens\home_dashboard.dart:288:31 - undefined_named_parameter
+  error - The argument type 'Brightness' can't be assigned to the parameter type 'AppColors'.  - lib\screens\profile.dart:435:52 - argument_type_not_assignable
+  error - The argument type 'Brightness' can't be assigned to the parameter type 'AppColors'.  - lib\screens\recurring_transactions_screen.dart:165:50 - argument_type_not_assignable
+  error - The argument type 'Brightness' can't be assigned to the parameter type 'AppColors'.  - lib\screens\savings_goals_screen.dart:102:40 - argument_type_not_assignable
+  error - The argument type 'Brightness' can't be assigned to the parameter type 'AppColors'.  - lib\widgets\floating_nav_bar.dart:66:48 - argument_type_not_assignable
+  error - The argument type 'Brightness' can't be assigned to the parameter type 'AppColors'.  - test\theme\app_spacing_test.dart:12:34 - argument_type_not_assignable
+  error - The argument type 'Brightness' can't be assigned to the parameter type 'AppColors'.  - test\theme\app_spacing_test.dart:13:35 - argument_type_not_assignable
+  error - The named parameter 'onPeriodChanged' is required, but there's no corresponding argument. Try adding the required argument - test\widgets\money\balance_hero_card_test.dart:12:15 - missing_required_argument
+  error - The named parameter 'period' is required, but there's no corresponding argument. Try adding the required argument - test\widgets\money\balance_hero_card_test.dart:12:15 - missing_required_argument
+  error - The named parameter 'series' is required, but there's no corresponding argument. Try adding the required argument - test\widgets\money\balance_hero_card_test.dart:12:15 - missing_required_argument
+  error - The named parameter 'income' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'income' - test\widgets\money\balance_hero_card_test.dart:12:48 - undefined_named_parameter
+  error - The named parameter 'expense' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'expense' - test\widgets\money\balance_hero_card_test.dart:12:62 - undefined_named_parameter
+  error - The named parameter 'onPeriodChanged' is required, but there's no corresponding argument. Try adding the required argument - tool\preview_main.dart:232:15 - missing_required_argument
+  error - The named parameter 'period' is required, but there's no corresponding argument. Try adding the required argument - tool\preview_main.dart:232:15 - missing_required_argument
+  error - The named parameter 'series' is required, but there's no corresponding argument. Try adding the required argument - tool\preview_main.dart:232:15 - missing_required_argument
+  error - The named parameter 'income' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'income' - tool\preview_main.dart:234:11 - undefined_named_parameter
+  error - The named parameter 'expense' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'expense' - tool\preview_main.dart:235:11 - undefined_named_parameter
+  error - The named parameter 'monthLabel' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'monthLabel' - tool\preview_main.dart:236:11 - undefined_named_parameter
+  error - The named parameter 'footnote' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'footnote' - tool\preview_main.dart:237:11 - undefined_named_parameter
+  error - The named parameter 'onPeriodChanged' is required, but there's no corresponding argument. Try adding the required argument - tool\preview_main.dart:329:19 - missing_required_argument
+  error - The named parameter 'period' is required, but there's no corresponding argument. Try adding the required argument - tool\preview_main.dart:329:19 - missing_required_argument
+  error - The named parameter 'series' is required, but there's no corresponding argument. Try adding the required argument - tool\preview_main.dart:329:19 - missing_required_argument
+  error - The named parameter 'income' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'income' - tool\preview_main.dart:331:15 - undefined_named_parameter
+  error - The named parameter 'expense' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'expense' - tool\preview_main.dart:332:15 - undefined_named_parameter
+  error - The named parameter 'monthLabel' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'monthLabel' - tool\preview_main.dart:333:15 - undefined_named_parameter
+  error - The named parameter 'footnote' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'footnote' - tool\preview_main.dart:334:15 - undefined_named_parameter
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - tool\preview_main.dart:377:13 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - tool\preview_main.dart:378:13 - prefer_const_constructors
+
+67 issues found. (ran in 3.0s)

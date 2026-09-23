@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -15,6 +16,7 @@ void showTopToast(
   ToastKind? kind,
   VoidCallback? onUndo,
 }) {
+  // Undo needs longer than a plain acknowledgement to be reachable.
   _currentToast?.remove();
   _currentToast = null;
 
@@ -24,6 +26,7 @@ void showTopToast(
       message: message,
       kind: kind ?? (isError ? ToastKind.error : ToastKind.success),
       onUndo: onUndo,
+      visibleFor: Duration(seconds: onUndo == null ? 3 : 5),
       onDismissed: () {
         _currentToast?.remove();
         _currentToast = null;
@@ -38,12 +41,14 @@ class _TopToastWidget extends StatefulWidget {
   final String message;
   final ToastKind kind;
   final VoidCallback? onUndo;
+  final Duration visibleFor;
   final VoidCallback onDismissed;
 
   const _TopToastWidget({
     required this.message,
     required this.kind,
     required this.onUndo,
+    required this.visibleFor,
     required this.onDismissed,
   });
 
@@ -72,7 +77,7 @@ class _TopToastWidgetState extends State<_TopToastWidget>
 
     _controller.forward();
 
-    Future.delayed(const Duration(seconds: 3), () {
+    Future.delayed(widget.visibleFor, () {
       if (mounted) {
         _controller.reverse().then((_) => widget.onDismissed());
       }
@@ -88,10 +93,12 @@ class _TopToastWidgetState extends State<_TopToastWidget>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final (bgColor, icon) = switch (widget.kind) {
-      ToastKind.success => (const Color(0xFF16A34A), Symbols.check_circle_rounded),
-      ToastKind.warning => (const Color(0xFFB45309), Symbols.warning_rounded),
-      ToastKind.info => (const Color(0xFF3B82F6), Symbols.info_rounded),
+    // Surface card with a tinted glyph rather than a solid colour block: a
+    // filled green or amber bar cannot keep 4.5:1 text contrast in both themes.
+    final (tint, icon) = switch (widget.kind) {
+      ToastKind.success => (colors.income, Symbols.check_circle_rounded),
+      ToastKind.warning => (colors.gold, Symbols.warning_rounded),
+      ToastKind.info => (colors.info, Symbols.info_rounded),
       ToastKind.error => (colors.danger, Symbols.error_rounded),
     };
     final topPadding = MediaQuery.of(context).padding.top;
@@ -112,24 +119,19 @@ class _TopToastWidgetState extends State<_TopToastWidget>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 decoration: BoxDecoration(
-                  color: bgColor,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF1E1B26).withValues(alpha: 0.28),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: colors.border),
+                  boxShadow: AppShadows.floating(colors),
                 ),
                 child: Row(
                   children: [
-                    Icon(icon, color: Colors.white, size: 21),
+                    Icon(icon, color: tint, size: 21),
                     const SizedBox(width: 11),
                     Expanded(
                       child: Text(
                         widget.message,
-                        style: AppTypography.labelMedium.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+                        style: AppTypography.labelMedium.copyWith(color: colors.textPrimary, fontWeight: FontWeight.w500),
                       ),
                     ),
                     if (widget.onUndo != null)
@@ -143,7 +145,7 @@ class _TopToastWidgetState extends State<_TopToastWidget>
                           padding: const EdgeInsets.only(left: 12, top: 8, bottom: 8),
                           child: Text(
                             'UNDO',
-                            style: AppTypography.labelSmall.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.4),
+                            style: AppTypography.labelSmall.copyWith(color: colors.lavender, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.4),
                           ),
                         ),
                       ),

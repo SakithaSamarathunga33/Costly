@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
-import '../floating_nav_bar.dart';
+import '../glass_bottom_nav.dart';
 
 /// Shimmer skeleton block: a LinearGradient sweep animates left→right.
 class SkeletonBox extends StatefulWidget {
@@ -84,7 +84,7 @@ class SkeletonListTile extends StatelessWidget {
       padding: EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: [
-          SkeletonBox(width: 40, height: 40, radius: 14),
+          SkeletonBox(width: 44, height: 44, radius: 14),
           SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -113,7 +113,7 @@ class HomeSkeleton extends StatelessWidget {
       builder: (context, c) {
         final w = c.maxWidth - 40;
         return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, kFloatingNavBarClearance),
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, kGlassNavClearance),
           child: SingleChildScrollView(
             physics: const NeverScrollableScrollPhysics(),
             child: Column(
@@ -137,24 +137,24 @@ class HomeSkeleton extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 18),
-                SkeletonBox(width: w, height: 188, radius: 24),
+                SkeletonBox(width: w, height: 250, radius: AppRadius.xl),
                 const SizedBox(height: 18),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    for (var i = 0; i < 4; i++)
-                      Column(
-                        children: [
-                          SkeletonBox(width: 52, height: 52, radius: 18, delay: Duration(milliseconds: 90 * i)),
-                          const SizedBox(height: 7),
-                          SkeletonBox(width: 40, height: 9, radius: 5, delay: Duration(milliseconds: 90 * i)),
-                        ],
-                      ),
+                    Expanded(child: SkeletonBox(width: w, height: 118, radius: AppRadius.lg, delay: const Duration(milliseconds: 100))),
+                    const SizedBox(width: 12),
+                    Expanded(child: SkeletonBox(width: w, height: 118, radius: AppRadius.lg, delay: const Duration(milliseconds: 160))),
                   ],
                 ),
                 const SizedBox(height: 18),
-                SkeletonBox(width: w, height: 112, radius: 24, delay: const Duration(milliseconds: 200)),
-                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (var i = 0; i < 4; i++)
+                      SkeletonBox(width: 60, height: 60, radius: 20, delay: Duration(milliseconds: 90 * i)),
+                  ],
+                ),
+                const SizedBox(height: 22),
                 const SkeletonBox(width: 130, height: 10, radius: 5),
                 const SizedBox(height: 8),
                 for (var i = 0; i < 4; i++) const SkeletonListTile(),

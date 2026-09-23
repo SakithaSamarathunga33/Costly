@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import 'category_icon.dart';
 import 'money_text.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
-/// Transaction row: 40px tinted icon, 15/600 title, 12 subtitle with optional
-/// #tag chips, 15/700 amount. Selection mode swaps in a checkbox icon and tints
-/// the row. Passing [animationDelay] plays a short fade-in (used by the Home
-/// preview list only; long lists must not re-animate on every scroll-in). The
-/// animation is skipped when the user asked the OS to reduce motion.
+/// Transaction row: 44px tinted squircle, 15/600 title with an optional repeat
+/// glyph, "category · time" subtitle and the amount in Geist on the right.
+///
+/// Expense amounts use the foreground colour and a "−"; income is green with a
+/// "+", so the two never rely on colour alone. Rows are separated by a hairline
+/// rather than sitting in individual cards.
 class TransactionTile extends StatefulWidget {
   const TransactionTile({
     super.key,
@@ -23,11 +25,13 @@ class TransactionTile extends StatefulWidget {
     this.tags = const [],
     this.selected = false,
     this.selectionMode = false,
+    this.recurring = false,
+    this.showDivider = true,
     this.onTap,
     this.onLongPress,
     this.onTagTap,
     this.animationDelay,
-    this.radius = 16,
+    this.radius = AppRadius.sm,
   });
 
   final String title;
@@ -40,12 +44,21 @@ class TransactionTile extends StatefulWidget {
   final List<String> tags;
   final bool selected;
   final bool selectionMode;
+
+  /// Draws the repeat glyph next to the title.
+  final bool recurring;
+
+  /// Hairline under the row. Off for the last row of a group.
+  final bool showDivider;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final ValueChanged<String>? onTagTap;
+
+  /// Plays a short fade + 20px slide in. Home preview list only — long lists
+  /// must not re-animate on every scroll-in.
   final Duration? animationDelay;
 
-  /// Corner radius of the row's highlight; 0 when rows sit inside a grouped card.
+  /// Corner radius of the row's pressed/selected highlight.
   final double radius;
 
   @override
@@ -54,22 +67,33 @@ class TransactionTile extends StatefulWidget {
 
 class _TransactionTileState extends State<TransactionTile>
     with SingleTickerProviderStateMixin {
-  static const _fade = Duration(milliseconds: 220);
+  static const _enter = Duration(milliseconds: 280);
   AnimationController? _ctrl;
   Animation<double>? _opacity;
+  Animation<Offset>? _offset;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final delay = widget.animationDelay;
-    if (_ctrl != null || delay == null || MediaQuery.disableAnimationsOf(context)) return;
+    if (_ctrl != null ||
+        delay == null ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return;
+    }
     // One controller, delay folded in as an Interval: no timers to leak.
-    final total = delay + _fade;
+    final total = delay + _enter;
     _ctrl = AnimationController(vsync: this, duration: total)..forward();
-    _opacity = CurvedAnimation(
+    final curve = CurvedAnimation(
       parent: _ctrl!,
-      curve: Interval(delay.inMilliseconds / total.inMilliseconds, 1, curve: Curves.easeOut),
+      curve: Interval(delay.inMilliseconds / total.inMilliseconds, 1,
+          curve: AppMotion.entrance),
     );
+    _opacity = curve;
+    // x 20 -> 0, expressed as a fraction of the row width at build time.
+    _offset =
+        Tween<Offset>(begin: const Offset(0.06, 0), end: Offset.zero)
+            .animate(curve);
   }
 
   @override
@@ -81,104 +105,134 @@ class _TransactionTileState extends State<TransactionTile>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final amountColor = widget.type == MoneyType.income
+        ? colors.income
+        : colors.textPrimary;
+
     final row = Semantics(
-          container: true,
-          button: widget.onTap != null,
-          selected: widget.selected,
-          label: '${widget.title}, ${widget.subtitle}, ${MoneyText.spoken(widget.type, widget.amount, widget.currencySymbol)}',
-          excludeSemantics: true,
-          child: InkWell(
-            onTap: widget.onTap,
-            onLongPress: widget.onLongPress,
+      container: true,
+      button: widget.onTap != null,
+      selected: widget.selected,
+      label: '${widget.title}, ${widget.subtitle}, '
+          '${MoneyText.spoken(widget.type, widget.amount, widget.currencySymbol)}'
+          '${widget.recurring ? ', recurring' : ''}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        borderRadius: BorderRadius.circular(widget.radius),
+        child: AnimatedContainer(
+          duration: AppMotion.of(context, AppMotion.fast),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          decoration: BoxDecoration(
+            color: widget.selected
+                ? colors.primary.withValues(alpha: 0.18)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(widget.radius),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
-              decoration: BoxDecoration(
-                color: widget.selected
-                    ? colors.primaryContainer
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(widget.radius),
-              ),
-              child: Row(
-                children: [
-                  if (widget.selectionMode) ...[
-                    Icon(
-                      widget.selected
-                          ? Symbols.check_box_rounded
-                          : Symbols.check_box_outline_blank_rounded,
-                      size: 22,
-                      color: widget.selected
-                          ? colors.primary
-                          : colors.textDisabled,
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  CategoryIcon(icon: widget.icon, color: widget.iconColor),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            border: widget.showDivider && !widget.selected
+                ? Border(
+                    bottom: BorderSide(
+                        color: colors.border.withValues(alpha: 0.7)))
+                : null,
+          ),
+          child: Row(
+            children: [
+              if (widget.selectionMode) ...[
+                Icon(
+                  widget.selected
+                      ? Symbols.check_circle_rounded
+                      : Symbols.radio_button_unchecked_rounded,
+                  fill: widget.selected ? 1 : 0,
+                  size: 22,
+                  color:
+                      widget.selected ? colors.primary : colors.textDisabled,
+                ),
+                const SizedBox(width: 12),
+              ],
+              CategoryIcon(icon: widget.icon, color: widget.iconColor),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.labelLarge
-                              .copyWith(color: colors.textPrimary),
+                        Flexible(
+                          child: Text(
+                            widget.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelLarge
+                                .copyWith(color: colors.textPrimary),
+                          ),
                         ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                widget.subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.bodySmall
-                                    .copyWith(color: colors.textSecondary),
-                              ),
-                            ),
-                            for (final t in widget.tags.take(2))
-                              Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => widget.onTagTap?.call(t),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: colors.primaryContainer,
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      '#$t',
-                                      style: AppTypography.labelSmall.copyWith(
-                                        letterSpacing: 0,
-                                        color: colors.primary,
-                                      ),
-                                    ),
+                        if (widget.recurring) ...[
+                          const SizedBox(width: 6),
+                          Icon(Symbols.repeat_rounded,
+                              size: 13, color: colors.textSecondary),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            widget.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodySmall
+                                .copyWith(color: colors.textSecondary),
+                          ),
+                        ),
+                        for (final t in widget.tags.take(2))
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => widget.onTagTap?.call(t),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: colors.primary
+                                      .withValues(alpha: 0.22),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '#$t',
+                                  style: AppTypography.bodySmall.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.lavender,
                                   ),
                                 ),
                               ),
-                          ],
-                        ),
+                            ),
+                          ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  MoneyText(
-                    amount: widget.amount,
-                    type: widget.type,
-                    size: MoneySize.body,
-                    currencySymbol: widget.currencySymbol,
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(width: 10),
+              MoneyText(
+                amount: widget.amount,
+                type: widget.type,
+                size: MoneySize.body,
+                currencySymbol: widget.currencySymbol,
+                colorOverride: amountColor,
+              ),
+            ],
           ),
-        );
-    return _opacity == null ? row : FadeTransition(opacity: _opacity!, child: row);
+        ),
+      ),
+    );
+
+    if (_opacity == null) return row;
+    return FadeTransition(
+      opacity: _opacity!,
+      child: SlideTransition(position: _offset!, child: row),
+    );
   }
 }

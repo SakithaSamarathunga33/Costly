@@ -68,17 +68,69 @@ Uses `provider` with `ChangeNotifier` providers registered at app root (`main.da
   - `NotificationService` — singleton wrapping `flutter_local_notifications`; daily scheduled reminders + instant budget alerts
 - **Cloudinary** — profile photo uploads via `CloudinaryService` using an unsigned upload preset; cloud name + preset injected at build time via `--dart-define`. No API secret in the app (it would ship in the APK), so old photos are not deleted.
 
+### Design System (lumen-ui)
+
+The UI follows the Claude Design project **Finance App Redesign** — lumen-ui
+**Midnight** (dark) and **Warm Minimal** (light) with the brand purple as the
+only per-app identity. `docs/design/costly-redesign-prompt.md` holds the brief;
+the design project's own `Flutter Handoff.md` is the token spec.
+
+Tokens live in `lib/theme/`:
+
+| File | Holds |
+|---|---|
+| `app_colors.dart` | `AppColors` ThemeExtension — surfaces, inks, brand, gradients, `budgetTone()`, `categoryTone()` |
+| `app_typography.dart` | Geist (headings + every money figure) and Inter (body); `moneyStyle()` |
+| `app_spacing.dart` | `AppSpacing`, `AppRadius`, `AppMotion`, `AppShadows` |
+| `app_theme.dart` | `ThemeData` for both themes |
+| `page_transitions.dart` | default route transition (fade + scale .98 → 1) |
+
+Rules worth knowing before touching colour:
+
+- `primary` (#6C43A8) is a **fill**: gradients, bars, pills, rings, the FAB.
+  `lavender` is the **ink** — violet-300 on Midnight, the brand purple itself on
+  Warm Minimal. `primary` as text on dark fails WCAG AA, and
+  `test/theme/contrast_test.dart` enforces that.
+- One brand gradient per screen (`colors.gradient` / `heroGradient` /
+  `pillGradient`). The balance card, the active nav pill, the selected category,
+  goal rings, the FAB and primary buttons — nowhere else.
+- Green and red only mean money moved or a budget was broken, and every
+  financial state also carries a sign, an arrow or a word. Expense amounts are
+  foreground-coloured with a "−", not red.
+- Budget thresholds: purple under 80%, gold from 80%, red at 100%
+  (`AppColors.budgetTone`), with a matching icon and status line.
+- Dark cards use a 1px border and no shadow; light cards get a lavender-tinted
+  `0 10 30 -18`.
+- Category tones are stored at their **Midnight** value (`kExpenseCategories`,
+  `kColorPool`). `AppColors.categoryTone()` darkens them 38% in light mode, and
+  `CategoryIcon`, the donut and the legend rows all route through it — never
+  paint a stored category colour directly.
+
+Motion tokens: `AppMotion.fast/normal/smooth/premium/cinematic` with
+`standard` (easeOutCubic), `morph` (easeInOutCubic) and `entrance`
+(easeOutQuart). `AppMotion.of(context, d)` collapses to zero under
+`MediaQuery.disableAnimations`, which also turns off the ambient orb drift,
+ring particles, chart sweeps and count-ups.
+
+### Fonts
+
+**Geist** is bundled in `assets/fonts/` (SIL OFL 1.1, four weights) and declared
+in `pubspec.yaml`; it carries headings and every money figure. **Inter** still
+comes from `google_fonts` at runtime for body text. Money always uses
+`FontFeature.tabularFigures()` — `AppTypography.moneyStyle()` and
+`FinancialAmount` apply it for you.
+
 ### Transaction Tags
 
-`TransactionModel` has a `List<String> tags` field stored as a Firestore array. Tags are added via `TagInputField` widget (lib/widgets/tag_input_field.dart) in the add expense/income screens. In `transactions_history.dart`, tapping a `#tag` chip on a transaction tile sets `_tagFilter`; a purple filter indicator appears at the top.
+`TransactionModel` has a `List<String> tags` field stored as a Firestore array. Tags are added via `TagInputField` (lib/widgets/tag_input_field.dart), reached from the Tags detail pill in the add/edit sheet. In `transactions_history.dart`, tapping a `#tag` chip on a transaction tile sets `_tagFilter`; an `ActiveFilterBanner` appears at the top.
 
 ### Icons
 
 All icons come from `material_symbols_icons` (`Symbols.*`), not Flutter's
 built-in `Icons.*`. The rounded style is used everywhere (`Symbols.<name>_rounded`).
 Material Symbols is a variable font, so outlined vs filled is the `fill` axis
-rather than a separate constant — the nav bar animates `fill` 0 → 1 for the
-active tab. Weight 500 / optical size 24 are set once in `AppTheme._build`
+rather than a separate constant — `GlassBottomNav` animates `fill` 0 → 1 for
+the active tab. Weight 500 / optical size 24 are set once in `AppTheme._build`
 (`iconTheme`, and again in `appBarTheme` because AppBar ignores the global one).
 
 `main()` calls `MaterialSymbolsBase.forceCompileTimeTreeShaking()`: the package
@@ -96,7 +148,7 @@ library means editing only the right-hand side of that map, no data migration.
 
 ### Bulk Operations
 
-In `transactions_history.dart`, `income_list_screen.dart`, and `expense_list_screen.dart`: long-press a transaction tile to enter selection mode. AppBar switches to show count + Select All + Delete actions. `PopScope` intercepts back-press to exit selection mode instead of navigating away.
+In `transactions_history.dart`, `income_list_screen.dart`, and `expense_list_screen.dart`: long-press a transaction tile (or use the checklist action in the header) to enter selection mode. The top bar switches to count + Select All + Delete. `PopScope` intercepts back-press to exit selection mode instead of navigating away, and a delete offers Undo in the top toast for 5s.
 
 ### Password Change / Account Deletion
 
@@ -104,29 +156,47 @@ In `transactions_history.dart`, `income_list_screen.dart`, and `expense_list_scr
 
 ### Navigation
 
-Named route navigation defined in `main.dart`'s `generateRoute()`. Two transition styles: slide-up (most screens) and fade (auth screens).
+`GlassBottomNav` (`lib/widgets/glass_bottom_nav.dart`) is the app's nav: a
+floating 66px glass pill with five tabs — **Home · Activity · Analytics · Goals
+· Profile**. The active tab expands into a gradient pill carrying its label and
+slides between positions; the rest stay icon-only. Scrollable screens leave
+`kGlassNavClearance` of bottom padding for it.
+
+Named route navigation lives in `main.dart`'s `generateRoute()`, with four
+transition styles:
+
+- `_sheetRoute` — add / edit transaction. **Non-opaque** so the screen behind
+  stays mounted and `SheetScreen` can blur it; slides up + fades over 350ms.
+- `_fadeThroughRoute` — between nav destinations: fade plus an 8px horizontal
+  shift, never a full-page slide.
+- `_slideUpRoute` — the remaining pushed screens.
+- `_fadeRoute` — auth screens.
+
+Adding a transaction is one tap from any main screen: the Activity FAB and
+Home's quick actions both open the add sheet.
 
 ### Key Screens
 
 | Route | Screen |
 |-------|--------|
-| `/splash_screen` | Animated splash, decides auth redirect |
-| `/home_dashboard` | Balance summary, recent transactions, quick-add, budget progress card |
-| `/transactions_history` | Full history with search/filter/tag-filter/bulk-delete |
-| `/analytics` | 3-tab analytics: Expenses / Income / Trends; date-range picker; per-category budget bars |
-| `/profile` | User info, currency, photo, appearance (dark mode), account management |
-| `/budget_settings` | Set overall + per-category monthly spending limits |
+| `/splash_screen` | Brand mark scaling in over a purple bloom; decides auth redirect |
+| `/home_dashboard` | Greeting, balance hero card (sparkline + 1W/1M/3M/1Y), income & expense stat cards, four quick actions, budget card, recent activity |
+| `/transactions_history` | Day-grouped ledger with pinned headers, morphing search, filter sheet, tag filter, bulk delete, FAB |
+| `/analytics` | 3-tab analytics: Expenses / Income / Trends; donut + legend, spending-trend card, per-category budget bars; date-range pill |
+| `/profile` | Compact profile row, grouped settings lists, currency, appearance, account management |
+| `/budget_settings` | Ring summary + editable overall limit, per-category limits with threshold bars |
 | `/recurring_transactions` | Manage repeating income/expense templates (daily/weekly/monthly) |
-| `/savings_goals` | Create and contribute to savings goals with progress bars |
-| `/debts` | Track money owed by you or to you; record payments |
-| `/notification_settings` | Toggle daily reminder, pick time, test notifications |
+| `/savings_goals` | Featured goal with a 184px ring and milestone chip, compact ring rows for the rest |
+| `/debts` | Two stat cards, owed-by-me / owed-to-me toggle, debt cards, record payments |
+| `/notification_settings` | Toggle daily reminder, pick time, budget alerts |
+| `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens: type toggle, 58pt amount, keypad, category strip, detail pills |
 
 ### Analytics Screen (3 tabs)
 
-- **Expenses tab** — 6-month bar chart, category donut + legend, top-categories list with budget bars
-- **Income tab** — 6-month income bar chart, income vs expenses comparison bars, income-by-source donut
+- **Expenses tab** — hero total + trend chip, 236px donut with a centred total, legend rows with share bars, a "Spending trend" card (6 bars + average line), then the focused category card and compact rows for the rest
+- **Income tab** — hero total + trend chip, income-vs-expenses grouped bars with the net figure, income-by-source donut + legend
 - **Trends tab** — per-category 6-month bar charts
-- **Date range filter** — tap subtitle in AppBar to pick custom range; `TransactionProvider.setCustomDateRange()` / `clearCustomDateRange()`; filtered getters: `filteredTransactions`, `filteredTotalExpenses`, `filteredTotalIncome`, `filteredExpensesByCategory`, `filteredIncomeByCategory`
+- **Date range filter** — tap the month pill to pick a custom range; `TransactionProvider.setCustomDateRange()` / `clearCustomDateRange()`; filtered getters: `filteredTransactions`, `filteredTotalExpenses`, `filteredTotalIncome`, `filteredExpensesByCategory`, `filteredIncomeByCategory`
 
 ### Notifications
 

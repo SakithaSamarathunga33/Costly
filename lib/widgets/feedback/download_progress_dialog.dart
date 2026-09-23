@@ -49,6 +49,12 @@ class DownloadProgressDialog extends StatelessWidget {
       canPop: false,
       child: Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        backgroundColor: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          side: BorderSide(color: colors.border),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xxl),
           child: ValueListenableBuilder<DownloadProgressState>(
@@ -83,7 +89,7 @@ class DownloadProgressDialog extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: s.determinate ? s.fraction : null,
                         minHeight: 10,
-                        backgroundColor: colors.border,
+                        backgroundColor: colors.surfaceVariant,
                         valueColor: AlwaysStoppedAnimation(colors.primary),
                       ),
                     ),
@@ -105,7 +111,7 @@ class DownloadProgressDialog extends StatelessWidget {
                           Text(
                             '${s.percent}%',
                             style: AppTypography.labelLarge.copyWith(
-                              color: colors.primary,
+                              color: colors.lavender,
                               fontFeatures: const [
                                 FontFeature.tabularFigures()
                               ],

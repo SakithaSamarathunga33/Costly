@@ -44,15 +44,15 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
     case '/login_screen':
       return _fadeRoute(const LoginScreen());
     case '/add_expense':
-      return _slideUpRoute(const AddExpenseScreen());
+      return _sheetRoute(const AddExpenseScreen());
     case '/add_income':
-      return _slideUpRoute(const AddIncomeScreen());
+      return _sheetRoute(const AddIncomeScreen());
     case '/edit_transaction':
       // Pushed from Home's recent list with the TransactionModel as argument.
       // (It used to be unregistered, so tapping a recent row fell through to the splash.)
       final tx = settings.arguments;
       if (tx is TransactionModel) {
-        return _slideUpRoute(EditTransactionScreen(transaction: tx));
+        return _sheetRoute(EditTransactionScreen(transaction: tx));
       }
       return _slideUpRoute(const HomeDashboard());
     case '/transactions_history':
@@ -80,6 +80,38 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
     default:
       return _slideUpRoute(const SplashScreen());
   }
+}
+
+/// Modal sheet presented as a route: the screen underneath stays mounted so
+/// [SheetScreen] can blur it, and the card slides up with a fade (350ms
+/// easeOutQuart) per the motion spec.
+PageRouteBuilder<T> _sheetRoute<T>(Widget page) {
+  return PageRouteBuilder<T>(
+    pageBuilder: (context, animation, secondaryAnimation) => page,
+    opaque: false,
+    barrierColor: Colors.transparent,
+    barrierDismissible: false,
+    transitionDuration: const Duration(milliseconds: 350),
+    reverseTransitionDuration: const Duration(milliseconds: 280),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        return FadeTransition(opacity: animation, child: child);
+      }
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutQuart,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero)
+              .animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
 }
 
 PageRouteBuilder<T> _slideUpRoute<T>(Widget page) {
@@ -137,9 +169,17 @@ PageRouteBuilder<T> _fadeThroughRoute<T>(Widget page) {
       // route is gone before this runs, so that window drew nothing at all.
       // Scaling is left out too — the nav bar's BackdropFilter rides inside
       // this subtree and re-rasterises the blur on every frame it is scaled.
+      final curved =
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
       return FadeTransition(
-        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-        child: RepaintBoundary(child: child),
+        opacity: curved,
+        child: SlideTransition(
+          // 8px of horizontal travel, expressed against the page width.
+          position: Tween<Offset>(
+                  begin: const Offset(0.02, 0), end: Offset.zero)
+              .animate(curved),
+          child: RepaintBoundary(child: child),
+        ),
       );
     },
   );

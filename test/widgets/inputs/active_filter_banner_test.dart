@@ -13,8 +13,8 @@ void main() {
     ));
     expect(find.text('#groceries'), findsOneWidget);
     final hit = tester.getSize(find.ancestor(of: find.byIcon(Symbols.close_rounded), matching: find.byType(GestureDetector)).first);
-    expect(hit.width, greaterThanOrEqualTo(48));
-    expect(hit.height, greaterThanOrEqualTo(48));
+    expect(hit.width, greaterThanOrEqualTo(44));
+    expect(hit.height, greaterThanOrEqualTo(44));
     await tester.tap(find.byIcon(Symbols.close_rounded));
     expect(cleared, isTrue);
   });

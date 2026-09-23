@@ -17,22 +17,26 @@ import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/app_animations.dart';
-import '../widgets/floating_nav_bar.dart';
+import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
-import '../widgets/layout/app_card.dart';
+import '../widgets/inputs/search_field.dart';
 import '../widgets/root_back_handler.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class _Item {
-  const _Item(this.icon, this.color, this.title, this.sub, this.onTap, {this.value = '', this.destructive = false});
+  const _Item(this.icon, this.title, this.onTap,
+      {this.value = '', this.destructive = false, this.versionValue = false});
   final IconData icon;
-  final Color color;
   final String title;
-  final String sub;
   final VoidCallback onTap;
+
+  /// Trailing value shown before the chevron.
   final String value;
   final bool destructive;
+
+  /// Fills [value] with the installed version once package_info resolves.
+  final bool versionValue;
 }
 
 class ProfileScreen extends StatelessWidget {
@@ -59,8 +63,8 @@ class ProfileScreen extends StatelessWidget {
                     Container(
                       width: 40,
                       height: 40,
-                      decoration: BoxDecoration(color: ctx.colors.primaryContainer, borderRadius: BorderRadius.circular(12)),
-                      child: Icon(icon, color: ctx.colors.primary, size: 20),
+                      decoration: BoxDecoration(color: ctx.colors.surfaceVariant, borderRadius: BorderRadius.circular(12)),
+                      child: Icon(icon, color: ctx.colors.lavender, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Text(label, style: AppTypography.labelLarge.copyWith(color: ctx.colors.textPrimary)),
@@ -90,7 +94,11 @@ class ProfileScreen extends StatelessWidget {
         builder: (ctx) => Center(
           child: Container(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: ctx.colors.surface, borderRadius: BorderRadius.circular(24)),
+            decoration: BoxDecoration(
+              color: ctx.colors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+              border: Border.all(color: ctx.colors.border),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -188,9 +196,13 @@ class ProfileScreen extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: on ? colors.primaryContainer : Colors.transparent,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: on ? colors.primary : colors.border, width: 2),
+                  color: on
+                      ? colors.primary.withValues(alpha: 0.22)
+                      : colors.surfaceVariant,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                      color: on ? colors.primary : colors.border,
+                      width: on ? 1.5 : 1),
                 ),
                 child: Column(
                   children: [
@@ -235,15 +247,15 @@ class ProfileScreen extends StatelessWidget {
               ),
             );
 
-        const lightBg = Color(0xFFF7F6FB);
-        const lightLine = Color(0xFFE7E3EF);
-        const darkBg = Color(0xFF0F0D14);
-        const darkLine = Color(0xFF2E2A38);
+        const lightBg = Color(0xFFFAF7F2);
+        const lightLine = Color(0xFFECE6DD);
+        const darkBg = Color(0xFF0B0B14);
+        const darkLine = Color(0xFF25253A);
         return Row(
           children: [
-            option(ThemeMode.light, 'Light', mini(lightBg, lightLine, const [Color(0xFF5D3891), Color(0xFF9B6BD6)])),
+            option(ThemeMode.light, 'Light', mini(lightBg, lightLine, const [Color(0xFF3B2360), Color(0xFF9B6BD6)])),
             const SizedBox(width: 10),
-            option(ThemeMode.dark, 'Dark', mini(darkBg, darkLine, const [Color(0xFF3B2360), Color(0xFF7B52AB)])),
+            option(ThemeMode.dark, 'Dark', mini(darkBg, darkLine, const [Color(0xFF3B2360), Color(0xFF9B6BD6)])),
             const SizedBox(width: 10),
             option(
               ThemeMode.system,
@@ -290,26 +302,24 @@ class ProfileScreen extends StatelessWidget {
       (
         'Money tools',
         [
-          _Item(Symbols.donut_small_rounded, colors.categoryPalette[0], 'Budget Settings', 'Set monthly spending limits',
+          _Item(Symbols.target_rounded, 'Budgets',
               () => Navigator.pushNamed(context, '/budget_settings')),
-          _Item(Symbols.autorenew_rounded, colors.categoryPalette[2], 'Recurring Transactions',
-              'Manage repeating income & expenses', () => Navigator.pushNamed(context, '/recurring_transactions')),
-          _Item(Symbols.savings_rounded, colors.categoryPalette[3], 'Savings Goals', 'Track progress toward financial goals',
+          _Item(Symbols.repeat_rounded, 'Recurring',
+              () => Navigator.pushNamed(context, '/recurring_transactions')),
+          _Item(Symbols.savings_rounded, 'Savings goals',
               () => Navigator.pushNamed(context, '/savings_goals')),
-          _Item(Symbols.handshake_rounded, colors.categoryPalette[1], 'Debts & Loans', 'Track money you owe or are owed',
+          _Item(Symbols.handshake_rounded, 'Debts & loans',
               () => Navigator.pushNamed(context, '/debts')),
         ],
       ),
       (
-        'Preferences',
+        'App',
         [
-          _Item(Symbols.notifications_rounded, colors.categoryPalette[4], 'Notifications', 'Daily reminders & budget alerts',
+          _Item(Symbols.notifications_rounded, 'Notifications',
               () => Navigator.pushNamed(context, '/notification_settings')),
           _Item(
-            Symbols.contrast_rounded,
-            colors.categoryPalette[7],
+            Symbols.dark_mode_rounded,
             'Appearance',
-            'Light, dark or system',
             () => _showThemePicker(context, themeProvider),
             value: switch (themeProvider.mode) {
               ThemeMode.dark => 'Dark',
@@ -319,28 +329,28 @@ class ProfileScreen extends StatelessWidget {
           ),
           _Item(
             Symbols.payments_rounded,
-            colors.income,
             'Currency',
-            '${getCurrencySymbol(authProvider.userCurrency)} (${authProvider.userCurrency})',
             () => _showCurrencyPicker(context, authProvider),
-            value: getCurrencySymbol(authProvider.userCurrency),
+            value:
+                '${getCurrencySymbol(authProvider.userCurrency)} (${authProvider.userCurrency})',
           ),
         ],
       ),
       (
         'About',
         [
-          _Item(Symbols.system_update_rounded, colors.categoryPalette[8], 'Check for updates', 'GitHub releases',
-              () => AppUpdateService.checkForUpdate(context)),
+          _Item(Symbols.system_update_rounded, 'Check for updates',
+              () => AppUpdateService.checkForUpdate(context),
+              versionValue: true),
         ],
       ),
       (
         'Account',
         [
           if (!_isGoogleUser())
-            _Item(Symbols.lock_rounded, colors.textSecondary, 'Change Password', 'Update your account password',
+            _Item(Symbols.lock_rounded, 'Change password',
                 () => _showChangePasswordSheet(context, authProvider)),
-          _Item(Symbols.delete_forever_rounded, colors.danger, 'Delete Account', 'Permanently delete your account and data',
+          _Item(Symbols.delete_forever_rounded, 'Delete account',
               () => _showDeleteAccountDialog(context, authProvider),
               destructive: true),
         ],
@@ -355,91 +365,136 @@ class ProfileScreen extends StatelessWidget {
           children: [
             SafeArea(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 10, AppSpacing.xl, kFloatingNavBarClearance),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 10, AppSpacing.xl, kGlassNavClearance),
                 children: staggered([
-                  Text('Profile',
-                      style: AppTypography.titleLarge.copyWith(fontSize: 26, letterSpacing: -0.6, color: colors.textPrimary)),
-                  const SizedBox(height: 18),
-                  AppCard(
-                    padding: const EdgeInsets.all(20),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Column(
-                        children: [
-                          Semantics(
-                            button: true,
-                            label: 'Change profile photo',
-                            excludeSemantics: true,
-                            child: GestureDetector(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text('Profile',
+                        style: AppTypography.screenTitle
+                            .copyWith(color: colors.textPrimary)),
+                  ),
+                  const SizedBox(height: 20),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      children: [
+                        Semantics(
+                          button: true,
+                          label: 'Change profile photo',
+                          excludeSemantics: true,
+                          child: GestureDetector(
                             onTap: () => showPhotoOptions(context),
                             child: Stack(
                               clipBehavior: Clip.none,
                               children: [
-                                CircleAvatar(
-                                  radius: 42,
-                                  backgroundColor: colors.primaryContainer,
-                                  foregroundImage: authProvider.userProfilePicUrl != null
-                                      ? NetworkImage(authProvider.userProfilePicUrl!)
-                                      : null,
-                                  child: Text(
-                                    initials.isEmpty ? 'U' : initials,
-                                    style: AppTypography.titleLarge.copyWith(fontSize: 28, color: colors.primary),
+                                Container(
+                                  width: 60,
+                                  height: 60,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: colors.pillGradient,
+                                    image: authProvider.userProfilePicUrl != null
+                                        ? DecorationImage(
+                                            image: NetworkImage(
+                                                authProvider.userProfilePicUrl!),
+                                            fit: BoxFit.cover,
+                                          )
+                                        : null,
+                                    boxShadow: AppShadows.glow(
+                                        colors.primary.withValues(alpha: 0.8)),
                                   ),
+                                  child: authProvider.userProfilePicUrl != null
+                                      ? null
+                                      : Text(
+                                          initials.isEmpty ? 'U' : initials,
+                                          style: AppTypography.titleLarge
+                                              .copyWith(color: Colors.white),
+                                        ),
                                 ),
                                 Positioned(
                                   right: -2,
                                   bottom: -2,
                                   child: Container(
-                                    width: 30,
-                                    height: 30,
+                                    width: 24,
+                                    height: 24,
                                     decoration: BoxDecoration(
-                                      color: colors.primary,
+                                      color: colors.surfaceVariant,
                                       shape: BoxShape.circle,
-                                      border: Border.all(color: colors.surface, width: 3),
+                                      border: Border.all(
+                                          color: colors.background, width: 2),
                                     ),
-                                    child: Icon(Symbols.photo_camera_rounded, size: 16, color: colors.isDark ? colors.onPrimary : Colors.white),
+                                    child: Icon(Symbols.photo_camera_rounded,
+                                        size: 13, color: colors.textPrimary),
                                   ),
                                 ),
                               ],
                             ),
-                          )),
-                          const SizedBox(height: 12),
-                          Text(name, style: AppTypography.titleLarge.copyWith(fontSize: 18, color: colors.textPrimary)),
-                          const SizedBox(height: 2),
-                          Text(
-                            authProvider.userEmail.isNotEmpty ? authProvider.userEmail : 'user@example.com',
-                            style: AppTypography.bodyMedium.copyWith(fontSize: 13, color: colors.textSecondary),
                           ),
-                          const SizedBox(height: 12),
-                          PillButton(
-                            label: 'Edit Profile',
-                            fontSize: 13,
-                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                            onPressed: () => Navigator.pushNamed(context, '/edit_profile'),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.titleMedium.copyWith(
+                                    fontSize: 18, color: colors.textPrimary),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                [
+                                  if (authProvider.userEmail.isNotEmpty)
+                                    authProvider.userEmail,
+                                  if (_isGoogleUser()) 'Google',
+                                ].join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.bodySmall
+                                    .copyWith(color: colors.textSecondary),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 10),
+                        PillButton(
+                          label: 'Edit',
+                          onPressed: () =>
+                              Navigator.pushNamed(context, '/edit_profile'),
+                        ),
+                      ],
                     ),
                   ),
                   for (final g in groups) ...[
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 9),
-                      child: Text(g.$1.toUpperCase(), style: AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
+                      padding: const EdgeInsets.only(left: 6, bottom: 8),
+                      child: Text(
+                        g.$1.toUpperCase(),
+                        style: AppTypography.labelSmall.copyWith(
+                            letterSpacing: 1.2, color: colors.textSecondary),
+                      ),
                     ),
                     Container(
                       decoration: BoxDecoration(
                         color: colors.surface,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                         border: Border.all(color: colors.border),
-                        boxShadow: AppShadows.card(Theme.of(context).brightness),
+                        boxShadow: AppShadows.card(colors),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: Column(
                         children: [
                           for (var i = 0; i < g.$2.length; i++) ...[
-                            if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
-                            _row(context, g.$2[i], subtitleOverride: g.$2[i].title == 'Check for updates'),
+                            if (i > 0)
+                              Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  color: colors.border),
+                            _row(context, g.$2[i]),
                           ],
                         ],
                       ),
@@ -475,68 +530,65 @@ class ProfileScreen extends StatelessWidget {
                 ]),
               ),
             ),
-            const FloatingNavBar(currentIndex: 3),
+            const GlassBottomNav(currentIndex: 4),
           ],
         ),
       ),
     );
   }
 
-  Widget _row(BuildContext context, _Item item, {bool subtitleOverride = false}) {
+  Widget _row(BuildContext context, _Item item) {
     final colors = context.colors;
+    final ink = item.destructive ? colors.danger : colors.textPrimary;
     return InkWell(
       onTap: item.onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(color: item.color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(11)),
-              child: Icon(item.icon, size: 19, color: item.color),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    style: AppTypography.labelMedium.copyWith(
-                      fontSize: 14,
-                      color: item.destructive ? colors.danger : colors.textPrimary,
-                    ),
+      child: SizedBox(
+        height: 56,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: item.destructive
+                      ? colors.danger.withValues(alpha: 0.14)
+                      : colors.surfaceVariant,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(item.icon,
+                    size: 17,
+                    color: item.destructive ? colors.danger : colors.lavender),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.labelLarge
+                      .copyWith(fontWeight: FontWeight.w500, color: ink),
+                ),
+              ),
+              if (item.versionValue)
+                FutureBuilder<PackageInfo>(
+                  future: PackageInfo.fromPlatform(),
+                  builder: (context, snap) => Text(
+                    snap.hasData ? 'v${snap.data!.version}' : '',
+                    style: AppTypography.bodyMedium
+                        .copyWith(color: colors.textSecondary),
                   ),
-                  const SizedBox(height: 1),
-                  if (subtitleOverride)
-                    FutureBuilder<PackageInfo>(
-                      future: PackageInfo.fromPlatform(),
-                      builder: (context, snap) => Text(
-                        snap.hasData ? 'Installed v${snap.data!.version} · ${item.sub}' : item.sub,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary),
-                      ),
-                    )
-                  else
-                    Text(
-                      item.sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary),
-                    ),
-                ],
-              ),
-            ),
-            if (item.value.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: Text(item.value,
-                    style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary)),
-              ),
-            Icon(Symbols.chevron_right_rounded, size: 19, color: colors.textDisabled),
-          ],
+                )
+              else if (item.value.isNotEmpty)
+                Text(item.value,
+                    style: AppTypography.bodyMedium
+                        .copyWith(color: colors.textSecondary)),
+              const SizedBox(width: 6),
+              Icon(Symbols.chevron_right_rounded,
+                  size: 16, color: colors.textSecondary),
+            ],
+          ),
         ),
       ),
     );
@@ -632,7 +684,14 @@ class _CurrencyList extends StatefulWidget {
 }
 
 class _CurrencyListState extends State<_CurrencyList> {
+  final _searchCtrl = TextEditingController();
   String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -643,31 +702,10 @@ class _CurrencyListState extends State<_CurrencyList> {
         .toList();
     return Column(
       children: [
-        Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(color: colors.surfaceVariant, borderRadius: BorderRadius.circular(999)),
-          child: Row(
-            children: [
-              Icon(Symbols.search_rounded, size: 19, color: colors.textDisabled),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  onChanged: (v) => setState(() => _query = v),
-                  style: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'Search currency',
-                    hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textSecondary),
-                    isCollapsed: true,
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        SearchField(
+          controller: _searchCtrl,
+          hint: 'Search currency',
+          onChanged: (v) => setState(() => _query = v),
         ),
         const SizedBox(height: 8),
         for (final c in items)
@@ -693,7 +731,7 @@ class _CurrencyListState extends State<_CurrencyList> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: colors.surfaceVariant, borderRadius: BorderRadius.circular(12)),
                     child: Text(c['symbol'] ?? '\$',
-                        style: AppTypography.labelMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w700, color: colors.textPrimary)),
+                        style: AppTypography.labelMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: colors.textPrimary)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -705,7 +743,7 @@ class _CurrencyListState extends State<_CurrencyList> {
                       ],
                     ),
                   ),
-                  if (c['code'] == widget.authProvider.userCurrency) Icon(Symbols.check_rounded, size: 21, color: colors.primary),
+                  if (c['code'] == widget.authProvider.userCurrency) Icon(Symbols.check_rounded, size: 21, color: colors.lavender),
                 ],
               ),
             ),

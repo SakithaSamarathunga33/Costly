@@ -24,13 +24,13 @@ class AppSwitch extends StatelessWidget {
           height: 48,
           child: Center(
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
+              duration: const Duration(milliseconds: 250),
               width: width,
               height: height,
               padding: const EdgeInsets.all(3),
               alignment: value ? Alignment.centerRight : Alignment.centerLeft,
               decoration: BoxDecoration(
-                color: value ? colors.primary : colors.borderStrong,
+                color: value ? colors.primary : colors.border,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Container(

@@ -68,7 +68,7 @@ void main() {
     expect(find.text('Please enter a title'), findsOneWidget);
     await _flushToast(tester);
 
-    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery Shopping'), 'Lunch');
+    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Lunch');
     await tester.tap(find.text('Save Expense'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Please enter a valid amount'), findsOneWidget);
@@ -83,7 +83,7 @@ void main() {
       got = r;
       return true;
     }));
-    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery Shopping'), '  Lunch ');
+    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery shopping'), '  Lunch ');
     await _keys(tester, '12.5');
     await tester.tap(find.text('Save Expense'));
     await tester.pump();
@@ -103,10 +103,11 @@ void main() {
     }));
     await tester.tap(find.text('Income'));
     await tester.pumpAndSettle();
-    expect(find.text('e.g. Monthly Salary'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'e.g. Monthly Salary'), 'Pay');
+    expect(find.text('e.g. Monthly salary'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'e.g. Monthly salary'), 'Pay');
     await _keys(tester, '100');
-    await tester.tap(find.text('Save Expense'));
+    // With the type toggle on, the button names the type it will save.
+    await tester.tap(find.text('Save income'));
     await tester.pump();
     expect(got!.type, 'income');
     expect(got!.category, 'Salary');
@@ -121,6 +122,7 @@ void main() {
     await tester.pumpWidget(_host(initial: tx, onSubmit: (r) async => true));
     expect(find.text('Rent'), findsOneWidget);
     expect(find.text('500'), findsOneWidget);
+    // Notes and tags start expanded when the transaction already has them.
     expect(find.text('March'), findsOneWidget);
     expect(find.text('#home'), findsOneWidget);
   });
@@ -154,7 +156,7 @@ void main() {
     ));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery Shopping'), 'Lunch');
+    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Lunch');
     await tester.pump(); // enterText does not pump; PopScope.canPop updates on the next build
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
@@ -190,7 +192,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    expect(find.text('Delete Category'), findsOneWidget);
+    expect(find.text('Delete category'), findsOneWidget);
     await tester.tap(find.text('Delete').last);
     await tester.pump(const Duration(milliseconds: 400));
     expect(deleted?.id, 'c1');
@@ -199,7 +201,7 @@ void main() {
   });
 
   Future<void> fill(WidgetTester tester) async {
-    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery Shopping'), 'Lunch');
+    await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Lunch');
     await _keys(tester, '12.5');
   }
 

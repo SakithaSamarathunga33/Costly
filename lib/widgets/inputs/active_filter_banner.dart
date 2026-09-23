@@ -21,27 +21,28 @@ class ActiveFilterBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final fg = color ?? colors.primary;
+    final fg = color ?? colors.lavender;
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
         padding: const EdgeInsets.only(left: 14),
         decoration: BoxDecoration(
-          color: color == null ? colors.primaryContainer : color!.withValues(alpha: 0.14),
+          color: (color ?? colors.primary).withValues(alpha: 0.22),
           borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: (color ?? colors.primary).withValues(alpha: 0.5)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 17, color: fg),
             const SizedBox(width: 8),
-            Text(label, style: AppTypography.labelMedium.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: fg)),
+            Text(label, style: AppTypography.labelMedium.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onClear,
               child: SizedBox(
-                width: 48,
-                height: 48,
+                width: 44,
+                height: 44,
                 child: Center(child: Icon(Symbols.close_rounded, size: 17, color: fg)),
               ),
             ),

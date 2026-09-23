@@ -18,11 +18,14 @@ void main() {
         expect(_ratio(c.textSecondary, bg), greaterThanOrEqualTo(4.5), reason: 'textSecondary');
         expect(_ratio(c.income, bg), greaterThanOrEqualTo(4.5), reason: 'income');
         expect(_ratio(c.expense, bg), greaterThanOrEqualTo(4.5), reason: 'expense');
-        expect(_ratio(c.primary, bg), greaterThanOrEqualTo(4.5), reason: 'primary');
+        // `primary` is a fill (gradients, bars, pills); `lavender` is the ink
+        // the brand is allowed to be as text or a glyph.
+        expect(_ratio(c.lavender, bg), greaterThanOrEqualTo(4.5), reason: 'lavender');
         expect(_ratio(c.warningInk, bg), greaterThanOrEqualTo(4.5), reason: 'warningInk');
       }
       expect(_ratio(c.onPrimary, c.primary), greaterThanOrEqualTo(4.5), reason: 'onPrimary');
-      expect(_ratio(c.primary, c.primaryContainer), greaterThanOrEqualTo(4.5), reason: 'primary on container');
+      expect(_ratio(c.lavender, c.primaryContainer), greaterThanOrEqualTo(4.5), reason: 'lavender on container');
+      expect(_ratio(c.gold, c.background), greaterThanOrEqualTo(4.5), reason: 'gold');
     });
 
     test('$name: component outlines reach 3:1', () {

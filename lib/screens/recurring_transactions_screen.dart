@@ -12,6 +12,7 @@ import '../utils/constants.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/confirm_dialog.dart';
+import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/inputs/app_switch.dart';
 import '../widgets/inputs/app_text_field.dart';
@@ -67,9 +68,9 @@ class _RecurringTransactionsScreenState extends State<RecurringTransactionsScree
               : all.isEmpty
                   ? Center(
                       child: EmptyState(
-                        icon: Symbols.autorenew_rounded,
-                        title: 'No recurring transactions',
-                        subtitle: 'Add salary, subscriptions and bills once',
+                        icon: Symbols.repeat_rounded,
+                        title: 'No recurring transactions.',
+                        subtitle: 'Add salary, subscriptions\nand bills once.',
                         actionLabel: 'Add recurring',
                         onAction: () => _showSheet(context, auth.userId),
                       ),
@@ -78,11 +79,10 @@ class _RecurringTransactionsScreenState extends State<RecurringTransactionsScree
                       padding: const EdgeInsets.only(top: 6, bottom: 110),
                       children: [
                         AppCard(
-                          radius: 20,
-                          padding: const EdgeInsets.all(15),
+                          padding: const EdgeInsets.all(16),
                           child: Row(
                             children: [
-                              Icon(Symbols.autorenew_rounded, size: 21, color: colors.primary),
+                              Icon(Symbols.repeat_rounded, size: 20, color: colors.lavender),
                               const SizedBox(width: 10),
                               Text('Monthly impact:',
                                   style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary)),
@@ -99,13 +99,13 @@ class _RecurringTransactionsScreenState extends State<RecurringTransactionsScree
                                       ),
                                       children: [
                                         TextSpan(
-                                          text: '+${AppMoneyFormat.currency(symbol, income)}',
+                                          text: '+ ${AppMoneyFormat.currency(symbol, income, decimalDigits: 0)}',
                                           style: TextStyle(color: colors.income),
                                         ),
-                                        const TextSpan(text: '  '),
+                                        const TextSpan(text: '   '),
                                         TextSpan(
-                                          text: '−${AppMoneyFormat.currency(symbol, expense)}',
-                                          style: TextStyle(color: colors.expense),
+                                          text: '− ${AppMoneyFormat.currency(symbol, expense, decimalDigits: 0)}',
+                                          style: TextStyle(color: colors.textPrimary),
                                         ),
                                       ],
                                     ),
@@ -154,18 +154,9 @@ class _RecurringTransactionsScreenState extends State<RecurringTransactionsScree
           Positioned(
             right: 0,
             bottom: 24,
-            child: GestureDetector(
-              onTap: () => _showSheet(context, auth.userId),
-              child: Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: colors.gradient,
-                  boxShadow: AppShadows.floating(Theme.of(context).brightness),
-                ),
-                child: const Icon(Symbols.add_rounded, color: Colors.white, size: 28),
-              ),
+            child: AppFab(
+              label: 'Add recurring transaction',
+              onPressed: () => _showSheet(context, auth.userId),
             ),
           ),
         ],
@@ -176,7 +167,7 @@ class _RecurringTransactionsScreenState extends State<RecurringTransactionsScree
   void _showSheet(BuildContext context, String userId, {RecurringTransactionModel? existing}) {
     showAppBottomSheet<void>(
       context,
-      title: existing != null ? 'Edit Recurring Transaction' : 'Add Recurring Transaction',
+      title: existing != null ? 'Edit recurring' : 'Add recurring',
       child: _RecurringForm(userId: userId, existing: existing),
     );
   }
@@ -207,7 +198,6 @@ class _RecurringTile extends StatelessWidget {
     return Opacity(
       opacity: item.isActive ? 1 : 0.5,
       child: AppCard(
-        radius: 22,
         padding: const EdgeInsets.all(16),
         onTap: onEdit,
         child: Column(
@@ -233,10 +223,15 @@ class _RecurringTile extends StatelessWidget {
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(6)),
+                            decoration: BoxDecoration(
+                                color: colors.primary.withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(8)),
                             child: Text(
                               freq.toUpperCase(),
-                              style: AppTypography.labelSmall.copyWith(fontSize: 12, letterSpacing: 0.4, color: colors.primary),
+                              style: AppTypography.labelSmall.copyWith(
+                                  fontSize: 11,
+                                  letterSpacing: 0.8,
+                                  color: colors.lavender),
                             ),
                           ),
                           const SizedBox(width: 7),

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../utils/constants.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 class CategoryOption {
   const CategoryOption({
@@ -29,7 +31,9 @@ class CategoryOption {
       );
 }
 
-/// Design category chips: r10, tinted + colored when selected, dashed "New" chip.
+/// Horizontal strip of 52px squircles with a label under each. The selected
+/// one fills with the brand gradient and lifts on a purple glow; the rest stay
+/// on the secondary surface. Last item opens the category editor.
 class CategorySelector extends StatelessWidget {
   const CategorySelector({
     super.key,
@@ -48,95 +52,116 @@ class CategorySelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
+    return SizedBox(
+      height: 86,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
         children: [
           for (final o in options)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onSelected(o.name),
-                onLongPress: o.isCustom && onLongPressCustom != null ? () => onLongPressCustom!(o) : null,
-                child: SizedBox(
-                  height: 48,
-                  child: Center(
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: o.name == selected ? o.color.withValues(alpha: 0.14) : colors.surface,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: o.name == selected ? o.color : colors.borderStrong),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(o.icon, size: 18, color: o.name == selected ? o.color : colors.textSecondary),
-                          const SizedBox(width: 7),
-                          Text(
-                            o.name,
-                            style: AppTypography.labelMedium.copyWith(color: o.name == selected ? o.color : colors.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            _Cell(
+              icon: o.icon,
+              label: o.name,
+              active: o.name == selected,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onSelected(o.name);
+              },
+              onLongPress: o.isCustom && onLongPressCustom != null
+                  ? () => onLongPressCustom!(o)
+                  : null,
             ),
           if (onAddNew != null)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onAddNew,
-            child: SizedBox(
-              height: 48,
-              child: Center(
-                child: CustomPaint(
-                  painter: _DashedRRect(colors.border),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Symbols.add_rounded, size: 18, color: colors.textSecondary),
-                        const SizedBox(width: 6),
-                        Text('New', style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            _Cell(
+              icon: Symbols.add_rounded,
+              label: 'New',
+              active: false,
+              dashed: true,
+              onTap: onAddNew!,
             ),
-          ),
         ],
       ),
     );
   }
 }
 
-class _DashedRRect extends CustomPainter {
-  _DashedRRect(this.color);
-  final Color color;
+class _Cell extends StatelessWidget {
+  const _Cell({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+    this.onLongPress,
+    this.dashed = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool dashed;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10)));
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    for (final metric in path.computeMetrics()) {
-      var d = 0.0;
-      while (d < metric.length) {
-        canvas.drawPath(metric.extractPath(d, d + 4), paint);
-        d += 7;
-      }
-    }
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: SizedBox(
+          width: 68,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Scales .9 -> 1 into the gradient as it becomes the selection.
+              AnimatedScale(
+                scale: active ? 1 : 0.94,
+                duration: AppMotion.of(context, AppMotion.smooth),
+                curve: AppMotion.standard,
+                child: AnimatedContainer(
+                  duration: AppMotion.of(context, AppMotion.smooth),
+                  curve: AppMotion.standard,
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: active ? null : colors.surfaceVariant,
+                    gradient: active ? colors.pillGradient : null,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: dashed
+                        ? Border.all(color: colors.border, width: 1.5)
+                        : null,
+                    boxShadow: active
+                        ? AppShadows.glow(
+                            colors.primary.withValues(alpha: 0.85))
+                        : null,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 22,
+                    color: active ? Colors.white : colors.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodySmall.copyWith(
+                  fontSize: 12,
+                  color: active ? colors.textPrimary : colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_DashedRRect old) => old.color != color;
 }

@@ -5,8 +5,7 @@ import '../providers/transaction_provider.dart';
 import '../theme/app_colors.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../utils/top_toast.dart';
-import '../widgets/layout/app_scaffold.dart';
-import '../widgets/layout/app_top_bar.dart';
+import '../widgets/layout/sheet_screen.dart';
 import '../widgets/transactions/transaction_form.dart';
 import '../widgets/transactions/transaction_form_host.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -63,23 +62,19 @@ class EditTransactionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      topBar: AppTopBar.standard(
-        title: 'Edit Transaction',
-        closeIcon: true,
-        actions: [
-          IconButton(
-            tooltip: 'Delete',
-            icon: Icon(Symbols.delete_rounded, size: 23, color: context.colors.danger),
-            onPressed: () => _delete(context),
-          ),
-        ],
+    return SheetScreen(
+      title: 'Edit transaction',
+      action: IconButton(
+        tooltip: 'Delete',
+        icon: Icon(Symbols.delete_rounded,
+            size: 22, color: context.colors.danger),
+        onPressed: () => _delete(context),
       ),
-      body: TransactionFormHost(
+      child: TransactionFormHost(
         initialType: transaction.type,
         initial: transaction,
         allowTypeSwitch: true,
-        submitLabel: 'Save Changes',
+        submitLabel: 'Save changes',
         lastDate: DateTime.now().add(const Duration(days: 3650)),
         onSubmit: _submit,
       ),

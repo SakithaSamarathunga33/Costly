@@ -18,6 +18,7 @@ import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/category_icon.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/progress/app_progress_bar.dart';
+import '../widgets/progress/progress_ring.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class BudgetSettingsScreen extends StatefulWidget {
@@ -115,13 +116,17 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     final canNext = _month.isBefore(DateTime(now.year, now.month + 1, 1));
 
     return AppScaffold(
-      topBar: const AppTopBar.standard(title: 'Budget Settings'),
+      padHorizontal: false,
       // Pinned so Save is always reachable without scrolling past nine categories.
       bottomNav: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: AppButton(label: 'Save Budget', loading: _saving, onPressed: _saving ? null : _save),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.gutter, 8, AppSpacing.gutter, 12),
+          child: AppButton(
+              label: 'Save budget',
+              loading: _saving,
+              onPressed: _saving ? null : _save),
         ),
       ),
       body: ListenableBuilder(
@@ -130,139 +135,191 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
           final overall = _num(_overallCtrl);
           final ratio = overall > 0 ? spent / overall : 0.0;
           final catSum = _catCtrls.values.fold<double>(0, (s, c) => s + _num(c));
+          final daysLeft =
+              DateTime(_month.year, _month.month + 1, 0).day - now.day;
           return ListView(
-            padding: const EdgeInsets.only(top: 6, bottom: AppSpacing.xxxl),
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.gutter, 6, AppSpacing.gutter, AppSpacing.xxxl),
             children: [
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: colors.border),
+              Row(
+                children: [
+                  CircleIconButton(
+                    icon: Symbols.arrow_back_rounded,
+                    label: 'Back',
+                    size: 40,
+                    iconSize: 18,
+                    onTap: () => Navigator.maybePop(context),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'Previous month',
-                        onPressed: () => _shiftMonth(-1),
-                        icon: Icon(Symbols.chevron_left_rounded, size: 19, color: colors.textSecondary),
-                      ),
-                      Text(DateFormat('MMMM yyyy').format(_month),
-                          style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textPrimary)),
-                      IconButton(
-                        tooltip: 'Next month',
-                        onPressed: canNext ? () => _shiftMonth(1) : null,
-                        icon: Icon(Symbols.chevron_right_rounded, size: 19, color: colors.textSecondary),
-                      ),
-                    ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text('Budgets',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.screenTitle
+                            .copyWith(fontSize: 30, color: colors.textPrimary)),
                   ),
-                ),
+                  _monthPill(context, canNext),
+                ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               AppCard(
+                radius: AppRadius.xl,
                 padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Text('MONTHLY LIMIT', style: AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
-                    const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: colors.primary, width: 1.5))),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
+                    ProgressRing(
+                      value: ratio,
+                      size: 124,
+                      gradient: [
+                        colors.primaryGradientEnd,
+                        colors.budgetTone(ratio)
+                      ],
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(symbol, style: AppTypography.labelLarge.copyWith(fontSize: 18, color: colors.textSecondary)),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: TextField(
-                              controller: _overallCtrl,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                              style: AppTypography.headlineMoney.copyWith(
-                                fontSize: 30,
-                                letterSpacing: -0.8,
-                                color: colors.textPrimary,
-                                fontFeatures: const [FontFeature.tabularFigures()],
+                          Text(
+                            overall > 0
+                                ? '${(ratio * 100).toStringAsFixed(1)}%'
+                                : '—',
+                            style: AppTypography.titleLarge.copyWith(
+                                fontSize: 24, color: colors.textPrimary),
+                          ),
+                          Text('used',
+                              style: AppTypography.bodySmall.copyWith(
+                                  fontSize: 11,
+                                  color: colors.textSecondary)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('MONTHLY BUDGET',
+                              style: AppTypography.overline.copyWith(
+                                  color: colors.textSecondary)),
+                          const SizedBox(height: 6),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(symbol,
+                                  style: AppTypography.moneyStyle(
+                                          MoneySize.body)
+                                      .copyWith(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                          color: colors.textSecondary)),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: TextField(
+                                  controller: _overallCtrl,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                          decimal: true),
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(
+                                        RegExp(r'[0-9.]'))
+                                  ],
+                                  cursorColor: colors.lavender,
+                                  style: AppTypography.moneyStyle(
+                                          MoneySize.headline)
+                                      .copyWith(
+                                          fontSize: 28,
+                                          color: colors.textPrimary),
+                                  decoration: InputDecoration(
+                                    hintText: 'No limit',
+                                    hintStyle: AppTypography.moneyStyle(
+                                            MoneySize.headline)
+                                        .copyWith(
+                                            fontSize: 28,
+                                            color: colors.textDisabled),
+                                    isCollapsed: true,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    filled: false,
+                                  ),
+                                ),
                               ),
-                              decoration: InputDecoration(
-                                hintText: 'No limit',
-                                hintStyle: AppTypography.headlineMoney.copyWith(fontSize: 30, letterSpacing: -0.8, color: colors.textSecondary),
-                                isCollapsed: true,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                filled: false,
-                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          RichText(
+                            text: TextSpan(
+                              style: AppTypography.bodySmall
+                                  .copyWith(color: colors.textSecondary),
+                              children: [
+                                TextSpan(
+                                  text: AppMoneyFormat.currency(symbol, spent,
+                                      decimalDigits: 0),
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.textPrimary),
+                                ),
+                                const TextSpan(text: ' spent'),
+                              ],
                             ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            overall <= 0
+                                ? 'Set a limit to track this month'
+                                : ratio >= 1
+                                    ? 'Over by ${AppMoneyFormat.currency(symbol, spent - overall, decimalDigits: 0)}'
+                                    : '${AppMoneyFormat.currency(symbol, overall - spent, decimalDigits: 0)} left \u00b7 $daysLeft days to go',
+                            style: AppTypography.bodySmall.copyWith(
+                                color: ratio >= 1
+                                    ? colors.danger
+                                    : colors.textSecondary),
                           ),
                         ],
                       ),
                     ),
-                    if (overall > 0) ...[
-                      const SizedBox(height: 14),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('${AppMoneyFormat.currency(symbol, spent)} spent',
-                              style: AppTypography.labelMedium.copyWith(fontSize: 12, color: colors.textSecondary)),
-                          Text(
-                            ratio >= 1 ? 'Over budget' : '${(ratio * 100).round()}% used',
-                            style: AppTypography.labelMedium.copyWith(
-                              fontSize: 12,
-                              color: ratio >= 1 ? colors.danger : (ratio >= 0.8 ? colors.warningInk : colors.textSecondary),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      AppProgressBar(value: ratio, color: budgetColor(colors, ratio), height: 10),
-                    ],
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('CATEGORY LIMITS', style: AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
+                  Text('BY CATEGORY',
+                      style: AppTypography.labelSmall.copyWith(
+                          letterSpacing: 1.2, color: colors.textSecondary)),
                   Text('Leave empty for no limit',
-                      style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary)),
+                      style: AppTypography.bodySmall
+                          .copyWith(fontSize: 12, color: colors.textSecondary)),
                 ],
               ),
-              const SizedBox(height: 12),
-              // One card with hairline dividers instead of nine separate boxes.
-              AppCard(
-                radius: 20,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < cats.length; i++) ...[
-                      if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
-                      _categoryRow(context, cats[i], spentByCat[cats[i]['name'] as String] ?? 0, symbol),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 4),
+              for (var i = 0; i < cats.length; i++)
+                _categoryRow(
+                    context,
+                    cats[i],
+                    spentByCat[cats[i]['name'] as String] ?? 0,
+                    symbol,
+                    last: i == cats.length - 1),
               if (overall > 0 && catSum > overall) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 16),
                 Container(
-                  padding: const EdgeInsets.all(13),
-                  decoration: BoxDecoration(color: colors.warningTint, borderRadius: BorderRadius.circular(16)),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: colors.gold.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Symbols.info_rounded, size: 20, color: colors.warningInk),
+                      Icon(Symbols.warning_rounded,
+                          size: 18, color: colors.gold),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Category limits add up to ${AppMoneyFormat.currency(symbol, catSum)}, which is more than your monthly limit.',
-                          style: AppTypography.labelMedium.copyWith(fontSize: 12, fontWeight: FontWeight.w500, color: colors.warningInk),
+                          'Category limits add up to ${AppMoneyFormat.currency(symbol, catSum, decimalDigits: 0)}, which is more than your monthly limit.',
+                          style: AppTypography.bodySmall
+                              .copyWith(color: colors.gold),
                         ),
                       ),
                     ],
@@ -276,53 +333,122 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     );
   }
 
-  Widget _categoryRow(BuildContext context, Map<String, dynamic> cat, double spent, String symbol) {
+  Widget _monthPill(BuildContext context, bool canNext) {
+    final colors = context.colors;
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      decoration: BoxDecoration(
+        color: colors.surfaceVariant,
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _arrow(context, Symbols.chevron_left_rounded, 'Previous month',
+              () => _shiftMonth(-1)),
+          Text(DateFormat('MMMM').format(_month),
+              style: AppTypography.labelMedium
+                  .copyWith(color: colors.textPrimary)),
+          _arrow(context, Symbols.chevron_right_rounded, 'Next month',
+              canNext ? () => _shiftMonth(1) : null),
+        ],
+      ),
+    );
+  }
+
+  Widget _arrow(BuildContext context, IconData icon, String label,
+      VoidCallback? onTap) {
+    final colors = context.colors;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 34,
+          height: 38,
+          child: Icon(icon,
+              size: 18,
+              color: onTap == null
+                  ? colors.textDisabled
+                  : colors.textSecondary),
+        ),
+      ),
+    );
+  }
+
+  Widget _categoryRow(BuildContext context, Map<String, dynamic> cat,
+      double spent, String symbol,
+      {required bool last}) {
     final colors = context.colors;
     final name = cat['name'] as String;
     final ctrl = _ctrl(name);
     final limit = _num(ctrl);
     final ratio = limit > 0 ? spent / limit : 0.0;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+    final over = limit > 0 && ratio >= 1;
+    final near = limit > 0 && ratio >= 0.8 && !over;
+    final tone = colors.budgetTone(ratio);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : Border(
+                bottom:
+                    BorderSide(color: colors.border.withValues(alpha: 0.7))),
+      ),
       child: Column(
         children: [
           Row(
             children: [
-              CategoryIcon(icon: getCategoryIcon(cat['icon'] as String), color: Color(cat['color'] as int)),
-              const SizedBox(width: 11),
+              CategoryIcon(
+                  icon: getCategoryIcon(cat['icon'] as String),
+                  color: Color(cat['color'] as int),
+                  size: 40),
+              const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: AppTypography.labelMedium.copyWith(fontSize: 14, color: colors.textPrimary)),
-                    Text(
-                      spent > 0 ? '${AppMoneyFormat.currency(symbol, spent)} spent' : 'No spending yet',
-                      style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
-                    ),
-                  ],
-                ),
+                child: Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.labelLarge
+                        .copyWith(color: colors.textPrimary)),
               ),
               SizedBox(
-                width: 108,
+                width: 112,
                 child: TextField(
                   controller: ctrl,
                   textAlign: TextAlign.right,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                  style: AppTypography.labelMedium.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+                  ],
+                  cursorColor: colors.lavender,
+                  style: AppTypography.moneyStyle(MoneySize.body)
+                      .copyWith(fontSize: 14, color: colors.textPrimary),
                   decoration: InputDecoration(
                     hintText: 'No limit',
-                    hintStyle: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textSecondary),
+                    hintStyle: AppTypography.moneyStyle(MoneySize.body)
+                        .copyWith(fontSize: 14, color: colors.textDisabled),
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 13),
-                    filled: false,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.borderStrong)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.borderStrong)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: colors.primary, width: 1.5)),
+                    filled: true,
+                    fillColor: colors.surfaceVariant,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 11),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        borderSide: BorderSide(color: colors.border)),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        borderSide: BorderSide(color: colors.border)),
+                    focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        borderSide: BorderSide(color: colors.ring)),
                   ),
                 ),
               ),
@@ -330,7 +456,59 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
           ),
           if (limit > 0) ...[
             const SizedBox(height: 10),
-            AppProgressBar(value: ratio, color: budgetColor(colors, ratio), height: 6),
+            AppProgressBar(
+              value: ratio,
+              color: tone,
+              gradient: over || near ? null : colors.pillGradient,
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (over || near) ...[
+                        Icon(Symbols.warning_rounded, size: 13, color: tone),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                          over
+                              ? 'Over by ${AppMoneyFormat.currency(symbol, spent - limit, decimalDigits: 0)}'
+                              : near
+                                  ? 'Near limit \u00b7 ${AppMoneyFormat.currency(symbol, limit - spent, decimalDigits: 0)} left'
+                                  : 'On track \u00b7 ${AppMoneyFormat.currency(symbol, limit - spent, decimalDigits: 0)} left',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodySmall.copyWith(
+                              fontSize: 12,
+                              color: over || near
+                                  ? tone
+                                  : colors.textSecondary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text('${(ratio * 100).round()}%',
+                    style: AppTypography.bodySmall.copyWith(
+                        fontSize: 12,
+                        color: colors.textSecondary,
+                        fontFeatures: AppTypography.tabular)),
+              ],
+            ),
+          ] else if (spent > 0) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${AppMoneyFormat.currency(symbol, spent, decimalDigits: 0)} spent this month',
+                style: AppTypography.bodySmall
+                    .copyWith(fontSize: 12, color: colors.textSecondary),
+              ),
+            ),
           ],
         ],
       ),

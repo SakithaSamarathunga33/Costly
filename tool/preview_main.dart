@@ -27,7 +27,7 @@ import 'package:expense_tracker/utils/transaction_grouping.dart';
 import 'package:expense_tracker/widgets/feedback/app_button.dart';
 import 'package:expense_tracker/widgets/feedback/download_progress_dialog.dart';
 import 'package:expense_tracker/widgets/feedback/empty_state.dart';
-import 'package:expense_tracker/widgets/floating_nav_bar.dart';
+import 'package:expense_tracker/widgets/glass_bottom_nav.dart';
 import 'package:expense_tracker/widgets/inputs/app_text_field.dart';
 import 'package:expense_tracker/widgets/inputs/filter_chip_row.dart';
 import 'package:expense_tracker/widgets/inputs/search_field.dart';
@@ -194,7 +194,7 @@ class _HistoryPage extends StatelessWidget {
                     child: TransactionSummaryStrip(income: totalIn, expense: totalOut, count: txs.length, currencySymbol: 'Rs'),
                   ),
                 ),
-                TransactionGroupedSliver(
+                ...transactionGroupSlivers(
                   groups: groupByDay(txs),
                   currencySymbol: 'Rs',
                   customCategories: const [],
@@ -206,11 +206,11 @@ class _HistoryPage extends StatelessWidget {
                   onSwipeDelete: (_) {},
                   onTagTap: (_) {},
                 ),
-                const SliverToBoxAdapter(child: SizedBox(height: kFloatingNavBarClearance)),
+                const SliverToBoxAdapter(child: SizedBox(height: kGlassNavClearance)),
               ],
             ),
           ),
-          const FloatingNavBar(currentIndex: 1),
+          const GlassBottomNav(currentIndex: 1),
         ],
       ),
     );
@@ -229,12 +229,12 @@ class _KitPage extends StatelessWidget {
         Text('Good evening', style: AppTypography.bodyMedium.copyWith(color: c.textSecondary)),
         Text('Sakitha', style: AppTypography.titleLarge.copyWith(color: c.textPrimary)),
         const SizedBox(height: 16),
-        const BalanceHeroCard(
+        BalanceHeroCard(
           balance: 12450.75,
-          income: 18200,
-          expense: 5749.25,
-          monthLabel: 'Sep 2026',
-          footnote: 'vs last month: income +12% · expenses −4%',
+          series: const [9800, 10400, 11100, 10900, 11800, 12450.75],
+          period: BalancePeriod.month,
+          onPeriodChanged: (_) {},
+          changePercent: 8.4,
           currencySymbol: 'Rs',
         ),
         const SizedBox(height: 20),
@@ -326,12 +326,12 @@ class _HomePage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
-            const BalanceHeroCard(
+            BalanceHeroCard(
               balance: 12450.75,
-              income: 18200,
-              expense: 5749.25,
-              monthLabel: 'Sep 2026',
-              footnote: 'vs last month: income +12% · expenses −4%',
+              series: const [9800, 10400, 11100, 10900, 11800, 12450.75],
+              period: BalancePeriod.month,
+              onPeriodChanged: (_) {},
+              changePercent: 8.4,
               currencySymbol: 'Rs',
             ),
             const SizedBox(height: 18),
@@ -374,12 +374,12 @@ class _HomePage extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             const SectionHeader(label: 'Recent transactions', trailingText: 'See all'),
-            TransactionTile(title: 'Groceries', subtitle: 'Food · 2:15 PM', amount: 1850, type: MoneyType.expense, icon: Symbols.shopping_basket_rounded, iconColor: const Color(0xFFF99417), currencySymbol: 'Rs'),
-            TransactionTile(title: 'Salary', subtitle: 'Income · Yesterday', amount: 18200, type: MoneyType.income, icon: Symbols.payments_rounded, iconColor: const Color(0xFF14B8A6), currencySymbol: 'Rs'),
+            const TransactionTile(title: 'Groceries', subtitle: 'Food · 2:15 PM', amount: 1850, type: MoneyType.expense, icon: Symbols.shopping_basket_rounded, iconColor: Color(0xFFF99417), currencySymbol: 'Rs'),
+            const TransactionTile(title: 'Salary', subtitle: 'Income · Yesterday', amount: 18200, type: MoneyType.income, icon: Symbols.payments_rounded, iconColor: Color(0xFF14B8A6), currencySymbol: 'Rs'),
             TransactionTile(title: 'Uber to office', subtitle: 'Transport · ${_d(now, 2)}', amount: 640.5, type: MoneyType.expense, icon: Symbols.directions_car_rounded, iconColor: const Color(0xFF3B82F6), currencySymbol: 'Rs'),
           ],
         ),
-        const FloatingNavBar(currentIndex: 0),
+        const GlassBottomNav(currentIndex: 0),
       ],
     );
   }

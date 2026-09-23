@@ -38,9 +38,9 @@ class _TagInputFieldState extends State<TagInputField> {
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: colors.borderStrong),
+        color: colors.surfaceVariant,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: colors.border),
       ),
       child: Wrap(
         spacing: 7,
@@ -54,7 +54,7 @@ class _TagInputFieldState extends State<TagInputField> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: colors.primaryContainer,
+                  color: colors.primary.withValues(alpha: 0.22),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Row(
@@ -62,10 +62,10 @@ class _TagInputFieldState extends State<TagInputField> {
                   children: [
                     Text(
                       '#$tag',
-                      style: AppTypography.labelMedium.copyWith(fontSize: 12, fontWeight: FontWeight.w700, color: colors.primary),
+                      style: AppTypography.labelMedium.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: colors.lavender),
                     ),
                     const SizedBox(width: 5),
-                    Icon(Symbols.close_rounded, size: 15, color: colors.primary),
+                    Icon(Symbols.close_rounded, size: 15, color: colors.lavender),
                   ],
                 ),
               ),

@@ -1,0 +1,357 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_typography.dart';
+import '../feedback/app_button.dart';
+import '../inputs/filter_chip_row.dart';
+import '../inputs/segmented_toggle.dart';
+import '../layout/app_bottom_sheet.dart';
+import '../money/money_text.dart';
+
+/// Everything the transactions list filters by, in one value so the screen can
+/// swap the whole set atomically when the sheet returns.
+class TransactionFilters {
+  const TransactionFilters({
+    this.typeIndex = 0,
+    this.categories = const {},
+    this.range,
+    this.minAmount = 0,
+    this.maxAmount,
+  });
+
+  /// 0 = all, 1 = income, 2 = expenses.
+  final int typeIndex;
+  final Set<String> categories;
+  final DateTimeRange? range;
+  final double minAmount;
+
+  /// Null means "no ceiling" — the amount filter is off.
+  final double? maxAmount;
+
+  bool get isActive =>
+      typeIndex != 0 ||
+      categories.isNotEmpty ||
+      range != null ||
+      maxAmount != null;
+
+  int get activeCount =>
+      (typeIndex != 0 ? 1 : 0) +
+      categories.length +
+      (range != null ? 1 : 0) +
+      (maxAmount != null ? 1 : 0);
+
+  TransactionFilters copyWith({
+    int? typeIndex,
+    Set<String>? categories,
+    DateTimeRange? range,
+    bool clearRange = false,
+    double? minAmount,
+    double? maxAmount,
+    bool clearAmount = false,
+  }) =>
+      TransactionFilters(
+        typeIndex: typeIndex ?? this.typeIndex,
+        categories: categories ?? this.categories,
+        range: clearRange ? null : (range ?? this.range),
+        minAmount: clearAmount ? 0 : (minAmount ?? this.minAmount),
+        maxAmount: clearAmount ? null : (maxAmount ?? this.maxAmount),
+      );
+}
+
+/// Filter sheet from the design: type, categories, a date-range preset row and
+/// an amount range, over Reset / Apply. Returns null when dismissed.
+Future<TransactionFilters?> showTransactionFilterSheet(
+  BuildContext context, {
+  required TransactionFilters initial,
+  required List<String> categories,
+  required double amountCeiling,
+  required String currencySymbol,
+}) {
+  return showAppBottomSheet<TransactionFilters>(
+    context,
+    child: _FilterSheetBody(
+      initial: initial,
+      categories: categories,
+      amountCeiling: amountCeiling,
+      currencySymbol: currencySymbol,
+    ),
+  );
+}
+
+class _FilterSheetBody extends StatefulWidget {
+  const _FilterSheetBody({
+    required this.initial,
+    required this.categories,
+    required this.amountCeiling,
+    required this.currencySymbol,
+  });
+
+  final TransactionFilters initial;
+  final List<String> categories;
+  final double amountCeiling;
+  final String currencySymbol;
+
+  @override
+  State<_FilterSheetBody> createState() => _FilterSheetBodyState();
+}
+
+class _FilterSheetBodyState extends State<_FilterSheetBody> {
+  late TransactionFilters _f = widget.initial;
+  late final double _ceiling = _roundUp(widget.amountCeiling);
+  bool _showAllCategories = false;
+
+  /// Slider ceilings land on a readable step (5k, 10k, 50k …).
+  static double _roundUp(double v) {
+    if (v <= 0) return 1000;
+    final step = v <= 10000
+        ? 1000.0
+        : v <= 100000
+            ? 5000.0
+            : 50000.0;
+    return (v / step).ceil() * step;
+  }
+
+  DateTimeRange get _sliderRangeSafe =>
+      _f.range ?? DateTimeRange(start: DateTime.now(), end: DateTime.now());
+
+  Future<void> _pickCustomRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year, now.month, now.day),
+      initialDateRange: _f.range,
+    );
+    if (picked != null && mounted) {
+      setState(() => _f = _f.copyWith(range: picked));
+    }
+  }
+
+  void _preset(DateTimeRange? range) {
+    HapticFeedback.selectionClick();
+    setState(() => _f = range == null
+        ? _f.copyWith(clearRange: true)
+        : _f.copyWith(range: range));
+  }
+
+  bool _isPreset(DateTimeRange candidate) {
+    final r = _f.range;
+    if (r == null) return false;
+    return DateUtils.isSameDay(r.start, candidate.start) &&
+        DateUtils.isSameDay(r.end, candidate.end);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final now = DateTime.now();
+    final today = DateUtils.dateOnly(now);
+    final thisWeek = DateTimeRange(
+        start: today.subtract(Duration(days: today.weekday - 1)), end: today);
+    final thisMonth =
+        DateTimeRange(start: DateTime(now.year, now.month, 1), end: today);
+    final lastMonth = DateTimeRange(
+      start: DateTime(now.year, now.month - 1, 1),
+      end: DateTime(now.year, now.month, 0),
+    );
+
+    final visibleCategories =
+        _showAllCategories ? widget.categories : widget.categories.take(7).toList();
+    final hidden = widget.categories.length - visibleCategories.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Filters',
+                style: AppTypography.titleLarge
+                    .copyWith(color: colors.textPrimary)),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: colors.surfaceVariant,
+                borderRadius: BorderRadius.circular(AppRadius.full),
+              ),
+              child: Text(
+                '${_f.activeCount} active',
+                style: AppTypography.bodySmall
+                    .copyWith(fontSize: 12, color: colors.textSecondary),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        _label('TYPE'),
+        SegmentedToggle<int>(
+          height: 46,
+          options: const [
+            SegmentOption(0, 'All'),
+            SegmentOption(1, 'Income'),
+            SegmentOption(2, 'Expense'),
+          ],
+          value: _f.typeIndex,
+          onChanged: (i) => setState(() => _f = _f.copyWith(typeIndex: i)),
+        ),
+        if (widget.categories.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xl),
+          _label('CATEGORY'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final c in visibleCategories)
+                AppFilterChip(
+                  label: c,
+                  selected: _f.categories.contains(c),
+                  onTap: () {
+                    final next = Set<String>.from(_f.categories);
+                    next.contains(c) ? next.remove(c) : next.add(c);
+                    setState(() => _f = _f.copyWith(categories: next));
+                  },
+                ),
+              if (hidden > 0)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _showAllCategories = true),
+                  child: SizedBox(
+                    height: 44,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Text('+$hidden more',
+                            style: AppTypography.labelMedium
+                                .copyWith(color: colors.lavender)),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: AppSpacing.xl),
+        _label('DATE RANGE'),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final (label, range) in [
+                ('All time', null),
+                ('This week', thisWeek),
+                ('This month', thisMonth),
+                ('Last month', lastMonth),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: AppFilterChip(
+                    label: label,
+                    showCheck: false,
+                    selected: range == null
+                        ? _f.range == null
+                        : _isPreset(range),
+                    onTap: () => _preset(range),
+                  ),
+                ),
+              AppFilterChip(
+                label: 'Custom',
+                showCheck: false,
+                selected: _f.range != null &&
+                    !_isPreset(thisWeek) &&
+                    !_isPreset(thisMonth) &&
+                    !_isPreset(lastMonth),
+                onTap: _pickCustomRange,
+              ),
+            ],
+          ),
+        ),
+        if (_f.range != null) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(Symbols.calendar_today_rounded,
+                  size: 15, color: colors.textSecondary),
+              const SizedBox(width: 8),
+              Text(
+                '${DateFormat('d MMM').format(_sliderRangeSafe.start)} – '
+                '${DateFormat('d MMM yyyy').format(_sliderRangeSafe.end)}',
+                style: AppTypography.bodySmall
+                    .copyWith(color: colors.textSecondary),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: AppSpacing.xl),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            _label('AMOUNT', padded: false),
+            Text(
+              '${AppMoneyFormat.currency(widget.currencySymbol, _f.minAmount, decimalDigits: 0)}'
+              ' – '
+              '${AppMoneyFormat.currency(widget.currencySymbol, _f.maxAmount ?? _ceiling, decimalDigits: 0)}',
+              style: AppTypography.moneyStyle(MoneySize.body)
+                  .copyWith(fontSize: 14, color: colors.textPrimary),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        RangeSlider(
+          values: RangeValues(
+            _f.minAmount.clamp(0, _ceiling),
+            (_f.maxAmount ?? _ceiling).clamp(0, _ceiling),
+          ),
+          min: 0,
+          max: _ceiling,
+          divisions: 20,
+          activeColor: colors.primary,
+          inactiveColor: colors.surfaceVariant,
+          onChanged: (v) {
+            HapticFeedback.selectionClick();
+            setState(() => _f = _f.copyWith(
+                  minAmount: v.start,
+                  maxAmount: v.end >= _ceiling && v.start <= 0 ? null : v.end,
+                  clearAmount: v.start <= 0 && v.end >= _ceiling,
+                ));
+          },
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: 'Reset',
+                variant: AppButtonVariant.outline,
+                onPressed: () =>
+                    setState(() => _f = const TransactionFilters()),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: AppButton(
+                label: 'Apply filters',
+                onPressed: () => Navigator.of(context).pop(_f),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  Widget _label(String text, {bool padded = true}) => Padding(
+        padding: EdgeInsets.only(bottom: padded ? 10 : 0),
+        child: Text(
+          text,
+          style: AppTypography.labelSmall
+              .copyWith(letterSpacing: 1.2, color: context.colors.textSecondary),
+        ),
+      );
+}

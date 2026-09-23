@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 
-/// Surface card: 1px border + soft shadow, r24. The border is uniform so it
-/// follows the corner radius (a per-side Border cannot be rounded).
+/// Surface card: r22, 1px border, and — in light mode only — a lavender-tinted
+/// shadow. Midnight separates surfaces with the border and a tonal step, never
+/// a shadow.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(18),
-    this.radius = 24,
+    this.radius = AppRadius.lg,
     this.onTap,
+    this.borderColor,
+    this.color,
   });
 
   final Widget child;
@@ -18,17 +21,20 @@ class AppCard extends StatelessWidget {
   final double radius;
   final VoidCallback? onTap;
 
+  /// Highlights a card (e.g. the expanded category) with a purple-tinted edge.
+  final Color? borderColor;
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final brightness = Theme.of(context).brightness;
     final shape = BorderRadius.circular(radius);
     return Container(
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: color ?? colors.surface,
         borderRadius: shape,
-        border: Border.all(color: colors.border),
-        boxShadow: AppShadows.card(brightness),
+        border: Border.all(color: borderColor ?? colors.border),
+        boxShadow: AppShadows.card(colors),
       ),
       child: Material(
         color: Colors.transparent,

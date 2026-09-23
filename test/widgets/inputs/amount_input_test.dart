@@ -19,13 +19,18 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('0.00'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(AmountInput), matching: find.text('0')),
+        findsOneWidget);
+    expect(find.text('.00'), findsOneWidget);
     for (final k in ['1', '2', '3', '4', '.', '5']) {
       await tester.tap(find.text(k));
     }
     await tester.pump();
     expect(controller.text, '1234.5');
-    expect(find.text('1,234.5'), findsOneWidget);
+    expect(find.text('1,234'), findsOneWidget);
+    expect(find.text('.50'), findsOneWidget);
     await tester.tap(find.byIcon(Symbols.backspace_rounded));
     await tester.pump();
     expect(controller.text, '1234.');
@@ -44,8 +49,10 @@ void main() {
   });
 
   test('display formats grouped whole and fractional values', () {
-    expect(AmountInput.display(''), '0.00');
+    expect(AmountInput.split(''), ('0', '.00'));
+    expect(AmountInput.split('1850'), ('1,850', '.00'));
+    // A typed fraction is padded to two places, as money always is.
+    expect(AmountInput.split('1850.5'), ('1,850', '.50'));
     expect(AmountInput.display('1850'), '1,850');
-    expect(AmountInput.display('1850.5'), '1,850.5');
   });
 }

@@ -100,7 +100,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: AppTypography.labelMedium.copyWith(fontSize: 14, color: colors.textPrimary)),
+              Text(title, style: AppTypography.labelLarge.copyWith(fontWeight: FontWeight.w500, color: colors.textPrimary)),
               const SizedBox(height: 2),
               Text(sub, style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary)),
             ],
@@ -120,10 +120,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     return AppScaffold(
       topBar: const AppTopBar.standard(title: 'Notifications'),
       body: ListView(
-        padding: const EdgeInsets.only(top: 6, bottom: AppSpacing.xxxl),
+        padding: const EdgeInsets.only(top: 10, bottom: AppSpacing.xxxl),
         children: [
           AppCard(
-            radius: 22,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Column(
               children: [
@@ -142,19 +141,20 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                       child: Row(
                         children: [
                           Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(11)),
-                            child: Icon(Symbols.schedule_rounded, size: 19, color: colors.primary),
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(color: colors.surfaceVariant, borderRadius: BorderRadius.circular(11)),
+                            child: Icon(Symbols.schedule_rounded, size: 18, color: colors.lavender),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text('Reminder time',
-                                style: AppTypography.labelMedium.copyWith(fontSize: 14, color: colors.textPrimary)),
+                                style: AppTypography.labelLarge.copyWith(fontWeight: FontWeight.w500, color: colors.textPrimary)),
                           ),
                           Text(_reminderTime.format(context),
-                              style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.primary)),
-                          Icon(Symbols.chevron_right_rounded, size: 19, color: colors.textDisabled),
+                              style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
+                          const SizedBox(width: 6),
+                          Icon(Symbols.chevron_right_rounded, size: 16, color: colors.textSecondary),
                         ],
                       ),
                     ),
@@ -165,7 +165,6 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           ),
           const SizedBox(height: 16),
           AppCard(
-            radius: 22,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: _switchRow(context, 'Budget exceeded alerts', 'Get notified when you go over a limit', _budgetAlerts, _toggleAlerts),
           ),

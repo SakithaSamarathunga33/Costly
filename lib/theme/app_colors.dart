@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
 
+/// Design tokens for the lumen-ui redesign.
+///
+/// Dark is lumen-ui **Midnight**, light is lumen-ui **Warm Minimal**. The brand
+/// purple is the only per-app identity: neutrals, surfaces and borders come
+/// straight from the design system and are the same hue family in both themes.
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.primary,
+    required this.primaryDeep,
+    required this.primaryGradientEnd,
     required this.primaryContainer,
     required this.onPrimary,
+    required this.ring,
+    required this.lavender,
+    required this.gold,
     required this.accent,
     required this.accentContainer,
     required this.income,
@@ -22,12 +32,33 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.textSecondary,
     required this.textDisabled,
     required this.categoryPalette,
-    required this.brandGradient,
   });
 
+  /// Brand purple. Identical in both themes — only the surfaces around it move.
   final Color primary;
+
+  /// `primary` mixed 45% with black; the dark end of the brand gradient.
+  final Color primaryDeep;
+
+  /// The light end of the brand gradient.
+  final Color primaryGradientEnd;
+
+  /// Tinted purple surface for selected chips and soft brand fills.
   final Color primaryContainer;
   final Color onPrimary;
+
+  /// Focus ring colour (lumen-ui `--ring`).
+  final Color ring;
+
+  /// Brand ink: the colour the brand is allowed to be as text or a glyph.
+  /// Violet-300 on Midnight (the brand purple itself is too dark to read
+  /// there), the brand purple itself on Warm Minimal.
+  final Color lavender;
+
+  /// Milestones and near-limit budgets. Never used for money itself.
+  final Color gold;
+
+  /// Kept as an alias of [gold] so older call sites keep compiling.
   final Color accent;
   final Color accentContainer;
   final Color income;
@@ -41,124 +72,172 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color surfaceVariant;
   final Color border;
 
-  /// Component outlines (inputs, outlined controls). WCAG 1.4.11 wants 3:1; [border]
-  /// is decorative (cards, dividers) and intentionally softer.
+  /// Component outlines (inputs, outlined controls). WCAG 1.4.11 wants 3:1;
+  /// [border] is decorative (cards, dividers) and intentionally softer.
   final Color borderStrong;
   final Color textPrimary;
   final Color textSecondary;
   final Color textDisabled;
+
+  /// Category / chart tones. Purple shades, gold for bills, a neutral for Other.
   final List<Color> categoryPalette;
-  final List<Color> brandGradient;
 
   bool get isDark => background.computeLuminance() < 0.5;
 
-  // Translucent tints from the design tokens (--c-income-t etc.).
-  Color get incomeTint => income.withValues(alpha: isDark ? 0.14 : 0.12);
+  // ── Derived tints ──────────────────────────────────────────────────────────
+  Color get incomeTint => income.withValues(alpha: isDark ? 0.14 : 0.16);
   Color get expenseTint => expense.withValues(alpha: isDark ? 0.14 : 0.12);
-  Color get warningTint => warning.withValues(alpha: 0.16);
-  Color get dangerTint => danger.withValues(alpha: 0.12);
-  Color get warningInk => isDark ? warning : const Color(0xFFB45309);
-  Color get accentInk => isDark ? accent : const Color(0xFFB45309);
-  Color get scrim => isDark ? const Color(0x99000000) : const Color(0x6B1E1B26);
+  Color get warningTint => gold.withValues(alpha: isDark ? 0.14 : 0.16);
+  Color get dangerTint => danger.withValues(alpha: isDark ? 0.14 : 0.12);
+  Color get warningInk => gold;
+  Color get accentInk => gold;
+  Color get scrim =>
+      isDark ? const Color(0xA60B0B14) : const Color(0x801C1917);
 
-  // ── Glassmorphism & shimmer tokens ─────────────────────────────────────────
-  /// Translucent white/dark fill for glass-style layers.
-  Color get glassSurface => isDark
-      ? Colors.white.withValues(alpha: 0.07)
-      : Colors.white.withValues(alpha: 0.72);
+  /// Fill behind the nav bar and modal sheets (blurred).
+  Color get glassSurface => surface.withValues(alpha: isDark ? 0.72 : 0.78);
 
-  /// 1-px stroke for glass card edges.
-  Color get glassStroke => isDark
-      ? Colors.white.withValues(alpha: 0.10)
-      : Colors.white.withValues(alpha: 0.60);
+  /// 1-px stroke on glass edges — `foreground` at ~9%.
+  Color get glassStroke => textPrimary.withValues(alpha: isDark ? 0.09 : 0.08);
 
-  /// Soft primary-tinted glow colour used in box shadows.
-  Color get cardGlow => primary.withValues(alpha: isDark ? 0.28 : 0.18);
+  /// Soft primary-tinted glow used under the hero card and the FAB.
+  Color get cardGlow => primary.withValues(alpha: isDark ? 0.70 : 0.40);
 
-  /// Base colour for skeleton shimmer.
-  Color get shimmerBase => isDark ? const Color(0xFF1E1A2A) : const Color(0xFFEDE9F4);
+  Color get shimmerBase => surfaceVariant;
+  Color get shimmerHighlight => isDark
+      ? Color.lerp(surfaceVariant, primary, 0.24)!
+      : Color.lerp(surfaceVariant, Colors.white, 0.55)!;
 
-  /// Highlight colour for skeleton shimmer sweep.
-  Color get shimmerHighlight => isDark ? const Color(0xFF2E2840) : const Color(0xFFF6F3FB);
-  // ───────────────────────────────────────────────────────────────────────────
-
+  /// The one brand gradient: 135°, deep → primary → light.
   LinearGradient get gradient => LinearGradient(
-        colors: brandGradient,
+        colors: [primaryDeep, primary, primaryGradientEnd],
+        stops: const [0.0, 0.62, 1.0],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       );
 
-  /// Richer 3-stop hero gradient (slight indigo shift at the bottom).
+  /// Same ramp at the 140° the hero card uses.
   LinearGradient get heroGradient => LinearGradient(
-        colors: isDark
-            ? [const Color(0xFF2A1850), const Color(0xFF4A2880), const Color(0xFF3820A0)]
-            : [brandGradient[0], brandGradient[1], const Color(0xFF6A3FCC)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        stops: const [0.0, 0.55, 1.0],
+        colors: [primaryDeep, primary, primaryGradientEnd],
+        stops: const [0.0, 0.62, 1.0],
+        begin: const Alignment(-0.9, -1),
+        end: const Alignment(0.9, 1),
       );
 
-  static const List<Color> _categoryPalette = [
-    Color(0xFF7B52AB), Color(0xFFF99417), Color(0xFF3B82F6), Color(0xFF14B8A6),
-    Color(0xFFEC4899), Color(0xFF84CC16), Color(0xFFF43F5E), Color(0xFF8B5CF6),
-    Color(0xFF0EA5E9), Color(0xFFEAB308),
+  /// Two-stop ramp for small fills (pills, bars, rings).
+  LinearGradient get pillGradient => LinearGradient(
+        colors: [primary, primaryGradientEnd],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      );
+
+  /// Category tones are stored at their Midnight value. Warm Minimal darkens
+  /// them 38% so an icon or a chart segment still reads on white paper.
+  Color categoryTone(Color stored) =>
+      isDark ? stored : Color.lerp(stored, const Color(0xFF000000), 0.38)!;
+
+  /// Budget threshold colour: purple under 80%, gold from 80%, red at 100%.
+  Color budgetTone(double ratio) {
+    if (ratio >= 1) return danger;
+    if (ratio >= 0.8) return gold;
+    return primary;
+  }
+
+  // Dark tones: violet / indigo shades, gold for bills, a neutral for "Other".
+  static const List<Color> _categoryDark = [
+    Color(0xFFC4B5FD), // violet-300
+    Color(0xFFA5B4FC), // indigo-300
+    Color(0xFFA78BFA), // violet-400
+    Color(0xFFFBBF24), // amber-400
+    Color(0xFF34D399), // emerald-400
+    Color(0xFF7DD3FC), // sky-300
+    Color(0xFFFDA4AF), // rose-300
+    Color(0xFF5EEAD4), // teal-300
+    Color(0xFFF0ABFC), // fuchsia-300
+    Color(0xFF9893B3), // neutral
+  ];
+
+  // The same hues mixed 38% with black — what [categoryTone] computes at
+  // runtime, precomputed for the light palette.
+  static const List<Color> _categoryLight = [
+    Color(0xFF665D85),
+    Color(0xFF545D84),
+    Color(0xFF564683),
+    Color(0xFF84630D),
+    Color(0xFF166E4E),
+    Color(0xFF3E6E84),
+    Color(0xFF85545A),
+    Color(0xFF2D7A6E),
+    Color(0xFF7E5884),
+    Color(0xFF5B5771),
   ];
 
   factory AppColors.light() => const AppColors(
-        primary: Color(0xFF5D3891),
-        primaryContainer: Color(0xFFEDE6F7),
+        primary: Color(0xFF6C43A8),
+        primaryDeep: Color(0xFF3B2360),
+        primaryGradientEnd: Color(0xFF9B6BD6),
+        primaryContainer: Color(0xFFEFE7F9),
         onPrimary: Color(0xFFFFFFFF),
-        accent: Color(0xFFF99417),
-        accentContainer: Color(0xFFFFF1DE),
-        income: Color(0xFF15803D),
-        expense: Color(0xFFD32F2F),
-        warning: Color(0xFFF59E0B),
-        danger: Color(0xFFDC2626),
-        info: Color(0xFF3B82F6),
-        success: Color(0xFF15803D),
-        background: Color(0xFFF7F6FB),
+        ring: Color(0xFF8557C7),
+        lavender: Color(0xFF6C43A8),
+        gold: Color(0xFF84630D),
+        accent: Color(0xFF84630D),
+        accentContainer: Color(0xFFF7ECD5),
+        income: Color(0xFF166E4E),
+        expense: Color(0xFFD40008),
+        warning: Color(0xFF84630D),
+        danger: Color(0xFFD40008),
+        info: Color(0xFF3E6E84),
+        success: Color(0xFF166E4E),
+        background: Color(0xFFFAF7F2),
         surface: Color(0xFFFFFFFF),
-        surfaceVariant: Color(0xFFF1EEF6),
-        border: Color(0xFFE7E3EF),
-        borderStrong: Color(0xFF858199),
-        textPrimary: Color(0xFF1E1B26),
-        textSecondary: Color(0xFF6B6577),
-        textDisabled: Color(0xFFB3ADBF),
-        categoryPalette: _categoryPalette,
-        brandGradient: [Color(0xFF5D3891), Color(0xFF7B52AB), Color(0xFF9B6BD6)],
+        surfaceVariant: Color(0xFFF3EDE4),
+        border: Color(0xFFECE6DD),
+        borderStrong: Color(0xFF8A8075),
+        textPrimary: Color(0xFF1C1917),
+        textSecondary: Color(0xFF736D68),
+        textDisabled: Color(0xFFA8A29E),
+        categoryPalette: _categoryLight,
       );
 
-  // Dark gradient has no explicit hex in the spec ("slightly deeper"); derived
-  // from the dark primaryContainer/primary so it stays inside the dark palette.
   factory AppColors.dark() => const AppColors(
-        primary: Color(0xFFA78BDD),
-        primaryContainer: Color(0xFF2E2340),
-        onPrimary: Color(0xFF140E1F),
-        accent: Color(0xFFFFA940),
-        accentContainer: Color(0xFF3A2A14),
-        income: Color(0xFF4ADE80),
-        expense: Color(0xFFFF6B6F),
+        primary: Color(0xFF6C43A8),
+        primaryDeep: Color(0xFF3B2360),
+        primaryGradientEnd: Color(0xFF9B6BD6),
+        primaryContainer: Color(0xFF2A2140),
+        onPrimary: Color(0xFFFFFFFF),
+        ring: Color(0xFF8557C7),
+        lavender: Color(0xFFC4B5FD),
+        gold: Color(0xFFFBBF24),
+        accent: Color(0xFFFBBF24),
+        accentContainer: Color(0xFF332611),
+        income: Color(0xFF34D399),
+        expense: Color(0xFFFF6467),
         warning: Color(0xFFFBBF24),
-        danger: Color(0xFFF87171),
-        info: Color(0xFF60A5FA),
-        success: Color(0xFF4ADE80),
-        background: Color(0xFF0B0A12),
-        surface: Color(0xFF161422),
-        surfaceVariant: Color(0xFF211E2E),
-        border: Color(0xFF2A2638),
-        borderStrong: Color(0xFF756F8A),
-        textPrimary: Color(0xFFF4F2F8),
-        textSecondary: Color(0xFFA39DB0),
-        textDisabled: Color(0xFF5E5869),
-        categoryPalette: _categoryPalette,
-        brandGradient: [Color(0xFF3B2360), Color(0xFF5D3891), Color(0xFF7B52AB)],
+        danger: Color(0xFFFF6467),
+        info: Color(0xFF7DD3FC),
+        success: Color(0xFF34D399),
+        background: Color(0xFF0B0B14),
+        surface: Color(0xFF14141F),
+        surfaceVariant: Color(0xFF1C1C2B),
+        border: Color(0xFF25253A),
+        borderStrong: Color(0xFF6A6A8C),
+        textPrimary: Color(0xFFF5F3FF),
+        textSecondary: Color(0xFF9893B3),
+        textDisabled: Color(0xFF5E5A78),
+        categoryPalette: _categoryDark,
       );
 
   @override
   AppColors copyWith({
     Color? primary,
+    Color? primaryDeep,
+    Color? primaryGradientEnd,
     Color? primaryContainer,
     Color? onPrimary,
+    Color? ring,
+    Color? lavender,
+    Color? gold,
     Color? accent,
     Color? accentContainer,
     Color? income,
@@ -176,12 +255,16 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? textSecondary,
     Color? textDisabled,
     List<Color>? categoryPalette,
-    List<Color>? brandGradient,
   }) {
     return AppColors(
       primary: primary ?? this.primary,
+      primaryDeep: primaryDeep ?? this.primaryDeep,
+      primaryGradientEnd: primaryGradientEnd ?? this.primaryGradientEnd,
       primaryContainer: primaryContainer ?? this.primaryContainer,
       onPrimary: onPrimary ?? this.onPrimary,
+      ring: ring ?? this.ring,
+      lavender: lavender ?? this.lavender,
+      gold: gold ?? this.gold,
       accent: accent ?? this.accent,
       accentContainer: accentContainer ?? this.accentContainer,
       income: income ?? this.income,
@@ -199,7 +282,6 @@ class AppColors extends ThemeExtension<AppColors> {
       textSecondary: textSecondary ?? this.textSecondary,
       textDisabled: textDisabled ?? this.textDisabled,
       categoryPalette: categoryPalette ?? this.categoryPalette,
-      brandGradient: brandGradient ?? this.brandGradient,
     );
   }
 
@@ -209,8 +291,13 @@ class AppColors extends ThemeExtension<AppColors> {
     Color c(Color a, Color b) => Color.lerp(a, b, t)!;
     return AppColors(
       primary: c(primary, other.primary),
+      primaryDeep: c(primaryDeep, other.primaryDeep),
+      primaryGradientEnd: c(primaryGradientEnd, other.primaryGradientEnd),
       primaryContainer: c(primaryContainer, other.primaryContainer),
       onPrimary: c(onPrimary, other.onPrimary),
+      ring: c(ring, other.ring),
+      lavender: c(lavender, other.lavender),
+      gold: c(gold, other.gold),
       accent: c(accent, other.accent),
       accentContainer: c(accentContainer, other.accentContainer),
       income: c(income, other.income),
@@ -228,7 +315,6 @@ class AppColors extends ThemeExtension<AppColors> {
       textSecondary: c(textSecondary, other.textSecondary),
       textDisabled: c(textDisabled, other.textDisabled),
       categoryPalette: t < 0.5 ? categoryPalette : other.categoryPalette,
-      brandGradient: t < 0.5 ? brandGradient : other.brandGradient,
     );
   }
 }

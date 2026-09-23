@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+import '../../theme/app_spacing.dart';
+
+/// Smoothed area sparkline for the balance card.
+///
+/// The line draws itself left → right by walking the path's metrics from 0 → 1,
+/// and the area under it fades in with the same progress. The path is rebuilt
+/// only when the values or the size change, so redrawing a period is cheap.
+class Sparkline extends StatefulWidget {
+  const Sparkline({
+    super.key,
+    required this.values,
+    required this.lineGradient,
+    required this.fillColor,
+    this.dotColor,
+    this.dotRingColor,
+    this.height = 60,
+    this.strokeWidth = 2.5,
+  });
+
+  /// At least two points. Flat input still draws a centred line.
+  final List<double> values;
+  final List<Color> lineGradient;
+  final Color fillColor;
+  final Color? dotColor;
+  final Color? dotRingColor;
+  final double height;
+  final double strokeWidth;
+
+  @override
+  State<Sparkline> createState() => _SparklineState();
+}
+
+class _SparklineState extends State<Sparkline>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: AppMotion.cinematic,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.forward();
+  }
+
+  @override
+  void didUpdateWidget(covariant Sparkline old) {
+    super.didUpdateWidget(old);
+    // Switching 1W / 1M / 3M / 1Y redraws the stroke rather than snapping.
+    if (!listEquals(old.values, widget.values)) _ctrl.forward(from: 0);
+  }
+
+  static bool listEquals(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return RepaintBoundary(
+      child: SizedBox(
+        height: widget.height,
+        width: double.infinity,
+        child: AnimatedBuilder(
+          animation: _ctrl,
+          builder: (context, _) => CustomPaint(
+            painter: _SparklinePainter(
+              values: widget.values,
+              progress: reduced
+                  ? 1
+                  : AppMotion.standard.transform(_ctrl.value),
+              lineGradient: widget.lineGradient,
+              fillColor: widget.fillColor,
+              dotColor: widget.dotColor,
+              dotRingColor: widget.dotRingColor,
+              strokeWidth: widget.strokeWidth,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SparklinePainter extends CustomPainter {
+  _SparklinePainter({
+    required this.values,
+    required this.progress,
+    required this.lineGradient,
+    required this.fillColor,
+    required this.dotColor,
+    required this.dotRingColor,
+    required this.strokeWidth,
+  });
+
+  final List<double> values;
+  final double progress;
+  final List<Color> lineGradient;
+  final Color fillColor;
+  final Color? dotColor;
+  final Color? dotRingColor;
+  final double strokeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2 || size.width <= 0) return;
+
+    final inset = strokeWidth + 2;
+    final maxV = values.reduce((a, b) => a > b ? a : b);
+    final minV = values.reduce((a, b) => a < b ? a : b);
+    final span = (maxV - minV).abs() < 1e-9 ? 1.0 : maxV - minV;
+
+    final points = <Offset>[
+      for (var i = 0; i < values.length; i++)
+        Offset(
+          size.width * i / (values.length - 1),
+          inset +
+              (size.height - inset * 2) * (1 - (values[i] - minV) / span),
+        ),
+    ];
+
+    // Catmull-Rom style smoothing: each segment gets control points a third of
+    // the way toward its neighbours, which is what the design's `S` curves do.
+    final line = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 0; i < points.length - 1; i++) {
+      final p0 = i == 0 ? points[0] : points[i - 1];
+      final p1 = points[i];
+      final p2 = points[i + 1];
+      final p3 = i + 2 < points.length ? points[i + 2] : p2;
+      line.cubicTo(
+        p1.dx + (p2.dx - p0.dx) / 6,
+        p1.dy + (p2.dy - p0.dy) / 6,
+        p2.dx - (p3.dx - p1.dx) / 6,
+        p2.dy - (p3.dy - p1.dy) / 6,
+        p2.dx,
+        p2.dy,
+      );
+    }
+
+    // Area first, clipped to the swept width so it reveals with the stroke.
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(0, 0, size.width * progress, size.height));
+    final area = Path.from(line)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [fillColor, fillColor.withValues(alpha: 0)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.restore();
+
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..shader = LinearGradient(colors: lineGradient)
+          .createShader(Offset.zero & size);
+
+    final metrics = line.computeMetrics().toList();
+    final total = metrics.fold<double>(0, (s, m) => s + m.length);
+    var remaining = total * progress;
+    for (final m in metrics) {
+      if (remaining <= 0) break;
+      final take = remaining < m.length ? remaining : m.length;
+      canvas.drawPath(m.extractPath(0, take), stroke);
+      remaining -= take;
+    }
+
+    if (progress >= 0.999 && dotColor != null) {
+      final end = points.last;
+      if (dotRingColor != null) {
+        canvas.drawCircle(end, 4.5 + strokeWidth * 0.8,
+            Paint()..color = dotRingColor!);
+      }
+      canvas.drawCircle(end, 4.5, Paint()..color = dotColor!);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparklinePainter old) =>
+      old.progress != progress ||
+      old.values != values ||
+      old.fillColor != fillColor;
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
 import '../providers/auth_provider.dart';
@@ -8,51 +9,49 @@ import '../providers/transaction_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../utils/constants.dart';
 import '../utils/top_toast.dart';
 import '../utils/transaction_grouping.dart';
+import '../widgets/app_animations.dart';
+import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/feedback/skeleton_loader.dart';
-import '../widgets/app_animations.dart';
-import '../widgets/floating_nav_bar.dart';
+import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/active_filter_banner.dart';
-import '../widgets/inputs/filter_chip_row.dart';
 import '../widgets/inputs/search_field.dart';
-import '../widgets/layout/app_bottom_sheet.dart';
+import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_top_bar.dart';
-import '../widgets/money/category_icon.dart';
+import '../widgets/money/money_text.dart';
 import '../widgets/root_back_handler.dart';
+import '../widgets/transactions/transaction_filter_sheet.dart';
 import '../widgets/transactions/transaction_grouped_sliver.dart';
 import '../widgets/transactions/transaction_summary_strip.dart';
-import 'edit_transaction.dart';
-import 'package:material_symbols_icons/symbols.dart';
+
+/// Recent search terms for the session.
+// ponytail: in-memory only; persist to SharedPreferences if people ask for it
+// to survive restarts.
+final List<String> _recentSearches = [];
 
 class TransactionsHistoryScreen extends StatefulWidget {
   const TransactionsHistoryScreen({super.key});
 
   @override
-  State<TransactionsHistoryScreen> createState() => _TransactionsHistoryScreenState();
+  State<TransactionsHistoryScreen> createState() =>
+      _TransactionsHistoryScreenState();
 }
 
 class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
-  // 0 = All, 1 = Income, 2 = Expenses
-  int _filterIndex = 0;
+  TransactionFilters _filters = const TransactionFilters();
   String _query = '';
-  String? _categoryFilter;
   String? _tagFilter;
-  DateTimeRange? _range;
+  bool _searching = false;
   bool _selecting = false;
   final Set<String> _selectedIds = {};
   final _search = TextEditingController();
 
   bool get _selectionActive => _selecting || _selectedIds.isNotEmpty;
   bool get _hasFilters =>
-      _query.isNotEmpty ||
-      _categoryFilter != null ||
-      _tagFilter != null ||
-      _range != null ||
-      _filterIndex != 0;
+      _query.isNotEmpty || _tagFilter != null || _filters.isActive;
 
   void _exitSelection() => setState(() {
         _selecting = false;
@@ -63,12 +62,12 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final args = ModalRoute.of(context)?.settings.arguments;
-    if (args is String && _categoryFilter == null) {
-      _categoryFilter = args;
-    } else if (args is Map<String, dynamic> && _filterIndex == 0) {
+    if (args is String && _filters.categories.isEmpty) {
+      _filters = _filters.copyWith(categories: {args});
+    } else if (args is Map<String, dynamic> && _filters.typeIndex == 0) {
       final type = args['type'] as String?;
-      if (type == 'income') _filterIndex = 1;
-      if (type == 'expense') _filterIndex = 2;
+      if (type == 'income') _filters = _filters.copyWith(typeIndex: 1);
+      if (type == 'expense') _filters = _filters.copyWith(typeIndex: 2);
     }
   }
 
@@ -79,18 +78,31 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   }
 
   List<TransactionModel> _filtered(TransactionProvider p) {
-    var list = switch (_filterIndex) {
+    var list = switch (_filters.typeIndex) {
       1 => p.incomeList,
       2 => p.expenses,
       _ => p.transactions,
     };
-    if (_range != null) {
-      final start = DateUtils.dateOnly(_range!.start);
-      final end = DateUtils.dateOnly(_range!.end).add(const Duration(days: 1));
-      list = list.where((t) => !t.date.isBefore(start) && t.date.isBefore(end)).toList();
+    final range = _filters.range;
+    if (range != null) {
+      final start = DateUtils.dateOnly(range.start);
+      final end = DateUtils.dateOnly(range.end).add(const Duration(days: 1));
+      list = list
+          .where((t) => !t.date.isBefore(start) && t.date.isBefore(end))
+          .toList();
     }
-    if (_categoryFilter != null) list = list.where((t) => t.category == _categoryFilter).toList();
-    if (_tagFilter != null) list = list.where((t) => t.tags.contains(_tagFilter)).toList();
+    if (_filters.categories.isNotEmpty) {
+      list = list.where((t) => _filters.categories.contains(t.category)).toList();
+    }
+    if (_filters.maxAmount != null) {
+      list = list
+          .where((t) =>
+              t.amount >= _filters.minAmount && t.amount <= _filters.maxAmount!)
+          .toList();
+    }
+    if (_tagFilter != null) {
+      list = list.where((t) => t.tags.contains(_tagFilter)).toList();
+    }
     if (_query.isNotEmpty) {
       final q = _query.toLowerCase();
       list = list
@@ -100,69 +112,42 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
               t.notes.toLowerCase().contains(q))
           .toList();
     }
-    return List<TransactionModel>.from(list)..sort((a, b) => b.date.compareTo(a.date));
+    return List<TransactionModel>.from(list)
+      ..sort((a, b) => b.date.compareTo(a.date));
   }
 
   void _clearFilters() {
     _search.clear();
     setState(() {
       _query = '';
-      _categoryFilter = null;
       _tagFilter = null;
-      _range = null;
-      _filterIndex = 0;
+      _filters = const TransactionFilters();
     });
   }
 
-  Future<void> _pickCategory(TransactionProvider p, List<Map<String, dynamic>> customCats) async {
-    final cats = <String>{for (final t in p.transactions) t.category}.toList()..sort();
-    final picked = await showAppBottomSheet<String>(
-      context,
-      title: 'Category',
-      child: Builder(builder: (ctx) {
-        final colors = ctx.colors;
-        Widget row(String? name) {
-          final color = name == null ? colors.primary : getCategoryColor(name, customCats);
-          return InkWell(
-            onTap: () => Navigator.pop(ctx, name ?? ''),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                children: [
-                  CategoryIcon(
-                    icon: name == null ? Symbols.apps_rounded : getCategoryIconByName(name, customCats),
-                    color: color,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      name ?? 'All categories',
-                      style: AppTypography.labelLarge.copyWith(color: colors.textPrimary),
-                    ),
-                  ),
-                  if (name == _categoryFilter) Icon(Symbols.check_rounded, color: colors.primary),
-                ],
-              ),
-            ),
-          );
-        }
-
-        return Column(children: [row(null), for (final c in cats) row(c)]);
-      }),
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _categoryFilter = picked.isEmpty ? null : picked);
+  void _rememberSearch(String q) {
+    final term = q.trim();
+    if (term.isEmpty) return;
+    _recentSearches.remove(term);
+    _recentSearches.insert(0, term);
+    if (_recentSearches.length > 6) _recentSearches.removeLast();
   }
 
-  Future<void> _pickRange() async {
-    final now = DateTime.now();
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(now.year, now.month, now.day),
-      initialDateRange: _range,
+  Future<void> _openFilters(TransactionProvider p) async {
+    final cats = <String>{for (final t in p.transactions) t.category}.toList()
+      ..sort();
+    final maxAmount = p.transactions.isEmpty
+        ? 100000.0
+        : p.transactions.map((t) => t.amount).reduce((a, b) => a > b ? a : b);
+    final result = await showTransactionFilterSheet(
+      context,
+      initial: _filters,
+      categories: cats,
+      amountCeiling: maxAmount,
+      currencySymbol:
+          Provider.of<AuthProvider>(context, listen: false).currencySymbol,
     );
-    if (picked != null && mounted) setState(() => _range = picked);
+    if (result != null && mounted) setState(() => _filters = result);
   }
 
   Future<void> _deleteSelected(TransactionProvider p) async {
@@ -173,19 +158,27 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     }
     final ok = await showConfirmDialog(
       context,
-      title: n == 1 ? 'Delete this transaction?' : 'Delete $n transactions?',
-      message: "This can't be undone.",
+      title: n == 1 ? 'Delete transaction?' : 'Delete $n transactions?',
+      message: 'This action cannot be undone.',
       confirmLabel: 'Delete',
       destructive: true,
     );
     if (!ok || !mounted) return;
+    final removed = p.transactions
+        .where((t) => _selectedIds.contains(t.id))
+        .toList(growable: false);
     final success = await p.deleteTransactions(_selectedIds.toList());
     if (!mounted) return;
     _exitSelection();
+    if (!success) {
+      showTopToast(context, p.error ?? 'Failed to delete transactions',
+          isError: true);
+      return;
+    }
     showTopToast(
       context,
-      success ? '$n transaction${n == 1 ? '' : 's'} deleted' : (p.error ?? 'Failed to delete transactions'),
-      isError: !success,
+      '$n transaction${n == 1 ? '' : 's'} deleted',
+      onUndo: () => p.restoreTransactions(removed),
     );
   }
 
@@ -197,14 +190,25 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     final customCats = Provider.of<CategoryProvider>(context).customCategories;
     final filtered = _filtered(txProvider);
     final symbol = auth.currencySymbol;
-    final totalIn = filtered.where((t) => t.type == 'income').fold(0.0, (s, t) => s + t.amount);
-    final totalOut = filtered.where((t) => t.type == 'expense').fold(0.0, (s, t) => s + t.amount);
+    final totalIn =
+        filtered.where((t) => t.type == 'income').fold(0.0, (s, t) => s + t.amount);
+    final totalOut = filtered
+        .where((t) => t.type == 'expense')
+        .fold(0.0, (s, t) => s + t.amount);
     final loading = txProvider.isLoading && txProvider.transactions.isEmpty;
 
     return PopScope(
-      canPop: !_selectionActive,
+      canPop: !_selectionActive && !_searching,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _selectionActive) _exitSelection();
+        if (didPop) return;
+        if (_selectionActive) return _exitSelection();
+        if (_searching) {
+          _search.clear();
+          setState(() {
+            _searching = false;
+            _query = '';
+          });
+        }
       },
       child: RootBackHandler(
         child: Scaffold(
@@ -213,141 +217,309 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
               ? AppTopBar.selection(
                   count: _selectedIds.length,
                   onClose: _exitSelection,
-                  onSelectAll: () => setState(() => _selectedIds.addAll(filtered.map((t) => t.id))),
+                  onSelectAll: () => setState(
+                      () => _selectedIds.addAll(filtered.map((t) => t.id))),
                   onDelete: () => _deleteSelected(txProvider),
                 )
-              : AppTopBar.large(
-                  title: 'History',
-                  actions: [
-                    TextButton(
-                      onPressed: () => setState(() => _selecting = true),
-                      child: Text(
-                        'Select',
-                        style: AppTypography.labelLarge.copyWith(color: colors.primary),
-                      ),
-                    ),
-                  ],
-                ),
+              : null,
           body: Stack(
             fit: StackFit.expand,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
                 child: ScreenEntrance(
-                  beginOffset: const Offset(0, 0.05),
+                  beginOffset: const Offset(0, 0.04),
                   child: CustomScrollView(
-                  slivers: [
-                    if (!_selectionActive) ...[
-                      const SliverToBoxAdapter(child: SizedBox(height: 4)),
-                      SliverToBoxAdapter(
-                        child: SearchField(
-                          controller: _search,
-                          hint: 'Search title, category, notes',
-                          onChanged: (v) => setState(() => _query = v),
-                        ),
-                      ),
-                      SliverToBoxAdapter(
-                        child: FilterChipRow(
-                          labels: const ['All', 'Income', 'Expenses'],
-                          selectedIndex: _filterIndex,
-                          onSelected: (i) => setState(() => _filterIndex = i),
-                          trailing: [
-                            FilterDropdownChip(
-                              label: _categoryFilter ?? 'Category',
-                              active: _categoryFilter != null,
-                              onTap: () => _pickCategory(txProvider, customCats),
-                            ),
-                            FilterDropdownChip(
-                              label: _range == null
-                                  ? 'Date range'
-                                  : '${DateFormat('d MMM').format(_range!.start)} – ${DateFormat('d MMM').format(_range!.end)}',
-                              active: _range != null,
-                              onTap: _pickRange,
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (_tagFilter != null)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: ActiveFilterBanner(
-                              label: 'Filtered by #$_tagFilter',
-                              onClear: () => setState(() => _tagFilter = null),
-                            ),
-                          ),
-                        ),
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: TransactionSummaryStrip(
-                            income: totalIn,
-                            expense: totalOut,
-                            count: filtered.length,
-                            currencySymbol: symbol,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (loading)
-                      SliverList.builder(itemCount: 6, itemBuilder: (_, __) => const SkeletonListTile())
-                    else if (filtered.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Center(
-                          child: _hasFilters
-                              ? EmptyState(
-                                  icon: Symbols.search_off_rounded,
-                                  title: 'No matches',
-                                  subtitle: 'Nothing matches the filters you have on right now.',
-                                  actionLabel: 'Clear filters',
-                                  onAction: _clearFilters,
-                                )
-                              : EmptyState(
-                                  icon: Symbols.receipt_long_rounded,
-                                  title: 'No transactions yet',
-                                  subtitle: 'Add your first expense to get started',
-                                  actionLabel: 'Add Expense',
-                                  onAction: () => Navigator.pushNamed(context, '/add_expense'),
-                                ),
-                        ),
-                      )
-                    else
-                      TransactionGroupedSliver(
-                        groups: groupByDay(filtered),
-                        currencySymbol: symbol,
-                        customCategories: customCats,
-                        selectedIds: _selectedIds,
-                        selectionMode: _selectionActive,
-                        useRelativeDayLabels: txProvider.isViewingCurrentMonth,
-                        onTap: (tx) => _selectionActive
-                            ? setState(() {
-                                _selecting = true;
-                                if (!_selectedIds.add(tx.id)) _selectedIds.remove(tx.id);
-                              })
-                            : Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => EditTransactionScreen(transaction: tx)),
+                    slivers: [
+                      if (!_selectionActive) ...[
+                        SliverToBoxAdapter(child: _headerRow(txProvider)),
+                        if (!_searching) ...[
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: SegmentedToggle<int>(
+                                height: 46,
+                                options: const [
+                                  SegmentOption(0, 'All'),
+                                  SegmentOption(1, 'Income'),
+                                  SegmentOption(2, 'Expenses'),
+                                ],
+                                value: _filters.typeIndex,
+                                onChanged: (i) => setState(
+                                    () => _filters = _filters.copyWith(typeIndex: i)),
                               ),
-                        onLongPress: (tx) => setState(() {
-                          _selecting = true;
-                          _selectedIds.add(tx.id);
-                        }),
-                        onSwipeDelete: (tx) {
-                          txProvider.deleteTransaction(tx.id);
-                          showTopToast(context, '${tx.title} deleted');
-                        },
-                        onTagTap: (tag) => setState(() => _tagFilter = _tagFilter == tag ? null : tag),
-                      ),
-                    const SliverToBoxAdapter(child: SizedBox(height: kFloatingNavBarClearance)),
-                  ],
+                            ),
+                          ),
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: TransactionSummaryStrip(
+                                income: totalIn,
+                                expense: totalOut,
+                                count: filtered.length,
+                                periodLabel: DateFormat('MMMM')
+                                    .format(txProvider.selectedMonth),
+                                currencySymbol: symbol,
+                              ),
+                            ),
+                          ),
+                        ] else
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: _searchSummary(filtered, symbol),
+                            ),
+                          ),
+                        if (_tagFilter != null)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: ActiveFilterBanner(
+                                label: 'Filtered by #$_tagFilter',
+                                onClear: () =>
+                                    setState(() => _tagFilter = null),
+                              ),
+                            ),
+                          ),
+                      ],
+                      if (loading)
+                        SliverList.builder(
+                            itemCount: 6,
+                            itemBuilder: (_, __) => const SkeletonListTile())
+                      else if (filtered.isEmpty)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: _hasFilters
+                                ? EmptyState(
+                                    icon: Symbols.search_rounded,
+                                    title: 'No matches.',
+                                    subtitle: _query.isEmpty
+                                        ? 'Nothing matches the filters\nyou have on right now.'
+                                        : 'Nothing matches "$_query".',
+                                    actionLabel: 'Clear filters',
+                                    onAction: _clearFilters,
+                                  )
+                                : EmptyState(
+                                    icon: Symbols.add_rounded,
+                                    title: 'No transactions yet.',
+                                    subtitle:
+                                        'Start tracking your first\nexpense or income.',
+                                    actionLabel: 'Add transaction',
+                                    onAction: () => Navigator.pushNamed(
+                                        context, '/add_expense'),
+                                  ),
+                          ),
+                        )
+                      else
+                        ...transactionGroupSlivers(
+                          groups: groupByDay(filtered),
+                          currencySymbol: symbol,
+                          customCategories: customCats,
+                          selectedIds: _selectedIds,
+                          selectionMode: _selectionActive,
+                          useRelativeDayLabels:
+                              txProvider.isViewingCurrentMonth,
+                          onTap: (tx) => _selectionActive
+                              ? setState(() {
+                                  _selecting = true;
+                                  if (!_selectedIds.add(tx.id)) {
+                                    _selectedIds.remove(tx.id);
+                                  }
+                                })
+                              : Navigator.pushNamed(
+                                  context, '/edit_transaction',
+                                  arguments: tx),
+                          onLongPress: (tx) => setState(() {
+                            _selecting = true;
+                            _selectedIds.add(tx.id);
+                          }),
+                          onSwipeDelete: (tx) {
+                            txProvider.deleteTransaction(tx.id);
+                            showTopToast(
+                              context,
+                              '${tx.title} deleted',
+                              onUndo: () =>
+                                  txProvider.restoreTransactions([tx]),
+                            );
+                          },
+                          onTagTap: (tag) => setState(
+                              () => _tagFilter = _tagFilter == tag ? null : tag),
+                        ),
+                      if (_searching && _recentSearches.isNotEmpty)
+                        SliverToBoxAdapter(child: _recentChips()),
+                      const SliverToBoxAdapter(
+                          child: SizedBox(height: kGlassNavClearance)),
+                    ],
                   ),
                 ),
               ),
-              const FloatingNavBar(currentIndex: 1),
+              if (!_selectionActive && !_searching)
+                Positioned(
+                  right: 22,
+                  bottom: kGlassNavClearance,
+                  child: AppFab(
+                    label: 'Add transaction',
+                    onPressed: () =>
+                        Navigator.pushNamed(context, '/add_expense'),
+                  ),
+                ),
+              const GlassBottomNav(currentIndex: 1),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Title + round actions, or the expanded search field. The two swap through
+  /// an AnimatedSwitcher so the icon appears to morph into the field.
+  Widget _headerRow(TransactionProvider p) {
+    final colors = context.colors;
+    return AnimatedSize(
+      duration: AppMotion.of(context, AppMotion.smooth),
+      curve: AppMotion.morph,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: AppMotion.of(context, AppMotion.smooth),
+        switchInCurve: AppMotion.morph,
+        child: _searching
+            ? Padding(
+                key: const ValueKey('search'),
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    CircleIconButton(
+                      icon: Symbols.arrow_back_rounded,
+                      label: 'Close search',
+                      onTap: () {
+                        _rememberSearch(_query);
+                        _search.clear();
+                        setState(() {
+                          _searching = false;
+                          _query = '';
+                        });
+                      },
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SearchField(
+                        controller: _search,
+                        autofocus: true,
+                        hint: 'Search title, category, notes',
+                        onChanged: (v) => setState(() => _query = v),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : Padding(
+                key: const ValueKey('title'),
+                padding: const EdgeInsets.only(top: 6, left: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Transactions',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.screenTitle
+                            .copyWith(color: colors.textPrimary),
+                      ),
+                    ),
+                    CircleIconButton(
+                      icon: Symbols.search_rounded,
+                      label: 'Search transactions',
+                      onTap: () => setState(() => _searching = true),
+                    ),
+                    const SizedBox(width: 8),
+                    CircleIconButton(
+                      icon: Symbols.filter_list_rounded,
+                      label: 'Filters',
+                      badge: _filters.isActive,
+                      onTap: () => _openFilters(p),
+                    ),
+                    const SizedBox(width: 8),
+                    CircleIconButton(
+                      icon: Symbols.checklist_rounded,
+                      label: 'Select transactions',
+                      onTap: () => setState(() => _selecting = true),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _searchSummary(List<TransactionModel> results, String symbol) {
+    final colors = context.colors;
+    final total = results.fold(0.0, (s, t) => s + t.amount);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text('${results.length} result${results.length == 1 ? '' : 's'}',
+              style: AppTypography.bodySmall
+                  .copyWith(color: colors.textSecondary)),
+          RichText(
+            text: TextSpan(
+              style: AppTypography.bodySmall
+                  .copyWith(color: colors.textSecondary),
+              children: [
+                TextSpan(
+                  text: AppMoneyFormat.currency(symbol, total, decimalDigits: 0),
+                  style: AppTypography.moneyStyle(MoneySize.body)
+                      .copyWith(fontSize: 13, color: colors.textPrimary),
+                ),
+                const TextSpan(text: ' total'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _recentChips() {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 22, 6, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('RECENT SEARCHES',
+              style: AppTypography.labelSmall
+                  .copyWith(letterSpacing: 1.2, color: colors.textSecondary)),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final term in _recentSearches)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    _search.text = term;
+                    setState(() => _query = term);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceVariant,
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                    ),
+                    child: Text(term,
+                        style: AppTypography.labelMedium
+                            .copyWith(color: colors.textPrimary)),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

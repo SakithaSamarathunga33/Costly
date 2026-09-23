@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 
+/// 44px squircle holding a category glyph, filled with the category tone at
+/// 15%. No border — the tint alone separates it from the card.
+///
+/// The tone is stored at its Midnight value, so the light theme darkens it
+/// here rather than every call site doing it.
 class CategoryIcon extends StatelessWidget {
   const CategoryIcon({
     super.key,
     required this.icon,
     required this.color,
-    this.size = 40,
+    this.size = 44,
   });
 
   final IconData icon;
@@ -14,15 +20,18 @@ class CategoryIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Radius tracks the box so 32 / 40 / 44 / 52 all read as the same shape.
+    final radius = size * 0.318;
+    final colors = context.colors;
+    final tone = colors.categoryTone(color);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.22), width: 1),
+        color: tone.withValues(alpha: colors.isDark ? 0.15 : 0.16),
+        borderRadius: BorderRadius.circular(radius),
       ),
-      child: Icon(icon, color: color, size: size * 0.48),
+      child: Icon(icon, color: tone, size: size * 0.455),
     );
   }
 }

@@ -19,6 +19,7 @@ import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/money_text.dart';
+import '../widgets/money/stat_card.dart';
 import '../widgets/progress/app_progress_bar.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -40,7 +41,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
     final list = provider.debts.where((d) => d.debtType == _tab).toList();
 
     return AppScaffold(
-      topBar: const AppTopBar.standard(title: 'Debts & Loans'),
+      topBar: const AppTopBar.standard(title: 'Debts & loans'),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -49,7 +50,30 @@ class _DebtsScreenState extends State<DebtsScreen> {
               : ListView(
                   padding: const EdgeInsets.only(top: 6, bottom: 110),
                   children: [
-                    _DebtHero(owedByMe: provider.totalOwedByMe, owedToMe: provider.totalOwedToMe, symbol: symbol),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: StatCard(
+                            label: 'I owe',
+                            amount: provider.totalOwedByMe,
+                            currencySymbol: symbol,
+                            tone: context.colors.expense,
+                            icon: Symbols.call_made_rounded,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: StatCard(
+                            label: 'Owed to me',
+                            amount: provider.totalOwedToMe,
+                            currencySymbol: symbol,
+                            tone: context.colors.income,
+                            icon: Symbols.call_received_rounded,
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 16),
                     SegmentedToggle<String>(
                       options: const [SegmentOption('owed_by_me', 'Owed by me'), SegmentOption('owed_to_me', 'Owed to me')],
@@ -60,7 +84,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                     if (list.isEmpty)
                       EmptyState(
                         icon: Symbols.handshake_rounded,
-                        title: 'No debts recorded',
+                        title: 'No debts recorded.',
                         subtitle: _tab == 'owed_by_me' ? 'Nothing you owe right now' : 'Nobody owes you right now',
                         actionLabel: 'Add debt',
                         onAction: () => _showAddSheet(context, auth.userId),
@@ -102,7 +126,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
   void _showAddSheet(BuildContext context, String userId) {
     showAppBottomSheet<void>(
       context,
-      title: 'Add Debt or Loan',
+      title: 'Add debt or loan',
       child: _AddDebtForm(userId: userId, initialType: _tab),
     );
   }
@@ -110,105 +134,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
   void _showPaymentSheet(BuildContext context, DebtModel debt, String symbol) {
     showAppBottomSheet<void>(
       context,
-      title: 'Record Payment',
+      title: 'Record payment',
       subtitle: '${debt.name} · ${AppMoneyFormat.currency(symbol, debt.remainingAmount)} remaining',
       child: _PaymentForm(debt: debt, symbol: symbol),
-    );
-  }
-}
-
-/// Net position card: what you are owed minus what you owe, with both totals.
-class _DebtHero extends StatelessWidget {
-  const _DebtHero({required this.owedByMe, required this.owedToMe, required this.symbol});
-
-  final double owedByMe;
-  final double owedToMe;
-  final String symbol;
-
-  Widget _tile(IconData icon, Color tint, String label, double amount) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: tint.withValues(alpha: 0.22)),
-                child: Icon(icon, size: 16, color: tint),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label, style: AppTypography.bodySmall.copyWith(color: Colors.white.withValues(alpha: 0.78))),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        AppMoneyFormat.currency(symbol, amount),
-                        style: AppTypography.moneyStyle(MoneySize.body).copyWith(color: Colors.white),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final net = owedToMe - owedByMe;
-    final caption = net == 0
-        ? 'All square'
-        : (net > 0 ? "You're owed more than you owe" : 'You owe more than you are owed');
-    final sign = net > 0 ? '+' : (net < 0 ? '−' : '');
-    return Semantics(
-      container: true,
-      label: 'Net position ${net < 0 ? 'minus ' : ''}${AppMoneyFormat.currency(symbol, net.abs())}. '
-          'I owe ${AppMoneyFormat.currency(symbol, owedByMe)}, owed to me ${AppMoneyFormat.currency(symbol, owedToMe)}. $caption',
-      excludeSemantics: true,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: colors.heroGradient,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          boxShadow: AppShadows.floating(Theme.of(context).brightness),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Net position', style: AppTypography.labelMedium.copyWith(color: Colors.white.withValues(alpha: 0.78))),
-            const SizedBox(height: 6),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '$sign${AppMoneyFormat.currency(symbol, net.abs())}',
-                style: AppTypography.displayMoney.copyWith(color: Colors.white),
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(caption, style: AppTypography.bodySmall.copyWith(color: Colors.white.withValues(alpha: 0.82))),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                _tile(Symbols.call_made_rounded, const Color(0xFFFCA5A5), 'I owe', owedByMe),
-                const SizedBox(width: 10),
-                _tile(Symbols.call_received_rounded, const Color(0xFF86EFAC), 'Owed to me', owedToMe),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -263,9 +191,13 @@ class _DebtCard extends StatelessWidget {
                   width: 42,
                   height: 42,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: colors.primaryContainer, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                      gradient: colors.pillGradient, shape: BoxShape.circle),
                   child: Text(_initials,
-                      style: AppTypography.labelMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary)),
+                      style: AppTypography.labelMedium.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -282,16 +214,24 @@ class _DebtCard extends StatelessWidget {
                   Container(
                     margin: const EdgeInsets.only(right: 4),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(color: colors.dangerTint, borderRadius: BorderRadius.circular(999)),
+                    decoration: BoxDecoration(
+                        color: colors.dangerTint,
+                        borderRadius: BorderRadius.circular(999)),
                     child: Text('Overdue',
-                        style: AppTypography.labelSmall.copyWith(letterSpacing: 0, color: colors.danger)),
+                        style: AppTypography.bodySmall.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colors.danger)),
                   ),
                 PopupMenuButton<String>(
                   tooltip: 'More',
-                  icon: Icon(Symbols.more_vert_rounded, size: 21, color: colors.textDisabled),
+                  icon: Icon(Symbols.more_vert_rounded,
+                      size: 20, color: colors.textSecondary),
                   color: colors.surface,
                   surfaceTintColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      side: BorderSide(color: colors.border)),
                   onSelected: (v) {
                     if (v == 'delete') onDelete();
                   },
@@ -302,7 +242,7 @@ class _DebtCard extends StatelessWidget {
                         children: [
                           Icon(Symbols.delete_rounded, size: 20, color: colors.danger),
                           const SizedBox(width: 10),
-                          Text('Delete', style: TextStyle(color: colors.danger, fontWeight: FontWeight.w600)),
+                          Text('Delete', style: TextStyle(color: colors.danger)),
                         ],
                       ),
                     ),
@@ -324,7 +264,11 @@ class _DebtCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            AppProgressBar(value: debt.progressPercent / 100, color: settled ? colors.income : colors.primary, height: 8),
+            AppProgressBar(
+              value: debt.progressPercent / 100,
+              color: settled ? colors.income : colors.primary,
+              gradient: settled ? null : colors.pillGradient,
+            ),
             if (debt.notes.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(debt.notes,

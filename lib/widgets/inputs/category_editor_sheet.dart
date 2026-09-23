@@ -19,8 +19,8 @@ class CategoryEditorResult {
 
 Future<CategoryEditorResult?> showCategoryEditorSheet(
   BuildContext context, {
-  String title = 'New Category',
-  String submitLabel = 'Add Category',
+  String title = 'New category',
+  String submitLabel = 'Add category',
   String initialName = '',
   String initialIconKey = 'restaurant',
   int? initialColorValue,

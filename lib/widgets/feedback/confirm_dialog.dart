@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../layout/app_bottom_sheet.dart';
 import 'app_button.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
+/// Confirmation as a sheet, not a dialog — the design replaces the default
+/// alert with a rising r32 card carrying a tinted glyph, the question, an
+/// optional summary of what is being acted on, and two equal buttons.
+///
+/// The destructive variant uses a muted red wash rather than a solid alarm
+/// fill; deletes that can be undone still offer Undo in a snackbar afterwards.
 Future<bool> showConfirmDialog(
   BuildContext context, {
   required String title,
@@ -15,10 +22,9 @@ Future<bool> showConfirmDialog(
   IconData? icon,
   Widget? content,
 }) async {
-  final result = await showDialog<bool>(
-    context: context,
-    barrierColor: context.colors.scrim,
-    builder: (_) => ConfirmDialog(
+  final result = await showAppBottomSheet<bool>(
+    context,
+    child: ConfirmSheetBody(
       title: title,
       message: message,
       confirmLabel: confirmLabel,
@@ -31,9 +37,8 @@ Future<bool> showConfirmDialog(
   return result ?? false;
 }
 
-/// Design dialog: r24 surface, tinted round icon, title 18/700, message, two r14 buttons.
-class ConfirmDialog extends StatelessWidget {
-  const ConfirmDialog({
+class ConfirmSheetBody extends StatelessWidget {
+  const ConfirmSheetBody({
     super.key,
     required this.title,
     required this.message,
@@ -50,58 +55,86 @@ class ConfirmDialog extends StatelessWidget {
   final String cancelLabel;
   final bool destructive;
   final IconData? icon;
+
+  /// Optional summary row (e.g. the transaction about to be deleted).
   final Widget? content;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final tint = destructive ? colors.danger : colors.primary;
-    return Dialog(
-      backgroundColor: colors.surface,
-      surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), shape: BoxShape.circle),
-              child: Icon(icon ?? (destructive ? Symbols.delete_rounded : Symbols.help_rounded), color: tint, size: 24),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(AppRadius.md + 2),
+              ),
+              child: Icon(
+                icon ??
+                    (destructive
+                        ? Symbols.delete_rounded
+                        : Symbols.help_rounded),
+                color: tint,
+                size: 26,
+              ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            Text(title, style: AppTypography.titleLarge.copyWith(fontSize: 18, color: colors.textPrimary)),
-            const SizedBox(height: AppSpacing.md),
-            Text(message, style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
-            if (content != null) ...[const SizedBox(height: AppSpacing.lg), content!],
-            const SizedBox(height: AppSpacing.xl),
-            Row(
-              children: [
-                Expanded(
-                  child: AppButton(
-                    label: cancelLabel,
-                    variant: AppButtonVariant.outline,
-                    size: AppButtonSize.medium,
-                    onPressed: () => Navigator.of(context).pop(false),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: AppButton(
-                    label: confirmLabel,
-                    variant: destructive ? AppButtonVariant.destructive : AppButtonVariant.primary,
-                    size: AppButtonSize.medium,
-                    onPressed: () => Navigator.of(context).pop(true),
-                  ),
-                ),
-              ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: AppTypography.titleLarge
+                .copyWith(fontSize: 24, color: colors.textPrimary),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyLarge.copyWith(
+                fontWeight: FontWeight.w400, color: colors.textSecondary),
+          ),
+          if (content != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: colors.surfaceVariant,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: content!,
             ),
           ],
-        ),
+          const SizedBox(height: AppSpacing.xxl),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: cancelLabel,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => Navigator.of(context).pop(false),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AppButton(
+                  label: confirmLabel,
+                  variant: destructive
+                      ? AppButtonVariant.destructive
+                      : AppButtonVariant.primary,
+                  onPressed: () => Navigator.of(context).pop(true),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

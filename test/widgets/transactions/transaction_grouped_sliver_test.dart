@@ -22,7 +22,7 @@ Widget _host(List<TransactionModel> txs, {
     theme: AppTheme.light,
     home: Scaffold(
       body: CustomScrollView(slivers: [
-        TransactionGroupedSliver(
+        ...transactionGroupSlivers(
           groups: groupByDay(txs),
           currencySymbol: '\$',
           customCategories: const [],
@@ -47,8 +47,8 @@ void main() {
 
   testWidgets('renders a header per day and a tile per transaction', (tester) async {
     await tester.pumpWidget(_host(txs));
-    expect(find.text('Sat, 14 Mar'), findsOneWidget);
-    expect(find.text('Fri, 13 Mar'), findsOneWidget);
+    expect(find.text('14 MARCH'), findsOneWidget);
+    expect(find.text('13 MARCH'), findsOneWidget);
     expect(find.text('T-a'), findsOneWidget);
     expect(find.text('T-b'), findsOneWidget);
   });
@@ -77,7 +77,7 @@ void main() {
     await tester.drag(find.text('T-b'), const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(swiped, isNull);
-    expect(find.byIcon(Symbols.check_box_rounded), findsOneWidget);
-    expect(find.byIcon(Symbols.check_box_outline_blank_rounded), findsOneWidget);
+    expect(find.byIcon(Symbols.check_circle_rounded), findsOneWidget);
+    expect(find.byIcon(Symbols.radio_button_unchecked_rounded), findsOneWidget);
   });
 }

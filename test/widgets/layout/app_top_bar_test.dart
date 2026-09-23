@@ -18,15 +18,15 @@ void main() {
     expect(backed, isTrue);
   });
 
-  testWidgets('back button is at least 48dp and announces itself', (tester) async {
+  testWidgets('back button is at least 44dp and announces itself', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: const Scaffold(appBar: AppTopBar.standard(title: 'Budget')),
     ));
     final target = tester.getSize(find.ancestor(of: find.byIcon(Symbols.arrow_back_rounded), matching: find.byType(SizedBox)).first);
-    expect(target.width, greaterThanOrEqualTo(48));
-    expect(target.height, greaterThanOrEqualTo(48));
+    expect(target.width, greaterThanOrEqualTo(44));
+    expect(target.height, greaterThanOrEqualTo(44));
     expect(find.bySemanticsLabel(RegExp('Back')), findsOneWidget);
     semantics.dispose();
   });

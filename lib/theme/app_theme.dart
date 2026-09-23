@@ -1,8 +1,8 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_spacing.dart';
 import 'app_typography.dart';
+import 'page_transitions.dart';
 
 class AppTheme {
   AppTheme._();
@@ -15,20 +15,20 @@ class AppTheme {
       primary: c.primary,
       onPrimary: c.onPrimary,
       primaryContainer: c.primaryContainer,
-      onPrimaryContainer: c.primary,
-      secondary: c.accent,
-      onSecondary: c.onPrimary,
+      onPrimaryContainer: c.isDark ? c.lavender : c.primary,
+      secondary: c.gold,
+      onSecondary: c.isDark ? c.background : Colors.white,
       secondaryContainer: c.accentContainer,
       surface: c.surface,
       onSurface: c.textPrimary,
       onSurfaceVariant: c.textSecondary,
-      surfaceContainerLowest: c.surface,
-      surfaceContainerLow: c.surfaceVariant,
+      surfaceContainerLowest: c.background,
+      surfaceContainerLow: c.surface,
       surfaceContainer: c.surfaceVariant,
-      surfaceContainerHigh: c.border,
+      surfaceContainerHigh: c.surfaceVariant,
       surfaceContainerHighest: c.border,
       error: c.danger,
-      onError: c.onPrimary,
+      onError: Colors.white,
       outline: c.borderStrong,
       outlineVariant: c.border,
     );
@@ -39,6 +39,7 @@ class AppTheme {
       colorScheme: scheme,
       textTheme: AppTypography.textTheme(brightness),
       extensions: [c],
+      splashFactory: InkSparkle.splashFactory,
       // Material Symbols is a variable font. Its defaults (weight 400 at
       // optical size 48) render thin and loose at the 20-24px the app draws
       // icons at, so set the axes once here instead of per icon.
@@ -53,6 +54,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        titleTextStyle: AppTypography.titleMedium.copyWith(color: c.textPrimary),
         // AppBar resolves its own icon theme from the colour scheme and ignores
         // ThemeData.iconTheme, so the axes have to be repeated here.
         iconTheme: IconThemeData(
@@ -60,28 +62,36 @@ class AppTheme {
         actionsIconTheme: IconThemeData(
             color: c.textPrimary, weight: 500, opticalSize: 24),
       ),
+      dividerTheme: DividerThemeData(
+        color: c.border.withValues(alpha: 0.7),
+        thickness: 1,
+        space: 1,
+      ),
       dialogTheme: DialogThemeData(
         backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.xl)),
         elevation: 0,
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
         ),
         elevation: 0,
       ),
-      // Cupertino-style swipe-back transitions everywhere
+      // Page transitions: fade + scale .98 -> 1, per the motion spec. No
+      // full-page slides anywhere in the app.
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: FadeScalePageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeScalePageTransitionsBuilder(),
+          TargetPlatform.windows: FadeScalePageTransitionsBuilder(),
+          TargetPlatform.linux: FadeScalePageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeScalePageTransitionsBuilder(),
         },
       ),
     );

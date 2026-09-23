@@ -3,16 +3,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_colors.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/utils/top_toast.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 void main() {
-  testWidgets('toast is green for success and theme danger for errors', (tester) async {
+  testWidgets('toast is a surface card with a tinted glyph per kind',
+      (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: Builder(
         builder: (context) => Scaffold(
           body: Column(children: [
-            TextButton(onPressed: () => showTopToast(context, 'Saved ok'), child: const Text('ok')),
-            TextButton(onPressed: () => showTopToast(context, 'Boom', isError: true), child: const Text('err')),
+            TextButton(
+                onPressed: () => showTopToast(context, 'Saved ok'),
+                child: const Text('ok')),
+            TextButton(
+                onPressed: () => showTopToast(context, 'Boom', isError: true),
+                child: const Text('err')),
           ]),
         ),
       ),
@@ -22,15 +28,47 @@ void main() {
     await tester.tap(find.text('ok'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Saved ok'), findsOneWidget);
-    var box = tester.widget<Container>(find.ancestor(of: find.text('Saved ok'), matching: find.byType(Container)).first);
-    expect((box.decoration as BoxDecoration).color, const Color(0xFF16A34A));
+    var box = tester.widget<Container>(find
+        .ancestor(of: find.text('Saved ok'), matching: find.byType(Container))
+        .first);
+    expect((box.decoration as BoxDecoration).color, colors.surface);
+    expect(
+        tester.widget<Icon>(find.byIcon(Symbols.check_circle_rounded)).color,
+        colors.income);
 
     await tester.tap(find.text('err'));
     await tester.pump(const Duration(milliseconds: 400));
-    box = tester.widget<Container>(find.ancestor(of: find.text('Boom'), matching: find.byType(Container)).first);
-    expect((box.decoration as BoxDecoration).color, colors.danger);
+    box = tester.widget<Container>(find
+        .ancestor(of: find.text('Boom'), matching: find.byType(Container))
+        .first);
+    expect((box.decoration as BoxDecoration).color, colors.surface);
+    expect(tester.widget<Icon>(find.byIcon(Symbols.error_rounded)).color,
+        colors.danger);
 
     await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('an undo toast stays up longer than a plain one', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () =>
+                showTopToast(context, 'Deleted', onUndo: () {}),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('go'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('UNDO'), findsOneWidget);
+    // Still there at 4s, where a plain toast would already be gone.
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('Deleted'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 400));
   });
 }

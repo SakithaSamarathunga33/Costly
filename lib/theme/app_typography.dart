@@ -6,60 +6,92 @@ enum MoneySize { display, headline, title, body }
 class AppTypography {
   AppTypography._();
 
-  /// Two-family pairing: Sora (geometric, distinctive numerals) for display,
-  /// headings and hero amounts; Inter (screen-tuned, true tabular figures) for
-  /// body, labels and row amounts.
-  static TextStyle get _display => GoogleFonts.sora();
+  /// Geist (bundled, `assets/fonts/`) carries headings and every money figure;
+  /// Inter (google_fonts) carries body copy and labels. Both come from lumen-ui.
+  static const String headingFamily = 'Geist';
+
+  static const TextStyle _heading = TextStyle(fontFamily: headingFamily);
   static TextStyle get _base => GoogleFonts.inter();
 
-  static TextStyle get displayLarge => _display.copyWith(
-      fontSize: 44, fontWeight: FontWeight.w700, height: 1.08, letterSpacing: -1.6);
-  static TextStyle get displayMoney => _display.copyWith(
-      fontSize: 38, fontWeight: FontWeight.w700, height: 1.1);
-  static TextStyle get headlineMoney => _display.copyWith(
-      fontSize: 27, fontWeight: FontWeight.w700, height: 1.15);
-  static TextStyle get titleLarge =>
-      _display.copyWith(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.2);
-  static TextStyle get titleMedium =>
-      _display.copyWith(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.1);
+  /// Amounts are always tabular so columns of numbers line up.
+  static const List<FontFeature> tabular = [FontFeature.tabularFigures()];
+
+  // ── Headings (Geist 600) ──────────────────────────────────────────────────
+  static TextStyle get displayLarge => _heading.copyWith(
+      fontSize: 42, fontWeight: FontWeight.w600, height: 1.02, letterSpacing: -1.47);
+  static TextStyle get displayMoney => _heading.copyWith(
+      fontSize: 46,
+      fontWeight: FontWeight.w600,
+      height: 1.0,
+      letterSpacing: -1.61,
+      fontFeatures: tabular);
+  static TextStyle get headlineMoney => _heading.copyWith(
+      fontSize: 28,
+      fontWeight: FontWeight.w600,
+      height: 1.1,
+      letterSpacing: -0.84,
+      fontFeatures: tabular);
+  static TextStyle get screenTitle => _heading.copyWith(
+      fontSize: 32, fontWeight: FontWeight.w600, height: 1.05, letterSpacing: -0.96);
+  static TextStyle get titleLarge => _heading.copyWith(
+      fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -0.44);
+  static TextStyle get titleMedium => _heading.copyWith(
+      fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.17);
+
+  // ── Body (Inter) ──────────────────────────────────────────────────────────
   static TextStyle get bodyLarge =>
       _base.copyWith(fontSize: 16, fontWeight: FontWeight.w500);
   static TextStyle get bodyMedium =>
-      _base.copyWith(fontSize: 14, fontWeight: FontWeight.w400);
-  static TextStyle get labelMedium =>
-      _base.copyWith(fontSize: 13, fontWeight: FontWeight.w600);
+      _base.copyWith(fontSize: 14, fontWeight: FontWeight.w400, height: 1.5);
+  static TextStyle get bodySmall =>
+      _base.copyWith(fontSize: 13, fontWeight: FontWeight.w400);
   static TextStyle get labelLarge =>
       _base.copyWith(fontSize: 15, fontWeight: FontWeight.w600);
-  static TextStyle get labelSmall => _base.copyWith(
-      fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.4);
-  static TextStyle get bodySmall =>
-      _base.copyWith(fontSize: 12, fontWeight: FontWeight.w400);
+  static TextStyle get labelMedium =>
+      _base.copyWith(fontSize: 13, fontWeight: FontWeight.w500);
 
+  /// Section headers: 12/600, wide tracking, drawn uppercase by the widget.
+  static TextStyle get labelSmall => _base.copyWith(
+      fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.44);
+
+  /// Eyebrow inside the hero card — 11/600 with even wider tracking.
+  static TextStyle get overline => _base.copyWith(
+      fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.54);
+
+  /// Money in Geist at four fixed sizes (hero 46, sheet input 58, card 22,
+  /// row 15). `headline` doubles as the 22pt card total.
   static TextStyle moneyStyle(MoneySize size) {
-    final style = switch (size) {
-      MoneySize.display => displayMoney.copyWith(letterSpacing: -1.4),
-      MoneySize.headline => headlineMoney.copyWith(letterSpacing: -0.7),
-      MoneySize.title => _base.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
-      MoneySize.body => _base.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+    return switch (size) {
+      MoneySize.display => displayMoney,
+      MoneySize.headline => _heading.copyWith(
+          fontSize: 22,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.44,
+          fontFeatures: tabular),
+      MoneySize.title => _heading.copyWith(
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.26,
+          fontFeatures: tabular),
+      MoneySize.body => _heading.copyWith(
+          fontSize: 15, fontWeight: FontWeight.w600, fontFeatures: tabular),
     };
-    return style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
   }
 
   static TextTheme textTheme(Brightness brightness) {
     final color = brightness == Brightness.dark
-        ? const Color(0xFFF4F2F8)
-        : const Color(0xFF1E1B26);
-    final inter = GoogleFonts.interTextTheme();
-    final sora = GoogleFonts.soraTextTheme();
-    return inter
+        ? const Color(0xFFF5F3FF)
+        : const Color(0xFF1C1917);
+    return GoogleFonts.interTextTheme()
         .copyWith(
-          displayLarge: sora.displayLarge,
-          displayMedium: sora.displayMedium,
-          displaySmall: sora.displaySmall,
-          headlineLarge: sora.headlineLarge,
-          headlineMedium: sora.headlineMedium,
-          headlineSmall: sora.headlineSmall,
-          titleLarge: sora.titleLarge,
+          displayLarge: displayLarge,
+          displayMedium: displayLarge.copyWith(fontSize: 36),
+          displaySmall: screenTitle,
+          headlineLarge: screenTitle,
+          headlineMedium: titleLarge.copyWith(fontSize: 26),
+          headlineSmall: titleLarge,
+          titleLarge: titleLarge,
+          titleMedium: titleMedium,
         )
         .apply(bodyColor: color, displayColor: color);
   }

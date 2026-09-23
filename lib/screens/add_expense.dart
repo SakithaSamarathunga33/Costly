@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/budget_provider.dart';
@@ -6,10 +7,19 @@ import '../providers/transaction_provider.dart';
 import '../services/notification_service.dart';
 import '../utils/budget_alert.dart';
 import '../utils/top_toast.dart';
-import '../widgets/layout/app_scaffold.dart';
-import '../widgets/layout/app_top_bar.dart';
+import '../widgets/feedback/success_overlay.dart';
+import '../widgets/layout/sheet_screen.dart';
 import '../widgets/transactions/transaction_form.dart';
 import '../widgets/transactions/transaction_form_host.dart';
+
+/// "Today" / "Yesterday" / "4 Oct" for the confirmation caption.
+String _dayLabel(DateTime date) {
+  final today = DateUtils.dateOnly(DateTime.now());
+  final day = DateUtils.dateOnly(date);
+  if (day == today) return 'Today';
+  if (day == today.subtract(const Duration(days: 1))) return 'Yesterday';
+  return DateFormat('d MMM').format(date);
+}
 
 class AddExpenseScreen extends StatelessWidget {
   const AddExpenseScreen({super.key});
@@ -17,22 +27,41 @@ class AddExpenseScreen extends StatelessWidget {
   static Future<bool> _submit(BuildContext context, TransactionFormResult r) async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final txProvider = Provider.of<TransactionProvider>(context, listen: false);
-    final ok = await txProvider.addExpense(
-      userId: auth.userId,
-      title: r.title,
-      amount: r.amount,
-      category: r.category,
-      date: r.date,
-      notes: r.notes,
-      tags: r.tags,
-    );
+    // The sheet carries an Expense/Income toggle, so honour r.type rather than
+    // the route that opened it.
+    final isIncome = r.type == 'income';
+    final ok = isIncome
+        ? await txProvider.addIncome(
+            userId: auth.userId,
+            title: r.title,
+            amount: r.amount,
+            category: r.category,
+            date: r.date,
+            notes: r.notes,
+            tags: r.tags,
+          )
+        : await txProvider.addExpense(
+            userId: auth.userId,
+            title: r.title,
+            amount: r.amount,
+            category: r.category,
+            date: r.date,
+            notes: r.notes,
+            tags: r.tags,
+          );
     if (!context.mounted) return ok;
     if (ok) {
-      _alertIfBudgetCrossed(context, auth, txProvider, r);
-      showTopToast(context, 'Expense added successfully');
-      Navigator.pop(context);
+      if (!isIncome) _alertIfBudgetCrossed(context, auth, txProvider, r);
+      await showSuccessOverlay(
+        context,
+        message: isIncome ? 'Income added' : 'Expense added',
+        amount: r.amount,
+        currencySymbol: auth.currencySymbol,
+        caption: '${r.category} · ${_dayLabel(r.date)}',
+      );
+      if (context.mounted) Navigator.pop(context);
     } else {
-      showTopToast(context, txProvider.error ?? 'Failed to add expense', isError: true);
+      showTopToast(context, txProvider.error ?? 'Failed to add transaction', isError: true);
     }
     return ok;
   }
@@ -60,12 +89,13 @@ class AddExpenseScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cat = ModalRoute.of(context)?.settings.arguments;
-    return AppScaffold(
-      topBar: const AppTopBar.standard(title: 'Add Expense', closeIcon: true),
-      body: TransactionFormHost(
+    return SheetScreen(
+      title: 'Add transaction',
+      child: TransactionFormHost(
         initialType: 'expense',
         initialCategory: cat is String ? cat : null,
-        submitLabel: 'Save Expense',
+        submitLabel: 'Save expense',
+        allowTypeSwitch: true,
         onSubmit: _submit,
       ),
     );

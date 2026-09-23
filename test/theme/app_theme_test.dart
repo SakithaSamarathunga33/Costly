@@ -15,14 +15,20 @@ void main() {
   testWidgets('AppTheme registers AppColors extension', (tester) async {
     final light = AppTheme.light.extension<AppColors>();
     final dark = AppTheme.dark.extension<AppColors>();
-    expect(light!.primary, const Color(0xFF5D3891));
-    expect(dark!.primary, const Color(0xFFA78BDD));
+    expect(light!.primary, const Color(0xFF6C43A8));
+    expect(dark!.primary, const Color(0xFF6C43A8));
+    expect(light.background, const Color(0xFFFAF7F2));
+    expect(dark.background, const Color(0xFF0B0B14));
   });
 
   testWidgets('money styles carry tabular figures', (tester) async {
-    final style = AppTypography.moneyStyle(MoneySize.display);
-    expect(style.fontSize, 38);
-    expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
+    for (final size in MoneySize.values) {
+      final style = AppTypography.moneyStyle(size);
+      expect(style.fontFamily, AppTypography.headingFamily);
+      expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
+    }
+    expect(AppTypography.moneyStyle(MoneySize.display).fontSize, 46);
+    expect(AppTypography.moneyStyle(MoneySize.body).fontSize, 15);
   });
 
   testWidgets('ColorScheme is mapped from AppColors tokens', (tester) async {
@@ -30,7 +36,8 @@ void main() {
     final c = AppColors.light();
     expect(light.onSurface, c.textPrimary);
     expect(light.onSurfaceVariant, c.textSecondary);
-    expect(light.surfaceContainerLow, c.surfaceVariant);
+    expect(light.surfaceContainerLow, c.surface);
+    expect(light.surfaceContainer, c.surfaceVariant);
     expect(light.surfaceContainerHighest, c.border);
     expect(light.surfaceContainerHighest, isNot(light.surfaceContainerLow));
     expect(light.error, c.danger);

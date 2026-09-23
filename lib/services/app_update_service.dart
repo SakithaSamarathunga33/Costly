@@ -459,7 +459,7 @@ class _BusyDialog extends StatelessWidget {
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(
-                    strokeWidth: 3, color: colors.primary),
+                    strokeWidth: 3, color: colors.lavender),
               ),
               const SizedBox(width: AppSpacing.lg),
               Flexible(

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import '../../theme/app_colors.dart';
-import '../../theme/app_typography.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_typography.dart';
 
-/// Design date row: bordered calendar field (flex) + "Today" / "Yest." quick pills.
+/// Detail pill that opens the platform date picker, plus Today / Yesterday
+/// shortcuts. Same 40px r12 pill the add sheet uses for its other details.
 class DateField extends StatelessWidget {
   const DateField({
     super.key,
@@ -23,7 +26,8 @@ class DateField extends StatelessWidget {
 
   bool _inRange(DateTime d) {
     final day = DateUtils.dateOnly(d);
-    return !day.isBefore(DateUtils.dateOnly(firstDate)) && !day.isAfter(DateUtils.dateOnly(lastDate));
+    return !day.isBefore(DateUtils.dateOnly(firstDate)) &&
+        !day.isAfter(DateUtils.dateOnly(lastDate));
   }
 
   Future<void> _pick(BuildContext context) async {
@@ -39,78 +43,137 @@ class DateField extends StatelessWidget {
     if (picked != null) onChanged(picked);
   }
 
-  Widget _chip(BuildContext context, String text, DateTime day) {
-    final colors = context.colors;
-    final active = DateUtils.isSameDay(value, day);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => onChanged(day),
-      child: Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? colors.primaryContainer : colors.surfaceVariant,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(
-          text,
-          style: AppTypography.labelMedium.copyWith(
-            fontSize: 12,
-            fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-            color: active ? colors.primary : colors.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final now = DateTime.now();
     final yesterday = now.subtract(const Duration(days: 1));
+    final isToday = DateUtils.isSameDay(value, now);
+    final isYesterday = DateUtils.isSameDay(value, yesterday);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
-        const SizedBox(height: 7),
+        Text(label.toUpperCase(),
+            style:
+                AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
+        const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
+              child: DetailPill(
+                icon: Symbols.calendar_today_rounded,
+                label: isToday
+                    ? 'Today'
+                    : isYesterday
+                        ? 'Yesterday'
+                        : DateFormat('d MMM yyyy').format(value),
+                active: true,
                 onTap: () => _pick(context),
-                child: Container(
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: colors.borderStrong),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Symbols.calendar_today_rounded, color: colors.textSecondary, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          DateFormat('d MMM yyyy').format(value),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodyLarge.copyWith(fontSize: 14, color: colors.textPrimary),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
             ),
-            if (_inRange(now)) ...[const SizedBox(width: 6), _chip(context, 'Today', now)],
-            if (_inRange(yesterday)) ...[const SizedBox(width: 6), _chip(context, 'Yest.', yesterday)],
+            if (_inRange(now) && !isToday) ...[
+              const SizedBox(width: 8),
+              DetailPill(
+                label: 'Today',
+                onTap: () => onChanged(now),
+              ),
+            ],
+            if (_inRange(yesterday) && !isYesterday) ...[
+              const SizedBox(width: 8),
+              DetailPill(
+                label: 'Yest.',
+                onTap: () => onChanged(yesterday),
+              ),
+            ],
           ],
         ),
       ],
+    );
+  }
+}
+
+/// 40px r12 pill on the secondary surface — the add sheet's detail row, the
+/// filter chips and the quick date shortcuts all use it.
+class DetailPill extends StatelessWidget {
+  const DetailPill({
+    super.key,
+    required this.label,
+    this.icon,
+    this.onTap,
+    this.active = false,
+    this.selected = false,
+    this.trailing,
+  });
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+
+  /// Filled state — the value is set (vs. a placeholder such as "Add a note").
+  final bool active;
+
+  /// Brand-tinted state used by multi-select filter chips.
+  final bool selected;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      button: onTap != null,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              },
+        child: AnimatedContainer(
+          duration: AppMotion.of(context, AppMotion.fast),
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: selected
+                ? colors.primary.withValues(alpha: 0.26)
+                : colors.surfaceVariant,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: selected
+                ? Border.all(color: colors.primary.withValues(alpha: 0.7))
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon,
+                    size: 16,
+                    color: selected ? colors.lavender : colors.textSecondary),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.labelMedium.copyWith(
+                    fontWeight:
+                        active || selected ? FontWeight.w600 : FontWeight.w400,
+                    color: active || selected
+                        ? colors.textPrimary
+                        : colors.textSecondary,
+                  ),
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 6), trailing!],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -145,165 +145,168 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       backgroundColor: colors.background,
-      // The whole page scrolls (header included) so the keyboard never squeezes
-      // the form into a sliver of screen.
-      body: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const AuthHeader(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: staggered([
-                  Semantics(
-                    header: true,
-                    child: Text('Welcome back',
-                        style: AppTypography.titleLarge
-                            .copyWith(fontSize: 26, color: colors.textPrimary)),
-                  ),
-                  const SizedBox(height: 4),
-                  Text('Sign in to continue tracking',
-                      style: AppTypography.bodyMedium
-                          .copyWith(color: colors.textSecondary)),
-                  const SizedBox(height: 22),
-                  AppTextField(
-                    label: 'Email',
-                    controller: _emailController,
-                    hint: 'name@example.com',
-                    prefixIcon: Symbols.mail_rounded,
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-                  const SizedBox(height: 16),
-                  AppTextField(
-                    label: 'Password',
-                    controller: _passwordController,
-                    hint: 'Enter your password',
-                    prefixIcon: Symbols.lock_rounded,
-                    obscureText: true,
-                    showObscureToggle: true,
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Semantics(
-                        container: true,
-                        checked: _rememberMe,
-                        label: 'Remember me',
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () =>
-                              setState(() => _rememberMe = !_rememberMe),
-                          child: SizedBox(
-                            height: 48,
-                            child: Row(
-                              children: [
-                                Icon(
-                                  _rememberMe
-                                      ? Symbols.check_box_rounded
-                                      : Symbols.check_box_outline_blank_rounded,
-                                  size: 22,
-                                  color: _rememberMe
-                                      ? colors.primary
-                                      : colors.borderStrong,
-                                ),
-                                const SizedBox(width: 8),
-                                Text('Remember me',
-                                    style: AppTypography.labelMedium.copyWith(
-                                        fontWeight: FontWeight.w500,
-                                        color: colors.textPrimary)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      Semantics(
-                        button: true,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _showForgotPasswordDialog(context),
-                          child: SizedBox(
-                            height: 48,
-                            child: Center(
-                              child: Text('Forgot password?',
-                                  style: AppTypography.labelMedium
-                                      .copyWith(color: colors.primary)),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  AppButton(
-                    label: 'Sign In',
-                    loading: authProvider.isLoading && !_googleLoading,
-                    onPressed: (authProvider.isLoading || _googleLoading)
-                        ? null
-                        : _handleLogin,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    child: Row(
-                      children: [
-                        Expanded(
-                            child: Divider(height: 1, color: colors.border)),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Text('or continue with',
-                              style: AppTypography.bodySmall
-                                  .copyWith(color: colors.textSecondary)),
-                        ),
-                        Expanded(
-                            child: Divider(height: 1, color: colors.border)),
-                      ],
+      body: Stack(
+        children: [
+          const AuthOrb(),
+          SafeArea(
+            // The whole page scrolls so the keyboard never squeezes the form.
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(24, 40, 24, 44),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: MediaQuery.sizeOf(context).height -
+                      MediaQuery.paddingOf(context).vertical -
+                      84,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: staggered([
+                    const AuthHeader(
+                      title: 'Welcome back.',
+                      subtitle: 'Sign in to pick up where you left off.',
                     ),
-                  ),
-                  AppButton(
-                    label: 'Continue with Google',
-                    variant: AppButtonVariant.google,
-                    loading: _googleLoading,
-                    onPressed: (authProvider.isLoading || _googleLoading)
-                        ? null
-                        : _handleGoogleSignIn,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text("Don't have an account?",
-                          style: AppTypography.bodyMedium
-                              .copyWith(color: colors.textSecondary)),
-                      Semantics(
-                        button: true,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () =>
-                              Navigator.pushNamed(context, '/register_screen'),
-                          child: SizedBox(
-                            height: 48,
-                            child: Center(
-                              child: Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: Text('Sign up',
-                                    style: AppTypography.labelLarge
-                                        .copyWith(color: colors.primary)),
+                    const SizedBox(height: 36),
+                    AppTextField(
+                      label: 'Email',
+                      controller: _emailController,
+                      hint: 'name@example.com',
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      label: 'Password',
+                      controller: _passwordController,
+                      hint: '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022',
+                      obscureText: true,
+                      showObscureToggle: true,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => authProvider.isLoading
+                          ? null
+                          : _handleLogin(),
+                    ),
+                    Row(
+                      children: [
+                        Semantics(
+                          container: true,
+                          checked: _rememberMe,
+                          label: 'Remember me',
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () =>
+                                setState(() => _rememberMe = !_rememberMe),
+                            child: SizedBox(
+                              height: 48,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _rememberMe
+                                        ? Symbols.check_box_rounded
+                                        : Symbols
+                                            .check_box_outline_blank_rounded,
+                                    fill: _rememberMe ? 1 : 0,
+                                    size: 20,
+                                    color: _rememberMe
+                                        ? colors.lavender
+                                        : colors.textSecondary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text('Remember me',
+                                      style: AppTypography.labelMedium.copyWith(
+                                          color: colors.textSecondary)),
+                                ],
                               ),
                             ),
                           ),
                         ),
+                        const Spacer(),
+                        Semantics(
+                          button: true,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _showForgotPasswordDialog(context),
+                            child: SizedBox(
+                              height: 48,
+                              child: Center(
+                                child: Text('Forgot password?',
+                                    style: AppTypography.labelMedium
+                                        .copyWith(color: colors.lavender)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 44),
+                    AppButton(
+                      label: 'Continue',
+                      loading: authProvider.isLoading && !_googleLoading,
+                      onPressed: (authProvider.isLoading || _googleLoading)
+                          ? null
+                          : _handleLogin,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      child: Row(
+                        children: [
+                          Expanded(
+                              child: Divider(height: 1, color: colors.border)),
+                          Padding(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text('or',
+                                style: AppTypography.bodySmall
+                                    .copyWith(color: colors.textSecondary)),
+                          ),
+                          Expanded(
+                              child: Divider(height: 1, color: colors.border)),
+                        ],
                       ),
-                    ],
-                  ),
-                ]),
+                    ),
+                    AppButton(
+                      label: 'Continue with Google',
+                      variant: AppButtonVariant.google,
+                      loading: _googleLoading,
+                      onPressed: (authProvider.isLoading || _googleLoading)
+                          ? null
+                          : _handleGoogleSignIn,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text("Don't have an account?",
+                            style: AppTypography.bodyMedium
+                                .copyWith(color: colors.textSecondary)),
+                        Semantics(
+                          button: true,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => Navigator.pushNamed(
+                                context, '/register_screen'),
+                            child: SizedBox(
+                              height: 48,
+                              child: Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: 6),
+                                  child: Text('Sign up',
+                                      style: AppTypography.labelLarge
+                                          .copyWith(color: colors.lavender)),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ]),
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

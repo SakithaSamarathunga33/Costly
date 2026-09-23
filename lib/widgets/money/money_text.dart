@@ -42,16 +42,19 @@ class MoneyText extends StatelessWidget {
           MoneyType.expense => colors.expense,
           MoneyType.neutral => colors.textPrimary,
         };
+    // The sign carries the meaning on its own, so it is always spaced off the
+    // figure rather than glued to it ("− LKR 2,350").
     final sign = !showSign
         ? ''
         : switch (type) {
-            MoneyType.income => '+',
-            MoneyType.expense => '−',
+            MoneyType.income => '+ ',
+            MoneyType.expense => '− ',
             MoneyType.neutral => '',
           };
     final formatted = AppMoneyFormat.currency(currencySymbol, amount.abs());
     return Text(
       '$sign$formatted',
+      maxLines: 1,
       style: AppTypography.moneyStyle(size).copyWith(color: color),
     );
   }

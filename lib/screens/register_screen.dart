@@ -4,9 +4,9 @@ import '../providers/auth_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../utils/top_toast.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../widgets/layout/app_scaffold.dart';
+import '../widgets/app_animations.dart';
+import '../widgets/layout/auth_header.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/feedback/app_button.dart';
@@ -88,79 +88,97 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final colors = context.colors;
     final authProvider = Provider.of<AuthProvider>(context);
 
-    return AppScaffold(
-      topBar: AppTopBar.standard(
-          title: 'Create your account', onBack: () => Navigator.pop(context)),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Create your account',
-                style: AppTypography.titleLarge
-                    .copyWith(fontSize: 26, color: colors.textPrimary)),
-            const SizedBox(height: 4),
-            Text('Start tracking in less than a minute',
-                style: AppTypography.bodyMedium
-                    .copyWith(color: colors.textSecondary)),
-            const SizedBox(height: AppSpacing.xxl),
-            AppTextField(
-                label: 'Full name',
-                controller: _nameController,
-                hint: 'John Doe',
-                prefixIcon: Symbols.person_rounded),
-            const SizedBox(height: AppSpacing.lg),
-            AppTextField(
-              label: 'Email',
-              controller: _emailController,
-              hint: 'name@example.com',
-              prefixIcon: Symbols.mail_rounded,
-              keyboardType: TextInputType.emailAddress,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            AppTextField(
-              label: 'Password',
-              controller: _passwordController,
-              hint: '••••••••',
-              prefixIcon: Symbols.lock_rounded,
-              obscureText: true,
-              showObscureToggle: true,
-            ),
-            const SizedBox(height: AppSpacing.xxl),
-            AppButton(
-              label: 'Create Account',
-              loading: authProvider.isLoading,
-              onPressed: authProvider.isLoading ? null : _handleRegister,
-            ),
-            const SizedBox(height: AppSpacing.xxl),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text('Already have an account? ',
-                    style: AppTypography.bodyMedium
-                        .copyWith(color: colors.textSecondary)),
-                Semantics(
-                  button: true,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => Navigator.pop(context),
-                    child: SizedBox(
-                      height: 48,
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 4),
-                          child: Text('Sign in',
-                              style: AppTypography.labelLarge
-                                  .copyWith(color: colors.primary)),
-                        ),
-                      ),
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: Stack(
+        children: [
+          const AuthOrb(),
+          SafeArea(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 44),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: staggered([
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: CircleIconButton(
+                      icon: Symbols.arrow_back_rounded,
+                      label: 'Back',
+                      onTap: () => Navigator.pop(context),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 24),
+                  const AuthHeader(
+                    title: 'Create your\naccount.',
+                    subtitle: 'Start tracking in less than a minute.',
+                  ),
+                  const SizedBox(height: 36),
+                  AppTextField(
+                    label: 'Full name',
+                    controller: _nameController,
+                    hint: 'John Doe',
+                    textInputAction: TextInputAction.next,
+                  ),
+                  const SizedBox(height: 14),
+                  AppTextField(
+                    label: 'Email',
+                    controller: _emailController,
+                    hint: 'name@example.com',
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                  ),
+                  const SizedBox(height: 14),
+                  AppTextField(
+                    label: 'Password',
+                    controller: _passwordController,
+                    hint: '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022',
+                    obscureText: true,
+                    showObscureToggle: true,
+                    helperText: 'At least 8 characters.',
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) =>
+                        authProvider.isLoading ? null : _handleRegister(),
+                  ),
+                  const SizedBox(height: 32),
+                  AppButton(
+                    label: 'Create account',
+                    loading: authProvider.isLoading,
+                    onPressed:
+                        authProvider.isLoading ? null : _handleRegister,
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('Already have an account?',
+                          style: AppTypography.bodyMedium
+                              .copyWith(color: colors.textSecondary)),
+                      Semantics(
+                        button: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => Navigator.pop(context),
+                          child: SizedBox(
+                            height: 48,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Text('Sign in',
+                                    style: AppTypography.labelLarge
+                                        .copyWith(color: colors.lavender)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ]),
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -24,7 +24,7 @@ void main() {
     ));
     expect(find.text('Groceries'), findsOneWidget);
     expect(find.text('Food · Today'), findsOneWidget);
-    expect(find.text('−\$ 24.50'), findsOneWidget);
+    expect(find.text('− \$ 24.50'), findsOneWidget);
     await tester.tap(find.byType(TransactionTile));
     expect(tapped, isTrue);
   });
@@ -45,6 +45,6 @@ void main() {
         ),
       ),
     ));
-    expect(find.byIcon(Symbols.check_box_rounded), findsOneWidget);
+    expect(find.byIcon(Symbols.check_circle_rounded), findsOneWidget);
   });
 }

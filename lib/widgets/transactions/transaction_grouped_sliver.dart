@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import '../../models/transaction_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -8,29 +9,80 @@ import '../../utils/transaction_grouping.dart';
 import '../money/date_group_header.dart';
 import '../money/money_text.dart';
 import '../money/transaction_tile.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
-class TransactionGroupedSliver extends StatelessWidget {
-  const TransactionGroupedSliver({
-    super.key,
-    required this.groups,
+/// Day-grouped transaction slivers: a pinned header carrying the day's net,
+/// then its rows separated by hairlines. No per-day cards, so the list reads as
+/// one continuous ledger.
+///
+/// Returns the slivers rather than a single widget so the pinned headers are
+/// direct children of the viewport — that is what makes each new day's header
+/// push the previous one off the top.
+List<Widget> transactionGroupSlivers({
+  required List<DayGroup> groups,
+  required String currencySymbol,
+  required List<Map<String, dynamic>> customCategories,
+  required Set<String> selectedIds,
+  required bool selectionMode,
+  required bool useRelativeDayLabels,
+  required ValueChanged<TransactionModel> onTap,
+  required ValueChanged<TransactionModel> onLongPress,
+  required ValueChanged<TransactionModel> onSwipeDelete,
+  ValueChanged<String>? onTagTap,
+  Set<String> recurringTitles = const {},
+}) {
+  return [
+    for (final g in groups) ...[
+      SliverPersistentHeader(
+        pinned: true,
+        delegate: StickyDateHeader(
+          date: g.day,
+          net: g.net,
+          currencySymbol: currencySymbol,
+          useRelativeLabels: useRelativeDayLabels,
+        ),
+      ),
+      SliverList.builder(
+        itemCount: g.items.length,
+        itemBuilder: (context, i) => _Row(
+          tx: g.items[i],
+          last: i == g.items.length - 1,
+          currencySymbol: currencySymbol,
+          customCategories: customCategories,
+          selected: selectedIds.contains(g.items[i].id),
+          selectionMode: selectionMode,
+          recurring: recurringTitles.contains(g.items[i].title),
+          onTap: onTap,
+          onLongPress: onLongPress,
+          onSwipeDelete: onSwipeDelete,
+          onTagTap: onTagTap,
+        ),
+      ),
+    ],
+  ];
+}
+
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.tx,
+    required this.last,
     required this.currencySymbol,
     required this.customCategories,
-    required this.selectedIds,
+    required this.selected,
     required this.selectionMode,
-    required this.useRelativeDayLabels,
+    required this.recurring,
     required this.onTap,
     required this.onLongPress,
     required this.onSwipeDelete,
-    this.onTagTap,
+    required this.onTagTap,
   });
 
-  final List<DayGroup> groups;
+  final TransactionModel tx;
+  final bool last;
   final String currencySymbol;
   final List<Map<String, dynamic>> customCategories;
-  final Set<String> selectedIds;
+  final bool selected;
   final bool selectionMode;
-  final bool useRelativeDayLabels;
+  final bool recurring;
   final ValueChanged<TransactionModel> onTap;
   final ValueChanged<TransactionModel> onLongPress;
   final ValueChanged<TransactionModel> onSwipeDelete;
@@ -39,76 +91,38 @@ class TransactionGroupedSliver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    // Divider starts after the category icon (10 pad + 40 icon + 12 gap), plus the
-    // checkbox column while selecting.
-    final dividerIndent = selectionMode ? 96.0 : 62.0;
-
-    Widget rowFor(TransactionModel tx) {
-      final tile = TransactionTile(
-        title: tx.title,
-        subtitle: '${tx.category} · ${DateFormat('h:mm a').format(tx.date)}',
-        amount: tx.amount,
-        type: tx.type == 'income' ? MoneyType.income : MoneyType.expense,
-        icon: getCategoryIconByName(tx.category, customCategories),
-        iconColor: getCategoryColor(tx.category, customCategories),
-        currencySymbol: currencySymbol,
-        tags: tx.tags,
-        selected: selectedIds.contains(tx.id),
-        selectionMode: selectionMode,
-        radius: 0,
-        onTap: () => onTap(tx),
-        onLongPress: () => onLongPress(tx),
-        onTagTap: onTagTap,
-      );
-      if (selectionMode) return tile;
-      return Dismissible(
-        key: ValueKey(tx.id),
-        direction: DismissDirection.endToStart,
-        onDismissed: (_) => onSwipeDelete(tx),
-        background: Container(
-          alignment: Alignment.centerRight,
-          padding: const EdgeInsets.only(right: AppSpacing.xxl),
-          color: colors.danger,
-          child: Icon(Symbols.delete_rounded, color: colors.onPrimary),
+    final tile = TransactionTile(
+      title: tx.title,
+      subtitle: '${tx.category} · ${DateFormat('h:mm a').format(tx.date)}',
+      amount: tx.amount,
+      type: tx.type == 'income' ? MoneyType.income : MoneyType.expense,
+      icon: getCategoryIconByName(tx.category, customCategories),
+      iconColor: getCategoryColor(tx.category, customCategories),
+      currencySymbol: currencySymbol,
+      tags: tx.tags,
+      selected: selected,
+      selectionMode: selectionMode,
+      recurring: recurring,
+      showDivider: !last,
+      onTap: () => onTap(tx),
+      onLongPress: () => onLongPress(tx),
+      onTagTap: onTagTap,
+    );
+    if (selectionMode) return tile;
+    return Dismissible(
+      key: ValueKey(tx.id),
+      direction: DismissDirection.endToStart,
+      onDismissed: (_) => onSwipeDelete(tx),
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: AppSpacing.xxl),
+        decoration: BoxDecoration(
+          color: colors.danger.withValues(alpha: 0.22),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        child: tile,
-      );
-    }
-
-    // One card per day: header above, rows inside separated by hairlines.
-    return SliverList.builder(
-      itemCount: groups.length,
-      itemBuilder: (context, gi) {
-        final g = groups[gi];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DateGroupHeader(
-              date: g.day,
-              net: g.net,
-              currencySymbol: currencySymbol,
-              useRelativeLabels: useRelativeDayLabels,
-            ),
-            Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: colors.border),
-              ),
-              child: Column(
-                children: [
-                  for (var i = 0; i < g.items.length; i++) ...[
-                    if (i > 0)
-                      Divider(height: 1, thickness: 1, indent: dividerIndent, color: colors.border),
-                    rowFor(g.items[i]),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        );
-      },
+        child: Icon(Symbols.delete_rounded, color: colors.danger),
+      ),
+      child: tile,
     );
   }
 }

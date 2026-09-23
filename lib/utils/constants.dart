@@ -11,32 +11,27 @@ const String kAppDisplayName = 'Costly';
 const String kGitHubRepoOwner = 'SakithaSamarathunga33';
 const String kGitHubRepoName = 'Costly';
 
-// App color palette
-const Color kPrimary = Color(0xFF5D3891);
-const Color kBgDark = Color(0xFFF5F5F5);
-const Color kCardDark = Color(0xFFE8E2E2);
-const Color kTextMain = Color(0xFF2D2D2D);
-const Color kAccentOrange = Color(0xFFF99417);
-
-// Transaction categories with icons and colors
+// Category tones are authored at their Midnight (dark) value; light mode
+// darkens them at render time via `AppColors.categoryTone`, exactly as the
+// design's light screens do.
 const List<Map<String, dynamic>> kExpenseCategories = [
-  {'name': 'Food', 'icon': 'restaurant', 'color': 0xFFFF9800},
-  {'name': 'Transport', 'icon': 'directions_car', 'color': 0xFF2196F3},
-  {'name': 'Shopping', 'icon': 'shopping_bag', 'color': 0xFF9C27B0},
-  {'name': 'Bills', 'icon': 'receipt_long', 'color': 0xFF4CAF50},
-  {'name': 'Entertainment', 'icon': 'movie', 'color': 0xFFE91E63},
-  {'name': 'Health', 'icon': 'local_hospital', 'color': 0xFFFF5722},
-  {'name': 'Education', 'icon': 'school', 'color': 0xFF3F51B5},
-  {'name': 'Travel', 'icon': 'flight', 'color': 0xFF00BCD4},
-  {'name': 'Other', 'icon': 'more_horiz', 'color': 0xFF607D8B},
+  {'name': 'Food', 'icon': 'restaurant', 'color': 0xFFC4B5FD}, // violet-300
+  {'name': 'Transport', 'icon': 'directions_car', 'color': 0xFFA5B4FC}, // indigo-300
+  {'name': 'Shopping', 'icon': 'shopping_bag', 'color': 0xFFA78BFA}, // violet-400
+  {'name': 'Bills', 'icon': 'receipt_long', 'color': 0xFFFBBF24}, // amber-400
+  {'name': 'Entertainment', 'icon': 'movie', 'color': 0xFFF0ABFC}, // fuchsia-300
+  {'name': 'Health', 'icon': 'local_hospital', 'color': 0xFFFDA4AF}, // rose-300
+  {'name': 'Education', 'icon': 'school', 'color': 0xFF7DD3FC}, // sky-300
+  {'name': 'Travel', 'icon': 'flight', 'color': 0xFF5EEAD4}, // teal-300
+  {'name': 'Other', 'icon': 'more_horiz', 'color': 0xFF9893B3}, // neutral
 ];
 
 const List<Map<String, dynamic>> kIncomeCategories = [
-  {'name': 'Salary', 'icon': 'payments', 'color': 0xFF4CAF50},
-  {'name': 'Freelance', 'icon': 'work', 'color': 0xFF5D3891},
-  {'name': 'Investment', 'icon': 'trending_up', 'color': 0xFF2196F3},
-  {'name': 'Gift', 'icon': 'card_giftcard', 'color': 0xFFE91E63},
-  {'name': 'Other', 'icon': 'more_horiz', 'color': 0xFF607D8B},
+  {'name': 'Salary', 'icon': 'payments', 'color': 0xFF34D399}, // emerald-400
+  {'name': 'Freelance', 'icon': 'work', 'color': 0xFFC4B5FD},
+  {'name': 'Investment', 'icon': 'trending_up', 'color': 0xFF7DD3FC},
+  {'name': 'Gift', 'icon': 'card_giftcard', 'color': 0xFFF0ABFC},
+  {'name': 'Other', 'icon': 'more_horiz', 'color': 0xFF9893B3},
 ];
 
 // Icon pool for custom categories — users pick from these
@@ -85,20 +80,18 @@ const Map<String, IconData> kIconPool = {
   'smart_toy': Symbols.smart_toy_rounded,
 };
 
-// Color pool for custom categories
+// Color pool for custom categories and goals, in the design's fixed order.
 const List<int> kColorPool = [
-  0xFFFF9800, // Orange
-  0xFF2196F3, // Blue
-  0xFF9C27B0, // Purple
-  0xFF4CAF50, // Green
-  0xFFE91E63, // Pink
-  0xFFFF5722, // Deep Orange
-  0xFF3F51B5, // Indigo
-  0xFF00BCD4, // Cyan
-  0xFF607D8B, // Blue Grey
-  0xFF795548, // Brown
-  0xFF009688, // Teal
-  0xFFFFC107, // Amber
+  0xFFC4B5FD, // violet-300
+  0xFFA5B4FC, // indigo-300
+  0xFFA78BFA, // violet-400
+  0xFFFBBF24, // amber-400
+  0xFF34D399, // emerald-400
+  0xFF7DD3FC, // sky-300
+  0xFFFDA4AF, // rose-300
+  0xFF5EEAD4, // teal-300
+  0xFFF0ABFC, // fuchsia-300
+  0xFF9893B3, // neutral
 ];
 
 // Currency options
@@ -141,7 +134,7 @@ Color getCategoryColor(String category,
       return Color(cat['color'] as int);
     }
   }
-  return const Color(0xFF607D8B);
+  return const Color(0xFF9893B3);
 }
 
 // Helper to get category icon by category name (checks built-in + optional custom list)

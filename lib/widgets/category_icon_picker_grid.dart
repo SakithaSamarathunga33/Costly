@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
 import '../utils/constants.dart';
 
 /// Icon grid for category dialogs. When the keyboard is open, height is limited
@@ -68,20 +70,22 @@ class CategoryIconPickerGrid extends StatelessWidget {
           itemBuilder: (context, index) {
             final entry = entries[index];
             final isActive = entry.key == selectedIcon;
+            final colors = context.colors;
             return GestureDetector(
               onTap: () => onIconSelected(entry.key),
-              child: Container(
+              child: AnimatedContainer(
+                duration: AppMotion.of(context, AppMotion.fast),
                 decoration: BoxDecoration(
-                  color: isActive ? primary : Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                  border: isActive
-                      ? null
-                      : Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                  color: isActive ? null : colors.surfaceVariant,
+                  gradient: isActive ? colors.pillGradient : null,
+                  borderRadius: BorderRadius.circular(AppRadius.sm + 2),
                 ),
                 child: Icon(
                   entry.value,
                   size: 22,
-                  color: isActive ? Colors.white : Color(selectedColor),
+                  color: isActive
+                      ? Colors.white
+                      : colors.categoryTone(Color(selectedColor)),
                 ),
               ),
             );

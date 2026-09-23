@@ -3,6 +3,7 @@ import '../../models/transaction_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import 'package:intl/intl.dart';
 import '../../utils/top_toast.dart';
 import '../feedback/app_button.dart';
 import '../feedback/confirm_dialog.dart';
@@ -82,6 +83,7 @@ class _TransactionFormState extends State<TransactionForm> {
   late final String _snapshot;
   bool _saving = false;
   bool _notesOpen = false;
+  bool _tagsOpen = false;
 
   @override
   void initState() {
@@ -106,6 +108,7 @@ class _TransactionFormState extends State<TransactionForm> {
             ? widget.initialCategory!
             : (options.isNotEmpty ? options.first.name : ''));
     _notesOpen = _notes.text.isNotEmpty;
+    _tagsOpen = _tags.isNotEmpty;
     _snapshot = _snap();
     for (final c in [_title, _amount, _notes]) {
       c.addListener(() => setState(() {}));
@@ -172,21 +175,42 @@ class _TransactionFormState extends State<TransactionForm> {
       context,
       title: option.name,
       child: Builder(
-        builder: (ctx) => Column(
-          children: [
-            ListTile(
-              leading: const Icon(Symbols.edit_rounded),
-              title: const Text('Edit'),
-              onTap: () => Navigator.of(ctx).pop('edit'),
-            ),
-            ListTile(
-              leading: Icon(Symbols.delete_rounded, color: ctx.colors.danger),
-              title: Text('Delete', style: TextStyle(color: ctx.colors.danger)),
-              onTap: () => Navigator.of(ctx).pop('delete'),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-          ],
-        ),
+        builder: (ctx) {
+          final colors = ctx.colors;
+          Widget row(IconData icon, String label, String value, Color ink) =>
+              InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                onTap: () => Navigator.of(ctx).pop(value),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: colors.surfaceVariant,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(icon, size: 17, color: ink),
+                      ),
+                      const SizedBox(width: 14),
+                      Text(label,
+                          style: AppTypography.labelLarge.copyWith(
+                              fontWeight: FontWeight.w500, color: ink)),
+                    ],
+                  ),
+                ),
+              );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row(Symbols.edit_rounded, 'Edit', 'edit', colors.textPrimary),
+              row(Symbols.delete_rounded, 'Delete', 'delete', colors.danger),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+          );
+        },
       ),
     );
     if (!mounted) return;
@@ -219,7 +243,7 @@ class _TransactionFormState extends State<TransactionForm> {
   Future<void> _deleteCategory(CategoryOption option) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Delete Category',
+      title: 'Delete category',
       message: 'Delete "${option.name}" and all expenses/income related to this category?',
       confirmLabel: 'Delete',
       destructive: true,
@@ -238,20 +262,24 @@ class _TransactionFormState extends State<TransactionForm> {
     final colors = context.colors;
     final options = widget.categoriesFor(_type);
     final initial = widget.initial;
-    final keepStored =
-        initial != null && _type == initial.type && _category == initial.category;
-    if (!keepStored && options.isNotEmpty && !options.any((o) => o.name == _category)) {
+    final keepStored = initial != null &&
+        _type == initial.type &&
+        _category == initial.category;
+    if (!keepStored &&
+        options.isNotEmpty &&
+        !options.any((o) => o.name == _category)) {
       _category = options.first.name;
     }
     final isIncome = _type == 'income';
     final lastDate = widget.lastDate ?? DateTime.now();
     final floor = DateTime(2020);
     final firstDate = _date.isBefore(floor) ? _date : floor;
-
-    Widget label(String text) => Padding(
-          padding: const EdgeInsets.only(bottom: 9),
-          child: Text(text, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
-        );
+    final now = DateTime.now();
+    final dateLabel = DateUtils.isSameDay(_date, now)
+        ? 'Today'
+        : DateUtils.isSameDay(_date, now.subtract(const Duration(days: 1)))
+            ? 'Yesterday'
+            : DateFormat('d MMM').format(_date);
 
     return PopScope(
       canPop: !_dirty,
@@ -271,91 +299,145 @@ class _TransactionFormState extends State<TransactionForm> {
           Expanded(
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.only(top: 4, bottom: 20),
+              padding: const EdgeInsets.only(top: 10, bottom: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (widget.allowTypeSwitch) ...[
                     SegmentedToggle<String>(
-                      options: const [SegmentOption('expense', 'Expense'), SegmentOption('income', 'Income')],
+                      options: [
+                        SegmentOption('expense', 'Expense',
+                            icon: Symbols.north_east_rounded,
+                            iconColor: colors.expense),
+                        SegmentOption('income', 'Income',
+                            icon: Symbols.south_west_rounded,
+                            iconColor: colors.income),
+                      ],
                       value: _type,
                       onChanged: (v) => setState(() {
                         _type = v;
                         _category = _firstCategory(v);
                       }),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 10),
                   ],
                   AmountInput(
                     controller: _amount,
                     currencySymbol: widget.currencySymbol,
                     type: isIncome ? MoneyType.income : MoneyType.expense,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   AppTextField(
                     label: 'Title',
                     controller: _title,
-                    hint: isIncome ? 'e.g. Monthly Salary' : 'e.g. Grocery Shopping',
+                    hint: isIncome
+                        ? 'e.g. Monthly salary'
+                        : 'e.g. Grocery shopping',
                   ),
-                  const SizedBox(height: 18),
-                  label('Category'),
-                  CategorySelector(
-                    options: options,
-                    selected: _category,
-                    onSelected: (n) => setState(() => _category = n),
-                    onAddNew: _addCategory,
-                    onLongPressCustom: _customCategoryActions,
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('CATEGORY',
+                          style: AppTypography.labelSmall.copyWith(
+                              letterSpacing: 1.2,
+                              color: colors.textSecondary)),
+                      Semantics(
+                        button: true,
+                        label: 'Manage categories',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _addCategory,
+                          child: Text('Manage',
+                              style: AppTypography.labelMedium
+                                  .copyWith(color: colors.lavender)),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 18),
-                  DateField(
-                    value: _date,
-                    onChanged: (d) => setState(() => _date = d),
-                    firstDate: firstDate,
-                    lastDate: lastDate,
+                  const SizedBox(height: 10),
+                  // Negative margin lets the strip bleed to the sheet edges.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 0),
+                    child: CategorySelector(
+                      options: options,
+                      selected: _category,
+                      onSelected: (n) => setState(() => _category = n),
+                      onAddNew: _addCategory,
+                      onLongPressCustom: _customCategoryActions,
+                    ),
                   ),
-                  const SizedBox(height: 18),
-                  label('Tags'),
-                  TagInputField(tags: _tags, onChanged: (t) => setState(() => _tags = t)),
                   const SizedBox(height: 14),
-                  if (_notesOpen)
+                  // Detail pills: date, note, tags. Each expands in place.
+                  Row(
+                    children: [
+                      DetailPill(
+                        icon: Symbols.calendar_today_rounded,
+                        label: dateLabel,
+                        active: true,
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: _date.isAfter(lastDate)
+                                ? lastDate
+                                : (_date.isBefore(firstDate)
+                                    ? firstDate
+                                    : _date),
+                            firstDate: firstDate,
+                            lastDate: lastDate,
+                          );
+                          if (picked != null) setState(() => _date = picked);
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: DetailPill(
+                          icon: Symbols.notes_rounded,
+                          label:
+                              _notes.text.isEmpty ? 'Add a note' : 'Note',
+                          active: _notes.text.isNotEmpty,
+                          onTap: () =>
+                              setState(() => _notesOpen = !_notesOpen),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      DetailPill(
+                        icon: Symbols.sell_rounded,
+                        label: _tags.isEmpty ? 'Tags' : '${_tags.length}',
+                        active: _tags.isNotEmpty,
+                        onTap: () => setState(() => _tagsOpen = !_tagsOpen),
+                      ),
+                    ],
+                  ),
+                  if (_notesOpen) ...[
+                    const SizedBox(height: 12),
                     AppTextField(
                       label: 'Notes',
                       controller: _notes,
                       hint: 'Add additional details\u2026',
-                      maxLines: 4,
-                    )
-                  else
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _notesOpen = true),
-                        child: SizedBox(
-                          height: 48,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Symbols.add_rounded, size: 20, color: colors.primary),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Add note',
-                                style: AppTypography.labelMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      maxLines: 3,
                     ),
-                  const SizedBox(height: 4),
+                  ],
+                  if (_tagsOpen) ...[
+                    const SizedBox(height: 12),
+                    TagInputField(
+                        tags: _tags,
+                        onChanged: (t) => setState(() => _tags = t)),
+                  ],
+                  const SizedBox(height: 10),
                   AmountKeypad(controller: _amount),
                 ],
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 20),
+            padding: const EdgeInsets.only(top: 6, bottom: 16),
             child: AppButton(
-              label: widget.submitLabel,
+              label: widget.allowTypeSwitch && widget.initial == null
+                  ? (isIncome ? 'Save income' : 'Save expense')
+                  : widget.submitLabel,
               loading: _saving,
               muted: _amount.text.isEmpty,
               onPressed: _saving ? null : _submit,

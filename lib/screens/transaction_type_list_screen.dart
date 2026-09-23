@@ -18,7 +18,6 @@ import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/money/transaction_tile.dart';
-import 'edit_transaction.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Income / Expenses list: back bar, monthly total + 6-month bars, flat rows.
@@ -109,7 +108,7 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
               )
             : AppTopBar.standard(title: title),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 6, AppSpacing.xl, AppSpacing.huge),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 6, AppSpacing.gutter, AppSpacing.huge),
           children: staggered([
             AppCard(
               padding: const EdgeInsets.all(18),
@@ -117,11 +116,13 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('${title.toUpperCase()} THIS MONTH',
-                      style: AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
+                      style: AppTypography.labelSmall.copyWith(
+                          letterSpacing: 1.2, color: colors.textSecondary)),
                   const SizedBox(height: 8),
                   Text(
-                    '${_isIncome ? '+' : '−'}${AppMoneyFormat.currency(symbol, total)}',
-                    style: AppTypography.moneyStyle(MoneySize.headline).copyWith(color: typeColor),
+                    '${_isIncome ? '+ ' : '− '}${AppMoneyFormat.currency(symbol, total)}',
+                    style: AppTypography.moneyStyle(MoneySize.headline)
+                        .copyWith(color: _isIncome ? colors.income : colors.textPrimary),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
@@ -142,10 +143,12 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
               for (var i = 0; i < 5; i++) const SkeletonListTile()
             else if (list.isEmpty)
               EmptyState(
-                icon: Symbols.receipt_long_rounded,
-                title: _isIncome ? 'No income recorded' : 'No expenses recorded',
-                subtitle: _isIncome ? 'Add your first income to get started' : 'Add your first expense to get started',
-                actionLabel: _isIncome ? 'Add Income' : 'Add Expense',
+                icon: Symbols.add_rounded,
+                title: _isIncome ? 'No income recorded.' : 'No expenses recorded.',
+                subtitle: _isIncome
+                    ? 'Add your first income\nto get started.'
+                    : 'Add your first expense\nto get started.',
+                actionLabel: _isIncome ? 'Add income' : 'Add expense',
                 onAction: () => Navigator.pushNamed(context, _isIncome ? '/add_income' : '/add_expense'),
               )
             else
@@ -163,10 +166,8 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
                   selectionMode: _selectionActive,
                   onTap: () => _selectionActive
                       ? _toggle(tx)
-                      : Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => EditTransactionScreen(transaction: tx)),
-                        ),
+                      : Navigator.pushNamed(context, '/edit_transaction',
+                          arguments: tx),
                   onLongPress: () => setState(() => _selectedIds.add(tx.id)),
                 ),
           ]),
