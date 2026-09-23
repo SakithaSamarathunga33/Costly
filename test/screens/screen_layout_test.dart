@@ -3,6 +3,7 @@ import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:expense_tracker/providers/auth_provider.dart';
@@ -37,17 +38,21 @@ import 'package:expense_tracker/widgets/app_menu_drawer.dart';
 /// Catches the constraint mistakes that only show up on a device — a Row with
 /// `CrossAxisAlignment.stretch` inside a scroll view, a pinned header whose
 /// child is shorter than its extent, a Flexible under an unbounded parent.
+// SingleChildWidget, not List<ChangeNotifierProvider>: the raw type erases
+// each provider to `dynamic` and nothing resolves at lookup time.
+List<SingleChildWidget> _providers() => [
+      ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ChangeNotifierProvider(create: (_) => AuthProvider()),
+      ChangeNotifierProvider(create: (_) => TransactionProvider()),
+      ChangeNotifierProvider(create: (_) => CategoryProvider()),
+      ChangeNotifierProvider(create: (_) => BudgetProvider()),
+      ChangeNotifierProvider(create: (_) => RecurringTransactionProvider()),
+      ChangeNotifierProvider(create: (_) => SavingsGoalProvider()),
+      ChangeNotifierProvider(create: (_) => DebtProvider()),
+    ];
+
 Widget _host(Widget screen, ThemeData theme, double textScale) => MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => TransactionProvider()),
-        ChangeNotifierProvider(create: (_) => CategoryProvider()),
-        ChangeNotifierProvider(create: (_) => BudgetProvider()),
-        ChangeNotifierProvider(create: (_) => RecurringTransactionProvider()),
-        ChangeNotifierProvider(create: (_) => SavingsGoalProvider()),
-        ChangeNotifierProvider(create: (_) => DebtProvider()),
-      ],
+      providers: _providers(),
       child: MaterialApp(
         theme: theme,
         home: screen,
@@ -158,5 +163,29 @@ void main() {
 
     expect(find.text('Notifications'), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('screens keep their content below the status bar',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    // Transactions is the only nav screen with no app bar of its own, so it is
+    // the one that can slide under the notch if its SafeArea goes missing.
+    const inset = 48.0;
+    await tester.pumpWidget(MultiProvider(
+      providers: _providers(),
+      child: MaterialApp(
+        theme: AppTheme.dark,
+        home: const MediaQuery(
+          data: MediaQueryData(padding: EdgeInsets.only(top: inset)),
+          child: TransactionsHistoryScreen(),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(tester.getRect(find.text('Transactions')).top,
+        greaterThanOrEqualTo(inset));
   });
 }
