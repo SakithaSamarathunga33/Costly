@@ -36,7 +36,7 @@ import 'screens/budget_settings.dart';
 Route<dynamic>? generateRoute(RouteSettings settings) {
   switch (settings.name) {
     case '/splash_screen':
-      return _slideUpRoute(const SplashScreen());
+      return _slideUpRoute(const CostlySplashScreen());
     case '/home_dashboard':
       return _fadeThroughRoute(const HomeDashboard());
     case '/register_screen':
@@ -78,7 +78,7 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
     case '/notification_settings':
       return _slideUpRoute(const NotificationSettingsScreen());
     default:
-      return _slideUpRoute(const SplashScreen());
+      return _slideUpRoute(const CostlySplashScreen());
   }
 }
 

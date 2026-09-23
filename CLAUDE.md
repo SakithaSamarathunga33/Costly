@@ -117,6 +117,33 @@ Motion tokens: `AppMotion.fast/normal/smooth/premium/cinematic` with
 `MediaQuery.disableAnimations`, which also turns off the ambient orb drift,
 ring particles, chart sweeps and count-ups.
 
+### Splash
+
+`CostlySplashScreen` (`lib/screens/splash_screen.dart`) is the design's `Costly
+Splash` screen. It is **always dark**, whatever theme the app is set to — it
+wraps itself in `Theme(data: AppTheme.dark)`.
+
+An 1800ms `_intro` controller drives every phase as an interval against it:
+ambient glows (150/200/500), the logo resolving out of a 14px blur (350), the
+orbit (850), the wordmark (900), a light sweep across the mark (1100), the
+tagline (1200), the sparkline drawing itself by stroke length (1300), the
+progress line (1500) and the status line (1800). Two looping controllers carry
+the wait — `_ambient` (5.2s, orbit rotation plus the glow drift and particle
+travel) and `_dot` (1.6s, reversing, the travelling progress dot).
+
+The exit is triggered by initialization finishing, never by a timer: the logo
+pushes to 1.08 and the centre glow expands 5× before the screen hands off, and
+the incoming route rises from .97 over 700ms (`_handoffRoute`, built in the
+splash rather than `generateRoute` so only this hand-off gets it). A
+`_minVisible` of 2600ms stops the sequence reading as a flicker on a fast
+connection.
+
+The glows, orbit, twelve drifting particles and the sparkline are one
+`CustomPainter` inside a `RepaintBoundary`. The particles come from the
+design's own seeded generator (LCG, seed 7) so the scatter is identical rather
+than merely similar. Under reduced motion nothing rotates, drifts, blurs or
+scales; everything fades in and the progress dot stays centred.
+
 ### Fonts
 
 **Geist** is bundled in `assets/fonts/` (SIL OFL 1.1, four weights) and declared
@@ -211,7 +238,7 @@ the drawer.
 
 | Route | Screen |
 |-------|--------|
-| `/splash_screen` | Brand mark scaling in over a purple bloom; decides auth redirect |
+| `/splash_screen` | `CostlySplashScreen` — 1800ms brand build-up, then orbit / progress / status until init finishes; decides auth redirect |
 | `/home_dashboard` | Greeting, balance hero card (sparkline + 1W/1M/3M/1Y), income & expense stat cards, four quick actions, budget card, recent activity |
 | `/transactions_history` | Day-grouped ledger with pinned headers, morphing search, filter sheet, tag filter, bulk delete, FAB |
 | `/analytics` | 3-tab analytics: Expenses / Income / Trends; donut + legend, spending-trend card, per-category budget bars; date-range pill |

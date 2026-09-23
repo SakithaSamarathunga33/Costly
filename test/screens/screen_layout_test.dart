@@ -26,6 +26,7 @@ import 'package:expense_tracker/screens/edit_profile.dart';
 import 'package:expense_tracker/screens/login_screen.dart';
 import 'package:expense_tracker/screens/notification_settings_screen.dart';
 import 'package:expense_tracker/screens/recurring_transactions_screen.dart';
+import 'package:expense_tracker/screens/splash_screen.dart';
 import 'package:expense_tracker/screens/register_screen.dart';
 import 'package:expense_tracker/screens/profile.dart';
 import 'package:expense_tracker/screens/savings_goals_screen.dart';
@@ -187,5 +188,26 @@ void main() {
 
     expect(tester.getRect(find.text('Transactions')).top,
         greaterThanOrEqualTo(inset));
+  });
+
+  testWidgets('the splash builds its sequence and hands off', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester
+        .pumpWidget(_host(const CostlySplashScreen(), AppTheme.light, 1.0));
+
+    // Mid build-up: the wordmark is in, the app theme has not leaked in.
+    await tester.pump(const Duration(milliseconds: 1200));
+    expect(find.text('COSTLY'), findsOneWidget);
+    expect(find.text('Your money. Your control.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Hand-off: the minimum visible time, the exit, then the next route.
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CostlySplashScreen), findsNothing);
   });
 }

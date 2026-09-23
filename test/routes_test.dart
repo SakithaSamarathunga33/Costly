@@ -42,6 +42,6 @@ void main() {
       ctx = c;
       return const SizedBox();
     })));
-    expect(_pageOf(ctx, const RouteSettings(name: '/nope')), isA<SplashScreen>());
+    expect(_pageOf(ctx, const RouteSettings(name: '/nope')), isA<CostlySplashScreen>());
   });
 }
