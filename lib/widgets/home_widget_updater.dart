@@ -62,22 +62,30 @@ class _HomeWidgetUpdaterState extends State<HomeWidgetUpdater> {
     if (uri?.host == 'add') QuickAdd.requested.value = true;
   }
 
-  /// Providers notify in bursts (a fetch notifies several times); one push a
-  /// second after the last change is enough.
+  /// Providers notify in bursts (a fetch notifies several times), so figures
+  /// go out a second after the last change. Hiding them goes out at once.
   void _schedule() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(seconds: 1), _push);
+    final push = decideWidgetPush(
+      locked: AppLock.enabled.value,
+      loggedIn: _auth.isLoggedIn,
+      authBusy: !_auth.isInitialized || _auth.isLoading,
+      txBusy: _tx.isLoading,
+      txLoaded: _tx.hasLoaded,
+      figures: () => widgetFigures(
+          _tx.allTransactions, DateTime.now(), _auth.currencySymbol),
+    );
+    if (push == null) return;
+    if (push.immediate) {
+      _send(push);
+    } else {
+      _debounce = Timer(const Duration(seconds: 1), () => _send(push));
+    }
   }
 
-  Future<void> _push() async {
+  Future<void> _send(WidgetPush push) async {
     try {
-      await _sync.push(
-        figures: _auth.isLoggedIn
-            ? widgetFigures(
-                _tx.allTransactions, DateTime.now(), _auth.currencySymbol)
-            : null,
-        locked: AppLock.enabled.value,
-      );
+      await _sync.push(figures: push.figures, locked: push.locked);
     } catch (e) {
       debugPrint('Home widget: $e');
     }

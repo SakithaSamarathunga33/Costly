@@ -32,3 +32,34 @@ class HomeWidgetSync {
     await _refresh();
   }
 }
+
+/// One push to the widget: figures (null unless showing them), whether the
+/// app is locked, and whether it must go out now rather than after the
+/// debounce.
+class WidgetPush {
+  const WidgetPush(this.figures, this.locked, this.immediate);
+  final WidgetFigures? figures;
+  final bool locked;
+  final bool immediate;
+}
+
+/// What to tell the widget right now, or null to wait.
+///
+/// Hiding figures (lock on, signed out) goes out immediately, so a swipe-away
+/// straight after cannot leave a balance on the home screen. Showing figures
+/// waits for auth and the transaction fetch to settle; pushing during a slow
+/// cold start would flash "sign in" or "Rs 0" over the right numbers.
+WidgetPush? decideWidgetPush({
+  required bool locked,
+  required bool loggedIn,
+  required bool authBusy,
+  required bool txBusy,
+  required bool txLoaded,
+  required WidgetFigures Function() figures,
+}) {
+  if (locked) return const WidgetPush(null, true, true);
+  if (authBusy) return null;
+  if (!loggedIn) return const WidgetPush(null, false, true);
+  if (txBusy || !txLoaded) return null;
+  return WidgetPush(figures(), false, false);
+}

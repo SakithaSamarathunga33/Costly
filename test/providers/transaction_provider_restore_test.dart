@@ -6,8 +6,16 @@ import 'package:expense_tracker/utils/split.dart';
 
 /// Writes succeed except for titles listed in [failing].
 class _FakeService extends TransactionService {
-  _FakeService(this.failing);
+  _FakeService(this.failing, {this.failFetch = false});
   final Set<String> failing;
+  final bool failFetch;
+
+  @override
+  Future<List<TransactionModel>> getTransactions(String userId) async {
+    if (failFetch) throw Exception('offline');
+    return [];
+  }
+
   var _next = 0;
 
   @override
@@ -141,5 +149,25 @@ void main() {
     expect(ok, isFalse);
     expect(service.splitCalls, 0);
     expect(p.error, contains('add up'));
+  });
+
+  group('hasLoaded', () {
+    test('false until the first fetch succeeds', () async {
+      final p = TransactionProvider(service: _FakeService({}));
+      expect(p.hasLoaded, isFalse);
+      await p.fetchTransactions('u1');
+      expect(p.hasLoaded, isTrue);
+    });
+
+    test('a failed first fetch leaves it false', () async {
+      final p = TransactionProvider(service: _FakeService({}, failFetch: true));
+      await p.fetchTransactions('u1');
+      expect(p.hasLoaded, isFalse);
+    });
+
+    test('clear() means the empty list is the truth (erase all)', () {
+      final p = TransactionProvider(service: _FakeService({}))..clear();
+      expect(p.hasLoaded, isTrue);
+    });
   });
 }

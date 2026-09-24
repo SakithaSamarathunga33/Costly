@@ -113,6 +113,11 @@ class TransactionProvider extends ChangeNotifier {
   }
 
   bool get isLoading => _isLoading;
+  /// True once the list reflects the account: after a successful fetch, or
+  /// after [clear] (erase all empties it for real). The home widget waits for
+  /// this so a slow first fetch never shows "Rs 0".
+  bool get hasLoaded => _hasLoaded;
+  bool _hasLoaded = false;
   String? get error => _error;
 
   // Calculated values from transactions in [selectedMonth]
@@ -335,6 +340,7 @@ class TransactionProvider extends ChangeNotifier {
 
     try {
       _transactions = await _transactionService.getTransactions(userId);
+      _hasLoaded = true;
       _isLoading = false;
       notifyListeners();
     } catch (e) {
@@ -617,6 +623,7 @@ class TransactionProvider extends ChangeNotifier {
   /// Clear all data (used on logout)
   void clear() {
     _transactions = [];
+    _hasLoaded = true;
     _error = null;
     _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
     notifyListeners();

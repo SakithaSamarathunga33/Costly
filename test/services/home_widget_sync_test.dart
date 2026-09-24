@@ -45,4 +45,50 @@ void main() {
     expect(saved['spent'], isNull);
     expect(saved['balance'], isNull);
   });
+
+  group('decideWidgetPush', () {
+    WidgetPush? decide({
+      bool locked = false,
+      bool loggedIn = true,
+      bool authBusy = false,
+      bool txBusy = false,
+      bool txLoaded = true,
+    }) =>
+        decideWidgetPush(
+          locked: locked,
+          loggedIn: loggedIn,
+          authBusy: authBusy,
+          txBusy: txBusy,
+          txLoaded: txLoaded,
+          figures: () => figures,
+        );
+
+    test('app lock hides the figures at once, even mid-startup', () {
+      final p = decide(locked: true, authBusy: true, txBusy: true);
+      expect(p!.locked, isTrue);
+      expect(p.figures, isNull);
+      expect(p.immediate, isTrue);
+    });
+
+    test('signing out clears the widget at once', () {
+      final p = decide(loggedIn: false);
+      expect(p!.figures, isNull);
+      expect(p.immediate, isTrue);
+    });
+
+    test('waits while auth is still starting, instead of saying signed out', () {
+      expect(decide(loggedIn: false, authBusy: true), isNull);
+    });
+
+    test('waits while transactions load, instead of showing zeros', () {
+      expect(decide(txBusy: true), isNull);
+      expect(decide(txLoaded: false), isNull);
+    });
+
+    test('loaded figures go out after the debounce', () {
+      final p = decide();
+      expect(p!.figures, figures);
+      expect(p.immediate, isFalse);
+    });
+  });
 }
