@@ -47,6 +47,7 @@ dependencies:
   google_fonts: ^6.2.1
   material_symbols_icons: ^4.2960.0
   local_auth: ^3.0.2
+  pdf: ^3.13.1
 
 dev_dependencies:
   flutter_test:

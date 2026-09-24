@@ -1,16 +1,24 @@
+import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:open_file/open_file.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+
 import '../providers/auth_provider.dart';
-import '../providers/theme_provider.dart';
-import '../providers/transaction_provider.dart';
-import '../providers/category_provider.dart';
 import '../providers/budget_provider.dart';
+import '../providers/category_provider.dart';
+import '../providers/debt_provider.dart';
 import '../providers/recurring_transaction_provider.dart';
 import '../providers/savings_goal_provider.dart';
-import '../providers/debt_provider.dart';
+import '../providers/theme_provider.dart';
+import '../providers/transaction_provider.dart';
 import '../services/app_lock_service.dart';
 import '../services/app_update_service.dart';
 import '../services/cloudinary_service.dart';
@@ -18,15 +26,15 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
+import '../utils/statement_pdf.dart';
 import '../utils/top_toast.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/confirm_dialog.dart';
-import '../widgets/app_animations.dart';
 import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/app_text_field.dart';
-import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/inputs/search_field.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import '../widgets/layout/app_bottom_sheet.dart';
 
 class _Item {
   const _Item(this.icon, this.title, this.onTap,
@@ -231,6 +239,48 @@ class ProfileScreen extends StatelessWidget {
 
   // ── Preferences ────────────────────────────────────────────────────────
 
+  /// Pick a period, write the statement to the app's documents folder and
+  /// open it; the viewer's own share button sends it on.
+  Future<void> _exportPdf(BuildContext context, AuthProvider auth,
+      TransactionProvider txProvider) async {
+    final now = DateTime.now();
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year, now.month, now.day),
+      initialDateRange: DateTimeRange(
+        start: DateTime(now.year, now.month, 1),
+        end: DateTime(now.year, now.month, now.day),
+      ),
+      helpText: 'Statement period',
+    );
+    if (range == null || !context.mounted) return;
+    try {
+      final bytes = await buildStatementPdf(
+        transactions: txProvider.transactions,
+        range: range,
+        name: auth.userName.isNotEmpty ? auth.userName : 'Costly user',
+        currencySymbol: auth.currencySymbol,
+        regular: await rootBundle.load('assets/fonts/Geist-Regular.ttf'),
+        bold: await rootBundle.load('assets/fonts/Geist-Bold.ttf'),
+      );
+      final dir = await getApplicationDocumentsDirectory();
+      final stamp = DateFormat('yyyy-MM-dd').format(range.start);
+      final file = File('${dir.path}/costly-statement-$stamp.pdf');
+      await file.writeAsBytes(bytes);
+      final result = await OpenFile.open(file.path);
+      if (result.type != ResultType.done && context.mounted) {
+        showTopToast(context, 'Saved, but no app could open the PDF',
+            isError: true);
+      }
+    } catch (e) {
+      debugPrint('PDF export: $e');
+      if (context.mounted) {
+        showTopToast(context, 'Could not create the statement', isError: true);
+      }
+    }
+  }
+
   void _showThemePicker(BuildContext context, ThemeProvider themeProvider) {
     showAppBottomSheet<void>(
       context,
@@ -401,6 +451,8 @@ class ProfileScreen extends StatelessWidget {
               () => Navigator.pushNamed(context, '/savings_goals')),
           _Item(Symbols.handshake_rounded, 'Debts & loans',
               () => Navigator.pushNamed(context, '/debts')),
+          _Item(Symbols.picture_as_pdf_rounded, 'Export PDF statement',
+              () => _exportPdf(context, authProvider, txProvider)),
         ],
       ),
       (
