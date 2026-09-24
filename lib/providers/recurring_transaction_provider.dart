@@ -51,6 +51,7 @@ class RecurringTransactionProvider extends ChangeNotifier {
           category: item.category,
           date: date,
           notes: item.notes,
+          walletId: item.walletId,
         );
         created++;
       }
@@ -78,6 +79,7 @@ class RecurringTransactionProvider extends ChangeNotifier {
     required DateTime startDate,
     String notes = '',
     DateTime? endDate,
+    String? walletId,
   }) async {
     final model = RecurringTransactionModel(
       id: '',
@@ -90,6 +92,7 @@ class RecurringTransactionProvider extends ChangeNotifier {
       frequency: frequency,
       nextDueDate: startDate,
       endDate: endDate,
+      walletId: walletId,
     );
     final saved = await _service.add(model);
     _items.add(saved);

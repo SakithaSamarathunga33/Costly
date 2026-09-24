@@ -30,6 +30,8 @@ class _FakeService extends TransactionService {
     List<String> tags = const [],
     String? receiptUrl,
     String? splitId,
+    String? walletId,
+    String? toWalletId,
   }) async {
     if (failing.contains(title)) throw Exception('offline');
     return TransactionModel(
@@ -44,8 +46,13 @@ class _FakeService extends TransactionService {
       tags: tags,
       receiptUrl: receiptUrl,
       splitId: splitId,
+      walletId: walletId,
+      toWalletId: toWalletId,
     );
   }
+
+  @override
+  Future<void> deleteTransactions(List<String> transactionIds) async {}
 
   var splitCalls = 0;
 
@@ -58,6 +65,7 @@ class _FakeService extends TransactionService {
     String notes = '',
     List<String> tags = const [],
     String? receiptUrl,
+    String? walletId,
   }) async {
     splitCalls++;
     return [
@@ -72,6 +80,7 @@ class _FakeService extends TransactionService {
           date: date,
           receiptUrl: receiptUrl,
           splitId: 'split1',
+          walletId: walletId,
         ),
     ];
   }
@@ -168,6 +177,73 @@ void main() {
     test('clear() means the empty list is the truth (erase all)', () {
       final p = TransactionProvider(service: _FakeService({}))..clear();
       expect(p.hasLoaded, isTrue);
+    });
+  });
+
+  group('wallets', () {
+    final today = DateTime.now();
+
+    test('a transfer is one row that moves no total', () async {
+      final p = TransactionProvider(service: _FakeService({}));
+      final ok = await p.addTransfer(
+        userId: 'u1',
+        fromWalletId: 'cash',
+        toWalletId: 'bank',
+        amount: 200,
+        date: today,
+        notes: 'ATM',
+      );
+      expect(ok, isTrue);
+      final row = p.transactions.single;
+      expect(row.type, 'transfer');
+      expect(row.walletId, 'cash');
+      expect(row.toWalletId, 'bank');
+      expect(row.category, 'Transfer');
+      expect(p.transfers, hasLength(1));
+      expect(p.totalIncome, 0);
+      expect(p.totalExpenses, 0);
+      expect(p.lifetimeBalance, 0);
+      expect(p.expenses, isEmpty);
+      expect(p.incomeList, isEmpty);
+    });
+
+    test('a transfer into the same wallet is refused', () async {
+      final p = TransactionProvider(service: _FakeService({}));
+      final ok = await p.addTransfer(
+        userId: 'u1', fromWalletId: 'cash', toWalletId: 'cash', amount: 200, date: today);
+      expect(ok, isFalse);
+      expect(p.transactions, isEmpty);
+      expect(p.error, contains('same wallet'));
+    });
+
+    test('expenses carry their wallet and undo keeps it', () async {
+      final p = TransactionProvider(service: _FakeService({}));
+      await p.addExpense(
+          userId: 'u1', title: 'Tea', amount: 50, category: 'Food', date: today,
+          walletId: 'cash');
+      expect(p.transactions.single.walletId, 'cash');
+      final row = p.transactions.single;
+      await p.deleteTransactions([row.id]);
+      await p.restoreTransactions([row]);
+      expect(p.transactions.single.walletId, 'cash');
+    });
+
+    test('rowCountForWallet counts rows, null rows going to the default', () async {
+      final p = TransactionProvider(service: _FakeService({}));
+      await p.addExpense(userId: 'u1', title: 'a', amount: 1, category: 'x', date: today, walletId: 'cash');
+      await p.addExpense(userId: 'u1', title: 'b', amount: 1, category: 'x', date: today);
+      await p.addTransfer(userId: 'u1', fromWalletId: 'main', toWalletId: 'cash', amount: 1, date: today);
+      expect(p.rowCountForWallet('cash', defaultId: 'main'), 2);
+      expect(p.rowCountForWallet('main', defaultId: 'main'), 2);
+      expect(p.rowCountForWallet('bank', defaultId: 'main'), 0);
+    });
+
+    test('the balance series starts from the opening balances', () async {
+      final p = TransactionProvider(service: _FakeService({}));
+      await p.addIncome(userId: 'u1', title: 'Pay', amount: 1000, category: 'Salary', date: today);
+      final series = p.balanceSeries(const Duration(days: 7), openingBalance: 500);
+      expect(series.last, 1500);
+      expect(p.balanceChangePercent(const Duration(days: 7), openingBalance: 500), 200);
     });
   });
 }

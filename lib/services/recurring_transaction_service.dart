@@ -27,6 +27,7 @@ class RecurringTransactionService {
       isActive: model.isActive,
       endDate: model.endDate,
       anchorDay: model.anchorDay,
+      walletId: model.walletId,
     );
     await committed(ref.set(withId.toMap()));
     return withId;

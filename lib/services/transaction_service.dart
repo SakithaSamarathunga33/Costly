@@ -23,6 +23,8 @@ class TransactionService {
     List<String> tags = const [],
     String? receiptUrl,
     String? splitId,
+    String? walletId,
+    String? toWalletId,
   }) async {
     if (title.trim().isEmpty) throw Exception('Title is required');
     if (amount <= 0) throw Exception('Amount must be greater than zero');
@@ -41,6 +43,8 @@ class TransactionService {
       tags: tags,
       receiptUrl: receiptUrl,
       splitId: splitId,
+      walletId: walletId,
+      toWalletId: toWalletId,
     );
 
     await committed(docRef.set(transaction.toMap()));
@@ -58,6 +62,7 @@ class TransactionService {
     String notes = '',
     List<String> tags = const [],
     String? receiptUrl,
+    String? walletId,
   }) async {
     if (title.trim().isEmpty) throw Exception('Title is required');
     final splitId = _transactions.doc().id;
@@ -77,6 +82,7 @@ class TransactionService {
         tags: tags,
         receiptUrl: receiptUrl,
         splitId: splitId,
+        walletId: walletId,
       );
       batch.set(ref, row.toMap());
       rows.add(row);
@@ -145,6 +151,9 @@ class TransactionService {
         'notes': t.notes,
         'tags': t.tags,
         'receiptUrl': t.receiptUrl ?? FieldValue.delete(),
+        // Null means the default wallet; the field is dropped, not written.
+        'walletId': t.walletId ?? FieldValue.delete(),
+        'toWalletId': t.toWalletId ?? FieldValue.delete(),
       };
 
   /// Delete all transactions for a user in a given category (optionally

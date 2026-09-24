@@ -35,6 +35,7 @@ class _FakeService extends TransactionService {
     String notes = '',
     List<String> tags = const [],
     String? receiptUrl,
+    String? walletId,
   }) async =>
       [
         for (final p in parts)

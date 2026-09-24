@@ -148,6 +148,59 @@ class TransactionProvider extends ChangeNotifier {
   List<TransactionModel> get incomeList =>
       transactions.where((t) => t.type == 'income').toList();
 
+  List<TransactionModel> get transfers =>
+      transactions.where((t) => t.isTransfer).toList();
+
+  /// Rows that name [walletId], plus the unlabelled ones when it is the
+  /// default. Transfers count for both wallets they touch.
+  int rowCountForWallet(String walletId, {required String defaultId}) {
+    bool mine(String? id) =>
+        id == walletId || (id == null && walletId == defaultId);
+    return _transactions
+        .where((t) => mine(t.walletId) || t.toWalletId == walletId)
+        .length;
+  }
+
+  /// Move money between two wallets: one row of type 'transfer' that no
+  /// income or expense total ever counts.
+  Future<bool> addTransfer({
+    required String userId,
+    required String fromWalletId,
+    required String toWalletId,
+    required double amount,
+    required DateTime date,
+    String notes = '',
+  }) async {
+    _error = null;
+    if (fromWalletId == toWalletId) {
+      _error =
+          'Pick two different wallets; a transfer into the same wallet does nothing';
+      notifyListeners();
+      return false;
+    }
+    try {
+      final transaction = await _transactionService.addTransaction(
+        userId: userId,
+        title: 'Transfer',
+        amount: amount,
+        type: 'transfer',
+        category: 'Transfer',
+        date: date,
+        notes: notes,
+        walletId: fromWalletId,
+        toWalletId: toWalletId,
+      );
+      _transactions.insert(0, transaction);
+      _transactions.sort((a, b) => b.date.compareTo(a.date));
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Get expenses grouped by category with totals (selected month)
   Map<String, double> get expensesByCategory {
     final map = <String, double>{};
@@ -358,6 +411,7 @@ class TransactionProvider extends ChangeNotifier {
     String notes = '',
     List<String> tags = const [],
     String? receiptUrl,
+    String? walletId,
   }) async {
     _error = null;
     try {
@@ -371,6 +425,7 @@ class TransactionProvider extends ChangeNotifier {
         notes: notes,
         tags: tags,
         receiptUrl: receiptUrl,
+        walletId: walletId,
       );
       _transactions.insert(0, transaction);
       // Re-sort by date
@@ -394,6 +449,7 @@ class TransactionProvider extends ChangeNotifier {
     String notes = '',
     List<String> tags = const [],
     String? receiptUrl,
+    String? walletId,
   }) async {
     _error = null;
     try {
@@ -407,6 +463,7 @@ class TransactionProvider extends ChangeNotifier {
         notes: notes,
         tags: tags,
         receiptUrl: receiptUrl,
+        walletId: walletId,
       );
       _transactions.insert(0, transaction);
       _transactions.sort((a, b) => b.date.compareTo(a.date));
@@ -428,6 +485,7 @@ class TransactionProvider extends ChangeNotifier {
     String notes = '',
     List<String> tags = const [],
     String? receiptUrl,
+    String? walletId,
   }) async {
     _error = null;
     try {
@@ -443,6 +501,7 @@ class TransactionProvider extends ChangeNotifier {
         notes: notes,
         tags: tags,
         receiptUrl: receiptUrl,
+        walletId: walletId,
       );
       _transactions.addAll(rows);
       _transactions.sort((a, b) => b.date.compareTo(a.date));
@@ -589,6 +648,8 @@ class TransactionProvider extends ChangeNotifier {
           tags: t.tags,
           receiptUrl: t.receiptUrl,
           splitId: t.splitId,
+          walletId: t.walletId,
+          toWalletId: t.toWalletId,
         ));
       } catch (_) {
         failed++;
