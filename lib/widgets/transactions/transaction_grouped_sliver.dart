@@ -27,6 +27,9 @@ List<Widget> transactionGroupSlivers({
   required ValueChanged<TransactionModel> onTap,
   required ValueChanged<TransactionModel> onLongPress,
   required ValueChanged<TransactionModel> onSwipeDelete,
+  // Runs before the row leaves; false keeps it. Lets a split part ask
+  // "this part or the whole bill" without dismissing a row it then keeps.
+  Future<bool> Function(TransactionModel)? confirmSwipeDelete,
   ValueChanged<String>? onTagTap,
   Set<String> recurringTitles = const {},
 }) {
@@ -54,6 +57,7 @@ List<Widget> transactionGroupSlivers({
           onTap: onTap,
           onLongPress: onLongPress,
           onSwipeDelete: onSwipeDelete,
+          confirmSwipeDelete: confirmSwipeDelete,
           onTagTap: onTagTap,
         ),
       ),
@@ -73,6 +77,7 @@ class _Row extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onSwipeDelete,
+    required this.confirmSwipeDelete,
     required this.onTagTap,
   });
 
@@ -85,6 +90,7 @@ class _Row extends StatelessWidget {
   final bool recurring;
   final ValueChanged<TransactionModel> onTap;
   final ValueChanged<TransactionModel> onLongPress;
+  final Future<bool> Function(TransactionModel)? confirmSwipeDelete;
   final ValueChanged<TransactionModel> onSwipeDelete;
   final ValueChanged<String>? onTagTap;
 
@@ -112,6 +118,9 @@ class _Row extends StatelessWidget {
     return Dismissible(
       key: ValueKey(tx.id),
       direction: DismissDirection.endToStart,
+      confirmDismiss: confirmSwipeDelete == null
+          ? null
+          : (_) => confirmSwipeDelete!(tx),
       onDismissed: (_) => onSwipeDelete(tx),
       background: Container(
         alignment: Alignment.centerRight,

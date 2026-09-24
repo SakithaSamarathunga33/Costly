@@ -26,6 +26,7 @@ import '../widgets/money/money_text.dart';
 import '../widgets/transactions/transaction_filter_sheet.dart';
 import '../widgets/transactions/transaction_grouped_sliver.dart';
 import '../widgets/transactions/transaction_summary_strip.dart';
+import '../widgets/transactions/split_delete_dialog.dart';
 import 'main_shell.dart';
 
 /// Recent search terms for the session.
@@ -110,6 +111,34 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     }
     return List<TransactionModel>.from(list)
       ..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  /// Rows the swipe in progress will delete: the part, or the whole bill.
+  List<TransactionModel>? _swipeRows;
+
+  /// Asked before a swiped row leaves: a split part offers "this part" or
+  /// "whole bill". Cancel keeps the row.
+  Future<bool> _confirmSwipe(
+      TransactionModel tx, TransactionProvider txProvider) async {
+    _swipeRows = [tx];
+    if (tx.splitId == null) return true;
+    final parts = txProvider.splitParts(tx.splitId!);
+    if (parts.length < 2) return true;
+    final choice = await showSplitDeleteChoice(context, parts: parts.length);
+    if (choice == null) return false;
+    if (choice == SplitDeleteChoice.bill) _swipeRows = parts;
+    return true;
+  }
+
+  void _deleteSwiped(TransactionModel tx, TransactionProvider txProvider) {
+    final rows = _swipeRows?.first.id == tx.id ? _swipeRows! : [tx];
+    _swipeRows = null;
+    txProvider.deleteTransactions(rows.map((t) => t.id).toList());
+    showTopToast(
+      context,
+      rows.length > 1 ? 'Split bill deleted' : '${tx.title} deleted',
+      onUndo: () => txProvider.restoreTransactions(rows),
+    );
   }
 
   void _clearFilters() {
@@ -340,15 +369,10 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                             _selecting = true;
                             _selectedIds.add(tx.id);
                           }),
-                          onSwipeDelete: (tx) {
-                            txProvider.deleteTransaction(tx.id);
-                            showTopToast(
-                              context,
-                              '${tx.title} deleted',
-                              onUndo: () =>
-                                  txProvider.restoreTransactions([tx]),
-                            );
-                          },
+                          confirmSwipeDelete: (tx) =>
+                              _confirmSwipe(tx, txProvider),
+                          onSwipeDelete: (tx) =>
+                              _deleteSwiped(tx, txProvider),
                           onTagTap: (tag) => setState(() =>
                               _tagFilter = _tagFilter == tag ? null : tag),
                         ),

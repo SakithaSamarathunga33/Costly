@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/transaction_model.dart';
+import '../utils/split.dart';
 import '../services/transaction_service.dart';
 
 /// TransactionProvider manages all transaction data and calculations
@@ -352,6 +353,7 @@ class TransactionProvider extends ChangeNotifier {
     required DateTime date,
     String notes = '',
     List<String> tags = const [],
+    String? receiptUrl,
   }) async {
     _error = null;
     try {
@@ -364,6 +366,7 @@ class TransactionProvider extends ChangeNotifier {
         date: date,
         notes: notes,
         tags: tags,
+        receiptUrl: receiptUrl,
       );
       _transactions.insert(0, transaction);
       // Re-sort by date
@@ -386,6 +389,7 @@ class TransactionProvider extends ChangeNotifier {
     required DateTime date,
     String notes = '',
     List<String> tags = const [],
+    String? receiptUrl,
   }) async {
     _error = null;
     try {
@@ -398,6 +402,7 @@ class TransactionProvider extends ChangeNotifier {
         date: date,
         notes: notes,
         tags: tags,
+        receiptUrl: receiptUrl,
       );
       _transactions.insert(0, transaction);
       _transactions.sort((a, b) => b.date.compareTo(a.date));
@@ -409,6 +414,46 @@ class TransactionProvider extends ChangeNotifier {
       return false;
     }
   }
+
+  /// Save one bill split across categories as linked expense rows.
+  Future<bool> addSplitExpense({
+    required String userId,
+    required String title,
+    required List<SplitPart> parts,
+    required DateTime date,
+    String notes = '',
+    List<String> tags = const [],
+    String? receiptUrl,
+  }) async {
+    _error = null;
+    try {
+      final total = parts.fold(0.0, (s, p) => s + p.amount);
+      if (!splitIsValid(total, parts)) {
+        throw Exception('Split parts must add up to the total');
+      }
+      final rows = await _transactionService.addSplitTransactions(
+        userId: userId,
+        title: title,
+        parts: parts,
+        date: date,
+        notes: notes,
+        tags: tags,
+        receiptUrl: receiptUrl,
+      );
+      _transactions.addAll(rows);
+      _transactions.sort((a, b) => b.date.compareTo(a.date));
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Every loaded row of the split bill [splitId].
+  List<TransactionModel> splitParts(String splitId) =>
+      _transactions.where((t) => t.splitId == splitId).toList();
 
   /// Delete all transactions in a category (optionally only of one type)
   Future<bool> deleteTransactionsByCategory(
@@ -536,6 +581,8 @@ class TransactionProvider extends ChangeNotifier {
           date: t.date,
           notes: t.notes,
           tags: t.tags,
+          receiptUrl: t.receiptUrl,
+          splitId: t.splitId,
         ));
       } catch (_) {
         failed++;

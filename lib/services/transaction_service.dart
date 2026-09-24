@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'database_service.dart';
 import '../models/transaction_model.dart';
+import '../utils/split.dart';
 
 /// Service handling transaction CRUD operations with Cloud Firestore.
 class TransactionService {
@@ -20,6 +21,8 @@ class TransactionService {
     required DateTime date,
     String notes = '',
     List<String> tags = const [],
+    String? receiptUrl,
+    String? splitId,
   }) async {
     if (title.trim().isEmpty) throw Exception('Title is required');
     if (amount <= 0) throw Exception('Amount must be greater than zero');
@@ -36,10 +39,50 @@ class TransactionService {
       date: date,
       notes: notes.trim(),
       tags: tags,
+      receiptUrl: receiptUrl,
+      splitId: splitId,
     );
 
     await committed(docRef.set(transaction.toMap()));
     return transaction;
+  }
+
+  /// Saves one bill split across categories as linked expense rows in a
+  /// single batch. Every row shares a new `splitId` plus the bill's title,
+  /// date, notes, tags and receipt.
+  Future<List<TransactionModel>> addSplitTransactions({
+    required String userId,
+    required String title,
+    required List<SplitPart> parts,
+    required DateTime date,
+    String notes = '',
+    List<String> tags = const [],
+    String? receiptUrl,
+  }) async {
+    if (title.trim().isEmpty) throw Exception('Title is required');
+    final splitId = _transactions.doc().id;
+    final batch = _firestore.batch();
+    final rows = <TransactionModel>[];
+    for (final part in parts) {
+      final ref = _transactions.doc();
+      final row = TransactionModel(
+        id: ref.id,
+        userId: userId,
+        title: title.trim(),
+        amount: part.amount,
+        type: 'expense',
+        category: part.category,
+        date: date,
+        notes: notes.trim(),
+        tags: tags,
+        receiptUrl: receiptUrl,
+        splitId: splitId,
+      );
+      batch.set(ref, row.toMap());
+      rows.add(row);
+    }
+    await committed(batch.commit());
+    return rows;
   }
 
   /// Get all transactions for a user, sorted by newest first
@@ -87,16 +130,22 @@ class TransactionService {
 
   /// Update an existing transaction
   Future<void> updateTransaction(TransactionModel transaction) async {
-    await committed(_transactions.doc(transaction.id).update({
-      'title': transaction.title,
-      'amount': transaction.amount,
-      'type': transaction.type,
-      'category': transaction.category,
-      'date': Timestamp.fromDate(transaction.date),
-      'notes': transaction.notes,
-      'tags': transaction.tags,
-    }));
+    await committed(
+        _transactions.doc(transaction.id).update(updateMap(transaction)));
   }
+
+  /// Fields an edit writes. A removed receipt deletes the field rather than
+  /// leaving the old link behind.
+  static Map<String, dynamic> updateMap(TransactionModel t) => {
+        'title': t.title,
+        'amount': t.amount,
+        'type': t.type,
+        'category': t.category,
+        'date': Timestamp.fromDate(t.date),
+        'notes': t.notes,
+        'tags': t.tags,
+        'receiptUrl': t.receiptUrl ?? FieldValue.delete(),
+      };
 
   /// Delete all transactions for a user in a given category (optionally
   /// scoped to one transaction type).

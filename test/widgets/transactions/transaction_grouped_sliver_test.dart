@@ -16,6 +16,7 @@ Widget _host(List<TransactionModel> txs, {
   ValueChanged<TransactionModel>? onTap,
   ValueChanged<TransactionModel>? onLongPress,
   ValueChanged<TransactionModel>? onSwipe,
+  Future<bool> Function(TransactionModel)? confirmSwipe,
   ValueChanged<String>? onTag,
 }) {
   return MaterialApp(
@@ -32,6 +33,7 @@ Widget _host(List<TransactionModel> txs, {
           onTap: onTap ?? (_) {},
           onLongPress: onLongPress ?? (_) {},
           onSwipeDelete: onSwipe ?? (_) {},
+          confirmSwipeDelete: confirmSwipe,
           onTagTap: onTag,
         ),
       ]),
@@ -79,5 +81,24 @@ void main() {
     expect(swiped, isNull);
     expect(find.byIcon(Symbols.check_circle_rounded), findsOneWidget);
     expect(find.byIcon(Symbols.radio_button_unchecked_rounded), findsOneWidget);
+  });
+
+  testWidgets('a swipe the confirm step cancels keeps the row', (tester) async {
+    TransactionModel? swiped;
+    TransactionModel? asked;
+    await tester.pumpWidget(_host(
+      txs,
+      onSwipe: (t) => swiped = t,
+      confirmSwipe: (t) async {
+        asked = t;
+        return false;
+      },
+    ));
+    await tester.drag(find.text('T-a'), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+
+    expect(asked?.id, 'a');
+    expect(swiped, isNull);
+    expect(find.text('T-a'), findsOneWidget);
   });
 }

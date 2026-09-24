@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/providers/transaction_provider.dart';
 import 'package:expense_tracker/services/transaction_service.dart';
+import 'package:expense_tracker/utils/split.dart';
 
 /// Writes succeed except for titles listed in [failing].
 class _FakeService extends TransactionService {
@@ -19,6 +20,8 @@ class _FakeService extends TransactionService {
     required DateTime date,
     String notes = '',
     List<String> tags = const [],
+    String? receiptUrl,
+    String? splitId,
   }) async {
     if (failing.contains(title)) throw Exception('offline');
     return TransactionModel(
@@ -31,7 +34,38 @@ class _FakeService extends TransactionService {
       date: date,
       notes: notes,
       tags: tags,
+      receiptUrl: receiptUrl,
+      splitId: splitId,
     );
+  }
+
+  var splitCalls = 0;
+
+  @override
+  Future<List<TransactionModel>> addSplitTransactions({
+    required String userId,
+    required String title,
+    required List<SplitPart> parts,
+    required DateTime date,
+    String notes = '',
+    List<String> tags = const [],
+    String? receiptUrl,
+  }) async {
+    splitCalls++;
+    return [
+      for (final p in parts)
+        TransactionModel(
+          id: 'new${_next++}',
+          userId: userId,
+          title: title,
+          amount: p.amount,
+          type: 'expense',
+          category: p.category,
+          date: date,
+          receiptUrl: receiptUrl,
+          splitId: 'split1',
+        ),
+    ];
   }
 }
 
@@ -62,5 +96,50 @@ void main() {
     );
     expect(p.transactions.map((t) => t.title), ['c', 'a']);
     expect(p.error, contains('1 of 3'));
+  });
+
+  test('undo of a split bill keeps its splitId and receipt', () async {
+    final p = TransactionProvider(service: _FakeService({}));
+    final part = TransactionModel(
+      id: 'old',
+      userId: 'u1',
+      title: 'Keells',
+      amount: 3500,
+      type: 'expense',
+      category: 'Food',
+      date: DateTime(2026, 9, 20),
+      receiptUrl: 'https://r',
+      splitId: 's1',
+    );
+    await p.restoreTransactions([part]);
+    expect(p.transactions.single.splitId, 's1');
+    expect(p.transactions.single.receiptUrl, 'https://r');
+  });
+
+  test('a split saves every part and splitParts finds them', () async {
+    final service = _FakeService({});
+    final p = TransactionProvider(service: service);
+    final ok = await p.addSplitExpense(
+      userId: 'u1',
+      title: 'Keells',
+      parts: const [SplitPart('Food', 3500), SplitPart('Home', 1500)],
+      date: DateTime(2026, 9, 20),
+    );
+    expect(ok, isTrue);
+    expect(p.splitParts('split1').map((t) => t.amount), unorderedEquals([3500, 1500]));
+  });
+
+  test('an invalid split is refused before anything is written', () async {
+    final service = _FakeService({});
+    final p = TransactionProvider(service: service);
+    final ok = await p.addSplitExpense(
+      userId: 'u1',
+      title: 'Keells',
+      parts: const [SplitPart('Food', 3500)],
+      date: DateTime(2026, 9, 20),
+    );
+    expect(ok, isFalse);
+    expect(service.splitCalls, 0);
+    expect(p.error, contains('add up'));
   });
 }

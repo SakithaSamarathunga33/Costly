@@ -7,6 +7,7 @@ import '../widgets/feedback/confirm_dialog.dart';
 import '../utils/top_toast.dart';
 import '../widgets/layout/sheet_screen.dart';
 import '../widgets/transactions/transaction_form.dart';
+import '../widgets/transactions/split_delete_dialog.dart';
 import '../widgets/transactions/transaction_form_host.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -37,6 +38,29 @@ class EditTransactionScreen extends StatelessWidget {
   }
 
   Future<void> _delete(BuildContext context) async {
+    final txProvider = Provider.of<TransactionProvider>(context, listen: false);
+    final parts = transaction.splitId == null
+        ? const <TransactionModel>[]
+        : txProvider.splitParts(transaction.splitId!);
+    if (parts.length > 1) {
+      final choice = await showSplitDeleteChoice(context, parts: parts.length);
+      if (choice == null || !context.mounted) return;
+      if (choice == SplitDeleteChoice.bill) {
+        final success =
+            await txProvider.deleteTransactions(parts.map((t) => t.id).toList());
+        if (!context.mounted) return;
+        if (!success) {
+          showTopToast(context, txProvider.error ?? 'Failed to delete transaction',
+              isError: true);
+          return;
+        }
+        Navigator.pop(context);
+        showTopToast(context, 'Split bill deleted',
+            onUndo: () => txProvider.restoreTransactions(parts));
+        return;
+      }
+      return _deleteOne(context, txProvider);
+    }
     final ok = await showConfirmDialog(
       context,
       title: 'Delete this transaction?',
@@ -45,7 +69,11 @@ class EditTransactionScreen extends StatelessWidget {
       destructive: true,
     );
     if (!ok || !context.mounted) return;
-    final txProvider = Provider.of<TransactionProvider>(context, listen: false);
+    return _deleteOne(context, txProvider);
+  }
+
+  Future<void> _deleteOne(
+      BuildContext context, TransactionProvider txProvider) async {
     final success = await txProvider.deleteTransaction(transaction.id);
     if (!context.mounted) return;
     if (!success) {
