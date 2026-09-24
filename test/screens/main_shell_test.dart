@@ -1,4 +1,5 @@
 import 'package:expense_tracker/screens/main_shell.dart';
+import 'package:expense_tracker/services/quick_add.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/glass_bottom_nav.dart';
 import 'package:flutter/material.dart';
@@ -190,5 +191,42 @@ void main() {
     await _settle(tester);
 
     expect(search.hasFocus, isFalse);
+  });
+
+  group('quick add from the home widget', () {
+    Widget app() => MaterialApp(
+          theme: AppTheme.dark,
+          home: const MainShell(tabs: [
+            _Counter('home'),
+            _Counter('activity'),
+            _Counter('analytics'),
+            _Counter('profile'),
+          ]),
+          routes: {
+            '/add_expense': (_) => const Scaffold(body: Text('add sheet')),
+          },
+        );
+
+    tearDown(() => QuickAdd.requested.value = false);
+
+    testWidgets('a request made before the shell exists opens the add sheet',
+        (tester) async {
+      QuickAdd.requested.value = true;
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      expect(find.text('add sheet'), findsOneWidget);
+      expect(QuickAdd.requested.value, isFalse);
+    });
+
+    testWidgets('a request while the shell is open opens the add sheet',
+        (tester) async {
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      expect(find.text('add sheet'), findsNothing);
+
+      QuickAdd.requested.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('add sheet'), findsOneWidget);
+    });
   });
 }

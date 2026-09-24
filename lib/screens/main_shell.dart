@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../services/quick_add.dart';
 import '../widgets/glass_bottom_nav.dart';
 import 'analytics.dart';
 import 'home_dashboard.dart';
@@ -67,6 +68,27 @@ class _MainShellState extends State<MainShell> {
 
   /// Set by [TabSwitcher.claimBack] while a back press is being dispatched.
   bool _backClaimed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    QuickAdd.requested.addListener(_quickAdd);
+    // A tap on the home widget's + may have arrived before the shell existed
+    // (cold start, or while signed out).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _quickAdd());
+  }
+
+  @override
+  void dispose() {
+    QuickAdd.requested.removeListener(_quickAdd);
+    super.dispose();
+  }
+
+  void _quickAdd() {
+    if (!mounted || !QuickAdd.requested.value) return;
+    QuickAdd.requested.value = false;
+    Navigator.of(context).pushNamed('/add_expense');
+  }
 
   void _select(int i) {
     if (i == _index) return;
