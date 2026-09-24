@@ -21,6 +21,7 @@ class NotificationSettingsScreen extends StatefulWidget {
 class _NotificationSettingsScreenState extends State<NotificationSettingsScreen> {
   bool _dailyReminder = false;
   bool _budgetAlerts = true;
+  bool _monthlyReport = true;
   TimeOfDay _reminderTime = const TimeOfDay(hour: 20, minute: 0);
   bool _loading = true;
 
@@ -28,6 +29,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   static const _keyHour = 'notif_daily_hour';
   static const _keyMinute = 'notif_daily_minute';
   static const _keyAlerts = 'notif_budget_alerts';
+  static const _keyReport = 'notif_monthly_report';
 
   @override
   void initState() {
@@ -41,6 +43,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     setState(() {
       _dailyReminder = prefs.getBool(_keyEnabled) ?? false;
       _budgetAlerts = prefs.getBool(_keyAlerts) ?? true;
+      _monthlyReport = prefs.getBool(_keyReport) ?? true;
       _reminderTime = TimeOfDay(
         hour: prefs.getInt(_keyHour) ?? 20,
         minute: prefs.getInt(_keyMinute) ?? 0,
@@ -53,6 +56,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyEnabled, _dailyReminder);
     await prefs.setBool(_keyAlerts, _budgetAlerts);
+    await prefs.setBool(_keyReport, _monthlyReport);
     await prefs.setInt(_keyHour, _reminderTime.hour);
     await prefs.setInt(_keyMinute, _reminderTime.minute);
   }
@@ -78,6 +82,11 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
 
   Future<void> _toggleAlerts(bool value) async {
     setState(() => _budgetAlerts = value);
+    await _savePrefs();
+  }
+
+  Future<void> _toggleReport(bool value) async {
+    setState(() => _monthlyReport = value);
     await _savePrefs();
   }
 
@@ -167,6 +176,11 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           AppCard(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: _switchRow(context, 'Budget exceeded alerts', 'Get notified when you go over a limit', _budgetAlerts, _toggleAlerts),
+          ),
+          const SizedBox(height: 16),
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: _switchRow(context, 'Monthly report', "Last month's spending, when a new month starts", _monthlyReport, _toggleReport),
           ),
         ],
       ),

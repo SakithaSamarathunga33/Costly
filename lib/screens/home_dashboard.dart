@@ -9,6 +9,7 @@ import '../providers/debt_provider.dart';
 import '../providers/recurring_transaction_provider.dart';
 import '../providers/savings_goal_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -66,7 +67,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
           txProvider.transactions.isNotEmpty;
       if (authProvider.isLoggedIn && !alreadyLoaded) {
         _bootFetchedUserId = authProvider.userId;
-        txProvider.fetchTransactions(authProvider.userId);
+        txProvider.fetchTransactions(authProvider.userId).then((_) {
+          NotificationService().showMonthlyReport(
+            transactions: txProvider.transactions,
+            currencySymbol: authProvider.currencySymbol,
+          );
+        });
         Provider.of<CategoryProvider>(context, listen: false)
             .fetchCustomCategories(authProvider.userId);
         Provider.of<BudgetProvider>(context, listen: false)

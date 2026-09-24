@@ -1,4 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/transaction_model.dart';
+import '../utils/monthly_report.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -138,6 +140,28 @@ class NotificationService {
           ? 'You\'ve exceeded your monthly budget ($currencySymbol ${spent.toStringAsFixed(0)} / $currencySymbol ${limit.toStringAsFixed(0)})'
           : 'You\'ve used ${percent.toStringAsFixed(0)}% of your monthly budget.',
     );
+  }
+
+  // ── Monthly report ────────────────────────────────────────────────────────
+
+  /// Sends last month's summary once, the first time the app runs in a new
+  /// month. It cannot be scheduled for the 1st ahead of time: the numbers only
+  /// exist once the app has loaded them.
+  Future<void> showMonthlyReport({
+    required List<TransactionModel> transactions,
+    required String currencySymbol,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool('notif_monthly_report') ?? true)) return;
+    final now = DateTime.now();
+    final last = DateTime(now.year, now.month - 1);
+    final key = '${last.year}-${last.month}';
+    if (prefs.getString('report_last_month') == key) return;
+    final body = monthlyReport(transactions, last, currencySymbol);
+    if (body == null) return;
+    await prefs.setString('report_last_month', key);
+    if (!await requestPermission()) return;
+    await showInstant(id: 3, title: 'Your monthly report', body: body);
   }
 
   // ── Cancel all ────────────────────────────────────────────────────────────
