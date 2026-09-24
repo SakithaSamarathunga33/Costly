@@ -28,6 +28,7 @@ import '../widgets/money/balance_hero_card.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/money/stat_card.dart';
 import '../widgets/money/transaction_tile.dart';
+import '../widgets/money/wallets_card.dart';
 import 'main_shell.dart';
 import '../widgets/progress/progress_bar_with_label.dart';
 
@@ -125,6 +126,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final currencySymbol = authProvider.currencySymbol;
     final txProvider = Provider.of<TransactionProvider>(context);
     final budgetProvider = Provider.of<BudgetProvider>(context);
+    final walletProvider = Provider.of<WalletProvider>(context);
+    final opening = walletProvider.totalOpeningBalance;
     final customCats = Provider.of<CategoryProvider>(context).customCategories;
     final month = txProvider.selectedMonth;
     final prevMonth = DateTime(month.year, month.month - 1, 1);
@@ -160,12 +163,14 @@ class _HomeDashboardState extends State<HomeDashboard> {
                         Padding(
                           padding: const EdgeInsets.only(top: 18),
                           child: BalanceHeroCard(
-                            balance: txProvider.lifetimeBalance,
-                            series: txProvider.balanceSeries(_period.window),
+                            balance: txProvider.lifetimeBalance + opening,
+                            series: txProvider.balanceSeries(_period.window,
+                                openingBalance: opening),
                             period: _period,
                             onPeriodChanged: (p) => setState(() => _period = p),
-                            changePercent:
-                                txProvider.balanceChangePercent(_period.window),
+                            changePercent: txProvider.balanceChangePercent(
+                                _period.window,
+                                openingBalance: opening),
                             changeCaption: switch (_period) {
                               BalancePeriod.week => 'this week',
                               BalancePeriod.month => 'this month',
@@ -222,6 +227,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
                             ),
                           ),
                         ),
+                        // Fixed slot, like the budget card below: a
+                        // constant child count keeps the stagger from
+                        // replaying when the wallets load in.
+                        walletProvider.hasMany
+                            ? const Padding(
+                                padding: EdgeInsets.only(top: 18),
+                                child: WalletsCard(),
+                              )
+                            : const SizedBox.shrink(),
                         Padding(
                           padding:
                               const EdgeInsets.only(top: 18, left: 6, right: 6),

@@ -34,6 +34,7 @@ import 'screens/income_list_screen.dart';
 import 'screens/expense_list_screen.dart';
 import 'screens/budget_settings.dart';
 import 'screens/transfer_sheet.dart';
+import 'screens/wallets_screen.dart';
 
 Route<dynamic>? generateRoute(RouteSettings settings) {
   switch (settings.name) {
@@ -79,6 +80,8 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
       return _slideUpRoute(const SavingsGoalsScreen());
     case '/debts':
       return _slideUpRoute(const DebtsScreen());
+    case '/wallets':
+      return _slideUpRoute(const WalletsScreen());
     case '/notification_settings':
       return _slideUpRoute(const NotificationSettingsScreen());
     default:

@@ -11,10 +11,17 @@ import 'app_text_field.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class CategoryEditorResult {
-  const CategoryEditorResult({required this.name, required this.iconKey, required this.colorValue});
+  const CategoryEditorResult(
+      {required this.name,
+      required this.iconKey,
+      required this.colorValue,
+      this.amount});
   final String name;
   final String iconKey;
   final int colorValue;
+
+  /// Only when the sheet was opened with an `amountLabel` (wallets).
+  final double? amount;
 }
 
 Future<CategoryEditorResult?> showCategoryEditorSheet(
@@ -24,16 +31,23 @@ Future<CategoryEditorResult?> showCategoryEditorSheet(
   String initialName = '',
   String initialIconKey = 'restaurant',
   int? initialColorValue,
+  String? amountLabel,
+  double? initialAmount,
 }) async {
   final draft = ValueNotifier<CategoryEditorResult>(CategoryEditorResult(
     name: initialName.trim(),
     iconKey: initialIconKey,
     colorValue: initialColorValue ?? kColorPool.first,
+    amount: initialAmount,
   ));
   final result = await showAppBottomSheet<CategoryEditorResult>(
     context,
     title: title,
-    child: _CategoryEditorBody(draft: draft, initialName: initialName),
+    child: _CategoryEditorBody(
+        draft: draft,
+        initialName: initialName,
+        amountLabel: amountLabel,
+        initialAmount: initialAmount),
     action: ValueListenableBuilder<CategoryEditorResult>(
       valueListenable: draft,
       builder: (ctx, d, _) => AppButton(
@@ -47,17 +61,30 @@ Future<CategoryEditorResult?> showCategoryEditorSheet(
 }
 
 class _CategoryEditorBody extends StatefulWidget {
-  const _CategoryEditorBody({required this.draft, required this.initialName});
+  const _CategoryEditorBody(
+      {required this.draft,
+      required this.initialName,
+      this.amountLabel,
+      this.initialAmount});
 
   final ValueNotifier<CategoryEditorResult> draft;
   final String initialName;
+  final String? amountLabel;
+  final double? initialAmount;
 
   @override
   State<_CategoryEditorBody> createState() => _CategoryEditorBodyState();
 }
 
 class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
-  late final TextEditingController _name = TextEditingController(text: widget.initialName);
+  late final TextEditingController _name =
+      TextEditingController(text: widget.initialName);
+  late final TextEditingController _amount = TextEditingController(
+      text: widget.initialAmount == null
+          ? ''
+          : (widget.initialAmount == widget.initialAmount!.roundToDouble()
+              ? widget.initialAmount!.toStringAsFixed(0)
+              : widget.initialAmount!.toStringAsFixed(2)));
   late String _iconKey = widget.draft.value.iconKey;
   late int _colorValue = widget.draft.value.colorValue;
 
@@ -65,17 +92,26 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
   void initState() {
     super.initState();
     _name.addListener(_sync);
+    _amount.addListener(_sync);
   }
 
   @override
   void dispose() {
     _name.dispose();
+    _amount.dispose();
     super.dispose();
   }
 
   void _sync() {
     setState(() {});
-    widget.draft.value = CategoryEditorResult(name: _name.text.trim(), iconKey: _iconKey, colorValue: _colorValue);
+    widget.draft.value = CategoryEditorResult(
+      name: _name.text.trim(),
+      iconKey: _iconKey,
+      colorValue: _colorValue,
+      amount: widget.amountLabel == null
+          ? null
+          : double.tryParse(_amount.text.trim()) ?? 0,
+    );
   }
 
   @override
@@ -87,22 +123,41 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
       children: [
         Row(
           children: [
-            CategoryIcon(icon: getCategoryIcon(_iconKey), color: Color(_colorValue), size: 56),
+            CategoryIcon(
+                icon: getCategoryIcon(_iconKey),
+                color: Color(_colorValue),
+                size: 56),
             const SizedBox(width: AppSpacing.lg),
             Expanded(
               child: Text(
                 name.isEmpty ? 'Preview' : name,
                 style: AppTypography.titleMedium.copyWith(
-                  color: name.isEmpty ? colors.textSecondary : colors.textPrimary,
+                  color:
+                      name.isEmpty ? colors.textSecondary : colors.textPrimary,
                 ),
               ),
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
-        AppTextField(label: 'Name', controller: _name, hint: 'Category name', autofocus: true),
+        AppTextField(
+            label: 'Name',
+            controller: _name,
+            hint: 'Category name',
+            autofocus: true),
+        if (widget.amountLabel != null) ...[
+          const SizedBox(height: AppSpacing.lg),
+          AppTextField(
+            label: widget.amountLabel!,
+            controller: _amount,
+            hint: '0',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
+        ],
         const SizedBox(height: AppSpacing.lg),
-        Text('Color', style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
+        Text('Color',
+            style: AppTypography.labelMedium
+                .copyWith(color: colors.textSecondary)),
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           children: [
@@ -123,9 +178,14 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
                       decoration: BoxDecoration(
                         color: Color(c),
                         shape: BoxShape.circle,
-                        border: c == _colorValue ? Border.all(color: colors.textPrimary, width: 2.5) : null,
+                        border: c == _colorValue
+                            ? Border.all(color: colors.textPrimary, width: 2.5)
+                            : null,
                       ),
-                      child: c == _colorValue ? Icon(Symbols.check_rounded, color: colors.surface, size: 16) : null,
+                      child: c == _colorValue
+                          ? Icon(Symbols.check_rounded,
+                              color: colors.surface, size: 16)
+                          : null,
                     ),
                   ),
                 ),
@@ -133,7 +193,9 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text('Icon', style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
+        Text('Icon',
+            style: AppTypography.labelMedium
+                .copyWith(color: colors.textSecondary)),
         const SizedBox(height: AppSpacing.sm),
         CategoryIconPickerGrid(
           selectedIcon: _iconKey,

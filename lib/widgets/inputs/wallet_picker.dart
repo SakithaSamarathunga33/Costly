@@ -12,7 +12,7 @@ class WalletOption {
   const WalletOption({
     required this.id,
     required this.name,
-    this.iconKey = 'account_balance_wallet',
+    this.iconKey = 'account_balance',
     this.colorValue = 0xFF9B6BD6,
   });
 

@@ -26,6 +26,8 @@ import 'package:expense_tracker/screens/income_list_screen.dart';
 import 'package:expense_tracker/screens/edit_profile.dart';
 import 'package:expense_tracker/screens/login_screen.dart';
 import 'package:expense_tracker/screens/main_shell.dart';
+import 'package:expense_tracker/screens/transfer_sheet.dart';
+import 'package:expense_tracker/screens/wallets_screen.dart';
 import 'package:expense_tracker/screens/notification_settings_screen.dart';
 import 'package:expense_tracker/screens/recurring_transactions_screen.dart';
 import 'package:expense_tracker/screens/splash_screen.dart';
@@ -94,6 +96,8 @@ void main() {
     'login': () => const LoginScreen(),
     'register': () => const RegisterScreen(),
     'shell': () => const MainShell(),
+    'wallets': () => const WalletsScreen(),
+    'transfer': () => const TransferSheet(),
   };
 
   for (final entry in screens.entries) {

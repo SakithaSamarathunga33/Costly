@@ -454,6 +454,8 @@ class ProfileScreen extends StatelessWidget {
               () => Navigator.pushNamed(context, '/savings_goals')),
           _Item(Symbols.handshake_rounded, 'Debts & loans',
               () => Navigator.pushNamed(context, '/debts')),
+          _Item(Symbols.account_balance_wallet_rounded, 'Wallets',
+              () => Navigator.pushNamed(context, '/wallets')),
           _Item(Symbols.picture_as_pdf_rounded, 'Export PDF statement',
               () => _exportPdf(context, authProvider, txProvider)),
         ],

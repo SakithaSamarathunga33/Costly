@@ -5,6 +5,7 @@ import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/screens/edit_transaction.dart';
 import 'package:expense_tracker/screens/main_shell.dart';
 import 'package:expense_tracker/screens/transfer_sheet.dart';
+import 'package:expense_tracker/screens/wallets_screen.dart';
 import 'package:expense_tracker/screens/splash_screen.dart';
 
 Widget _pageOf(BuildContext context, RouteSettings settings) {
@@ -87,5 +88,14 @@ void main() {
     })));
     expect(_pageOf(ctx, const RouteSettings(name: '/transfer')),
         isA<TransferSheet>());
+  });
+
+  testWidgets('/wallets opens the wallets screen', (tester) async {
+    late BuildContext ctx;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+      ctx = c;
+      return const SizedBox();
+    })));
+    expect(_pageOf(ctx, const RouteSettings(name: '/wallets')), isA<WalletsScreen>());
   });
 }

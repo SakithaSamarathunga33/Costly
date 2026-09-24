@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../providers/wallet_provider.dart';
 import '../services/app_lock_service.dart';
 import '../services/home_widget_service.dart';
 import '../services/quick_add.dart';
@@ -31,6 +32,7 @@ class _HomeWidgetUpdaterState extends State<HomeWidgetUpdater> {
   final _sync = HomeWidgetSync();
   late final TransactionProvider _tx = context.read<TransactionProvider>();
   late final AuthProvider _auth = context.read<AuthProvider>();
+  late final WalletProvider _wallets = context.read<WalletProvider>();
   StreamSubscription<Uri?>? _clicks;
   Timer? _debounce;
 
@@ -38,7 +40,7 @@ class _HomeWidgetUpdaterState extends State<HomeWidgetUpdater> {
   void initState() {
     super.initState();
     if (!_enabled) return;
-    for (final l in <Listenable>[_tx, _auth, AppLock.enabled]) {
+    for (final l in <Listenable>[_tx, _auth, _wallets, AppLock.enabled]) {
       l.addListener(_schedule);
     }
     _clicks = HomeWidget.widgetClicked.listen(_onLaunch);
@@ -49,7 +51,7 @@ class _HomeWidgetUpdaterState extends State<HomeWidgetUpdater> {
   @override
   void dispose() {
     if (_enabled) {
-      for (final l in <Listenable>[_tx, _auth, AppLock.enabled]) {
+      for (final l in <Listenable>[_tx, _auth, _wallets, AppLock.enabled]) {
         l.removeListener(_schedule);
       }
     }
@@ -73,7 +75,8 @@ class _HomeWidgetUpdaterState extends State<HomeWidgetUpdater> {
       txBusy: _tx.isLoading,
       txLoaded: _tx.hasLoaded,
       figures: () => widgetFigures(
-          _tx.allTransactions, DateTime.now(), _auth.currencySymbol),
+          _tx.allTransactions, DateTime.now(), _auth.currencySymbol,
+          openingBalance: _wallets.totalOpeningBalance),
     );
     if (push == null) return;
     if (push.immediate) {
