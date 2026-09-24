@@ -205,17 +205,27 @@ screen, compressed from the design's 560ms to 380ms so it answers the tap
 faster: the pill's leading edge runs on a fast curve and its
 trailing edge on a slow one, so it stretches and settles; a light sweep crosses
 it; a violet ring ripples out of the new tab; its glyph pops (1 → .72 → 1.14 →
-1) and the label grows out of the icon. Because tabs navigate with
-`pushReplacementNamed`, each bar is built fresh — a file-level `_lastIndex`
-records where the pill was so the new bar can animate *from* there.
+1) and the label grows out of the icon.
+
+`MainShell` (`lib/screens/main_shell.dart`) hosts the four tabs in a lazy
+`IndexedStack`: a tab is built the first time it is shown and kept, so switching
+back keeps scroll position, filters and search. Hidden tabs sit under
+`TickerMode(enabled: false)`, so Home's orb and chart sweeps stop off-screen.
+One `GlassBottomNav` lives in the shell for the session; it reports taps
+through `onSelect` and animates from `didUpdateWidget`. Tab screens change tab
+through the `TabSwitcher` inherited widget (`TabSwitcher.maybeOf(context)`,
+null in tests and previews). Back on a non-Home tab goes to Home, and on Home
+exits. A tab that uses a back press itself (closing search, leaving selection
+mode) calls `claimBack` from its own `PopScope` so the shell ignores it.
 
 Named route navigation lives in `main.dart`'s `generateRoute()`, with four
 transition styles:
 
 - `_sheetRoute` — add / edit transaction. **Non-opaque** so the screen behind
   stays mounted and `SheetScreen` can blur it; slides up + fades over 350ms.
-- `_fadeThroughRoute` — between nav destinations: 160ms fade plus an 8px
-  horizontal shift, never a full-page slide.
+- `_fadeThroughRoute` — into the shell: `/home_dashboard`,
+  `/transactions_history`, `/analytics` and `/profile` all return
+  `MainShell(initialIndex: n)`. 160ms fade plus an 8px horizontal shift.
 - `_slideUpRoute` — the remaining pushed screens.
 - `_fadeRoute` — auth screens.
 
@@ -236,10 +246,10 @@ Profile.
 | Route | Screen |
 |-------|--------|
 | `/splash_screen` | `CostlySplashScreen` — 1800ms brand build-up, then orbit / progress / status until init finishes; decides auth redirect |
-| `/home_dashboard` | Greeting, balance hero card (sparkline + 1W/1M/3M/1Y), income & expense stat cards, four quick actions, budget card, recent activity |
-| `/transactions_history` | Day-grouped ledger with pinned headers, morphing search, filter sheet, tag filter, bulk delete, FAB |
-| `/analytics` | 3-tab analytics: Expenses / Income / Trends; donut + legend, spending-trend card, per-category budget bars; date-range pill |
-| `/profile` | Compact profile row, grouped settings lists, currency, appearance, account management |
+| `/home_dashboard` | `MainShell` tab 0. Greeting, balance hero card (sparkline + 1W/1M/3M/1Y), income & expense stat cards, four quick actions, budget card, recent activity |
+| `/transactions_history` | `MainShell` tab 1. Day-grouped ledger with pinned headers, morphing search, filter sheet, tag filter, bulk delete, FAB |
+| `/analytics` | `MainShell` tab 2. 3-tab analytics: Expenses / Income / Trends; donut + legend, spending-trend card, per-category budget bars; date-range pill |
+| `/profile` | `MainShell` tab 3. Compact profile row, grouped settings lists, currency, appearance, account management |
 | `/budget_settings` | Ring summary + editable overall limit, per-category limits with threshold bars |
 | `/recurring_transactions` | Manage repeating income/expense templates (daily/weekly/monthly) |
 | `/savings_goals` | Featured goal with a 184px ring and milestone chip, compact ring rows for the rest |
