@@ -29,7 +29,7 @@ class NotificationService {
     const initSettings = InitializationSettings(
         android: androidSettings, iOS: iosSettings);
 
-    await _plugin.initialize(initSettings);
+    await _plugin.initialize(settings: initSettings);
     _initialized = true;
   }
 
@@ -63,10 +63,10 @@ class NotificationService {
     required String body,
   }) async {
     await _plugin.show(
-      id,
-      title,
-      body,
-      const NotificationDetails(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'costly_general',
           'General',
@@ -88,18 +88,13 @@ class NotificationService {
     String body = 'Stay on top of your finances — add today\'s transactions.',
   }) async {
     await _plugin.cancelAll(); // cancel existing daily reminder
-    final now = tz.TZDateTime.now(tz.local);
-    var scheduled = tz.TZDateTime(
-        tz.local, now.year, now.month, now.day, hour, minute);
-    if (scheduled.isBefore(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
-    }
+    final scheduled = nextDailyReminder(DateTime.now(), hour, minute);
     await _plugin.zonedSchedule(
-      1, // fixed ID for daily reminder
-      title,
-      body,
-      scheduled,
-      const NotificationDetails(
+      id: 1, // fixed ID for daily reminder
+      title: title,
+      body: body,
+      scheduledDate: scheduled,
+      notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'costly_daily',
           'Daily Reminder',
@@ -110,14 +105,12 @@ class NotificationService {
         iOS: DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
       matchDateTimeComponents: DateTimeComponents.time,
     );
   }
 
   Future<void> cancelDailyReminder() async {
-    await _plugin.cancel(1);
+    await _plugin.cancel(id: 1);
   }
 
   // ── Budget alert ──────────────────────────────────────────────────────────
@@ -169,4 +162,20 @@ class NotificationService {
   Future<void> cancelAll() async {
     await _plugin.cancelAll();
   }
+}
+
+/// The next [hour]:[minute] on the phone's own clock, as a UTC instant.
+///
+/// `tz.local` is UTC unless something sets it, so building the time in
+/// `tz.local` scheduled 20:00 UTC (01:30 in Sri Lanka). Working in Dart's
+/// local DateTime and handing the plugin the same instant avoids needing the
+/// device's zone name.
+// ponytail: daily repeats match the UTC time, so across a DST change the
+// reminder shifts an hour; add flutter_timezone + setLocalLocation if needed.
+tz.TZDateTime nextDailyReminder(DateTime now, int hour, int minute) {
+  var next = DateTime(now.year, now.month, now.day, hour, minute);
+  if (next.isBefore(now)) {
+    next = DateTime(now.year, now.month, now.day + 1, hour, minute);
+  }
+  return tz.TZDateTime.from(next, tz.UTC);
 }
