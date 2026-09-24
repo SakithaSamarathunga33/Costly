@@ -52,6 +52,7 @@ Uses `provider` with `ChangeNotifier` providers registered at app root (`main.da
 - `RecurringTransactionProvider` — recurring income/expense templates, auto-generates transactions on app open
 - `SavingsGoalProvider` — savings goals with contribution tracking, Firestore `savings_goals` collection
 - `DebtProvider` — debt/loan tracking (owed by me / owed to me), Firestore `debts` collection
+- `WalletProvider` — the account's wallets, Firestore `wallets` collection; creates the default wallet
 
 `ThemeProvider` is initialized before `runApp()` in `main()` and passed into `ExpenseTrackerApp` as a constructor argument to avoid a flash-of-wrong-theme.
 
@@ -171,6 +172,16 @@ One 3x1 widget, resizable horizontally: this month's spend and the lifetime bala
   - `HomeWidgetUpdater` (`lib/widgets/home_widget_updater.dart`, wrapping the app under `MultiProvider`) listens to transactions, auth and `AppLock.enabled`, and pushes 1s after the last change. Android only.
 - **Quick add:** the **+** launches `MainActivity` with `costly://add`. `HomeWidgetUpdater` turns that into `QuickAdd.requested`, and `MainShell` pushes `/add_expense` when it sees it, on first build or live, so a cold start or signed-out tap still lands in the sheet.
 - **Native side:** `CostlyWidgetProvider.kt` (extends `HomeWidgetProvider`), `res/layout/costly_widget.xml`, `res/xml/costly_widget_info.xml`, and two drawables, all registered as a `<receiver>` in the manifest. Keep Android string resources free of bare apostrophes; aapt rejects them.
+
+### Wallets & Transfers
+
+Every account has at least one wallet. `WalletProvider.fetch` creates a default **"Main"** wallet when there are none; it cannot be deleted and owns every row whose `walletId` is null (rows from before wallets existed). There is no backfill: null always means the default wallet.
+
+- **Model:** `wallets` collection (`WalletModel`: name, `icon` = a `kIconPool` key, `color`, `openingBalance`, `isDefault`). `TransactionModel.walletId`, `toWalletId`; `RecurringTransactionModel.walletId`. `firestore.rules` and `AuthService._userOwnedCollections` include `wallets`.
+- **Transfers:** one row, `type 'transfer'`, `walletId` = from, `toWalletId` = to, `category 'Transfer'`. Every income/expense total filters on type and ignores them; running balances use `TransactionModel.signedAmount` (income +, expense −, transfer 0). Shown with `MoneyType.transfer` (no sign). `/transfer` (`TransferSheet`) creates and edits them; `EditTransactionScreen` hands transfer rows to it.
+- **Balances:** `walletBalance()` (`lib/utils/wallet_balance.dart`) = opening + income − expenses − transfers out + transfers in. The app total is `lifetimeBalance + WalletProvider.totalOpeningBalance`; Home's hero, `balanceSeries`, `balanceChangePercent` and the home widget take `openingBalance`.
+- **UI:** the add/edit sheet's Wallet pill and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) lists balances, adds and edits through the category editor sheet's optional amount field, and refuses to delete the default or a wallet with rows (`rowCountForWallet`). Home shows `WalletsCard` when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
+- **Out of scope:** per-wallet currencies, recurring transfers, wallets on goals or debts.
 
 ### Transaction Tags
 
