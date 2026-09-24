@@ -63,4 +63,23 @@ void main() {
     expect(midWidth, lessThan(endWidth));
     expect(clipWidth('Home'), 0);
   });
+
+  testWidgets('tapping an inactive tab reports its index, the active one does not',
+      (tester) async {
+    final picked = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: Stack(children: [
+          GlassBottomNav(currentIndex: 0, onSelect: picked.add),
+        ]),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.bySemanticsLabel('Analytics'));
+    await tester.tap(find.bySemanticsLabel('Home'));
+
+    expect(picked, [2]);
+  });
 }

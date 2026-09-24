@@ -30,10 +30,14 @@ class GlassBottomNav extends StatefulWidget {
   const GlassBottomNav({
     super.key,
     required this.currentIndex,
+    this.onSelect,
     this.visible = true,
   });
 
   final int currentIndex;
+
+  /// Called with the tapped tab's index. The shell owns the switch.
+  final ValueChanged<int>? onSelect;
   final bool visible;
 
   static const tabs = [
@@ -268,6 +272,7 @@ class _GlassBottomNavState extends State<GlassBottomNav>
                                       justArrived:
                                           i == widget.currentIndex && !reduced,
                                       colors: colors,
+                                      onSelect: widget.onSelect,
                                     ),
                                   ),
                               ],
@@ -403,6 +408,7 @@ class _Tab extends StatelessWidget {
     required this.progress,
     required this.justArrived,
     required this.colors,
+    required this.onSelect,
   });
 
   final int index;
@@ -412,6 +418,7 @@ class _Tab extends StatelessWidget {
   final double progress;
   final bool justArrived;
   final AppColors colors;
+  final ValueChanged<int>? onSelect;
 
   /// scale 1 → .72 → 1.14 → 1, the design's `navPop`.
   static double _pop(double t) {
@@ -437,6 +444,7 @@ class _Tab extends StatelessWidget {
         onTap: active
             ? null
             : () {
+                if (onSelect != null) return onSelect!(index);
                 HapticFeedback.selectionClick();
                 Navigator.pushReplacementNamed(context, tab.route);
               },
