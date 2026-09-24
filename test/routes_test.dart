@@ -4,6 +4,7 @@ import 'package:expense_tracker/main.dart' show generateRoute;
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/screens/edit_transaction.dart';
 import 'package:expense_tracker/screens/main_shell.dart';
+import 'package:expense_tracker/screens/transfer_sheet.dart';
 import 'package:expense_tracker/screens/splash_screen.dart';
 
 Widget _pageOf(BuildContext context, RouteSettings settings) {
@@ -76,5 +77,15 @@ void main() {
       expect(page, isA<MainShell>(), reason: name);
       expect((page as MainShell).initialIndex, index, reason: name);
     }
+  });
+
+  testWidgets('/transfer opens the transfer sheet', (tester) async {
+    late BuildContext ctx;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+      ctx = c;
+      return const SizedBox();
+    })));
+    expect(_pageOf(ctx, const RouteSettings(name: '/transfer')),
+        isA<TransferSheet>());
   });
 }

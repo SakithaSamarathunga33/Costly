@@ -11,6 +11,7 @@ import '../widgets/layout/sheet_screen.dart';
 import '../widgets/transactions/transaction_form.dart';
 import '../widgets/transactions/split_delete_dialog.dart';
 import '../widgets/transactions/transaction_form_host.dart';
+import 'transfer_sheet.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class EditTransactionScreen extends StatelessWidget {
@@ -110,6 +111,8 @@ class EditTransactionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A transfer has no category or type toggle; it edits in its own sheet.
+    if (transaction.isTransfer) return TransferSheet(initial: transaction);
     return SheetScreen(
       title: 'Edit transaction',
       action: IconButton(

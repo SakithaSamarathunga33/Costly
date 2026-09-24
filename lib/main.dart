@@ -33,6 +33,7 @@ import 'widgets/home_widget_updater.dart';
 import 'screens/income_list_screen.dart';
 import 'screens/expense_list_screen.dart';
 import 'screens/budget_settings.dart';
+import 'screens/transfer_sheet.dart';
 
 Route<dynamic>? generateRoute(RouteSettings settings) {
   switch (settings.name) {
@@ -48,6 +49,8 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
       return _sheetRoute(const AddExpenseScreen());
     case '/add_income':
       return _sheetRoute(const AddIncomeScreen());
+    case '/transfer':
+      return _sheetRoute(const TransferSheet());
     case '/edit_transaction':
       // Pushed from Home's recent list with the TransactionModel as argument.
       // (It used to be unregistered, so tapping a recent row fell through to the splash.)
