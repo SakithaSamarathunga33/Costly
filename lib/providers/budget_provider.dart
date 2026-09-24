@@ -13,16 +13,11 @@ class BudgetProvider extends ChangeNotifier {
 
   bool get hasOverallBudget => (_budget?.overall ?? 0) > 0;
 
-  double overallUsedPercent(double totalExpenses) {
-    if (_budget == null || _budget!.overall <= 0) return 0;
-    return (totalExpenses / _budget!.overall * 100).clamp(0, 100);
-  }
+  double overallUsedPercent(double totalExpenses) =>
+      _budget?.overallUsedPercent(totalExpenses) ?? 0;
 
-  double categoryUsedPercent(String category, double spent) {
-    final limit = _budget?.categories[category] ?? 0;
-    if (limit <= 0) return 0;
-    return (spent / limit * 100).clamp(0, 100);
-  }
+  double categoryUsedPercent(String category, double spent) =>
+      _budget?.categoryUsedPercent(category, spent) ?? 0;
 
   double categoryLimit(String category) =>
       _budget?.categories[category] ?? 0;

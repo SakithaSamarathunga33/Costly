@@ -13,6 +13,11 @@ class RecurringTransactionModel {
   final bool isActive;
   final DateTime? endDate; // null = no end
 
+  /// Day of the month a monthly template belongs to. Kept apart from
+  /// [nextDueDate] because a short month clamps that date (31 Jan -> 28 Feb)
+  /// and the template must return to the 31st afterwards.
+  final int anchorDay;
+
   RecurringTransactionModel({
     required this.id,
     required this.userId,
@@ -25,7 +30,8 @@ class RecurringTransactionModel {
     required this.nextDueDate,
     this.isActive = true,
     this.endDate,
-  });
+    int? anchorDay,
+  }) : anchorDay = anchorDay ?? nextDueDate.day;
 
   factory RecurringTransactionModel.fromMap(
       Map<String, dynamic> map, String id) {
@@ -48,6 +54,8 @@ class RecurringTransactionModel {
           : map['endDate'] != null
               ? DateTime.tryParse(map['endDate'].toString())
               : null,
+      // Absent on templates saved before the field existed.
+      anchorDay: (map['anchorDay'] as num?)?.toInt(),
     );
   }
 
@@ -62,6 +70,7 @@ class RecurringTransactionModel {
       'frequency': frequency,
       'nextDueDate': Timestamp.fromDate(nextDueDate),
       'isActive': isActive,
+      'anchorDay': anchorDay,
     };
     if (endDate != null) m['endDate'] = Timestamp.fromDate(endDate!);
     return m;
@@ -77,6 +86,7 @@ class RecurringTransactionModel {
     DateTime? nextDueDate,
     bool? isActive,
     Object? endDate = _sentinel,
+    int? anchorDay,
   }) =>
       RecurringTransactionModel(
         id: id,
@@ -92,11 +102,15 @@ class RecurringTransactionModel {
         endDate: identical(endDate, _sentinel)
             ? this.endDate
             : endDate as DateTime?,
+        anchorDay: anchorDay ?? this.anchorDay,
       );
 
   static const Object _sentinel = Object();
 
   /// Calculate the next due date after [from] based on frequency.
+  ///
+  /// Monthly steps land on [anchorDay], clamped to the length of the month, so
+  /// the 31st goes 31 Jan -> 28 Feb -> 31 Mar instead of spilling into March.
   DateTime nextAfter(DateTime from) {
     switch (frequency) {
       case 'daily':
@@ -105,7 +119,25 @@ class RecurringTransactionModel {
         return from.add(const Duration(days: 7));
       case 'monthly':
       default:
-        return DateTime(from.year, from.month + 1, from.day);
+        // Day 0 of the month after next is the last day of next month.
+        final lastDay = DateTime(from.year, from.month + 2, 0).day;
+        return DateTime(from.year, from.month + 1,
+            anchorDay < lastDay ? anchorDay : lastDay, from.hour, from.minute);
     }
+  }
+
+  /// Every due date from [nextDueDate] up to and including today, stopping at
+  /// [endDate]. Empty when nothing is due yet.
+  List<DateTime> dueDatesUntil(DateTime now) {
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    final end = endDate == null
+        ? tomorrow
+        : DateTime(endDate!.year, endDate!.month, endDate!.day + 1);
+    final limit = end.isBefore(tomorrow) ? end : tomorrow;
+    final dates = <DateTime>[];
+    for (var d = nextDueDate; d.isBefore(limit); d = nextAfter(d)) {
+      dates.add(d);
+    }
+    return dates;
   }
 }

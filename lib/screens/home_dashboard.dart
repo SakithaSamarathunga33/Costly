@@ -70,8 +70,13 @@ class _HomeDashboardState extends State<HomeDashboard> {
             .fetchCustomCategories(authProvider.userId);
         Provider.of<BudgetProvider>(context, listen: false)
             .fetchBudget(authProvider.userId, DateTime.now());
+        // Runs alongside fetchTransactions, so anything it books would be
+        // missing from that fetch; refetch once it has created rows.
         Provider.of<RecurringTransactionProvider>(context, listen: false)
-            .fetchAndProcess(authProvider.userId);
+            .fetchAndProcess(authProvider.userId)
+            .then((created) {
+          if (created > 0) txProvider.fetchTransactions(authProvider.userId);
+        });
         Provider.of<SavingsGoalProvider>(context, listen: false)
             .fetchGoals(authProvider.userId);
         Provider.of<DebtProvider>(context, listen: false)

@@ -15,6 +15,16 @@ class BudgetModel {
     this.categories = const {},
   });
 
+  /// Share of the overall limit used, 0-100. Zero when no limit is set.
+  double overallUsedPercent(double spent) =>
+      overall <= 0 ? 0 : (spent / overall * 100).clamp(0, 100);
+
+  /// Share of [category]'s limit used, 0-100. Zero when it has no limit.
+  double categoryUsedPercent(String category, double spent) {
+    final limit = categories[category] ?? 0;
+    return limit <= 0 ? 0 : (spent / limit * 100).clamp(0, 100);
+  }
+
   static String docId(String userId, int year, int month) =>
       '${userId}_${year}_${month.toString().padLeft(2, '0')}';
 

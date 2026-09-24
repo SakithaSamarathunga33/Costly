@@ -28,6 +28,7 @@ class RecurringTransactionService {
       nextDueDate: model.nextDueDate,
       isActive: model.isActive,
       endDate: model.endDate,
+      anchorDay: model.anchorDay,
     );
     await ref.set(withId.toMap());
     return withId;

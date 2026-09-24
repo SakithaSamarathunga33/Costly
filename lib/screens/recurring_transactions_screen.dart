@@ -410,6 +410,7 @@ class _RecurringFormState extends State<_RecurringForm> {
           category: _category,
           frequency: _frequency,
           nextDueDate: _startDate,
+          anchorDay: _startDate.day,
           endDate: _computedEndDate,
         );
         await provider.updateItem(updated);

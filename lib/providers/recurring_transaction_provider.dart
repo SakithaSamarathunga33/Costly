@@ -16,53 +16,57 @@ class RecurringTransactionProvider extends ChangeNotifier {
       _items.where((r) => r.isActive).toList();
   bool get isLoading => _isLoading;
 
-  Future<void> fetchAndProcess(String userId) async {
+  /// Loads the templates and books everything that has fallen due. Returns how
+  /// many transactions were created, so the caller can refresh its list.
+  Future<int> fetchAndProcess(String userId) async {
+    var created = 0;
     _isLoading = true;
     notifyListeners();
     try {
       _items = await _service.getAll(userId);
-      await _processDue(userId);
+      created = await _processDue(userId);
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+    return created;
   }
 
-  /// Auto-generate transactions for any overdue recurring entries.
-  Future<void> _processDue(String userId) async {
+  /// Auto-generate a transaction for every missed due date, not just the
+  /// latest: a monthly template left for three months books all three.
+  Future<int> _processDue(String userId) async {
     final now = DateTime.now();
+    var created = 0;
     for (int i = 0; i < _items.length; i++) {
       final item = _items[i];
       if (!item.isActive) continue;
 
-      // Auto-deactivate if past endDate
-      if (item.endDate != null && now.isAfter(item.endDate!)) {
-        final deactivated = item.copyWith(isActive: false);
-        await _service.update(deactivated);
-        _items[i] = deactivated;
-        continue;
-      }
-
-      if (item.nextDueDate.isBefore(now) || _isSameDay(item.nextDueDate, now)) {
+      final due = item.dueDatesUntil(now);
+      for (final date in due) {
         await _txService.addTransaction(
           userId: userId,
           title: item.title,
           amount: item.amount,
           type: item.type,
           category: item.category,
-          date: item.nextDueDate,
+          date: date,
           notes: item.notes,
         );
-        // Advance nextDueDate
-        final updated = item.copyWith(nextDueDate: item.nextAfter(item.nextDueDate));
-        await _service.update(updated);
-        _items[i] = updated;
+        created++;
       }
+
+      final ended = item.endDate != null && now.isAfter(item.endDate!);
+      if (due.isEmpty && !ended) continue;
+      final updated = item.copyWith(
+        nextDueDate: due.isEmpty ? null : item.nextAfter(due.last),
+        isActive: !ended,
+      );
+      await _service.update(updated);
+      _items[i] = updated;
     }
+    return created;
   }
 
-  bool _isSameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
 
   Future<void> add({
     required String userId,
