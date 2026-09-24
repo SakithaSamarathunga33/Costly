@@ -5,7 +5,7 @@ class DayGroup {
   final DateTime day;
   final List<TransactionModel> items;
 
-  double get net => items.fold(0.0, (s, t) => t.type == 'income' ? s + t.amount : s - t.amount);
+  double get net => items.fold(0.0, (s, t) => s + t.signedAmount);
 }
 
 List<DayGroup> groupByDay(List<TransactionModel> sortedDescending) {

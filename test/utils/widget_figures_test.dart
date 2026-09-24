@@ -46,4 +46,22 @@ void main() {
     expect(f.spent, 'Rs 0');
     expect(f.balance, 'Rs 0');
   });
+
+  test('a transfer changes neither the spend nor the balance', () {
+    final f = widgetFigures([
+      _tx('income', 1000, DateTime(2026, 9, 1)),
+      TransactionModel(
+          id: 'm', userId: 'u', title: 'm', amount: 400, type: 'transfer',
+          category: 'Transfer', date: DateTime(2026, 9, 2),
+          walletId: 'a', toWalletId: 'b'),
+    ], now, 'Rs');
+    expect(f.spent, 'Rs 0');
+    expect(f.balance, 'Rs 1,000');
+  });
+
+  test('opening balances are part of the total', () {
+    final f = widgetFigures([_tx('income', 1000, DateTime(2026, 9, 1))], now, 'Rs',
+        openingBalance: 5000);
+    expect(f.balance, 'Rs 6,000');
+  });
 }

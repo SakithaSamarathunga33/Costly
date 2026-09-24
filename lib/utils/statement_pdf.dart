@@ -137,8 +137,8 @@ Future<Uint8List> buildStatementPdf({
                 day.format(t.date),
                 t.title,
                 t.category,
-                // Signed like the app: "−" for money out, "+" for money in.
-                '${t.type == 'expense' ? '−' : '+'}${money(t.amount)}',
+                // Signed like the app: "−" out, "+" in, none for a transfer.
+                '${t.isTransfer ? '' : t.type == 'expense' ? '−' : '+'}${money(t.amount)}',
               ],
           ],
           headerStyle:

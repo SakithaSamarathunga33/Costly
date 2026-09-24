@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 
-enum MoneyType { income, expense, neutral }
+enum MoneyType { income, expense, transfer, neutral }
 
 class MoneyText extends StatelessWidget {
   const MoneyText({
@@ -28,6 +28,7 @@ class MoneyText extends StatelessWidget {
     final kind = switch (type) {
       MoneyType.income => 'income ',
       MoneyType.expense => 'expense ',
+      MoneyType.transfer => 'transfer ',
       MoneyType.neutral => '',
     };
     return '$kind${AppMoneyFormat.currency(symbol, amount.abs())}';
@@ -40,6 +41,7 @@ class MoneyText extends StatelessWidget {
         switch (type) {
           MoneyType.income => colors.income,
           MoneyType.expense => colors.expense,
+          MoneyType.transfer => colors.textPrimary,
           MoneyType.neutral => colors.textPrimary,
         };
     // The sign carries the meaning on its own, so it is always spaced off the
@@ -49,6 +51,7 @@ class MoneyText extends StatelessWidget {
         : switch (type) {
             MoneyType.income => '+ ',
             MoneyType.expense => '− ',
+            MoneyType.transfer => '',
             MoneyType.neutral => '',
           };
     final formatted = AppMoneyFormat.currency(currencySymbol, amount.abs());

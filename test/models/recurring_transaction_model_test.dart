@@ -117,4 +117,16 @@ void main() {
       ]);
     });
   });
+
+  test('walletId round-trips and copyWith keeps it', () {
+    final r = RecurringTransactionModel(
+      id: 'r', userId: 'u', title: 'Rent', amount: 1, type: 'expense',
+      category: 'Housing', frequency: 'monthly', nextDueDate: DateTime(2026, 1, 5),
+      walletId: 'bank',
+    );
+    expect(RecurringTransactionModel.fromMap(r.toMap(), 'r').walletId, 'bank');
+    expect(r.copyWith(title: 'x').walletId, 'bank');
+    expect(_template(frequency: 'daily', next: DateTime(2026, 1, 1)).toMap()
+        .containsKey('walletId'), isFalse);
+  });
 }

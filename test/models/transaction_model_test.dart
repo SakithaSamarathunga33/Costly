@@ -37,4 +37,37 @@ void main() {
     expect(t.copyWith(receiptUrl: null).receiptUrl, isNull);
     expect(t.copyWith(title: 'x').splitId, t.splitId);
   });
+
+  group('wallets', () {
+    TransactionModel row(String type, {String? wallet, String? to}) =>
+        TransactionModel(
+          id: 't', userId: 'u', title: 'x', amount: 250, type: type,
+          category: 'Other', date: DateTime(2026, 9, 1),
+          walletId: wallet, toWalletId: to,
+        );
+
+    test('walletId and toWalletId round-trip and are omitted when null', () {
+      final t = row('transfer', wallet: 'cash', to: 'bank');
+      final back = TransactionModel.fromMap(t.toMap(), 't');
+      expect(back.walletId, 'cash');
+      expect(back.toWalletId, 'bank');
+      final m = row('expense').toMap();
+      expect(m.containsKey('walletId'), isFalse);
+      expect(m.containsKey('toWalletId'), isFalse);
+    });
+
+    test('signedAmount: income adds, expense subtracts, transfer is zero', () {
+      expect(row('income').signedAmount, 250);
+      expect(row('expense').signedAmount, -250);
+      expect(row('transfer', wallet: 'a', to: 'b').signedAmount, 0);
+      expect(row('transfer', wallet: 'a', to: 'b').isTransfer, isTrue);
+      expect(row('expense').isTransfer, isFalse);
+    });
+
+    test('copyWith keeps the wallet unless it is changed', () {
+      final t = row('expense', wallet: 'cash');
+      expect(t.copyWith(title: 'y').walletId, 'cash');
+      expect(t.copyWith(walletId: 'bank').walletId, 'bank');
+    });
+  });
 }

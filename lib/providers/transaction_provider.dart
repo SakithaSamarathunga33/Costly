@@ -66,20 +66,22 @@ class TransactionProvider extends ChangeNotifier {
       List.unmodifiable(_transactions);
 
   /// Lifetime income minus expenses — the "total balance" on the hero card.
-  double get lifetimeBalance => _transactions
-      .fold(0.0, (s, t) => s + (t.type == 'income' ? t.amount : -t.amount));
+  /// Callers with wallets add `WalletProvider.totalOpeningBalance`.
+  double get lifetimeBalance =>
+      _transactions.fold(0.0, (s, t) => s + t.signedAmount);
 
   /// Running balance at the end of each of the last [buckets] slices of
   /// [window], oldest first. Lifetime income minus expenses, so the curve shows
   /// the balance itself rather than per-period flow.
-  List<double> balanceSeries(Duration window, {int buckets = 24}) {
+  List<double> balanceSeries(Duration window,
+      {int buckets = 24, double openingBalance = 0}) {
     final now = DateTime.now();
     final start = now.subtract(window);
     final step = window.inMilliseconds / buckets;
     // Opening balance: everything that happened before the window.
     var running = _transactions
         .where((t) => t.date.isBefore(start))
-        .fold(0.0, (s, t) => s + (t.type == 'income' ? t.amount : -t.amount));
+        .fold(openingBalance, (s, t) => s + t.signedAmount);
     final inWindow = _transactions
         .where((t) => !t.date.isBefore(start) && !t.date.isAfter(now))
         .toList()
@@ -90,8 +92,7 @@ class TransactionProvider extends ChangeNotifier {
     for (var b = 1; b <= buckets; b++) {
       final edge = start.add(Duration(milliseconds: (step * b).round()));
       while (i < inWindow.length && !inWindow[i].date.isAfter(edge)) {
-        final t = inWindow[i++];
-        running += t.type == 'income' ? t.amount : -t.amount;
+        running += inWindow[i++].signedAmount;
       }
       series.add(running);
     }
@@ -101,18 +102,18 @@ class TransactionProvider extends ChangeNotifier {
   /// Percentage change of the balance across [window] — the balance when the
   /// window opened against the balance now. Null when the opening balance is
   /// zero, since a percentage of nothing says nothing.
-  double? balanceChangePercent(Duration window) {
+  double? balanceChangePercent(Duration window, {double openingBalance = 0}) {
     final start = DateTime.now().subtract(window);
     final opening = _transactions
         .where((t) => t.date.isBefore(start))
-        .fold(0.0, (s, t) => s + (t.type == 'income' ? t.amount : -t.amount));
+        .fold(openingBalance, (s, t) => s + t.signedAmount);
     if (opening.abs() < 0.01) return null;
-    final now = _transactions
-        .fold(0.0, (s, t) => s + (t.type == 'income' ? t.amount : -t.amount));
+    final now = lifetimeBalance + openingBalance;
     return (now - opening) / opening.abs() * 100;
   }
 
   bool get isLoading => _isLoading;
+
   /// True once the list reflects the account: after a successful fetch, or
   /// after [clear] (erase all empties it for real). The home widget waits for
   /// this so a slow first fetch never shows "Rs 0".
@@ -301,8 +302,7 @@ class TransactionProvider extends ChangeNotifier {
     if (_customDateRange == null) return transactions;
     return _transactions.where((t) {
       return !t.date.isBefore(_customDateRange!.start) &&
-          t.date.isBefore(
-              _customDateRange!.end.add(const Duration(days: 1)));
+          t.date.isBefore(_customDateRange!.end.add(const Duration(days: 1)));
     }).toList();
   }
 
@@ -316,8 +316,7 @@ class TransactionProvider extends ChangeNotifier {
 
   Map<String, double> get filteredExpensesByCategory {
     final map = <String, double>{};
-    for (final t
-        in filteredTransactions.where((t) => t.type == 'expense')) {
+    for (final t in filteredTransactions.where((t) => t.type == 'expense')) {
       map[t.category] = (map[t.category] ?? 0) + t.amount;
     }
     return map;
@@ -325,8 +324,7 @@ class TransactionProvider extends ChangeNotifier {
 
   Map<String, double> get filteredIncomeByCategory {
     final map = <String, double>{};
-    for (final t
-        in filteredTransactions.where((t) => t.type == 'income')) {
+    for (final t in filteredTransactions.where((t) => t.type == 'income')) {
       map[t.category] = (map[t.category] ?? 0) + t.amount;
     }
     return map;
@@ -462,8 +460,8 @@ class TransactionProvider extends ChangeNotifier {
       _transactions.where((t) => t.splitId == splitId).toList();
 
   /// Delete all transactions in a category (optionally only of one type)
-  Future<bool> deleteTransactionsByCategory(
-      String userId, String category, [String? type]) async {
+  Future<bool> deleteTransactionsByCategory(String userId, String category,
+      [String? type]) async {
     try {
       await _transactionService.deleteTransactionsByCategory(
           userId, category, type);
@@ -563,7 +561,9 @@ class TransactionProvider extends ChangeNotifier {
   Map<String, double> expensesByCategoryForMonth(DateTime month) {
     final map = <String, double>{};
     for (final t in _transactions) {
-      if (t.type == 'expense' && t.date.year == month.year && t.date.month == month.month) {
+      if (t.type == 'expense' &&
+          t.date.year == month.year &&
+          t.date.month == month.month) {
         map[t.category] = (map[t.category] ?? 0) + t.amount;
       }
     }
@@ -605,7 +605,10 @@ class TransactionProvider extends ChangeNotifier {
 
   /// Total of [type] ('income' | 'expense') in the calendar month containing [month].
   double totalForMonth(DateTime month, String type) => _transactions
-      .where((t) => t.type == type && t.date.year == month.year && t.date.month == month.month)
+      .where((t) =>
+          t.type == type &&
+          t.date.year == month.year &&
+          t.date.month == month.month)
       .fold<double>(0, (sum, t) => sum + t.amount);
 
   /// Net cash flow for a calendar month (income adds, expenses subtract).
@@ -614,10 +617,7 @@ class TransactionProvider extends ChangeNotifier {
     final m = monthStart.month;
     return _transactions
         .where((t) => t.date.year == y && t.date.month == m)
-        .fold<double>(0, (sum, tx) {
-      if (tx.type == 'income') return sum + tx.amount;
-      return sum - tx.amount;
-    });
+        .fold<double>(0, (sum, tx) => sum + tx.signedAmount);
   }
 
   /// Clear all data (used on logout)

@@ -18,6 +18,9 @@ class RecurringTransactionModel {
   /// and the template must return to the 31st afterwards.
   final int anchorDay;
 
+  /// Wallet the generated rows belong to; null means the default wallet.
+  final String? walletId;
+
   RecurringTransactionModel({
     required this.id,
     required this.userId,
@@ -31,6 +34,7 @@ class RecurringTransactionModel {
     this.isActive = true,
     this.endDate,
     int? anchorDay,
+    this.walletId,
   }) : anchorDay = anchorDay ?? nextDueDate.day;
 
   factory RecurringTransactionModel.fromMap(
@@ -56,6 +60,7 @@ class RecurringTransactionModel {
               : null,
       // Absent on templates saved before the field existed.
       anchorDay: (map['anchorDay'] as num?)?.toInt(),
+      walletId: map['walletId'] as String?,
     );
   }
 
@@ -71,6 +76,7 @@ class RecurringTransactionModel {
       'nextDueDate': Timestamp.fromDate(nextDueDate),
       'isActive': isActive,
       'anchorDay': anchorDay,
+      if (walletId != null) 'walletId': walletId,
     };
     if (endDate != null) m['endDate'] = Timestamp.fromDate(endDate!);
     return m;
@@ -87,6 +93,7 @@ class RecurringTransactionModel {
     bool? isActive,
     Object? endDate = _sentinel,
     int? anchorDay,
+    String? walletId,
   }) =>
       RecurringTransactionModel(
         id: id,
@@ -103,6 +110,7 @@ class RecurringTransactionModel {
             ? this.endDate
             : endDate as DateTime?,
         anchorDay: anchorDay ?? this.anchorDay,
+        walletId: walletId ?? this.walletId,
       );
 
   static const Object _sentinel = Object();

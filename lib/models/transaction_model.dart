@@ -18,6 +18,23 @@ class TransactionModel {
   /// Shared by the parts of one split bill; null for an ordinary row.
   final String? splitId;
 
+  /// Wallet the money left (or arrived in, for income). Null means the
+  /// account's default wallet; rows from before wallets existed have none.
+  final String? walletId;
+
+  /// Transfers only: the wallet the money went to.
+  final String? toWalletId;
+
+  bool get isTransfer => type == 'transfer';
+
+  /// How the row moves the app total: income adds, expense subtracts, and a
+  /// transfer is zero because the money only changed wallets.
+  double get signedAmount => switch (type) {
+        'income' => amount,
+        'transfer' => 0,
+        _ => -amount,
+      };
+
   TransactionModel({
     required this.id,
     required this.userId,
@@ -30,6 +47,8 @@ class TransactionModel {
     this.tags = const [],
     this.receiptUrl,
     this.splitId,
+    this.walletId,
+    this.toWalletId,
   });
 
   /// Default for [copyWith]'s `receiptUrl`, so `null` can mean "remove".
@@ -51,6 +70,8 @@ class TransactionModel {
       tags: List<String>.from(map['tags'] ?? []),
       receiptUrl: map['receiptUrl'] as String?,
       splitId: map['splitId'] as String?,
+      walletId: map['walletId'] as String?,
+      toWalletId: map['toWalletId'] as String?,
     );
   }
 
@@ -67,6 +88,8 @@ class TransactionModel {
       'tags': tags,
       if (receiptUrl != null) 'receiptUrl': receiptUrl,
       if (splitId != null) 'splitId': splitId,
+      if (walletId != null) 'walletId': walletId,
+      if (toWalletId != null) 'toWalletId': toWalletId,
     };
   }
 
@@ -81,6 +104,8 @@ class TransactionModel {
     String? notes,
     List<String>? tags,
     Object? receiptUrl = keep,
+    String? walletId,
+    String? toWalletId,
   }) {
     return TransactionModel(
       id: id ?? this.id,
@@ -95,6 +120,8 @@ class TransactionModel {
       receiptUrl:
           identical(receiptUrl, keep) ? this.receiptUrl : receiptUrl as String?,
       splitId: splitId,
+      walletId: walletId ?? this.walletId,
+      toWalletId: toWalletId ?? this.toWalletId,
     );
   }
 }

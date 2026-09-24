@@ -12,18 +12,21 @@ class WidgetFigures {
   /// This calendar month's expenses, e.g. "Rs 42,300".
   final String spent;
 
-  /// Lifetime income minus expenses, signed like the app ("−Rs 1,200").
+  /// Opening balances plus lifetime income minus expenses, signed like the
+  /// app ("−Rs 1,200").
   final String balance;
 }
 
 WidgetFigures widgetFigures(
-    List<TransactionModel> txs, DateTime now, String symbol) {
+    List<TransactionModel> txs, DateTime now, String symbol,
+    {double openingBalance = 0}) {
   var spent = 0.0;
-  var balance = 0.0;
+  var balance = openingBalance;
   for (final t in txs) {
-    final isExpense = t.type == 'expense';
-    balance += isExpense ? -t.amount : t.amount;
-    if (isExpense && t.date.year == now.year && t.date.month == now.month) {
+    balance += t.signedAmount;
+    if (t.type == 'expense' &&
+        t.date.year == now.year &&
+        t.date.month == now.month) {
       spent += t.amount;
     }
   }

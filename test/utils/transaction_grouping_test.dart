@@ -18,4 +18,16 @@ void main() {
     expect(groups[1].net, -5);
     expect(groups[0].day, DateTime(2026, 3, 14));
   });
+
+  test('a transfer does not move the day net', () {
+    final groups = groupByDay([
+      tx('a', 'income', 100, DateTime(2026, 3, 14, 18)),
+      TransactionModel(
+          id: 'm', userId: 'u', title: 'm', amount: 999, type: 'transfer',
+          category: 'Transfer', date: DateTime(2026, 3, 14, 12),
+          walletId: 'cash', toWalletId: 'bank'),
+      tx('b', 'expense', 30, DateTime(2026, 3, 14, 9)),
+    ]);
+    expect(groups.single.net, 70);
+  });
 }
