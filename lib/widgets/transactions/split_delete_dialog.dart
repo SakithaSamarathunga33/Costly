@@ -35,9 +35,14 @@ Future<SplitDeleteChoice?> showSplitDeleteChoice(BuildContext context,
                   child: Icon(icon, size: 17, color: ink),
                 ),
                 const SizedBox(width: 14),
-                Text(label,
-                    style: AppTypography.labelLarge
-                        .copyWith(fontWeight: FontWeight.w500, color: ink)),
+                // Flexible so a large text scale ellipsises, not overflows.
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.labelLarge
+                          .copyWith(fontWeight: FontWeight.w500, color: ink)),
+                ),
               ]),
             ),
           );

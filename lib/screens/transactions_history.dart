@@ -113,26 +113,26 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  /// Rows the swipe in progress will delete: the part, or the whole bill.
-  List<TransactionModel>? _swipeRows;
+  /// Rows each in-flight swipe will delete (the part, or the whole bill),
+  /// keyed by the swiped row so overlapping swipes cannot mix them up.
+  final _swipeRows = <String, List<TransactionModel>>{};
 
   /// Asked before a swiped row leaves: a split part offers "this part" or
   /// "whole bill". Cancel keeps the row.
   Future<bool> _confirmSwipe(
       TransactionModel tx, TransactionProvider txProvider) async {
-    _swipeRows = [tx];
+    _swipeRows[tx.id] = [tx];
     if (tx.splitId == null) return true;
     final parts = txProvider.splitParts(tx.splitId!);
     if (parts.length < 2) return true;
     final choice = await showSplitDeleteChoice(context, parts: parts.length);
     if (choice == null) return false;
-    if (choice == SplitDeleteChoice.bill) _swipeRows = parts;
+    if (choice == SplitDeleteChoice.bill) _swipeRows[tx.id] = parts;
     return true;
   }
 
   void _deleteSwiped(TransactionModel tx, TransactionProvider txProvider) {
-    final rows = _swipeRows?.first.id == tx.id ? _swipeRows! : [tx];
-    _swipeRows = null;
+    final rows = _swipeRows.remove(tx.id) ?? [tx];
     txProvider.deleteTransactions(rows.map((t) => t.id).toList());
     showTopToast(
       context,

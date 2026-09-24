@@ -32,9 +32,10 @@ class EditTransactionScreen extends StatelessWidget {
       date: r.date,
       notes: r.notes,
       tags: r.tags,
-      receiptUrl: r.receiptFile != null
-          ? uploaded ?? transaction.receiptUrl
-          : r.receiptUrl,
+      receiptUrl: resolveReceiptUrl(
+          picked: r.receiptFile != null,
+          uploaded: uploaded,
+          kept: r.receiptUrl),
     ));
     if (!context.mounted) return ok;
     if (ok) {
@@ -119,7 +120,9 @@ class EditTransactionScreen extends StatelessWidget {
       child: TransactionFormHost(
         initialType: transaction.type,
         initial: transaction,
-        allowTypeSwitch: true,
+        // A split part stays an expense: as income it would still be deleted
+        // with its bill.
+        allowTypeSwitch: transaction.splitId == null,
         submitLabel: 'Save changes',
         lastDate: DateTime.now().add(const Duration(days: 3650)),
         onSubmit: _submit,
