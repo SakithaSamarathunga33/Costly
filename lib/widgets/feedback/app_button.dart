@@ -148,9 +148,48 @@ class AppButton extends StatelessWidget {
 class _GoogleDot extends StatelessWidget {
   const _GoogleDot();
 
+  // Drawn rather than a PNG: the old asset carried a white square that showed
+  // on the dark button.
   @override
   Widget build(BuildContext context) =>
-      Image.asset('assets/images/glogo.png', width: 22, height: 22);
+      const CustomPaint(size: Size.square(22), painter: _GoogleGPainter());
+}
+
+/// The four-colour Google "G" on a transparent ground.
+class _GoogleGPainter extends CustomPainter {
+  const _GoogleGPainter();
+
+  static const _blue = Color(0xFF4285F4);
+  static const _green = Color(0xFF34A853);
+  static const _yellow = Color(0xFFFBBC05);
+  static const _red = Color(0xFFEA4335);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final stroke = s * 0.2;
+    final ring = Rect.fromCircle(
+        center: size.center(Offset.zero), radius: (s - stroke) / 2);
+    Paint arc(Color c) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    double deg(double d) => d * 3.141592653589793 / 180;
+
+    // Clockwise from 3 o'clock; the gap is the G's opening at the top right.
+    canvas.drawArc(ring, deg(0), deg(45), false, arc(_blue));
+    canvas.drawArc(ring, deg(45), deg(110), false, arc(_green));
+    canvas.drawArc(ring, deg(155), deg(55), false, arc(_yellow));
+    canvas.drawArc(ring, deg(210), deg(105), false, arc(_red));
+    // The crossbar, from the centre out to the ring's outer edge.
+    canvas.drawRect(
+      Rect.fromLTRB(s / 2, s / 2 - stroke / 2, s, s / 2 + stroke / 2),
+      Paint()..color = _blue,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Small tonal pill action ("+ Add", "Record payment", "Edit"). Sits on a card,
