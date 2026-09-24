@@ -54,3 +54,6 @@ scripts/serviceAccountKey.json
 scripts/*.json
 .worktrees/
 .superpowers/
+
+# graphify knowledge graph output
+graphify-out/

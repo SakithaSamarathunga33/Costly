@@ -19,15 +19,11 @@ import 'screens/notification_settings_screen.dart';
 import 'screens/savings_goals_screen.dart';
 import 'screens/debts_screen.dart';
 import 'screens/splash_screen.dart';
-import 'screens/home_dashboard.dart';
 import 'screens/register_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/add_expense.dart';
 import 'screens/add_income.dart';
 import 'screens/edit_transaction.dart';
-import 'screens/transactions_history.dart';
-import 'screens/analytics.dart';
-import 'screens/profile.dart';
 import 'screens/edit_profile.dart';
 import 'screens/main_shell.dart';
 import 'screens/income_list_screen.dart';
@@ -156,20 +152,18 @@ PageRouteBuilder<T> _slideUpRoute<T>(Widget page) {
   );
 }
 
-/// Material fade-through: used between the four nav-bar destinations, which are
-/// peers rather than parent/child — a vertical slide there reads as "deeper".
-/// Outgoing fades out first, incoming fades in while scaling 0.94 -> 1.
+/// Entry into the [MainShell] tabs (`/home_dashboard`, `/transactions_history`,
+/// `/analytics`, `/profile`): a 160ms fade with 8px of horizontal travel. Tab
+/// switches themselves happen inside the shell and never push a route.
 PageRouteBuilder<T> _fadeThroughRoute<T>(Widget page) {
   return PageRouteBuilder<T>(
     pageBuilder: (context, animation, secondaryAnimation) => page,
     transitionDuration: const Duration(milliseconds: 160),
     reverseTransitionDuration: const Duration(milliseconds: 140),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      // A plain fade over the full 0..1 range. An earlier version held the
-      // incoming screen back with an Interval so an outgoing one could fade
-      // first, but the nav bar navigates with pushReplacementNamed: the old
-      // route is gone before this runs, so that window drew nothing at all.
-      // Scaling is left out too — the nav bar's BackdropFilter rides inside
+      // A plain fade over the full 0..1 range. The route usually replaces the
+      // one before it, so there is no outgoing screen to fade out first.
+      // Scaling is left out — the nav bar's BackdropFilter rides inside
       // this subtree and re-rasterises the blur on every frame it is scaled.
       final curved =
           CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);

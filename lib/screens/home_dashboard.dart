@@ -38,16 +38,17 @@ class HomeDashboard extends StatefulWidget {
 
 /// Which user the boot fetches below have already run for.
 ///
-/// The nav bar navigates with pushReplacementNamed, so HomeDashboard is built
-/// from scratch on every visit to the Home tab. Without this the six fetches
-/// re-ran on each tap, and the twelve notifyListeners they produce rebuilt the
-/// whole tree while its entrance animation was still playing.
+/// [MainShell] keeps Home alive across tab switches, but a new shell (a route
+/// that replaces it, such as coming back from the splash or opening
+/// `/home_dashboard` again) builds HomeDashboard afresh. Without this the six
+/// fetches would re-run each time, and the twelve notifyListeners they produce
+/// rebuild the whole tree while its entrance animation is still playing.
 ///
 /// Providers are app-scoped and every add/edit/delete updates them in place, so
 /// one fetch per session is enough. An empty transaction list also refetches, so
 /// logging out (which clears the providers) and back in still loads.
-// ponytail: session-scoped flag; give the four tabs a persistent IndexedStack
-// shell if screen re-creation ever needs solving properly.
+// ponytail: session-scoped flag; move the boot fetch to the splash or shell if
+// it ever needs to run once per shell instead.
 String? _bootFetchedUserId;
 
 class _HomeDashboardState extends State<HomeDashboard> {

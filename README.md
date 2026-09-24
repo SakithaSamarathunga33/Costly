@@ -74,9 +74,9 @@ Light theme on the left, dark theme on the right of each pair. These are renders
 - Time-of-day greeting, notification shortcut and profile avatar (photo or initials).
 - **Balance hero** for the selected month with a month switcher, income and expense tiles that open the full lists, and a "vs last month" comparison line.
 - **Quick actions**: add expense, add income, budgets, savings goals.
-- **Monthly budget card** (shown when an overall budget is set) with used percentage, remaining amount and days left; colour shifts to amber at 80% and red when over budget.
+- **Monthly budget card** (shown when an overall budget is set) with used percentage, remaining amount and days left; colour shifts to gold at 80% and red when over budget.
 - **Recent transactions** (latest five), skeleton loading state and an inviting empty state.
-- Floating bottom navigation (Home, History, quick-add, Stats, You). The centre button opens a sheet to add an expense or income.
+- Floating glass bottom navigation with four tabs (Home, Activity, Analytics, Profile). Tabs stay alive, so switching back keeps scroll position, filters and search. The add button on the Activity tab and Home's quick actions open the add sheet.
 
 ### Transactions
 - **One shared form** for adding and editing: large amount input, title, category chips, date field with Today/Yesterday shortcuts, tags and notes. Leaving with unsaved changes asks for confirmation.
@@ -111,8 +111,8 @@ The interface is built from a small token-based design system in `lib/theme` and
 
 | Piece | Where | Notes |
 |---|---|---|
-| Colour tokens | `lib/theme/app_colors.dart` | `AppColors` `ThemeExtension` (`context.colors`) with light and dark palettes: brand violet, orange accent, income green, expense red, surfaces, text, `border` (decorative) and `borderStrong` (component outlines, 3:1). |
-| Typography | `lib/theme/app_typography.dart` | **Sora** for display, headings and hero amounts; **Inter** for body, labels and list amounts (tabular figures). Loaded through `google_fonts`. |
+| Colour tokens | `lib/theme/app_colors.dart` | `AppColors` `ThemeExtension` (`context.colors`) with light and dark palettes: brand violet, gold accent, income green, expense red, surfaces, text, `border` (decorative) and `borderStrong` (component outlines, 3:1). |
+| Typography | `lib/theme/app_typography.dart` | **Geist** (bundled in `assets/fonts/`) for headings and every money figure, with tabular figures; **Inter** for body text, loaded through `google_fonts`. |
 | Spacing, radii, shadows | `lib/theme/app_spacing.dart` | 4-pt spacing scale, radius scale, card/floating/glow shadows per brightness. |
 | Theme | `lib/theme/app_theme.dart` | Builds Material 3 `ThemeData` and maps the full `ColorScheme` from the tokens so untouched Material widgets match. |
 | Widgets | `lib/widgets/` | `feedback` (buttons, dialogs, empty state, skeletons, download progress), `inputs`, `layout` (top bar, card, bottom sheet, section header, auth header), `money` (hero card, tile, money text), `transactions` (form, grouped list, summary strip), `progress`, `charts`. |
@@ -143,7 +143,7 @@ Screens (UI)  →  Providers (ChangeNotifier state)  →  Services (I/O)  →  F
 
 - **State**: [`provider`](https://pub.dev/packages/provider) with `ChangeNotifier`s registered at the app root in `lib/main.dart`.
 - **Data**: all Firestore access lives in `lib/services`; providers call services, screens call providers. Widgets in `lib/widgets/transactions` are callback-driven and provider-free, which is what makes them testable without Firebase.
-- **Navigation**: named routes in `generateRoute()` with two transitions (slide-up for most screens, fade for auth).
+- **Navigation**: `MainShell` keeps the four nav tabs alive in an `IndexedStack`. Other screens use named routes in `generateRoute()` with four transitions: a blurred sheet for add/edit, a fade into the shell, slide-up for other pushed screens and a fade for auth.
 - **Start-up**: Firebase, notifications and theme initialise in parallel; the splash loads the account and transactions while its intro plays.
 
 **Providers**
@@ -177,13 +177,14 @@ Screens (UI)  →  Providers (ChangeNotifier state)  →  Services (I/O)  →  F
 |---|---|
 | `/splash_screen` | Animated splash that decides where to go |
 | `/login_screen`, `/register_screen` | Authentication |
-| `/home_dashboard` | Dashboard |
+| `/home_dashboard` | Main shell, Home tab |
 | `/add_expense`, `/add_income` | Add flows (shared form) |
 | `/edit_transaction` | Edit a transaction (argument: `TransactionModel`) |
-| `/transactions_history` | History (optional category or `{type}` argument) |
+| `/transactions_history` | Main shell, Activity tab |
 | `/income_list`, `/expense_list` | Month lists |
-| `/analytics` | Analytics (Expenses / Income / Trends) |
-| `/profile`, `/edit_profile` | Profile and editing |
+| `/analytics` | Main shell, Analytics tab (Expenses / Income / Trends) |
+| `/profile` | Main shell, Profile tab |
+| `/edit_profile` | Edit profile |
 | `/budget_settings` | Budgets |
 | `/recurring_transactions` | Recurring templates |
 | `/savings_goals` | Savings goals |
@@ -194,7 +195,7 @@ Screens (UI)  →  Providers (ChangeNotifier state)  →  Services (I/O)  →  F
 
 | Area | Choice |
 |---|---|
-| UI | Flutter (Material 3), Sora + Inter via `google_fonts` |
+| UI | Flutter (Material 3), Geist (bundled) + Inter via `google_fonts` |
 | State | `provider` |
 | Auth and data | `firebase_auth`, `cloud_firestore`, `google_sign_in` |
 | Charts | `fl_chart` |
@@ -437,7 +438,6 @@ Ideas, not commitments:
 - Export to CSV / PDF
 - Multi-currency conversion and per-account currencies
 - Biometric app lock
-- Undo for deleted transactions
 - Home-screen widgets
 - iOS release pipeline
 - Per-category budget alerts (today only the overall monthly budget notifies)
