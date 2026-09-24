@@ -160,6 +160,18 @@ comes from `google_fonts` at runtime for body text. Money always uses
 - **Split bills (new expenses only):** the Split pill swaps the category strip for `SplitEditor`. `splitIsValid` needs 2+ parts summing to the total to the cent. `addSplitExpense` writes N linked expense rows in one batch that share `splitId`, title, date, notes, tags and receipt, so budgets, analytics, search and the PDF need nothing special. Tiles show a "Split" chip. Deleting a part from the edit sheet or by swipe asks **This part** or **Whole bill** (`showSplitDeleteChoice`); the swipe asks in `confirmDismiss`, so a cancel keeps the row. Undo restores `splitId` and receipt.
 - Both add sheets save through `AddExpenseScreen.submitNew`.
 
+### Home-screen Widget (Android)
+
+One 3x1 widget, resizable horizontally: this month's spend and the lifetime balance on a Midnight card, plus a brand-purple **+** that opens the Add expense sheet.
+
+- **Dart side:**
+  - `widgetFigures()` (`lib/utils/widget_figures.dart`) formats the numbers from `TransactionProvider.allTransactions`. Never use `.transactions`, which is month-filtered.
+  - `HomeWidgetSync` (`lib/services/home_widget_service.dart`, `home_widget`) writes `state` / `month` / `spent` / `balance` and calls `updateWidget(androidName: 'CostlyWidgetProvider')`.
+  - `state` is `ok`, `locked` (app lock on) or `signed_out`, and only `ok` carries figures, so a locked or signed-out phone never shows a balance on its home screen.
+  - `HomeWidgetUpdater` (`lib/widgets/home_widget_updater.dart`, wrapping the app under `MultiProvider`) listens to transactions, auth and `AppLock.enabled`, and pushes 1s after the last change. Android only.
+- **Quick add:** the **+** launches `MainActivity` with `costly://add`. `HomeWidgetUpdater` turns that into `QuickAdd.requested`, and `MainShell` pushes `/add_expense` when it sees it, on first build or live, so a cold start or signed-out tap still lands in the sheet.
+- **Native side:** `CostlyWidgetProvider.kt` (extends `HomeWidgetProvider`), `res/layout/costly_widget.xml`, `res/xml/costly_widget_info.xml`, and two drawables, all registered as a `<receiver>` in the manifest. Keep Android string resources free of bare apostrophes; aapt rejects them.
+
 ### Transaction Tags
 
 `TransactionModel` has a `List<String> tags` field stored as a Firestore array. Tags are added via `TagInputField` (lib/widgets/tag_input_field.dart), reached from the Tags detail pill in the add/edit sheet. In `transactions_history.dart`, tapping a `#tag` chip on a transaction tile sets `_tagFilter`; an `ActiveFilterBanner` appears at the top.
