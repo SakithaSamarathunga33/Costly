@@ -124,11 +124,14 @@ ring particles, chart sweeps and count-ups.
 Splash` screen. It is **always dark**, whatever theme the app is set to — it
 wraps itself in `Theme(data: AppTheme.dark)`.
 
-An 1800ms `_intro` controller drives every phase as an interval against it:
+A 2700ms `_intro` controller drives every phase as an interval against it
+(`_phase` works in absolute milliseconds, so the controller must outlast the
+latest phase or that phase caps early — the sparkline once drew only half):
 ambient glows (150/200/500), the logo resolving out of a 14px blur (350), the
 orbit (850), the wordmark (900), a light sweep across the mark (1100), the
 tagline (1200), the sparkline drawing itself by stroke length (1300), the
-progress line (1500) and the status line (1800). Two looping controllers carry
+progress line (1500), the status line (1800) and the sparkline's end dot
+(2250). Two looping controllers carry
 the wait — `_ambient` (5.2s, orbit rotation plus the glow drift and particle
 travel) and `_dot` (1.6s, reversing, the travelling progress dot).
 
@@ -136,8 +139,8 @@ The exit is triggered by initialization finishing, never by a timer: the logo
 pushes to 1.08 and the centre glow expands 5× before the screen hands off, and
 the incoming route rises from .97 over 700ms (`_handoffRoute`, built in the
 splash rather than `generateRoute` so only this hand-off gets it). A
-`_minVisible` of 2600ms stops the sequence reading as a flicker on a fast
-connection.
+`_minVisible` of 2900ms stops the sequence reading as a flicker on a fast
+connection and lets the build-up finish before the exit.
 
 The glows, orbit, twelve drifting particles and the sparkline are one
 `CustomPainter` inside a `RepaintBoundary`. The particles come from the
@@ -301,7 +304,7 @@ Profile.
 
 | Route | Screen |
 |-------|--------|
-| `/splash_screen` | `CostlySplashScreen` — 1800ms brand build-up, then orbit / progress / status until init finishes; decides auth redirect |
+| `/splash_screen` | `CostlySplashScreen` — 2700ms brand build-up, then orbit / progress / status until init finishes; decides auth redirect |
 | `/home_dashboard` | `MainShell` tab 0. Greeting, balance hero card (sparkline + 1W/1M/3M/1Y), income & expense stat cards, four quick actions, budget card, recent activity |
 | `/transactions_history` | `MainShell` tab 1. Day-grouped ledger with pinned headers, morphing search, filter sheet, tag filter, bulk delete, FAB |
 | `/analytics` | `MainShell` tab 2. 3-tab analytics: Expenses / Income / Trends; donut + legend, spending-trend card, per-category budget bars; date-range pill |

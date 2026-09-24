@@ -213,7 +213,7 @@ void main() {
     expect(tester.takeException(), isNull);
 
     // Hand-off: the minimum visible time, the exit, then the next route.
-    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 1900));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 800));
     expect(tester.takeException(), isNull);

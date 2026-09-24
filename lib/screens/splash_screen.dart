@@ -54,9 +54,11 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
     'Almost ready',
   ];
 
-  /// The whole build-up. Every element is an [Interval] of this one.
+  /// The whole build-up. Every element is an [Interval] of this one, in
+  /// milliseconds, so it must outlast the latest phase (the sparkline dot
+  /// settles at 2700).
   late final AnimationController _intro =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 2700));
 
   /// Orbit rotation; the glow drifts and particles ride it at their own rates.
   late final AnimationController _ambient =
@@ -75,7 +77,7 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
 
   /// Nothing can be shorter than the build-up plus a beat on the first status
   /// line, or the sequence reads as a flicker on a fast connection.
-  static const _minVisible = Duration(milliseconds: 2600);
+  static const _minVisible = Duration(milliseconds: 2900);
 
   @override
   void initState() {
@@ -170,7 +172,8 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
   /// Progress of one phase of the build-up, in milliseconds against [_intro].
   double _phase(int startMs, int durationMs, Curve curve) {
     if (_reduced) return Curves.easeOut.transform((_intro.value * 12).clamp(0.0, 1.0));
-    final t = ((_intro.value * 1800 - startMs) / durationMs).clamp(0.0, 1.0);
+    final ms = _intro.value * _intro.duration!.inMilliseconds;
+    final t = ((ms - startMs) / durationMs).clamp(0.0, 1.0);
     return curve.transform(t);
   }
 
@@ -717,8 +720,9 @@ class _SplashPainter extends CustomPainter {
       Offset(94, 13), Offset(106, 10), Offset(118, 5), Offset(130, 9),
       Offset(140, 3),
     ];
-    // Sits directly above the status line in the bottom block.
-    final origin = Offset((w - 140) / 2, h - dy(92) - 44);
+    // Fills the 44px slot at the top of the bottom block (44 + 16 + 14 + 6
+    // tall), centred on the same axis as the status line and progress bar.
+    final origin = Offset((w - 140) / 2, h - dy(92) - 80);
 
     final path = Path()..moveTo(origin.dx, origin.dy + pts.first.dy);
     for (final p in pts.skip(1)) {
