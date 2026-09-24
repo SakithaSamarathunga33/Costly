@@ -12,6 +12,12 @@ class TransactionModel {
   final String notes;
   final List<String> tags;
 
+  /// Public Cloudinary link to a receipt photo; null when none.
+  final String? receiptUrl;
+
+  /// Shared by the parts of one split bill; null for an ordinary row.
+  final String? splitId;
+
   TransactionModel({
     required this.id,
     required this.userId,
@@ -22,7 +28,12 @@ class TransactionModel {
     required this.date,
     this.notes = '',
     this.tags = const [],
+    this.receiptUrl,
+    this.splitId,
   });
+
+  /// Default for [copyWith]'s `receiptUrl`, so `null` can mean "remove".
+  static const Object keep = Object();
 
   // Convert from Firestore document
   factory TransactionModel.fromMap(Map<String, dynamic> map, String id) {
@@ -38,6 +49,8 @@ class TransactionModel {
           : DateTime.tryParse(map['date']?.toString() ?? '') ?? DateTime.now(),
       notes: map['notes'] ?? '',
       tags: List<String>.from(map['tags'] ?? []),
+      receiptUrl: map['receiptUrl'] as String?,
+      splitId: map['splitId'] as String?,
     );
   }
 
@@ -52,6 +65,8 @@ class TransactionModel {
       'date': Timestamp.fromDate(date),
       'notes': notes,
       'tags': tags,
+      if (receiptUrl != null) 'receiptUrl': receiptUrl,
+      if (splitId != null) 'splitId': splitId,
     };
   }
 
@@ -65,6 +80,7 @@ class TransactionModel {
     DateTime? date,
     String? notes,
     List<String>? tags,
+    Object? receiptUrl = keep,
   }) {
     return TransactionModel(
       id: id ?? this.id,
@@ -76,6 +92,9 @@ class TransactionModel {
       date: date ?? this.date,
       notes: notes ?? this.notes,
       tags: tags ?? this.tags,
+      receiptUrl:
+          identical(receiptUrl, keep) ? this.receiptUrl : receiptUrl as String?,
+      splitId: splitId,
     );
   }
 }
