@@ -109,6 +109,8 @@ class _Row extends StatelessWidget {
       selected: selected,
       selectionMode: selectionMode,
       recurring: recurring,
+      split: tx.splitId != null,
+      hasReceipt: tx.receiptUrl != null,
       showDivider: !last,
       onTap: () => onTap(tx),
       onLongPress: () => onLongPress(tx),

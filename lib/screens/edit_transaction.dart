@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
+import '../services/cloudinary_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/feedback/confirm_dialog.dart';
+import '../utils/receipt_upload.dart';
 import '../utils/top_toast.dart';
 import '../widgets/layout/sheet_screen.dart';
 import '../widgets/transactions/transaction_form.dart';
@@ -18,6 +20,10 @@ class EditTransactionScreen extends StatelessWidget {
 
   Future<bool> _submit(BuildContext context, TransactionFormResult r) async {
     final txProvider = Provider.of<TransactionProvider>(context, listen: false);
+    // A new photo replaces the link; if its upload fails the old link stays.
+    final uploaded = await uploadReceiptOrNull(r.receiptFile,
+        (f) => CloudinaryService().uploadImage(f, folder: 'costly/receipts'));
+    final receiptLost = r.receiptFile != null && uploaded == null;
     final ok = await txProvider.updateTransaction(transaction.copyWith(
       title: r.title,
       amount: r.amount,
@@ -26,13 +32,22 @@ class EditTransactionScreen extends StatelessWidget {
       date: r.date,
       notes: r.notes,
       tags: r.tags,
+      receiptUrl: r.receiptFile != null
+          ? uploaded ?? transaction.receiptUrl
+          : r.receiptUrl,
     ));
     if (!context.mounted) return ok;
     if (ok) {
-      showTopToast(context, 'Transaction updated successfully');
+      showTopToast(
+          context,
+          receiptLost
+              ? 'Saved — new receipt not attached'
+              : 'Transaction updated successfully',
+          isError: receiptLost);
       Navigator.pop(context);
     } else {
-      showTopToast(context, txProvider.error ?? 'Failed to update transaction', isError: true);
+      showTopToast(context, txProvider.error ?? 'Failed to update transaction',
+          isError: true);
     }
     return ok;
   }
@@ -46,11 +61,12 @@ class EditTransactionScreen extends StatelessWidget {
       final choice = await showSplitDeleteChoice(context, parts: parts.length);
       if (choice == null || !context.mounted) return;
       if (choice == SplitDeleteChoice.bill) {
-        final success =
-            await txProvider.deleteTransactions(parts.map((t) => t.id).toList());
+        final success = await txProvider
+            .deleteTransactions(parts.map((t) => t.id).toList());
         if (!context.mounted) return;
         if (!success) {
-          showTopToast(context, txProvider.error ?? 'Failed to delete transaction',
+          showTopToast(
+              context, txProvider.error ?? 'Failed to delete transaction',
               isError: true);
           return;
         }
@@ -64,7 +80,8 @@ class EditTransactionScreen extends StatelessWidget {
     final ok = await showConfirmDialog(
       context,
       title: 'Delete this transaction?',
-      message: "This can't be undone, but we'll give you a chance to undo right after.",
+      message:
+          "This can't be undone, but we'll give you a chance to undo right after.",
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -77,7 +94,8 @@ class EditTransactionScreen extends StatelessWidget {
     final success = await txProvider.deleteTransaction(transaction.id);
     if (!context.mounted) return;
     if (!success) {
-      showTopToast(context, txProvider.error ?? 'Failed to delete transaction', isError: true);
+      showTopToast(context, txProvider.error ?? 'Failed to delete transaction',
+          isError: true);
       return;
     }
     Navigator.pop(context);

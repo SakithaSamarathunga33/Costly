@@ -47,4 +47,36 @@ void main() {
     ));
     expect(find.byIcon(Symbols.check_circle_rounded), findsOneWidget);
   });
+
+  Widget tile({bool split = false, bool hasReceipt = false}) => MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: TransactionTile(
+            title: 'Keells',
+            subtitle: 'Food · Today',
+            amount: 3500,
+            type: MoneyType.expense,
+            icon: Symbols.fastfood_rounded,
+            iconColor: Colors.orange,
+            split: split,
+            hasReceipt: hasReceipt,
+          ),
+        ),
+      );
+
+  testWidgets('a split part with a receipt says so', (tester) async {
+    await tester.pumpWidget(tile(split: true, hasReceipt: true));
+    expect(find.text('Split'), findsOneWidget);
+    expect(find.byIcon(Symbols.receipt_long_rounded), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byType(TransactionTile)).label,
+      allOf(contains('split'), contains('has receipt')),
+    );
+  });
+
+  testWidgets('an ordinary row shows neither mark', (tester) async {
+    await tester.pumpWidget(tile());
+    expect(find.text('Split'), findsNothing);
+    expect(find.byIcon(Symbols.receipt_long_rounded), findsNothing);
+  });
 }

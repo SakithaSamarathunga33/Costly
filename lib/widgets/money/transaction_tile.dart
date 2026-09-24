@@ -26,6 +26,8 @@ class TransactionTile extends StatefulWidget {
     this.selected = false,
     this.selectionMode = false,
     this.recurring = false,
+    this.split = false,
+    this.hasReceipt = false,
     this.showDivider = true,
     this.onTap,
     this.onLongPress,
@@ -47,6 +49,12 @@ class TransactionTile extends StatefulWidget {
 
   /// Draws the repeat glyph next to the title.
   final bool recurring;
+
+  /// One part of a split bill: a small "Split" chip after the title.
+  final bool split;
+
+  /// A receipt photo is attached: a small receipt glyph after the title.
+  final bool hasReceipt;
 
   /// Hairline under the row. Off for the last row of a group.
   final bool showDivider;
@@ -115,7 +123,9 @@ class _TransactionTileState extends State<TransactionTile>
       selected: widget.selected,
       label: '${widget.title}, ${widget.subtitle}, '
           '${MoneyText.spoken(widget.type, widget.amount, widget.currencySymbol)}'
-          '${widget.recurring ? ', recurring' : ''}',
+          '${widget.recurring ? ', recurring' : ''}'
+          '${widget.split ? ', split' : ''}'
+          '${widget.hasReceipt ? ', has receipt' : ''}',
       excludeSemantics: true,
       child: InkWell(
         onTap: widget.onTap,
@@ -170,6 +180,25 @@ class _TransactionTileState extends State<TransactionTile>
                           const SizedBox(width: 6),
                           Icon(Symbols.repeat_rounded,
                               size: 13, color: colors.textSecondary),
+                        ],
+                        if (widget.hasReceipt) ...[
+                          const SizedBox(width: 6),
+                          Icon(Symbols.receipt_long_rounded,
+                              size: 14, color: colors.textSecondary),
+                        ],
+                        if (widget.split) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: colors.surfaceVariant,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text('Split',
+                                style: AppTypography.labelSmall
+                                    .copyWith(color: colors.lavender)),
+                          ),
                         ],
                       ],
                     ),

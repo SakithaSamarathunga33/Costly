@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../services/cloudinary_service.dart';
 import '../services/notification_service.dart';
 import '../utils/budget_alert.dart';
+import '../utils/receipt_upload.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/success_overlay.dart';
 import '../widgets/layout/sheet_screen.dart';
@@ -24,55 +26,84 @@ String _dayLabel(DateTime date) {
 class AddExpenseScreen extends StatelessWidget {
   const AddExpenseScreen({super.key});
 
-  static Future<bool> _submit(BuildContext context, TransactionFormResult r) async {
+  /// Saves a new transaction from either add sheet: uploads the receipt,
+  /// writes one row or a split bill, alerts on a crossed budget, confirms.
+  static Future<bool> submitNew(
+      BuildContext context, TransactionFormResult r) async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final txProvider = Provider.of<TransactionProvider>(context, listen: false);
     // The sheet carries an Expense/Income toggle, so honour r.type rather than
     // the route that opened it.
     final isIncome = r.type == 'income';
-    final ok = isIncome
-        ? await txProvider.addIncome(
+    final receiptUrl = await uploadReceiptOrNull(r.receiptFile,
+        (f) => CloudinaryService().uploadImage(f, folder: 'costly/receipts'));
+    final receiptLost = r.receiptFile != null && receiptUrl == null;
+    final ok = r.split != null
+        ? await txProvider.addSplitExpense(
             userId: auth.userId,
             title: r.title,
-            amount: r.amount,
-            category: r.category,
+            parts: r.split!,
             date: r.date,
             notes: r.notes,
             tags: r.tags,
+            receiptUrl: receiptUrl,
           )
-        : await txProvider.addExpense(
-            userId: auth.userId,
-            title: r.title,
-            amount: r.amount,
-            category: r.category,
-            date: r.date,
-            notes: r.notes,
-            tags: r.tags,
-          );
+        : isIncome
+            ? await txProvider.addIncome(
+                userId: auth.userId,
+                title: r.title,
+                amount: r.amount,
+                category: r.category,
+                date: r.date,
+                notes: r.notes,
+                tags: r.tags,
+                receiptUrl: receiptUrl,
+              )
+            : await txProvider.addExpense(
+                userId: auth.userId,
+                title: r.title,
+                amount: r.amount,
+                category: r.category,
+                date: r.date,
+                notes: r.notes,
+                tags: r.tags,
+                receiptUrl: receiptUrl,
+              );
     if (!context.mounted) return ok;
     if (ok) {
+      if (receiptLost) {
+        showTopToast(context, 'Saved — receipt not attached', isError: true);
+      }
       if (!isIncome) _alertIfBudgetCrossed(context, auth, txProvider, r);
       await showSuccessOverlay(
         context,
         message: isIncome ? 'Income added' : 'Expense added',
         amount: r.amount,
         currencySymbol: auth.currencySymbol,
-        caption: '${r.category} · ${_dayLabel(r.date)}',
+        caption: r.split != null
+            ? '${r.split!.length} categories · ${_dayLabel(r.date)}'
+            : '${r.category} · ${_dayLabel(r.date)}',
       );
       if (context.mounted) Navigator.pop(context);
     } else {
-      showTopToast(context, txProvider.error ?? 'Failed to add transaction', isError: true);
+      showTopToast(context, txProvider.error ?? 'Failed to add transaction',
+          isError: true);
     }
     return ok;
   }
 
   /// Notifies once when this expense takes the month's overall budget past 80% or 100%.
-  static void _alertIfBudgetCrossed(
-      BuildContext context, AuthProvider auth, TransactionProvider tx, TransactionFormResult r) {
+  static void _alertIfBudgetCrossed(BuildContext context, AuthProvider auth,
+      TransactionProvider tx, TransactionFormResult r) {
     final budgets = Provider.of<BudgetProvider>(context, listen: false);
     final month = tx.selectedMonth;
-    final inSelectedMonth = r.date.year == month.year && r.date.month == month.month;
-    if (!budgets.hasOverallBudget || !tx.isViewingCurrentMonth || !inSelectedMonth) return;
+    final inSelectedMonth =
+        r.date.year == month.year && r.date.month == month.month;
+    if (!budgets.hasOverallBudget ||
+        !tx.isViewingCurrentMonth ||
+        !inSelectedMonth) {
+      return;
+    }
     final limit = budgets.budget!.overall;
     final spent = tx.totalExpenses; // already includes this expense
     final after = spent / limit * 100;
@@ -96,7 +127,7 @@ class AddExpenseScreen extends StatelessWidget {
         initialCategory: cat is String ? cat : null,
         submitLabel: 'Save expense',
         allowTypeSwitch: true,
-        onSubmit: _submit,
+        onSubmit: submitNew,
       ),
     );
   }
