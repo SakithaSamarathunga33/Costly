@@ -45,7 +45,7 @@ git push origin v1.3.0
 
 Uses `provider` with `ChangeNotifier` providers registered at app root (`main.dart`):
 - `AuthProvider` — authentication state, current user, `changePassword()`, `deleteAccount()`
-- `ThemeProvider` — light/dark/system theme mode, persisted in SharedPreferences (`theme_mode` key)
+- `ThemeProvider` — light/dark/system theme mode (dark on fresh install), persisted in SharedPreferences (`theme_mode` key)
 - `TransactionProvider` — income/expense CRUD, filtering, date-range filter, rolling analytics
 - `CategoryProvider` — user-defined categories
 - `BudgetProvider` — monthly budget limits (overall + per-category), Firestore `budgets` collection
