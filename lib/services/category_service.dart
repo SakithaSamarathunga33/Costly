@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'database_service.dart';
 
 /// Service for managing custom user categories in Firestore.
 class CategoryService {
@@ -30,13 +31,14 @@ class CategoryService {
     required int color,
     required String type, // 'expense' or 'income'
   }) async {
-    final docRef = await _userCategories(userId).add({
+    final docRef = _userCategories(userId).doc();
+    await committed(docRef.set({
       'name': name,
       'icon': icon,
       'color': color,
       'type': type,
       'createdAt': FieldValue.serverTimestamp(),
-    });
+    }));
 
     return {
       'id': docRef.id,
@@ -49,7 +51,7 @@ class CategoryService {
 
   /// Delete a custom category
   Future<void> deleteCustomCategory(String userId, String categoryId) async {
-    await _userCategories(userId).doc(categoryId).delete();
+    await committed(_userCategories(userId).doc(categoryId).delete());
   }
 
   /// Update a custom category
@@ -61,12 +63,12 @@ class CategoryService {
     required int color,
     required String type,
   }) async {
-    await _userCategories(userId).doc(categoryId).update({
+    await committed(_userCategories(userId).doc(categoryId).update({
       'name': name,
       'icon': icon,
       'color': color,
       'type': type,
       'updatedAt': FieldValue.serverTimestamp(),
-    });
+    }));
   }
 }

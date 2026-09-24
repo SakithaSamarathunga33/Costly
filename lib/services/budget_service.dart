@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'database_service.dart';
 import '../models/budget_model.dart';
 
 class BudgetService {
@@ -12,6 +13,6 @@ class BudgetService {
   }
 
   Future<void> saveBudget(BudgetModel budget) async {
-    await _col.doc(budget.id).set(budget.toMap());
+    await committed(_col.doc(budget.id).set(budget.toMap()));
   }
 }

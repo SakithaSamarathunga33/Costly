@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'database_service.dart';
 import '../models/debt_model.dart';
 
 class DebtService {
@@ -26,15 +27,15 @@ class DebtService {
       notes: debt.notes,
       createdAt: debt.createdAt,
     );
-    await ref.set(d.toMap());
+    await committed(ref.set(d.toMap()));
     return d;
   }
 
   Future<void> update(DebtModel debt) async {
-    await _col.doc(debt.id).update({'paidAmount': debt.paidAmount});
+    await committed(_col.doc(debt.id).update({'paidAmount': debt.paidAmount}));
   }
 
   Future<void> delete(String id) async {
-    await _col.doc(id).delete();
+    await committed(_col.doc(id).delete());
   }
 }

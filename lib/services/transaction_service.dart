@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'database_service.dart';
 import '../models/transaction_model.dart';
 
 /// Service handling transaction CRUD operations with Cloud Firestore.
@@ -36,7 +37,7 @@ class TransactionService {
       tags: tags,
     );
 
-    await docRef.set(transaction.toMap());
+    await committed(docRef.set(transaction.toMap()));
     return transaction;
   }
 
@@ -68,7 +69,7 @@ class TransactionService {
 
   /// Delete a transaction
   Future<void> deleteTransaction(String transactionId) async {
-    await _transactions.doc(transactionId).delete();
+    await committed(_transactions.doc(transactionId).delete());
   }
 
   /// Delete multiple transactions (batched for Firestore limits).
@@ -79,13 +80,13 @@ class TransactionService {
       for (final id in transactionIds.skip(i).take(450)) {
         batch.delete(_transactions.doc(id));
       }
-      await batch.commit();
+      await committed(batch.commit());
     }
   }
 
   /// Update an existing transaction
   Future<void> updateTransaction(TransactionModel transaction) async {
-    await _transactions.doc(transaction.id).update({
+    await committed(_transactions.doc(transaction.id).update({
       'title': transaction.title,
       'amount': transaction.amount,
       'type': transaction.type,
@@ -93,13 +94,13 @@ class TransactionService {
       'date': Timestamp.fromDate(transaction.date),
       'notes': transaction.notes,
       'tags': transaction.tags,
-    });
+    }));
   }
 
   /// Delete all transactions for a user in a given category (optionally
   /// scoped to one transaction type).
-  Future<void> deleteTransactionsByCategory(
-      String userId, String category, [String? type]) async {
+  Future<void> deleteTransactionsByCategory(String userId, String category,
+      [String? type]) async {
     var query = _transactions
         .where('userId', isEqualTo: userId)
         .where('category', isEqualTo: category);
@@ -109,7 +110,7 @@ class TransactionService {
     for (var doc in snapshot.docs) {
       batch.delete(doc.reference);
     }
-    await batch.commit();
+    await committed(batch.commit());
   }
 
   /// Rename category value in all matching transactions for a user
@@ -131,7 +132,7 @@ class TransactionService {
       for (final doc in chunk) {
         batch.update(doc.reference, {'category': newCategory});
       }
-      await batch.commit();
+      await committed(batch.commit());
     }
   }
 

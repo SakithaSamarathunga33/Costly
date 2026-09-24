@@ -1,20 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'database_service.dart';
 import '../models/recurring_transaction_model.dart';
 
 class RecurringTransactionService {
-  final _col =
-      FirebaseFirestore.instance.collection('recurring_transactions');
+  final _col = FirebaseFirestore.instance.collection('recurring_transactions');
 
   Future<List<RecurringTransactionModel>> getAll(String userId) async {
-    final snap =
-        await _col.where('userId', isEqualTo: userId).get();
+    final snap = await _col.where('userId', isEqualTo: userId).get();
     return snap.docs
         .map((d) => RecurringTransactionModel.fromMap(d.data(), d.id))
         .toList();
   }
 
-  Future<RecurringTransactionModel> add(
-      RecurringTransactionModel model) async {
+  Future<RecurringTransactionModel> add(RecurringTransactionModel model) async {
     final ref = _col.doc();
     final withId = RecurringTransactionModel(
       id: ref.id,
@@ -30,15 +28,15 @@ class RecurringTransactionService {
       endDate: model.endDate,
       anchorDay: model.anchorDay,
     );
-    await ref.set(withId.toMap());
+    await committed(ref.set(withId.toMap()));
     return withId;
   }
 
   Future<void> update(RecurringTransactionModel model) async {
-    await _col.doc(model.id).set(model.toMap());
+    await committed(_col.doc(model.id).set(model.toMap()));
   }
 
   Future<void> delete(String id) async {
-    await _col.doc(id).delete();
+    await committed(_col.doc(id).delete());
   }
 }
