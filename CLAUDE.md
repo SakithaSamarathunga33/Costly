@@ -152,6 +152,14 @@ comes from `google_fonts` at runtime for body text. Money always uses
 `FontFeature.tabularFigures()` — `AppTypography.moneyStyle()` and
 `FinancialAmount` apply it for you.
 
+### Receipts & Split Bills
+
+`TransactionModel` has two optional fields, left out of `toMap` when null: `receiptUrl` and `splitId`.
+
+- **Receipts:** the Receipt pill (hidden without Cloudinary defines) picks a photo at 1600px / quality 70. The add and edit screens upload it on **Save** to Cloudinary folder `costly/receipts` through `uploadReceiptOrNull`, which never throws; a failed upload still saves, with a warning toast. Links are public, and removing a receipt only clears the field (`TransactionService.updateMap` writes `FieldValue.delete()`). The image stays on Cloudinary because the app has no API secret.
+- **Split bills (new expenses only):** the Split pill swaps the category strip for `SplitEditor`. `splitIsValid` needs 2+ parts summing to the total to the cent. `addSplitExpense` writes N linked expense rows in one batch that share `splitId`, title, date, notes, tags and receipt, so budgets, analytics, search and the PDF need nothing special. Tiles show a "Split" chip. Deleting a part from the edit sheet or by swipe asks **This part** or **Whole bill** (`showSplitDeleteChoice`); the swipe asks in `confirmDismiss`, so a cancel keeps the row. Undo restores `splitId` and receipt.
+- Both add sheets save through `AddExpenseScreen.submitNew`.
+
 ### Transaction Tags
 
 `TransactionModel` has a `List<String> tags` field stored as a Firestore array. Tags are added via `TagInputField` (lib/widgets/tag_input_field.dart), reached from the Tags detail pill in the add/edit sheet. In `transactions_history.dart`, tapping a `#tag` chip on a transaction tile sets `_tagFilter`; an `ActiveFilterBanner` appears at the top.
