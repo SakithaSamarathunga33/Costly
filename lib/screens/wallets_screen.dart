@@ -21,7 +21,8 @@ import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/wallets_card.dart';
 
 /// Every wallet with its balance, the total on top. Tap a row to edit it,
-/// long-press to delete (refused for the default wallet or one with rows).
+/// long-press to delete (rows move to the default, or to the next wallet
+/// when the default itself goes; the last wallet cannot be deleted).
 class WalletsScreen extends StatelessWidget {
   const WalletsScreen({super.key});
 
@@ -66,21 +67,29 @@ class WalletsScreen extends StatelessWidget {
   Future<void> _delete(BuildContext context, WalletModel w) async {
     final wallets = context.read<WalletProvider>();
     final tx = context.read<TransactionProvider>();
+    final recurring = context.read<RecurringTransactionProvider>();
+    final target = wallets.deleteTarget(w.id);
+    if (target == null) {
+      showTopToast(context, 'Add another wallet first', isError: true);
+      return;
+    }
+    final rows = tx.rowCountForWallet(w.id, defaultId: wallets.defaultWallet.id) +
+        recurring.templateCountForWallet(w.id);
     final ok = await showConfirmDialog(
       context,
       title: 'Delete "${w.name}"?',
-      message: 'Only an empty wallet can be deleted.',
+      message: rows == 0
+          ? 'Its opening balance goes with it.'
+          : 'Its $rows transaction${rows == 1 ? '' : 's'} and templates move to "${target.name}". Its opening balance goes with it.',
       confirmLabel: 'Delete',
       destructive: true,
     );
     if (!ok || !context.mounted) return;
-    final recurring = context.read<RecurringTransactionProvider>();
-    final error = await wallets.delete(
-      w.id,
-      rowCount:
-          tx.rowCountForWallet(w.id, defaultId: wallets.defaultWallet.id) +
-              recurring.templateCountForWallet(w.id),
-    );
+    await tx.moveWalletRows(w.id, target.id);
+    if (!context.mounted) return;
+    await recurring.moveWalletTemplates(w.id, target.id);
+    if (!context.mounted) return;
+    final error = await wallets.delete(w.id);
     if (!context.mounted) return;
     showTopToast(context, error ?? '"${w.name}" deleted',
         isError: error != null);
@@ -145,15 +154,14 @@ class WalletsScreen extends StatelessWidget {
                         ),
                         currencySymbol: symbol,
                         onTap: () => _edit(context, w),
-                        onLongPress:
-                            w.isDefault ? null : () => _delete(context, w),
+                        onLongPress: () => _delete(context, w),
                       ),
                   ],
                 ),
               ),
               const SizedBox(height: 10),
               Text(
-                'Tap a wallet to edit it. Long-press an empty wallet to delete it.',
+                'Tap a wallet to edit it. Long-press to delete it; its rows move to another wallet.',
                 textAlign: TextAlign.center,
                 style: AppTypography.bodySmall
                     .copyWith(color: colors.textSecondary),

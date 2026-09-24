@@ -161,6 +161,34 @@ class TransactionProvider extends ChangeNotifier {
         .length;
   }
 
+  /// Re-points every row that names [from] at [to], so [from] can be deleted.
+  /// A transfer whose two ends land on the same wallet is deleted instead.
+  Future<void> moveWalletRows(String from, String to) async {
+    final updates = <String, Map<String, dynamic>>{};
+    final gone = <String>[];
+    for (var i = 0; i < _transactions.length; i++) {
+      final t = _transactions[i];
+      if (t.walletId != from && t.toWalletId != from) continue;
+      final moved = t.copyWith(
+        walletId: t.walletId == from ? to : t.walletId,
+        toWalletId: t.toWalletId == from ? to : t.toWalletId,
+      );
+      if (moved.isTransfer && moved.walletId == moved.toWalletId) {
+        gone.add(t.id);
+      } else {
+        updates[t.id] = {
+          if (t.walletId == from) 'walletId': to,
+          if (t.toWalletId == from) 'toWalletId': to,
+        };
+        _transactions[i] = moved;
+      }
+    }
+    _transactions.removeWhere((t) => gone.contains(t.id));
+    if (updates.isNotEmpty) await _transactionService.updateMany(updates);
+    if (gone.isNotEmpty) await _transactionService.deleteTransactions(gone);
+    notifyListeners();
+  }
+
   /// Move money between two wallets: one row of type 'transfer' that no
   /// income or expense total ever counts.
   Future<bool> addTransfer({

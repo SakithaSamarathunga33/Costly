@@ -180,14 +180,15 @@ Every account has at least one wallet. `WalletProvider.fetch` creates a default 
 - **Model:** `wallets` collection (`WalletModel`: name, `icon` = a `kIconPool` key, `color`, `openingBalance`, `isDefault`). `TransactionModel.walletId`, `toWalletId`; `RecurringTransactionModel.walletId`. `firestore.rules` and `AuthService._userOwnedCollections` include `wallets`.
 - **Transfers:** one row, `type 'transfer'`, `walletId` = from, `toWalletId` = to, `category 'Transfer'`. Every income/expense total filters on type and ignores them; running balances use `TransactionModel.signedAmount` (income +, expense −, transfer 0). Shown with `MoneyType.transfer` (no sign). `/transfer` (`TransferSheet`) creates and edits them; `EditTransactionScreen` hands transfer rows to it.
 - **Balances:** `walletBalance()` (`lib/utils/wallet_balance.dart`) = opening + income − expenses − transfers out + transfers in. The app total is `lifetimeBalance + WalletProvider.totalOpeningBalance`; Home's hero, `balanceSeries`, `balanceChangePercent` and the home widget take `openingBalance`.
-- **UI:** the add/edit sheet's Wallet pill and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) lists balances, adds and edits through the category editor sheet's optional amount field, and refuses to delete the default or a wallet with rows (`rowCountForWallet`). Home shows `WalletsCard` when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
+- **UI:** the add/edit sheet's Wallet pill and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) lists balances, adds and edits through the category editor sheet's optional amount field. Any wallet but the last can be deleted: its rows and recurring templates move to `WalletProvider.deleteTarget` (the default, or the oldest other wallet when the default itself goes, which is then promoted) via `TransactionProvider.moveWalletRows` and `RecurringTransactionProvider.moveWalletTemplates`; a transfer that folds onto one wallet is deleted. The default lives at the fixed doc id `{uid}_main`, and `fetch` demotes any extra default left by older data. Home shows `WalletsCard` when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
 - **Out of scope:** per-wallet currencies, recurring transfers, wallets on goals or debts.
 
 ### Pay-Later Plans (Koko / Mintpay / Payzy)
 
 A plan is a `DebtModel` row with `installments` > 0, `purchaseDate` and
-`category`; `person` is the provider name (`kPayLaterProviders`). No new
-collection. The Debts screen's third segment, **Pay later**, lists them; the
+`category`; `person` is the provider name. `kPayLaterProviders` is shaped
+like a category list (name, `kIconPool` icon, Midnight colour) so the form
+uses `CategorySelector` and the card `CategoryIcon`. No new collection. The Debts screen's third segment, **Pay later**, lists them; the
 other two segments exclude them, and `totalOwedByMe` includes them.
 
 - Money moves only on **Mark paid**: `bookInstallment` (`debts_screen.dart`)

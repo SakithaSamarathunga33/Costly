@@ -18,6 +18,16 @@ class RecurringTransactionProvider extends ChangeNotifier {
   int templateCountForWallet(String walletId) =>
       _items.where((r) => r.walletId == walletId).length;
 
+  /// Re-points the templates that name [from] at [to] before [from] is deleted.
+  Future<void> moveWalletTemplates(String from, String to) async {
+    for (var i = 0; i < _items.length; i++) {
+      if (_items[i].walletId != from) continue;
+      _items[i] = _items[i].copyWith(walletId: to);
+      await _service.update(_items[i]);
+    }
+    notifyListeners();
+  }
+
   List<RecurringTransactionModel> _items = [];
   bool _isLoading = false;
 

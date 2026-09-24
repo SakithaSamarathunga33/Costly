@@ -111,14 +111,28 @@ class WalletProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Deletes an empty, non-default wallet. Returns the reason when refused;
-  /// [rowCount] is how many transactions still name the wallet.
-  Future<String?> delete(String id, {required int rowCount}) async {
+  /// Where the rows of wallet [id] go when it is deleted: the default, or
+  /// the oldest other wallet when [id] is the default itself. Null when it is
+  /// the only wallet, which cannot be deleted.
+  WalletModel? deleteTarget(String id) {
+    final wallet = byId(id);
+    if (wallet == null || _wallets.length < 2) return null;
+    if (!wallet.isDefault) return defaultWallet;
+    return _wallets.firstWhere((w) => w.id != id);
+  }
+
+  /// Deletes a wallet. Move its rows with [deleteTarget] first. Deleting the
+  /// default promotes that target, so the unassigned rows follow it. Returns
+  /// the reason when refused.
+  Future<String?> delete(String id) async {
     final wallet = byId(id);
     if (wallet == null) return null;
-    if (wallet.isDefault) return 'The default wallet cannot be deleted';
-    if (rowCount > 0) {
-      return 'It still has $rowCount transaction${rowCount == 1 ? '' : 's'} or recurring template${rowCount == 1 ? '' : 's'}';
+    final target = deleteTarget(id);
+    if (target == null) return 'Add another wallet first';
+    if (wallet.isDefault) {
+      final promoted = target.copyWith(isDefault: true);
+      await _service.update(promoted);
+      _wallets[_wallets.indexWhere((w) => w.id == target.id)] = promoted;
     }
     await _service.delete(id);
     _wallets.removeWhere((w) => w.id == id);

@@ -1,8 +1,21 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Buy-now-pay-later providers offered as presets. Name is also the `person`
+/// Buy-now-pay-later providers offered as presets, shaped like categories so
+/// `CategorySelector` and `CategoryIcon` draw them. Name is also the `person`
 /// of the plan's debt row, so the existing cards and alerts read naturally.
-const List<String> kPayLaterProviders = ['Koko', 'Mintpay', 'Payzy'];
+/// Colours are stored at their Midnight value like every category tone.
+const List<Map<String, dynamic>> kPayLaterProviders = [
+  {'name': 'Koko', 'icon': 'shopping_bag', 'color': 0xFFF472B6}, // pink-400
+  {'name': 'Mintpay', 'icon': 'payments', 'color': 0xFF34D399}, // emerald-400
+  {'name': 'Payzy', 'icon': 'bolt', 'color': 0xFF60A5FA}, // blue-400
+];
+
+Map<String, dynamic>? payLaterProvider(String name) {
+  for (final p in kPayLaterProviders) {
+    if (p['name'] == name) return p;
+  }
+  return null;
+}
 
 class DebtModel {
   final String id;

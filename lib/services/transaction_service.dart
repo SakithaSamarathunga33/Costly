@@ -156,6 +156,18 @@ class TransactionService {
         'toWalletId': t.toWalletId ?? FieldValue.delete(),
       };
 
+  /// Partial updates for many rows at once, batched for Firestore limits.
+  Future<void> updateMany(Map<String, Map<String, dynamic>> byId) async {
+    final entries = byId.entries.toList();
+    for (var i = 0; i < entries.length; i += 450) {
+      final batch = _firestore.batch();
+      for (final e in entries.skip(i).take(450)) {
+        batch.update(_transactions.doc(e.key), e.value);
+      }
+      await committed(batch.commit());
+    }
+  }
+
   /// Delete all transactions for a user in a given category (optionally
   /// scoped to one transaction type).
   Future<void> deleteTransactionsByCategory(String userId, String category,

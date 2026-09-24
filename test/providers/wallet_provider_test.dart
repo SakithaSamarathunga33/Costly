@@ -83,7 +83,7 @@ void main() {
     expect(p.defaultWallet.id, 'a');
     expect(p.wallets.where((w) => w.isDefault).length, 1);
     expect(service.stored.firstWhere((w) => w.id == 'b').isDefault, isFalse);
-    expect(await p.delete('b', rowCount: 0), isNull);
+    expect(await p.delete('b'), isNull);
   });
 
   test('adding a wallet keeps Main as the default', () async {
@@ -100,14 +100,14 @@ void main() {
     expect(p.totalOpeningBalance, 500);
   });
 
-  test('the default wallet cannot be deleted', () async {
+  test('the last wallet cannot be deleted', () async {
     await p.fetch('u1');
-    final error = await p.delete(p.defaultWallet.id, rowCount: 0);
-    expect(error, isNotNull);
+    expect(p.deleteTarget(p.defaultWallet.id), isNull);
+    expect(await p.delete(p.defaultWallet.id), isNotNull);
     expect(p.wallets.length, 1);
   });
 
-  test('a wallet with rows cannot be deleted; an empty one can', () async {
+  test('deleting a wallet sends its rows to the default', () async {
     await p.fetch('u1');
     await p.add(
         userId: 'u1',
@@ -116,10 +116,26 @@ void main() {
         color: 1,
         openingBalance: 0);
     final cash = p.wallets.last.id;
-    expect(await p.delete(cash, rowCount: 3), contains('3'));
-    expect(p.wallets.length, 2);
-    expect(await p.delete(cash, rowCount: 0), isNull);
+    expect(p.deleteTarget(cash)?.id, p.defaultWallet.id);
+    expect(await p.delete(cash), isNull);
     expect(p.wallets.length, 1);
+  });
+
+  test('deleting the default promotes the next wallet', () async {
+    await p.fetch('u1');
+    await p.add(
+        userId: 'u1',
+        name: 'Cash',
+        icon: 'payments',
+        color: 1,
+        openingBalance: 0);
+    final main = p.defaultWallet.id;
+    final cash = p.wallets.last.id;
+    expect(p.deleteTarget(main)?.id, cash);
+    expect(await p.delete(main), isNull);
+    expect(p.wallets.single.id, cash);
+    expect(p.defaultWallet.isDefault, isTrue);
+    expect(service.stored.single.isDefault, isTrue);
   });
 
   test('clear() forgets the wallets on logout', () async {

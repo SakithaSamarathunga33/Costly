@@ -9,6 +9,7 @@ import '../models/debt_model.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../utils/constants.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/app_fab.dart';
@@ -24,6 +25,7 @@ import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
+import '../widgets/money/category_icon.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/money/stat_card.dart';
 import '../widgets/progress/app_progress_bar.dart';
@@ -257,18 +259,25 @@ class _DebtCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                      gradient: colors.pillGradient, shape: BoxShape.circle),
-                  child: Text(_initials,
-                      style: AppTypography.labelMedium.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white)),
-                ),
+                if (payLaterProvider(debt.person) case final p?)
+                  CategoryIcon(
+                    icon: getCategoryIcon(p['icon'] as String),
+                    color: Color(p['color'] as int),
+                    size: 42,
+                  )
+                else
+                  Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                        gradient: colors.pillGradient, shape: BoxShape.circle),
+                    child: Text(_initials,
+                        style: AppTypography.labelMedium.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white)),
+                  ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -652,7 +661,7 @@ class _AddPayLaterForm extends StatefulWidget {
 class _AddPayLaterFormState extends State<_AddPayLaterForm> {
   final _nameCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
-  int _provider = 0;
+  String _provider = kPayLaterProviders.first['name'] as String;
   int _installments = 3;
   DateTime _purchaseDate = DateUtils.dateOnly(DateTime.now());
   String _category = 'Shopping';
@@ -684,7 +693,7 @@ class _AddPayLaterFormState extends State<_AddPayLaterForm> {
       final plan = await context.read<DebtProvider>().addDebt(
             userId: widget.userId,
             name: name,
-            person: kPayLaterProviders[_provider],
+            person: _provider,
             totalAmount: amount,
             debtType: 'owed_by_me',
             installments: _installments,
@@ -725,10 +734,10 @@ class _AddPayLaterFormState extends State<_AddPayLaterForm> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         label('Provider'),
-        FilterChipRow(
-          labels: kPayLaterProviders,
-          selectedIndex: _provider,
-          onSelected: (i) => setState(() => _provider = i),
+        CategorySelector(
+          options: kPayLaterProviders.map(CategoryOption.fromMap).toList(),
+          selected: _provider,
+          onSelected: (n) => setState(() => _provider = n),
         ),
         const SizedBox(height: 16),
         AppTextField(
