@@ -22,7 +22,7 @@ dependencies:
   # Date formatting
   intl: ^0.20.3
   # Charts for analytics
-  fl_chart: ^0.68.0
+  fl_chart: ^1.2.0
   # Local storage for session persistence
   shared_preferences: ^2.2.2
   google_sign_in: ^6.2.1
