@@ -10,6 +10,7 @@ import 'package:expense_tracker/providers/auth_provider.dart';
 import 'package:expense_tracker/providers/budget_provider.dart';
 import 'package:expense_tracker/providers/category_provider.dart';
 import 'package:expense_tracker/providers/debt_provider.dart';
+import 'package:expense_tracker/providers/wallet_provider.dart';
 import 'package:expense_tracker/providers/recurring_transaction_provider.dart';
 import 'package:expense_tracker/providers/savings_goal_provider.dart';
 import 'package:expense_tracker/providers/theme_provider.dart';
@@ -80,6 +81,7 @@ Widget _app(TransactionProvider tx, Widget home) => MultiProvider(
         ChangeNotifierProvider(create: (_) => RecurringTransactionProvider()),
         ChangeNotifierProvider(create: (_) => SavingsGoalProvider()),
         ChangeNotifierProvider(create: (_) => DebtProvider()),
+        ChangeNotifierProvider(create: (_) => WalletProvider()),
       ],
       child: MaterialApp(theme: AppTheme.dark, home: home),
     );

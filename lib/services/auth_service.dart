@@ -245,6 +245,7 @@ class AuthService {
     'savings_goals',
     'debts',
     'budgets',
+    'wallets',
   ];
 
   /// Delete everything [uid] owns in Firestore, the profile doc last.

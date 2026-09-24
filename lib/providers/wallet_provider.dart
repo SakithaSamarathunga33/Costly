@@ -1,0 +1,105 @@
+import 'package:flutter/material.dart';
+
+import '../models/wallet_model.dart';
+import '../services/wallet_service.dart';
+
+/// The account's wallets. Every account has at least one: the default,
+/// created on first fetch, which owns every row with no `walletId`.
+class WalletProvider extends ChangeNotifier {
+  WalletProvider({WalletService? service})
+      : _service = service ?? WalletService();
+
+  final WalletService _service;
+  List<WalletModel> _wallets = [];
+  bool _isLoading = false;
+
+  List<WalletModel> get wallets => List.unmodifiable(_wallets);
+  bool get isLoading => _isLoading;
+
+  /// More than the default: the wallet pill, filter and Home card appear.
+  bool get hasMany => _wallets.length > 1;
+
+  /// Only valid after [fetch]; the default is created there when missing.
+  WalletModel get defaultWallet => _wallets.firstWhere((w) => w.isDefault,
+      orElse: () => _wallets.first);
+
+  WalletModel? byId(String? id) {
+    if (id == null) return _wallets.isEmpty ? null : defaultWallet;
+    for (final w in _wallets) {
+      if (w.id == id) return w;
+    }
+    return null;
+  }
+
+  /// Added to lifetime income − expenses to give the app total.
+  double get totalOpeningBalance =>
+      _wallets.fold(0.0, (s, w) => s + w.openingBalance);
+
+  Future<void> fetch(String userId) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      _wallets = await _service.getAll(userId);
+      if (_wallets.isEmpty) {
+        _wallets.add(await _service.add(WalletModel(
+          id: '',
+          userId: userId,
+          name: 'Main',
+          isDefault: true,
+          createdAt: DateTime.now(),
+        )));
+      }
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> add({
+    required String userId,
+    required String name,
+    required String icon,
+    required int color,
+    required double openingBalance,
+  }) async {
+    final saved = await _service.add(WalletModel(
+      id: '',
+      userId: userId,
+      name: name,
+      icon: icon,
+      color: color,
+      openingBalance: openingBalance,
+      createdAt: DateTime.now(),
+    ));
+    _wallets.add(saved);
+    notifyListeners();
+  }
+
+  Future<void> update(WalletModel wallet) async {
+    await _service.update(wallet);
+    final i = _wallets.indexWhere((w) => w.id == wallet.id);
+    if (i != -1) _wallets[i] = wallet;
+    notifyListeners();
+  }
+
+  /// Deletes an empty, non-default wallet. Returns the reason when refused;
+  /// [rowCount] is how many transactions still name the wallet.
+  Future<String?> delete(String id, {required int rowCount}) async {
+    final wallet = byId(id);
+    if (wallet == null) return null;
+    if (wallet.isDefault) return 'The default wallet cannot be deleted';
+    if (rowCount > 0) {
+      return 'Move or delete its $rowCount transaction${rowCount == 1 ? '' : 's'} first';
+    }
+    await _service.delete(id);
+    _wallets.removeWhere((w) => w.id == id);
+    notifyListeners();
+    return null;
+  }
+
+  /// Logout: the next account starts from its own fetch.
+  void clear() {
+    _wallets = [];
+    notifyListeners();
+  }
+}

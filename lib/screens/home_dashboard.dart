@@ -9,6 +9,7 @@ import '../providers/debt_provider.dart';
 import '../providers/recurring_transaction_provider.dart';
 import '../providers/savings_goal_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../providers/wallet_provider.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -88,6 +89,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
             .fetchGoals(authProvider.userId);
         Provider.of<DebtProvider>(context, listen: false)
             .fetchDebts(authProvider.userId);
+        Provider.of<WalletProvider>(context, listen: false)
+            .fetch(authProvider.userId);
       }
     });
   }

@@ -13,6 +13,7 @@ import 'providers/budget_provider.dart';
 import 'providers/recurring_transaction_provider.dart';
 import 'providers/savings_goal_provider.dart';
 import 'providers/debt_provider.dart';
+import 'providers/wallet_provider.dart';
 import 'services/notification_service.dart';
 import 'screens/recurring_transactions_screen.dart';
 import 'screens/notification_settings_screen.dart';
@@ -237,6 +238,7 @@ class ExpenseTrackerApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => RecurringTransactionProvider()),
         ChangeNotifierProvider(create: (_) => SavingsGoalProvider()),
         ChangeNotifierProvider(create: (_) => DebtProvider()),
+        ChangeNotifierProvider(create: (_) => WalletProvider()),
       ],
       child: HomeWidgetUpdater(
         child: Consumer<ThemeProvider>(

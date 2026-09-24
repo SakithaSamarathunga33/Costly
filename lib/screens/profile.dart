@@ -19,6 +19,7 @@ import '../providers/recurring_transaction_provider.dart';
 import '../providers/savings_goal_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../providers/wallet_provider.dart';
 import '../services/app_lock_service.dart';
 import '../services/app_update_service.dart';
 import '../services/cloudinary_service.dart';
@@ -192,6 +193,8 @@ class ProfileScreen extends StatelessWidget {
     context.read<RecurringTransactionProvider>().fetchAndProcess(userId);
     context.read<SavingsGoalProvider>().fetchGoals(userId);
     context.read<DebtProvider>().fetchDebts(userId);
+    // Erase-all removed the wallets; fetch recreates the default.
+    context.read<WalletProvider>().fetch(userId);
     showTopToast(context, 'All data erased');
   }
 
@@ -670,9 +673,11 @@ class ProfileScreen extends StatelessWidget {
                           final catProvider = Provider.of<CategoryProvider>(
                               context,
                               listen: false);
+                          final walletProvider = context.read<WalletProvider>();
                           await authProvider.logout();
                           txProvider.clear();
                           catProvider.clear();
+                          walletProvider.clear();
                           if (context.mounted) {
                             Navigator.pushNamedAndRemoveUntil(
                                 context, '/login_screen', (route) => false);

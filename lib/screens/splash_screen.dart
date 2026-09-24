@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
@@ -106,9 +107,13 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
       });
     }
 
+    final wallets = Provider.of<WalletProvider>(context, listen: false);
     Future<void> load() async {
       await auth.initialize();
-      if (auth.isLoggedIn) await tx.fetchTransactions(auth.userId);
+      if (auth.isLoggedIn) {
+        await tx.fetchTransactions(auth.userId);
+        await wallets.fetch(auth.userId);
+      }
     }
 
     await Future.wait([

@@ -13,6 +13,7 @@ import 'package:expense_tracker/providers/debt_provider.dart';
 import 'package:expense_tracker/providers/savings_goal_provider.dart';
 import 'package:expense_tracker/providers/theme_provider.dart';
 import 'package:expense_tracker/providers/transaction_provider.dart';
+import 'package:expense_tracker/providers/wallet_provider.dart';
 import 'package:expense_tracker/screens/analytics.dart';
 import 'package:expense_tracker/screens/budget_settings.dart';
 import 'package:expense_tracker/screens/debts_screen.dart';
@@ -105,6 +106,7 @@ class _Frame extends StatelessWidget {
                 ChangeNotifierProvider<BudgetProvider>(create: (_) => FakeBudget()),
                 ChangeNotifierProvider<SavingsGoalProvider>(create: (_) => FakeSavings()),
                 ChangeNotifierProvider<DebtProvider>(create: (_) => FakeDebts()),
+                ChangeNotifierProvider<WalletProvider>(create: (_) => WalletProvider()),
                 ChangeNotifierProvider<ThemeProvider>(create: (_) => ThemeProvider()),
               ],
               child: _page(page),

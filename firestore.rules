@@ -55,6 +55,12 @@ service cloud.firestore {
       allow update: if ownsDoc() && keepsOwner();
     }
 
+    match /wallets/{id} {
+      allow read, delete: if ownsDoc();
+      allow create: if createsOwn();
+      allow update: if ownsDoc() && keepsOwner();
+    }
+
     // Doc id is "{uid}_{yyyy}_{mm}", so ownership is checkable before the doc exists
     // (the app reads the current month's budget whether or not it has been saved).
     // `ownsDoc()` is the second branch so owner-filtered list queries also pass.
