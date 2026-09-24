@@ -1,8 +1,7 @@
 # Receipts and split bills
 
 Date: 2026-09-24
-Status: design presented in chat; **awaiting the owner's approval**. After it is
-approved, run superpowers:writing-plans on this spec.
+Status: approved by the owner 2026-09-25 (plan: docs/superpowers/plans/2026-09-25-receipts-and-splits.md).
 
 ## Decisions already made by the owner
 
