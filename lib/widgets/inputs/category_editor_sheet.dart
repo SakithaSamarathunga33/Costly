@@ -151,7 +151,8 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
             label: widget.amountLabel!,
             controller: _amount,
             hint: '0',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: const TextInputType.numberWithOptions(
+                decimal: true, signed: true),
           ),
         ],
         const SizedBox(height: AppSpacing.lg),

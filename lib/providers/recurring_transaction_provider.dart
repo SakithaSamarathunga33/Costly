@@ -4,9 +4,19 @@ import '../services/recurring_transaction_service.dart';
 import '../services/transaction_service.dart';
 
 class RecurringTransactionProvider extends ChangeNotifier {
-  final RecurringTransactionService _service =
-      RecurringTransactionService();
-  final TransactionService _txService = TransactionService();
+  RecurringTransactionProvider({
+    RecurringTransactionService? service,
+    TransactionService? txService,
+  })  : _service = service ?? RecurringTransactionService(),
+        _txService = txService ?? TransactionService();
+
+  final RecurringTransactionService _service;
+  final TransactionService _txService;
+
+  /// Templates that would book rows into [walletId]; deleting the wallet
+  /// is refused while any exist, so no future row is orphaned.
+  int templateCountForWallet(String walletId) =>
+      _items.where((r) => r.walletId == walletId).length;
 
   List<RecurringTransactionModel> _items = [];
   bool _isLoading = false;
@@ -67,7 +77,6 @@ class RecurringTransactionProvider extends ChangeNotifier {
     }
     return created;
   }
-
 
   Future<void> add({
     required String userId,

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/wallet_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/recurring_transaction_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
@@ -73,9 +74,13 @@ class WalletsScreen extends StatelessWidget {
       destructive: true,
     );
     if (!ok || !context.mounted) return;
-    final error = await wallets.delete(w.id,
-        rowCount:
-            tx.rowCountForWallet(w.id, defaultId: wallets.defaultWallet.id));
+    final recurring = context.read<RecurringTransactionProvider>();
+    final error = await wallets.delete(
+      w.id,
+      rowCount:
+          tx.rowCountForWallet(w.id, defaultId: wallets.defaultWallet.id) +
+              recurring.templateCountForWallet(w.id),
+    );
     if (!context.mounted) return;
     showTopToast(context, error ?? '"${w.name}" deleted',
         isError: error != null);

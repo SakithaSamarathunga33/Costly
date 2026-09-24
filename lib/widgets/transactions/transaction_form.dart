@@ -119,7 +119,7 @@ class _TransactionFormState extends State<TransactionForm> {
   late String _category;
   late DateTime _date;
   late List<String> _tags;
-  late final String _snapshot;
+  late String _snapshot;
   bool _saving = false;
   bool _notesOpen = false;
   bool _tagsOpen = false;
@@ -169,6 +169,9 @@ class _TransactionFormState extends State<TransactionForm> {
     // The host learns the last-used wallet from disk after its first build.
     if (old.initialWalletId != widget.initialWalletId && !_walletTouched) {
       _walletId = widget.initialWalletId;
+      // Not a user change: an untouched sheet must still close without
+      // asking to discard.
+      _snapshot = _snap();
     }
   }
 

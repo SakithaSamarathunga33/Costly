@@ -74,10 +74,13 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
     ];
     final defaultId =
         walletProvider.wallets.isEmpty ? null : walletProvider.defaultWallet.id;
-    final initialWalletId = widget.initial?.walletId ??
-        (walletProvider.byId(_lastWalletId) != null
-            ? _lastWalletId
-            : defaultId);
+    // Editing keeps the stored wallet (null = the default); a new row starts
+    // on the last-used wallet when it still exists, else the default.
+    final lastKnown =
+        _lastWalletId != null && walletProvider.byId(_lastWalletId) != null;
+    final initialWalletId = widget.initial != null
+        ? widget.initial!.walletId ?? defaultId
+        : (lastKnown ? _lastWalletId : defaultId);
 
     return TransactionForm(
       initialType: widget.initialType,

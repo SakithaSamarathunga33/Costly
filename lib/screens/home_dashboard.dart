@@ -14,7 +14,6 @@ import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../utils/constants.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/notifications_bell.dart';
 import '../widgets/feedback/empty_state.dart';
@@ -27,6 +26,7 @@ import '../widgets/layout/section_header.dart';
 import '../widgets/money/balance_hero_card.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/money/stat_card.dart';
+import '../widgets/money/transaction_look.dart';
 import '../widgets/money/transaction_tile.dart';
 import '../widgets/money/wallets_card.dart';
 import 'main_shell.dart';
@@ -90,8 +90,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
             .fetchGoals(authProvider.userId);
         Provider.of<DebtProvider>(context, listen: false)
             .fetchDebts(authProvider.userId);
+      }
+      // Outside the gate: logout clears the wallets but leaves the
+      // transactions flag, so a re-login would otherwise never reload them.
+      if (authProvider.isLoggedIn) {
         Provider.of<WalletProvider>(context, listen: false)
-            .fetch(authProvider.userId);
+            .ensureLoaded(authProvider.userId);
       }
     });
   }
@@ -326,15 +330,22 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                   TransactionTile(
                                     title: recent[i].title,
                                     subtitle: _rowSubtitle(
-                                        recent[i].date, recent[i].category),
+                                        recent[i].date,
+                                        recent[i].isTransfer
+                                            ? transferLabel(
+                                                recent[i],
+                                                (id) =>
+                                                    walletProvider
+                                                        .byId(id)
+                                                        ?.name ??
+                                                    'Wallet')
+                                            : recent[i].category),
                                     amount: recent[i].amount,
-                                    type: recent[i].type == 'income'
-                                        ? MoneyType.income
-                                        : MoneyType.expense,
-                                    icon: getCategoryIconByName(
-                                        recent[i].category, customCats),
-                                    iconColor: getCategoryColor(
-                                        recent[i].category, customCats),
+                                    type: moneyTypeOf(recent[i]),
+                                    icon:
+                                        transactionIcon(recent[i], customCats),
+                                    iconColor: transactionIconColor(
+                                        recent[i], customCats, colors),
                                     currencySymbol: currencySymbol,
                                     tags: recent[i].tags,
                                     showDivider: i != recent.length - 1,

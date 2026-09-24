@@ -4,10 +4,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../models/transaction_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
-import '../../utils/constants.dart';
 import '../../utils/transaction_grouping.dart';
 import '../money/date_group_header.dart';
-import '../money/money_text.dart';
+import '../money/transaction_look.dart';
 import '../money/transaction_tile.dart';
 
 /// Day-grouped transaction slivers: a pinned header carrying the day's net,
@@ -109,7 +108,7 @@ class _Row extends StatelessWidget {
     final time = DateFormat('h:mm a').format(tx.date);
     String wallet(String? id) => walletNames[id ?? defaultWalletId] ?? 'Wallet';
     final subtitle = tx.isTransfer
-        ? '${wallet(tx.walletId)} → ${wallet(tx.toWalletId)} · $time'
+        ? '${transferLabel(tx, wallet)} · $time'
         : walletNames.length > 1
             ? '${wallet(tx.walletId)} · ${tx.category} · $time'
             : '${tx.category} · $time';
@@ -117,17 +116,9 @@ class _Row extends StatelessWidget {
       title: tx.title,
       subtitle: subtitle,
       amount: tx.amount,
-      type: tx.isTransfer
-          ? MoneyType.transfer
-          : tx.type == 'income'
-              ? MoneyType.income
-              : MoneyType.expense,
-      icon: tx.isTransfer
-          ? Symbols.swap_horiz_rounded
-          : getCategoryIconByName(tx.category, customCategories),
-      iconColor: tx.isTransfer
-          ? colors.lavender
-          : getCategoryColor(tx.category, customCategories),
+      type: moneyTypeOf(tx),
+      icon: transactionIcon(tx, customCategories),
+      iconColor: transactionIconColor(tx, customCategories, colors),
       currencySymbol: currencySymbol,
       tags: tx.tags,
       selected: selected,

@@ -7,6 +7,7 @@ import 'package:expense_tracker/screens/wallets_screen.dart';
 import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:expense_tracker/services/wallet_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/feedback/app_fab.dart';
 import 'package:expense_tracker/widgets/money/wallets_card.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
@@ -86,13 +87,32 @@ void main() {
     tx = TransactionProvider(service: _FakeTx());
     w = WalletProvider(service: _FakeWallets());
     await w.fetch('u1');
-    await w.add(userId: 'u1', name: 'Cash', icon: 'payments', color: 1, openingBalance: 500);
+    await w.add(
+        userId: 'u1',
+        name: 'Cash',
+        icon: 'payments',
+        color: 1,
+        openingBalance: 500);
     final today = DateTime.now();
-    await tx.addIncome(userId: 'u1', title: 'Pay', amount: 1000, category: 'Salary', date: today);
-    await tx.addExpense(userId: 'u1', title: 'Tea', amount: 50, category: 'Food', date: today,
+    await tx.addIncome(
+        userId: 'u1',
+        title: 'Pay',
+        amount: 1000,
+        category: 'Salary',
+        date: today);
+    await tx.addExpense(
+        userId: 'u1',
+        title: 'Tea',
+        amount: 50,
+        category: 'Food',
+        date: today,
         walletId: w.wallets.last.id);
-    await tx.addTransfer(userId: 'u1', fromWalletId: w.defaultWallet.id,
-        toWalletId: w.wallets.last.id, amount: 200, date: today);
+    await tx.addTransfer(
+        userId: 'u1',
+        fromWalletId: w.defaultWallet.id,
+        toWalletId: w.wallets.last.id,
+        amount: 200,
+        date: today);
   });
 
   testWidgets('lists each wallet with its balance and marks the default',
@@ -120,5 +140,16 @@ void main() {
     expect(find.text('\$ 800'), findsOneWidget);
     expect(find.text('\$ 650'), findsOneWidget);
     expect(find.text('Transfer'), findsOneWidget);
+  });
+
+  testWidgets('the opening balance field accepts a minus sign', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_app(tx, w, const WalletsScreen()));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byType(AppFab));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.widgetWithText(TextField, '0'));
+    expect(field.keyboardType.signed, isTrue);
   });
 }

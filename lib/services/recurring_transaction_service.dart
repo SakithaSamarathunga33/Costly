@@ -3,7 +3,9 @@ import 'database_service.dart';
 import '../models/recurring_transaction_model.dart';
 
 class RecurringTransactionService {
-  final _col = FirebaseFirestore.instance.collection('recurring_transactions');
+  // A getter, not a field, so a test fake can extend this without Firebase.
+  CollectionReference<Map<String, dynamic>> get _col =>
+      FirebaseFirestore.instance.collection('recurring_transactions');
 
   Future<List<RecurringTransactionModel>> getAll(String userId) async {
     final snap = await _col.where('userId', isEqualTo: userId).get();

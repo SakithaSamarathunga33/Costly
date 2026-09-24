@@ -12,16 +12,18 @@ class WalletProvider extends ChangeNotifier {
   final WalletService _service;
   List<WalletModel> _wallets = [];
   bool _isLoading = false;
+  String? _error;
 
   List<WalletModel> get wallets => List.unmodifiable(_wallets);
   bool get isLoading => _isLoading;
+  String? get error => _error;
 
   /// More than the default: the wallet pill, filter and Home card appear.
   bool get hasMany => _wallets.length > 1;
 
   /// Only valid after [fetch]; the default is created there when missing.
-  WalletModel get defaultWallet => _wallets.firstWhere((w) => w.isDefault,
-      orElse: () => _wallets.first);
+  WalletModel get defaultWallet =>
+      _wallets.firstWhere((w) => w.isDefault, orElse: () => _wallets.first);
 
   WalletModel? byId(String? id) {
     if (id == null) return _wallets.isEmpty ? null : defaultWallet;
@@ -35,13 +37,23 @@ class WalletProvider extends ChangeNotifier {
   double get totalOpeningBalance =>
       _wallets.fold(0.0, (s, w) => s + w.openingBalance);
 
+  /// Fetches when nothing is loaded yet (a fresh session, or after logout),
+  /// so screens can call it on every visit without refetching.
+  Future<void> ensureLoaded(String userId) async {
+    if (_wallets.isNotEmpty || _isLoading) return;
+    await fetch(userId);
+  }
+
   Future<void> fetch(String userId) async {
     _isLoading = true;
+    _error = null;
     notifyListeners();
     try {
-      _wallets = await _service.getAll(userId);
-      if (_wallets.isEmpty) {
-        _wallets.add(await _service.add(WalletModel(
+      final loaded = await _service.getAll(userId);
+      if (loaded.isEmpty) {
+        // The default is only created after a successful read: a failed
+        // read must not add a second "Main" next to the real one.
+        loaded.add(await _service.add(WalletModel(
           id: '',
           userId: userId,
           name: 'Main',
@@ -49,6 +61,9 @@ class WalletProvider extends ChangeNotifier {
           createdAt: DateTime.now(),
         )));
       }
+      _wallets = loaded;
+    } catch (e) {
+      _error = 'Failed to load wallets: $e';
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -89,7 +104,7 @@ class WalletProvider extends ChangeNotifier {
     if (wallet == null) return null;
     if (wallet.isDefault) return 'The default wallet cannot be deleted';
     if (rowCount > 0) {
-      return 'Move or delete its $rowCount transaction${rowCount == 1 ? '' : 's'} first';
+      return 'It still has $rowCount transaction${rowCount == 1 ? '' : 's'} or recurring template${rowCount == 1 ? '' : 's'}';
     }
     await _service.delete(id);
     _wallets.removeWhere((w) => w.id == id);
