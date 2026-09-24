@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/transaction_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
+import '../../providers/wallet_provider.dart';
 import '../../services/cloudinary_service.dart';
 import '../../utils/top_toast.dart';
 import '../inputs/category_selector.dart';
+import '../inputs/wallet_picker.dart';
 import 'transaction_form.dart';
 
 class TransactionFormHost extends StatefulWidget {
@@ -24,7 +27,8 @@ class TransactionFormHost extends StatefulWidget {
 
   final String initialType;
   final String submitLabel;
-  final Future<bool> Function(BuildContext context, TransactionFormResult result) onSubmit;
+  final Future<bool> Function(
+      BuildContext context, TransactionFormResult result) onSubmit;
   final bool allowTypeSwitch;
   final TransactionModel? initial;
   final DateTime? lastDate;
@@ -35,14 +39,24 @@ class TransactionFormHost extends StatefulWidget {
 }
 
 class _TransactionFormHostState extends State<TransactionFormHost> {
+  /// Wallet the user picked last time; the pill starts there.
+  static const _lastWalletKey = 'last_wallet_id';
+  String? _lastWalletId;
+
   @override
   void initState() {
     super.initState();
+    SharedPreferences.getInstance().then((prefs) {
+      if (mounted) {
+        setState(() => _lastWalletId = prefs.getString(_lastWalletKey));
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final auth = Provider.of<AuthProvider>(context, listen: false);
       if (auth.userId.isNotEmpty) {
-        Provider.of<CategoryProvider>(context, listen: false).fetchCustomCategories(auth.userId);
+        Provider.of<CategoryProvider>(context, listen: false)
+            .fetchCustomCategories(auth.userId);
       }
     });
   }
@@ -52,6 +66,18 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
     final auth = Provider.of<AuthProvider>(context);
     final cats = Provider.of<CategoryProvider>(context);
     final txProvider = Provider.of<TransactionProvider>(context, listen: false);
+    final walletProvider = Provider.of<WalletProvider>(context);
+    final wallets = [
+      for (final w in walletProvider.wallets)
+        WalletOption(
+            id: w.id, name: w.name, iconKey: w.icon, colorValue: w.color),
+    ];
+    final defaultId =
+        walletProvider.wallets.isEmpty ? null : walletProvider.defaultWallet.id;
+    final initialWalletId = widget.initial?.walletId ??
+        (walletProvider.byId(_lastWalletId) != null
+            ? _lastWalletId
+            : defaultId);
 
     return TransactionForm(
       initialType: widget.initialType,
@@ -62,11 +88,15 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
       lastDate: widget.lastDate,
       initialCategory: widget.initialCategory,
       receiptsEnabled: CloudinaryService.isConfigured,
+      wallets: wallets,
+      initialWalletId: initialWalletId,
       // Big enough to read the small print on a receipt, small enough to
       // upload quickly on mobile data.
       pickReceipt: (source) => ImagePicker()
           .pickImage(source: source, maxWidth: 1600, imageQuality: 70),
-      categoriesFor: (type) => (type == 'expense' ? cats.allExpenseCategories : cats.allIncomeCategories)
+      categoriesFor: (type) => (type == 'expense'
+              ? cats.allExpenseCategories
+              : cats.allIncomeCategories)
           .map(CategoryOption.fromMap)
           .toList(),
       onCreateCategory: (type, r) => cats.addCustomCategory(
@@ -100,14 +130,23 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
             auth.userId, option.name, type);
         if (!deleted) {
           if (mounted) {
-            showTopToast(this.context, txProvider.error ?? 'Failed to delete category',
+            showTopToast(
+                this.context, txProvider.error ?? 'Failed to delete category',
                 isError: true);
           }
           return false;
         }
-        return cats.deleteCustomCategory(userId: auth.userId, categoryId: option.id!);
+        return cats.deleteCustomCategory(
+            userId: auth.userId, categoryId: option.id!);
       },
-      onSubmit: (result) => widget.onSubmit(context, result),
+      onSubmit: (result) async {
+        final ok = await widget.onSubmit(context, result);
+        if (ok && result.walletId != null) {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_lastWalletKey, result.walletId!);
+        }
+        return ok;
+      },
     );
   }
 }

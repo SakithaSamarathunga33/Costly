@@ -32,6 +32,7 @@ class EditTransactionScreen extends StatelessWidget {
       date: r.date,
       notes: r.notes,
       tags: r.tags,
+      walletId: r.walletId,
       receiptUrl: resolveReceiptUrl(
           picked: r.receiptFile != null,
           uploaded: uploaded,

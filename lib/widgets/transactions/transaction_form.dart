@@ -14,6 +14,7 @@ import '../inputs/app_text_field.dart';
 import '../inputs/category_editor_sheet.dart';
 import '../inputs/category_selector.dart';
 import '../inputs/date_field.dart';
+import '../inputs/wallet_picker.dart';
 import '../inputs/segmented_toggle.dart';
 import '../layout/app_bottom_sheet.dart';
 import '../money/money_text.dart';
@@ -33,6 +34,7 @@ class TransactionFormResult {
     this.receiptFile,
     this.receiptUrl,
     this.split,
+    this.walletId,
   });
 
   final String title;
@@ -52,6 +54,9 @@ class TransactionFormResult {
 
   /// Parts of a split bill (new expenses only); null for an ordinary save.
   final List<SplitPart>? split;
+
+  /// Wallet the money moves through; null only when the host had none.
+  final String? walletId;
 }
 
 class TransactionForm extends StatefulWidget {
@@ -71,15 +76,21 @@ class TransactionForm extends StatefulWidget {
     this.initialCategory,
     this.receiptsEnabled = false,
     this.pickReceipt,
+    this.wallets = const [],
+    this.initialWalletId,
   });
 
   final String initialType;
   final String submitLabel;
   final String currencySymbol;
   final List<CategoryOption> Function(String type) categoriesFor;
-  final Future<bool> Function(String type, CategoryEditorResult result) onCreateCategory;
-  final Future<bool> Function(String type, CategoryOption option, CategoryEditorResult result) onUpdateCategory;
-  final Future<bool> Function(String type, CategoryOption option) onDeleteCategory;
+  final Future<bool> Function(String type, CategoryEditorResult result)
+      onCreateCategory;
+  final Future<bool> Function(
+          String type, CategoryOption option, CategoryEditorResult result)
+      onUpdateCategory;
+  final Future<bool> Function(String type, CategoryOption option)
+      onDeleteCategory;
   final Future<bool> Function(TransactionFormResult result) onSubmit;
   final bool allowTypeSwitch;
   final TransactionModel? initial;
@@ -89,6 +100,12 @@ class TransactionForm extends StatefulWidget {
   /// Shows the Receipt pill. False when the build has no Cloudinary settings.
   final bool receiptsEnabled;
   final Future<XFile?> Function(ImageSource source)? pickReceipt;
+
+  /// The account's wallets. The Wallet pill appears only with more than one.
+  final List<WalletOption> wallets;
+
+  /// Stored wallet when editing, else the last used or the default one.
+  final String? initialWalletId;
 
   @override
   State<TransactionForm> createState() => _TransactionFormState();
@@ -110,6 +127,8 @@ class _TransactionFormState extends State<TransactionForm> {
   String? _receiptUrl;
   bool _splitting = false;
   List<SplitPart> _parts = const [];
+  String? _walletId;
+  bool _walletTouched = false;
 
   @override
   void initState() {
@@ -127,11 +146,13 @@ class _TransactionFormState extends State<TransactionForm> {
     _date = initial?.date ?? DateTime.now();
     _tags = List.of(initial?.tags ?? const <String>[]);
     _receiptUrl = initial?.receiptUrl;
+    _walletId = widget.initialWalletId;
     final options = widget.categoriesFor(_type);
     // Edit keeps the stored category even if it is not (yet) among the options.
     _category = initial != null
         ? initial.category
-        : (widget.initialCategory != null && options.any((o) => o.name == widget.initialCategory)
+        : (widget.initialCategory != null &&
+                options.any((o) => o.name == widget.initialCategory)
             ? widget.initialCategory!
             : (options.isNotEmpty ? options.first.name : ''));
     _notesOpen = _notes.text.isNotEmpty;
@@ -139,6 +160,15 @@ class _TransactionFormState extends State<TransactionForm> {
     _snapshot = _snap();
     for (final c in [_title, _amount, _notes]) {
       c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant TransactionForm old) {
+    super.didUpdateWidget(old);
+    // The host learns the last-used wallet from disk after its first build.
+    if (old.initialWalletId != widget.initialWalletId && !_walletTouched) {
+      _walletId = widget.initialWalletId;
     }
   }
 
@@ -151,7 +181,7 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   String _snap() =>
-      '${_title.text}|${_amount.text}|${_notes.text}|$_type|$_category|${_date.year}-${_date.month}-${_date.day}|${_tags.join(',')}|${_receiptFile?.name}|$_receiptUrl|$_splitting';
+      '${_title.text}|${_amount.text}|${_notes.text}|$_type|$_category|${_date.year}-${_date.month}-${_date.day}|${_tags.join(',')}|${_receiptFile?.name}|$_receiptUrl|$_splitting|$_walletId';
 
   bool get _dirty => _snap() != _snapshot;
 
@@ -189,6 +219,7 @@ class _TransactionFormState extends State<TransactionForm> {
         receiptFile: _receiptFile,
         receiptUrl: _receiptUrl,
         split: _splitting ? List.of(_parts) : null,
+        walletId: _walletId,
       ));
     } finally {
       // On success keep the button busy: the host pops the route and a
@@ -198,6 +229,25 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   bool get _canSplit => _type == 'expense' && widget.initial == null;
+  bool get _showWallet => widget.wallets.length > 1;
+
+  String get _walletName {
+    for (final w in widget.wallets) {
+      if (w.id == _walletId) return w.name;
+    }
+    return 'Wallet';
+  }
+
+  Future<void> _pickWallet() async {
+    final picked = await showWalletPicker(context,
+        wallets: widget.wallets, selectedId: _walletId);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _walletId = picked;
+      _walletTouched = true;
+    });
+  }
+
   bool get _hasReceipt => _receiptFile != null || _receiptUrl != null;
 
   /// Take, choose, view or remove the receipt photo.
@@ -227,8 +277,8 @@ class _TransactionFormState extends State<TransactionForm> {
           children: [
             row(Symbols.photo_camera_rounded, 'Take photo', 'camera',
                 colors.textPrimary),
-            row(Symbols.photo_library_rounded, 'Choose from gallery',
-                'gallery', colors.textPrimary),
+            row(Symbols.photo_library_rounded, 'Choose from gallery', 'gallery',
+                colors.textPrimary),
             if (_hasReceipt) ...[
               row(Symbols.visibility_rounded, 'View', 'view',
                   colors.textPrimary),
@@ -242,9 +292,8 @@ class _TransactionFormState extends State<TransactionForm> {
     if (!mounted || action == null) return;
     switch (action) {
       case 'camera' || 'gallery':
-        final file = await widget.pickReceipt?.call(action == 'camera'
-            ? ImageSource.camera
-            : ImageSource.gallery);
+        final file = await widget.pickReceipt?.call(
+            action == 'camera' ? ImageSource.camera : ImageSource.gallery);
         if (file != null && mounted) setState(() => _receiptFile = file);
       case 'view':
         await _viewReceipt();
@@ -354,7 +403,8 @@ class _TransactionFormState extends State<TransactionForm> {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Delete category',
-      message: 'Delete "${option.name}" and all expenses/income related to this category?',
+      message:
+          'Delete "${option.name}" and all expenses/income related to this category?',
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -452,8 +502,7 @@ class _TransactionFormState extends State<TransactionForm> {
                     children: [
                       Text('CATEGORY',
                           style: AppTypography.labelSmall.copyWith(
-                              letterSpacing: 1.2,
-                              color: colors.textSecondary)),
+                              letterSpacing: 1.2, color: colors.textSecondary)),
                       Semantics(
                         button: true,
                         label: 'Manage categories',
@@ -471,8 +520,7 @@ class _TransactionFormState extends State<TransactionForm> {
                   const SizedBox(height: 10),
                   // Negative margin lets the strip bleed to the sheet edges.
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 0),
+                    padding: const EdgeInsets.symmetric(horizontal: 0),
                     child: _splitting
                         ? SplitEditor(
                             total: double.tryParse(_amount.text.trim()) ?? 0,
@@ -514,11 +562,9 @@ class _TransactionFormState extends State<TransactionForm> {
                       Expanded(
                         child: DetailPill(
                           icon: Symbols.notes_rounded,
-                          label:
-                              _notes.text.isEmpty ? 'Add a note' : 'Note',
+                          label: _notes.text.isEmpty ? 'Add a note' : 'Note',
                           active: _notes.text.isNotEmpty,
-                          onTap: () =>
-                              setState(() => _notesOpen = !_notesOpen),
+                          onTap: () => setState(() => _notesOpen = !_notesOpen),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -530,28 +576,38 @@ class _TransactionFormState extends State<TransactionForm> {
                       ),
                     ],
                   ),
-                  if (widget.receiptsEnabled || _canSplit) ...[
+                  if (_showWallet || widget.receiptsEnabled || _canSplit) ...[
                     const SizedBox(height: 8),
-                    // Second row so five pills never crowd a 360px phone.
+                    // Second row so the pills never crowd a 360px phone.
                     Row(
                       children: [
-                        if (widget.receiptsEnabled)
-                          DetailPill(
-                            icon: Symbols.receipt_long_rounded,
-                            label: 'Receipt',
-                            active: _hasReceipt,
-                            onTap: _receiptActions,
-                          ),
-                        if (widget.receiptsEnabled && _canSplit)
-                          const SizedBox(width: 8),
-                        if (_canSplit)
-                          DetailPill(
-                            icon: Symbols.call_split_rounded,
-                            label: 'Split',
-                            active: _splitting,
-                            onTap: () =>
-                                setState(() => _splitting = !_splitting),
-                          ),
+                        for (final (i, pill) in <Widget>[
+                          if (_showWallet)
+                            DetailPill(
+                              icon: Symbols.account_balance_wallet_rounded,
+                              label: _walletName,
+                              active: true,
+                              onTap: _pickWallet,
+                            ),
+                          if (widget.receiptsEnabled)
+                            DetailPill(
+                              icon: Symbols.receipt_long_rounded,
+                              label: 'Receipt',
+                              active: _hasReceipt,
+                              onTap: _receiptActions,
+                            ),
+                          if (_canSplit)
+                            DetailPill(
+                              icon: Symbols.call_split_rounded,
+                              label: 'Split',
+                              active: _splitting,
+                              onTap: () =>
+                                  setState(() => _splitting = !_splitting),
+                            ),
+                        ].indexed) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          pill,
+                        ],
                       ],
                     ),
                   ],

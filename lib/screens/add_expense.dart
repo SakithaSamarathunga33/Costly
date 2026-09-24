@@ -47,6 +47,7 @@ class AddExpenseScreen extends StatelessWidget {
             notes: r.notes,
             tags: r.tags,
             receiptUrl: receiptUrl,
+            walletId: r.walletId,
           )
         : isIncome
             ? await txProvider.addIncome(
@@ -58,6 +59,7 @@ class AddExpenseScreen extends StatelessWidget {
                 notes: r.notes,
                 tags: r.tags,
                 receiptUrl: receiptUrl,
+                walletId: r.walletId,
               )
             : await txProvider.addExpense(
                 userId: auth.userId,
@@ -68,6 +70,7 @@ class AddExpenseScreen extends StatelessWidget {
                 notes: r.notes,
                 tags: r.tags,
                 receiptUrl: receiptUrl,
+                walletId: r.walletId,
               );
     if (!context.mounted) return ok;
     if (ok) {
