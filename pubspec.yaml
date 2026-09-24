@@ -20,7 +20,7 @@ dependencies:
   firebase_auth: ^5.4.1
   cloud_firestore: ^5.6.1
   # Date formatting
-  intl: ^0.19.0
+  intl: ^0.20.3
   # Charts for analytics
   fl_chart: ^0.68.0
   # Local storage for session persistence
@@ -30,12 +30,12 @@ dependencies:
   image_picker: ^1.0.7
   # HTTP for Cloudinary upload & GitHub release download
   http: ^1.2.1
-  package_info_plus: ^8.1.1
+  package_info_plus: ^10.2.1
   path_provider: ^2.1.5
-  open_file: ^3.5.10
+  open_file: ^4.0.0
   url_launcher: ^6.3.1
   pub_semver: ^2.1.5
-  permission_handler: ^11.3.1
+  permission_handler: ^12.0.1
   # For generating signatures
   crypto: ^3.0.3
   # For multipart content type
@@ -44,7 +44,7 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   timezone: ^0.9.4
   # Theme design tokens & icons for redesign
-  google_fonts: ^6.2.1
+  google_fonts: ^8.2.1
   material_symbols_icons: ^4.2960.0
   local_auth: ^3.0.2
   pdf: ^3.13.1
