@@ -4,7 +4,10 @@ import '../services/transaction_service.dart';
 
 /// TransactionProvider manages all transaction data and calculations
 class TransactionProvider extends ChangeNotifier {
-  final TransactionService _transactionService = TransactionService();
+  TransactionProvider({TransactionService? service})
+      : _transactionService = service ?? TransactionService();
+
+  final TransactionService _transactionService;
 
   List<TransactionModel> _transactions = [];
   bool _isLoading = false;
@@ -517,7 +520,11 @@ class TransactionProvider extends ChangeNotifier {
   }
 
   /// Re-create just-deleted transactions (backs the "Undo" toast). New ids are issued.
+  ///
+  /// Keeps whatever it could restore, then throws if anything failed so the
+  /// toast can say so instead of looking like the undo worked.
   Future<void> restoreTransactions(List<TransactionModel> items) async {
+    var failed = 0;
     for (final t in items) {
       try {
         _transactions.add(await _transactionService.addTransaction(
@@ -530,10 +537,17 @@ class TransactionProvider extends ChangeNotifier {
           notes: t.notes,
           tags: t.tags,
         ));
-      } catch (_) {}
+      } catch (_) {
+        failed++;
+      }
     }
     _transactions.sort((a, b) => b.date.compareTo(a.date));
+    if (failed > 0) {
+      _error = "Couldn't restore $failed of ${items.length} "
+          'transaction${items.length == 1 ? '' : 's'}';
+    }
     notifyListeners();
+    if (failed > 0) throw Exception(_error);
   }
 
   /// Total of [type] ('income' | 'expense') in the calendar month containing [month].

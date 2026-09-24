@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -14,21 +16,47 @@ void showTopToast(
   String message, {
   bool isError = false,
   ToastKind? kind,
-  VoidCallback? onUndo,
+  FutureOr<void> Function()? onUndo,
+}) =>
+    _show(Overlay.of(context), message,
+        kind: kind ?? (isError ? ToastKind.error : ToastKind.success),
+        onUndo: onUndo);
+
+// Takes the overlay rather than a context: a failed undo reports back after
+// the screen that showed the toast may already be gone (edit sheet popped).
+void _show(
+  OverlayState overlay,
+  String message, {
+  required ToastKind kind,
+  FutureOr<void> Function()? onUndo,
 }) {
-  // Undo needs longer than a plain acknowledgement to be reachable.
   _currentToast?.remove();
   _currentToast = null;
 
-  final overlay = Overlay.of(context);
-  final entry = OverlayEntry(
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
     builder: (ctx) => _TopToastWidget(
       message: message,
-      kind: kind ?? (isError ? ToastKind.error : ToastKind.success),
-      onUndo: onUndo,
+      kind: kind,
+      onUndo: onUndo == null
+          ? null
+          : () async {
+              try {
+                await onUndo();
+              } catch (e) {
+                if (overlay.mounted) {
+                  _show(overlay,
+                      e.toString().replaceFirst('Exception: ', ''),
+                      kind: ToastKind.error);
+                }
+              }
+            },
+      // Undo needs longer than a plain acknowledgement to be reachable.
       visibleFor: Duration(seconds: onUndo == null ? 3 : 5),
       onDismissed: () {
-        _currentToast?.remove();
+        // Only this toast: a newer one (the undo error) may have replaced it.
+        if (_currentToast != entry) return;
+        entry.remove();
         _currentToast = null;
       },
     ),

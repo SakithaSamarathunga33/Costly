@@ -4,7 +4,8 @@ import '../models/transaction_model.dart';
 
 /// Service handling transaction CRUD operations with Cloud Firestore.
 class TransactionService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  // Late so a test double can extend this without a Firebase app.
+  late final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> get _transactions =>
       _firestore.collection('transactions');

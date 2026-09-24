@@ -155,7 +155,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     final ok = await showConfirmDialog(
       context,
       title: n == 1 ? 'Delete transaction?' : 'Delete $n transactions?',
-      message: 'This action cannot be undone.',
+      message: "This can't be undone, but we'll give you a chance to undo right after.",
       confirmLabel: 'Delete',
       destructive: true,
     );

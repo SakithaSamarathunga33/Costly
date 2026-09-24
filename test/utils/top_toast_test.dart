@@ -71,4 +71,29 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 400));
   });
+
+  testWidgets('a failed undo says so in an error toast', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showTopToast(context, 'Deleted',
+                onUndo: () async => throw Exception("Couldn't restore 1 of 1")),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('go'));
+    await tester.pump(); // first frame starts the slide-in
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('UNDO'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text("Couldn't restore 1 of 1"), findsOneWidget);
+    expect(find.text('Deleted'), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text("Couldn't restore 1 of 1"), findsNothing);
+  });
 }

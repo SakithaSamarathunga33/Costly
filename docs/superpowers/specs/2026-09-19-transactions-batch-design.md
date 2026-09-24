@@ -68,7 +68,7 @@ Only what these six screens consume. Each is presentation-only with no provider 
 
 ## Lists: shared behavior
 
-History, Income List and Expense List share a `TransactionGroupedSliver` widget (and Income/Expense share one `TransactionTypeListScreen`): `DateGroupHeader` groups, `TransactionTile` rows, long-press selection, checkbox state, and `AppTopBar.selection` (count, Select All, Delete). Back exits selection instead of leaving the screen. Delete uses `ConfirmDialog` then a toast (Undo is not implemented: the provider cannot restore a deleted document, so it is deferred).
+History, Income List and Expense List share a `TransactionGroupedSliver` widget (and Income/Expense share one `TransactionTypeListScreen`): `DateGroupHeader` groups, `TransactionTile` rows, long-press selection, checkbox state, and `AppTopBar.selection` (count, Select All, Delete). Back exits selection instead of leaving the screen. Delete uses `ConfirmDialog` then a toast with Undo. A deleted document cannot be restored, so Undo re-creates the transactions with new ids (`TransactionProvider.restoreTransactions`); if any fail, the toast is replaced by an error toast saying how many.
 
 - **History:** search, type filter chips (All/Expenses/Income), category filter (route argument) and tag filter with `ActiveFilterBanner`, an In/Out summary strip for the filtered results (replaces the month gradient card with % vs last month, which belongs to Analytics), empty / no-match / skeleton states. The old no-op calendar icon is removed and bulk delete gains a confirmation.
 - **Income List / Expense List:** month total card with a transaction count, search, grouped list, empty and no-match states. No mini trend chart (charts are out of scope for this batch).
