@@ -32,7 +32,6 @@ import 'package:expense_tracker/screens/profile.dart';
 import 'package:expense_tracker/screens/savings_goals_screen.dart';
 import 'package:expense_tracker/screens/transactions_history.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
-import 'package:expense_tracker/widgets/app_menu_drawer.dart';
 
 /// Lays each screen out in both themes and fails on any render exception.
 ///
@@ -133,22 +132,24 @@ void main() {
     }
   }
 
-  testWidgets('the avatar opens the menu drawer, fully on screen',
-      (tester) async {
+  testWidgets('the avatar opens Edit profile', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(_host(const HomeDashboard(), AppTheme.dark, 1.3));
+    await tester.pumpWidget(MultiProvider(
+      providers: _providers(),
+      child: MaterialApp(
+        theme: AppTheme.dark,
+        home: const HomeDashboard(),
+        routes: {'/edit_profile': (_) => const EditProfileScreen()},
+      ),
+    ));
     await settle(tester);
 
-    await tester.tap(find.bySemanticsLabel('Open menu'));
+    await tester.tap(find.bySemanticsLabel('Edit profile'));
     await settle(tester);
 
-    expect(find.byType(AppMenuDrawer), findsOneWidget);
-    // Slid all the way in, not parked off the right edge.
-    final close = tester.getRect(find.bySemanticsLabel('Close menu'));
-    expect(close.right, lessThanOrEqualTo(390));
-    expect(close.left, greaterThanOrEqualTo(0));
+    expect(find.byType(EditProfileScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

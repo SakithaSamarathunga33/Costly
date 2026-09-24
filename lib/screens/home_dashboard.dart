@@ -14,7 +14,6 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../widgets/app_animations.dart';
-import '../widgets/app_menu_drawer.dart';
 import '../widgets/notifications_bell.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/feedback/quick_action_button.dart';
@@ -53,11 +52,6 @@ String? _bootFetchedUserId;
 
 class _HomeDashboardState extends State<HomeDashboard> {
   BalancePeriod _period = BalancePeriod.month;
-
-  /// The header is built from this State's context, which sits *above* the
-  /// Scaffold, so `Scaffold.of` cannot find it. The key reaches the state
-  /// directly instead.
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -133,9 +127,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
     return RootBackHandler(
       child: Scaffold(
-        key: _scaffoldKey,
         backgroundColor: colors.background,
-        endDrawer: const AppMenuDrawer(),
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -374,18 +366,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
           ),
           const SizedBox(width: 10),
           // The bell lists what needs attention right now; notification
-          // *settings* live in the drawer.
+          // *settings* live in Profile.
           const NotificationsBell(),
           const SizedBox(width: 10),
           Semantics(
             button: true,
-            label: 'Open menu',
+            label: 'Edit profile',
             excludeSemantics: true,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              // The avatar is the account menu: it opens the drawer, which
-              // carries every screen plus a "View profile" row.
-              onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
+              onTap: () => Navigator.pushNamed(context, '/edit_profile'),
               child: Container(
                 width: 44,
                 height: 44,

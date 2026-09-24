@@ -198,8 +198,7 @@ erased rows.
 
 `GlassBottomNav` (`lib/widgets/glass_bottom_nav.dart`) is the app's nav: a
 floating 66px glass pill with four tabs — **Home · Activity · Analytics ·
-Profile**. Savings goals is reached from the drawer, Profile and Home's quick
-actions. Scrollable screens leave `kGlassNavClearance` of bottom padding.
+Profile**. Savings goals is reached from Profile and Home's quick actions. Scrollable screens leave `kGlassNavClearance` of bottom padding.
 
 Switching tabs replays the transition from the design's `Home Animated`
 screen, over 560ms: the pill's leading edge runs on a fast curve and its
@@ -222,17 +221,14 @@ transition styles:
 Adding a transaction is one tap from any main screen: the Activity FAB and
 Home's quick actions both open the add sheet.
 
-`AppMenuDrawer` (`lib/widgets/app_menu_drawer.dart`) is a right-side `endDrawer`
-that every nav-host Scaffold carries — a gradient identity header then MONEY /
-PLANNING / ACCOUNT sections linking to every screen. Home's **avatar** opens it
-(`_scaffoldKey.currentState?.openEndDrawer()`; `Scaffold.of` cannot be used
-there, the header is built from a context above the Scaffold).
+There is no side drawer. Home's **avatar** opens `/edit_profile`; every
+other screen is reached from the nav, Profile or Home's quick actions.
 
-`NotificationsBell` sits next to it in the Home header. It shows a gold count
+`NotificationsBell` sits next to the avatar in the Home header. It shows a gold count
 badge and opens a sheet of live alerts built by `lib/utils/alerts.dart` from
 data the providers already hold — nothing is stored, so the list is always
 current. Notification *settings* live at `/notification_settings`, reached from
-the drawer.
+Profile.
 
 ### Key Screens
 

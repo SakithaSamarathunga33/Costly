@@ -21,7 +21,6 @@ import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/app_animations.dart';
-import '../widgets/app_menu_drawer.dart';
 import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
@@ -401,7 +400,6 @@ class ProfileScreen extends StatelessWidget {
     return RootBackHandler(
       child: Scaffold(
         backgroundColor: colors.background,
-        endDrawer: const AppMenuDrawer(),
         body: Stack(
           fit: StackFit.expand,
           children: [

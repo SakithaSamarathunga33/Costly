@@ -15,7 +15,7 @@ import 'layout/app_bottom_sheet.dart';
 import 'layout/app_top_bar.dart';
 
 /// Header bell: opens the alert list, with a dot when something needs
-/// attention. Notification *settings* live in the side drawer, not here.
+/// attention. Notification *settings* live in Profile, not here.
 class NotificationsBell extends StatelessWidget {
   const NotificationsBell({super.key});
 
