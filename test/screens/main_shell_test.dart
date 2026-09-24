@@ -167,4 +167,28 @@ void main() {
     expect(handled, 1);
     expect(find.text('activity 0'), findsOneWidget);
   });
+
+  testWidgets('switching tab takes focus away from the hidden tab',
+      (tester) async {
+    final search = FocusNode();
+    addTearDown(search.dispose);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark,
+      home: MainShell(
+        tabs: [
+          Scaffold(body: TextField(focusNode: search, autofocus: true)),
+          const _Counter('activity'),
+          const _Counter('analytics'),
+          const _Counter('profile'),
+        ],
+      ),
+    ));
+    await _settle(tester);
+    expect(search.hasFocus, isTrue);
+
+    await tester.tap(find.bySemanticsLabel('Profile'));
+    await _settle(tester);
+
+    expect(search.hasFocus, isFalse);
+  });
 }

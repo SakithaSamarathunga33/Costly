@@ -10,8 +10,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import '../widgets/brand_mark.dart';
-import 'home_dashboard.dart';
 import 'login_screen.dart';
+import 'main_shell.dart';
 
 /// The launch screen from the design's `Costly Splash`.
 ///
@@ -25,6 +25,12 @@ import 'login_screen.dart';
 /// The splash is always dark, whatever theme the app is set to.
 class CostlySplashScreen extends StatefulWidget {
   const CostlySplashScreen({super.key});
+
+  /// Where the splash hands off: the tab shell, never a bare tab screen,
+  /// which would arrive without the nav bar.
+  @visibleForTesting
+  static Widget handoffTarget({required bool loggedIn}) =>
+      loggedIn ? const MainShell() : const LoginScreen();
 
   @override
   State<CostlySplashScreen> createState() => _CostlySplashScreenState();
@@ -121,7 +127,7 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
 
     final loggedIn = auth.isLoggedIn;
     Navigator.of(context).pushAndRemoveUntil(
-      _handoffRoute(loggedIn ? const HomeDashboard() : const LoginScreen()),
+      _handoffRoute(CostlySplashScreen.handoffTarget(loggedIn: loggedIn)),
       (_) => false,
     );
   }

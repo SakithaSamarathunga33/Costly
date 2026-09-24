@@ -238,4 +238,10 @@ void main() {
     expect(find.text('Select all'), findsNothing);
     expect(find.byType(TransactionsHistoryScreen), findsOneWidget);
   });
+
+  test('a logged-in splash hands off to the tab shell, not a bare Home', () {
+    expect(CostlySplashScreen.handoffTarget(loggedIn: true), isA<MainShell>());
+    expect(CostlySplashScreen.handoffTarget(loggedIn: false),
+        isA<LoginScreen>());
+  });
 }
