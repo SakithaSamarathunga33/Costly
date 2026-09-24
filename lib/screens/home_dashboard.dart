@@ -69,7 +69,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         _bootFetchedUserId = authProvider.userId;
         txProvider.fetchTransactions(authProvider.userId).then((_) {
           NotificationService().showMonthlyReport(
-            transactions: txProvider.transactions,
+            transactions: txProvider.allTransactions,
             currencySymbol: authProvider.currencySymbol,
           );
         });

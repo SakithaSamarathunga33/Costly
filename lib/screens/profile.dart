@@ -257,7 +257,7 @@ class ProfileScreen extends StatelessWidget {
     if (range == null || !context.mounted) return;
     try {
       final bytes = await buildStatementPdf(
-        transactions: txProvider.transactions,
+        transactions: txProvider.allTransactions,
         range: range,
         name: auth.userName.isNotEmpty ? auth.userName : 'Costly user',
         currencySymbol: auth.currencySymbol,
