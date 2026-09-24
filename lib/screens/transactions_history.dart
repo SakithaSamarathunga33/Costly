@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/top_toast.dart';
+import '../utils/transaction_search.dart';
 import '../utils/transaction_grouping.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/feedback/app_fab.dart';
@@ -105,13 +106,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
       list = list.where((t) => t.tags.contains(_tagFilter)).toList();
     }
     if (_query.isNotEmpty) {
-      final q = _query.toLowerCase();
-      list = list
-          .where((t) =>
-              t.title.toLowerCase().contains(q) ||
-              t.category.toLowerCase().contains(q) ||
-              t.notes.toLowerCase().contains(q))
-          .toList();
+      list = list.where((t) => matchesQuery(t, _query)).toList();
     }
     return List<TransactionModel>.from(list)
       ..sort((a, b) => b.date.compareTo(a.date));
@@ -415,7 +410,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                       child: SearchField(
                         controller: _search,
                         autofocus: true,
-                        hint: 'Search title, category, notes',
+                        hint: 'Search title, notes, #tag or amount',
                         onChanged: (v) => setState(() => _query = v),
                       ),
                     ),
