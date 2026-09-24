@@ -26,6 +26,8 @@ import 'screens/add_income.dart';
 import 'screens/edit_transaction.dart';
 import 'screens/edit_profile.dart';
 import 'screens/main_shell.dart';
+import 'services/app_lock_service.dart';
+import 'widgets/app_lock_gate.dart';
 import 'screens/income_list_screen.dart';
 import 'screens/expense_list_screen.dart';
 import 'screens/budget_settings.dart';
@@ -213,6 +215,7 @@ void main() async {
     Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
     NotificationService().init(),
     themeProvider.init(),
+    AppLock.init(),
   ]);
   runApp(ExpenseTrackerApp(themeProvider: themeProvider));
 }
@@ -245,10 +248,17 @@ class ExpenseTrackerApp extends StatelessWidget {
           onGenerateRoute: generateRoute,
           // Honour the system font size (accessibility) but cap it so fixed-height
           // rows, chips and the hero card cannot overflow at the extreme settings.
-          builder: (context, child) => MediaQuery.withClampedTextScaling(
-            minScaleFactor: 1.0,
-            maxScaleFactor: 1.3,
-            child: child!,
+          builder: (context, child) => ValueListenableBuilder<bool>(
+            valueListenable: AppLock.enabled,
+            builder: (context, locked, _) => AppLockGate(
+              enabled: locked,
+              authenticate: AppLock.authenticate,
+              child: MediaQuery.withClampedTextScaling(
+                minScaleFactor: 1.0,
+                maxScaleFactor: 1.3,
+                child: child!,
+              ),
+            ),
           ),
         ),
       ),

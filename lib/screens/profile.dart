@@ -11,6 +11,7 @@ import '../providers/budget_provider.dart';
 import '../providers/recurring_transaction_provider.dart';
 import '../providers/savings_goal_provider.dart';
 import '../providers/debt_provider.dart';
+import '../services/app_lock_service.dart';
 import '../services/app_update_service.dart';
 import '../services/cloudinary_service.dart';
 import '../theme/app_colors.dart';
@@ -367,7 +368,13 @@ class ProfileScreen extends StatelessWidget {
   // ── Build ──────────────────────────────────────────────────────────────
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        // Rebuilds the list when the App lock row is toggled.
+        valueListenable: AppLock.enabled,
+        builder: (context, _, __) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
     final colors = context.colors;
     final authProvider = Provider.of<AuthProvider>(context);
     final txProvider = Provider.of<TransactionProvider>(context);
@@ -399,6 +406,21 @@ class ProfileScreen extends StatelessWidget {
       (
         'App',
         [
+          _Item(
+            Symbols.lock_rounded,
+            'App lock',
+            () async {
+              final error = await AppLock.setEnabled(!AppLock.enabled.value);
+              if (!context.mounted) return;
+              if (error != null) {
+                showTopToast(context, error, isError: true);
+                return;
+              }
+              showTopToast(context,
+                  AppLock.enabled.value ? 'App lock on' : 'App lock off');
+            },
+            value: AppLock.enabled.value ? 'On' : 'Off',
+          ),
           _Item(Symbols.notifications_rounded, 'Notifications',
               () => Navigator.pushNamed(context, '/notification_settings')),
           _Item(
