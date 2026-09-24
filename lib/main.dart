@@ -160,8 +160,8 @@ PageRouteBuilder<T> _slideUpRoute<T>(Widget page) {
 PageRouteBuilder<T> _fadeThroughRoute<T>(Widget page) {
   return PageRouteBuilder<T>(
     pageBuilder: (context, animation, secondaryAnimation) => page,
-    transitionDuration: const Duration(milliseconds: 220),
-    reverseTransitionDuration: const Duration(milliseconds: 180),
+    transitionDuration: const Duration(milliseconds: 160),
+    reverseTransitionDuration: const Duration(milliseconds: 140),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       // A plain fade over the full 0..1 range. An earlier version held the
       // incoming screen back with an Interval so an outgoing one could fade

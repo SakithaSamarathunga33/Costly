@@ -201,7 +201,8 @@ floating 66px glass pill with four tabs — **Home · Activity · Analytics ·
 Profile**. Savings goals is reached from Profile and Home's quick actions. Scrollable screens leave `kGlassNavClearance` of bottom padding.
 
 Switching tabs replays the transition from the design's `Home Animated`
-screen, over 560ms: the pill's leading edge runs on a fast curve and its
+screen, compressed from the design's 560ms to 380ms so it answers the tap
+faster: the pill's leading edge runs on a fast curve and its
 trailing edge on a slow one, so it stretches and settles; a light sweep crosses
 it; a violet ring ripples out of the new tab; its glyph pops (1 → .72 → 1.14 →
 1) and the label grows out of the icon. Because tabs navigate with
@@ -213,8 +214,8 @@ transition styles:
 
 - `_sheetRoute` — add / edit transaction. **Non-opaque** so the screen behind
   stays mounted and `SheetScreen` can blur it; slides up + fades over 350ms.
-- `_fadeThroughRoute` — between nav destinations: fade plus an 8px horizontal
-  shift, never a full-page slide.
+- `_fadeThroughRoute` — between nav destinations: 160ms fade plus an 8px
+  horizontal shift, never a full-page slide.
 - `_slideUpRoute` — the remaining pushed screens.
 - `_fadeRoute` — auth screens.
 

@@ -52,8 +52,9 @@ class GlassBottomNav extends StatefulWidget {
   static const double _iconBox = 46;
   static const double _hPad = 10;
 
-  /// 560ms, the design's `D`.
-  static const Duration _duration = Duration(milliseconds: 560);
+  /// The design's `D` is 560ms; on a device that read as lag after the tap,
+  /// so the same choreography runs compressed.
+  static const Duration _duration = Duration(milliseconds: 380);
 
   // The two edge curves: whichever edge leads runs on [_lead], the one that
   // trails runs on [_trail], which is what makes the pill stretch.
@@ -189,24 +190,25 @@ class _GlassBottomNavState extends State<GlassBottomNav>
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      // Blurred twin of the pill sitting under the bar.
+                      // Glow of the pill spilling under the bar. A BoxShadow
+                      // rather than an ImageFiltered twin: the shadow blur is
+                      // a cheap analytic mask, the twin re-rasterised a full
+                      // gaussian every frame the pill moved.
                       Positioned(
                         left: left,
                         right: right,
                         top: 16,
                         height: GlassBottomNav._itemHeight,
                         child: IgnorePointer(
-                          child: ImageFiltered(
-                            imageFilter:
-                                ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                            child: Opacity(
-                              opacity: 0.55,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: colors.pillGradient,
-                                  borderRadius: BorderRadius.circular(23),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(23),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: colors.primary.withValues(alpha: 0.55),
+                                  blurRadius: 36,
                                 ),
-                              ),
+                              ],
                             ),
                           ),
                         ),
