@@ -251,7 +251,7 @@ class TransactionProvider extends ChangeNotifier {
   }
 
   /// Per-category expense totals for each of the last 6 months.
-  /// Returns Map<categoryName, List<double>> oldest→newest.
+  /// Returns `Map<categoryName, List<double>>` oldest→newest.
   Map<String, List<double>> get categoryTrends {
     final categories = expensesByCategory.keys.toList();
     final result = <String, List<double>>{};

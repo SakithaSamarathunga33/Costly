@@ -21,7 +21,7 @@ class IntegrityFailed implements Exception {
       'The download does not match its published checksum. Not installing it.';
 }
 
-/// True unless [expected] (GitHub's asset `digest`, "sha256:<hex>") is present and
+/// True unless [expected] (GitHub's asset `digest`, `sha256:<hex>`) is present and
 /// differs from [actualHex]. Old releases have no digest and pass: Android's
 /// same-signer check on install still applies.
 bool sha256Matches(String? expected, String actualHex) {
