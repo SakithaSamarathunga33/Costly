@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../models/transaction_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
+import '../../services/cloudinary_service.dart';
 import '../../utils/top_toast.dart';
 import '../inputs/category_selector.dart';
 import 'transaction_form.dart';
@@ -59,6 +61,11 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
       initial: widget.initial,
       lastDate: widget.lastDate,
       initialCategory: widget.initialCategory,
+      receiptsEnabled: CloudinaryService.isConfigured,
+      // Big enough to read the small print on a receipt, small enough to
+      // upload quickly on mobile data.
+      pickReceipt: (source) => ImagePicker()
+          .pickImage(source: source, maxWidth: 1600, imageQuality: 70),
       categoriesFor: (type) => (type == 'expense' ? cats.allExpenseCategories : cats.allIncomeCategories)
           .map(CategoryOption.fromMap)
           .toList(),

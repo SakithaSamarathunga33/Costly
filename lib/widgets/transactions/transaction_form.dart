@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../models/transaction_model.dart';
+import '../../utils/split.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -16,6 +18,7 @@ import '../inputs/segmented_toggle.dart';
 import '../layout/app_bottom_sheet.dart';
 import '../money/money_text.dart';
 import '../tag_input_field.dart';
+import 'split_editor.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class TransactionFormResult {
@@ -27,6 +30,9 @@ class TransactionFormResult {
     required this.date,
     required this.notes,
     required this.tags,
+    this.receiptFile,
+    this.receiptUrl,
+    this.split,
   });
 
   final String title;
@@ -36,6 +42,16 @@ class TransactionFormResult {
   final DateTime date;
   final String notes;
   final List<String> tags;
+
+  /// A newly picked receipt photo, uploaded by the host on save.
+  final XFile? receiptFile;
+
+  /// The existing receipt link that is kept; null when there is none or the
+  /// user removed it.
+  final String? receiptUrl;
+
+  /// Parts of a split bill (new expenses only); null for an ordinary save.
+  final List<SplitPart>? split;
 }
 
 class TransactionForm extends StatefulWidget {
@@ -53,6 +69,8 @@ class TransactionForm extends StatefulWidget {
     this.initial,
     this.lastDate,
     this.initialCategory,
+    this.receiptsEnabled = false,
+    this.pickReceipt,
   });
 
   final String initialType;
@@ -67,6 +85,10 @@ class TransactionForm extends StatefulWidget {
   final TransactionModel? initial;
   final DateTime? lastDate;
   final String? initialCategory;
+
+  /// Shows the Receipt pill. False when the build has no Cloudinary settings.
+  final bool receiptsEnabled;
+  final Future<XFile?> Function(ImageSource source)? pickReceipt;
 
   @override
   State<TransactionForm> createState() => _TransactionFormState();
@@ -84,6 +106,10 @@ class _TransactionFormState extends State<TransactionForm> {
   bool _saving = false;
   bool _notesOpen = false;
   bool _tagsOpen = false;
+  XFile? _receiptFile;
+  String? _receiptUrl;
+  bool _splitting = false;
+  List<SplitPart> _parts = const [];
 
   @override
   void initState() {
@@ -100,6 +126,7 @@ class _TransactionFormState extends State<TransactionForm> {
     _type = widget.initialType;
     _date = initial?.date ?? DateTime.now();
     _tags = List.of(initial?.tags ?? const <String>[]);
+    _receiptUrl = initial?.receiptUrl;
     final options = widget.categoriesFor(_type);
     // Edit keeps the stored category even if it is not (yet) among the options.
     _category = initial != null
@@ -124,7 +151,7 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   String _snap() =>
-      '${_title.text}|${_amount.text}|${_notes.text}|$_type|$_category|${_date.year}-${_date.month}-${_date.day}|${_tags.join(',')}';
+      '${_title.text}|${_amount.text}|${_notes.text}|$_type|$_category|${_date.year}-${_date.month}-${_date.day}|${_tags.join(',')}|${_receiptFile?.name}|$_receiptUrl|$_splitting';
 
   bool get _dirty => _snap() != _snapshot;
 
@@ -143,6 +170,11 @@ class _TransactionFormState extends State<TransactionForm> {
       showTopToast(context, 'Please enter a valid amount', isError: true);
       return;
     }
+    if (_splitting && !splitIsValid(amount, _parts)) {
+      showTopToast(context, 'Split parts must add up to the total',
+          isError: true);
+      return;
+    }
     setState(() => _saving = true);
     var ok = false;
     try {
@@ -150,16 +182,94 @@ class _TransactionFormState extends State<TransactionForm> {
         title: _title.text.trim(),
         amount: amount,
         type: _type,
-        category: _category,
+        category: _splitting ? _parts.first.category : _category,
         date: _date,
         notes: _notes.text.trim(),
         tags: List.of(_tags),
+        receiptFile: _receiptFile,
+        receiptUrl: _receiptUrl,
+        split: _splitting ? List.of(_parts) : null,
       ));
     } finally {
       // On success keep the button busy: the host pops the route and a
       // re-enabled button during the exit animation would allow a duplicate submit.
       if (mounted && !ok) setState(() => _saving = false);
     }
+  }
+
+  bool get _canSplit => _type == 'expense' && widget.initial == null;
+  bool get _hasReceipt => _receiptFile != null || _receiptUrl != null;
+
+  /// Take, choose, view or remove the receipt photo.
+  Future<void> _receiptActions() async {
+    final action = await showAppBottomSheet<String>(
+      context,
+      title: 'Receipt',
+      child: Builder(builder: (ctx) {
+        final colors = ctx.colors;
+        Widget row(IconData icon, String label, String value, Color ink) =>
+            InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              onTap: () => Navigator.of(ctx).pop(value),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(children: [
+                  Icon(icon, size: 20, color: ink),
+                  const SizedBox(width: 14),
+                  Text(label,
+                      style: AppTypography.labelLarge
+                          .copyWith(fontWeight: FontWeight.w500, color: ink)),
+                ]),
+              ),
+            );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            row(Symbols.photo_camera_rounded, 'Take photo', 'camera',
+                colors.textPrimary),
+            row(Symbols.photo_library_rounded, 'Choose from gallery',
+                'gallery', colors.textPrimary),
+            if (_hasReceipt) ...[
+              row(Symbols.visibility_rounded, 'View', 'view',
+                  colors.textPrimary),
+              row(Symbols.delete_rounded, 'Remove', 'remove', colors.danger),
+            ],
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        );
+      }),
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'camera' || 'gallery':
+        final file = await widget.pickReceipt?.call(action == 'camera'
+            ? ImageSource.camera
+            : ImageSource.gallery);
+        if (file != null && mounted) setState(() => _receiptFile = file);
+      case 'view':
+        await _viewReceipt();
+      case 'remove':
+        setState(() {
+          _receiptFile = null;
+          _receiptUrl = null;
+        });
+    }
+  }
+
+  Future<void> _viewReceipt() async {
+    final file = _receiptFile;
+    final image = file != null
+        ? Image.memory(await file.readAsBytes())
+        : Image.network(_receiptUrl!);
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+            backgroundColor: Colors.black, foregroundColor: Colors.white),
+        body: InteractiveViewer(maxScale: 5, child: Center(child: image)),
+      ),
+    ));
   }
 
   Future<void> _addCategory() async {
@@ -317,6 +427,8 @@ class _TransactionFormState extends State<TransactionForm> {
                       onChanged: (v) => setState(() {
                         _type = v;
                         _category = _firstCategory(v);
+                        // Only expenses split.
+                        _splitting = false;
                       }),
                     ),
                     const SizedBox(height: 10),
@@ -361,13 +473,20 @@ class _TransactionFormState extends State<TransactionForm> {
                   Padding(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 0),
-                    child: CategorySelector(
-                      options: options,
-                      selected: _category,
-                      onSelected: (n) => setState(() => _category = n),
-                      onAddNew: _addCategory,
-                      onLongPressCustom: _customCategoryActions,
-                    ),
+                    child: _splitting
+                        ? SplitEditor(
+                            total: double.tryParse(_amount.text.trim()) ?? 0,
+                            options: options,
+                            currencySymbol: widget.currencySymbol,
+                            onChanged: (p) => _parts = p,
+                          )
+                        : CategorySelector(
+                            options: options,
+                            selected: _category,
+                            onSelected: (n) => setState(() => _category = n),
+                            onAddNew: _addCategory,
+                            onLongPressCustom: _customCategoryActions,
+                          ),
                   ),
                   const SizedBox(height: 14),
                   // Detail pills: date, note, tags. Each expands in place.
@@ -411,6 +530,31 @@ class _TransactionFormState extends State<TransactionForm> {
                       ),
                     ],
                   ),
+                  if (widget.receiptsEnabled || _canSplit) ...[
+                    const SizedBox(height: 8),
+                    // Second row so five pills never crowd a 360px phone.
+                    Row(
+                      children: [
+                        if (widget.receiptsEnabled)
+                          DetailPill(
+                            icon: Symbols.receipt_long_rounded,
+                            label: 'Receipt',
+                            active: _hasReceipt,
+                            onTap: _receiptActions,
+                          ),
+                        if (widget.receiptsEnabled && _canSplit)
+                          const SizedBox(width: 8),
+                        if (_canSplit)
+                          DetailPill(
+                            icon: Symbols.call_split_rounded,
+                            label: 'Split',
+                            active: _splitting,
+                            onTap: () =>
+                                setState(() => _splitting = !_splitting),
+                          ),
+                      ],
+                    ),
+                  ],
                   if (_notesOpen) ...[
                     const SizedBox(height: 12),
                     AppTextField(

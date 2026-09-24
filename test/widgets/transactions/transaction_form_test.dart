@@ -1,6 +1,10 @@
 import 'dart:async';
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:expense_tracker/widgets/transactions/split_editor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
@@ -19,6 +23,8 @@ Widget _host({
   String type = 'expense',
   bool allowTypeSwitch = false,
   TransactionModel? initial,
+  bool receiptsEnabled = false,
+  Future<XFile?> Function(ImageSource source)? pickReceipt,
 }) {
   return MaterialApp(
     theme: AppTheme.light,
@@ -34,6 +40,8 @@ Widget _host({
         onUpdateCategory: (t, o, r) async => true,
         onDeleteCategory: (t, o) async => true,
         onSubmit: onSubmit,
+        receiptsEnabled: receiptsEnabled,
+        pickReceipt: pickReceipt,
       ),
     ),
   );
@@ -289,5 +297,148 @@ void main() {
     await tester.tap(find.text('Save Expense'));
     await tester.pump();
     expect(got!.category, 'Bills');
+  });
+
+  group('receipt', () {
+    TransactionModel withReceipt() => TransactionModel(
+          id: 't', userId: 'u', title: 'Lunch', amount: 12, type: 'expense',
+          category: 'Food', date: DateTime(2026, 9, 1), receiptUrl: 'https://r');
+
+    testWidgets('the Receipt pill is hidden when receipts are not configured',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      expect(find.text('Receipt'), findsNothing);
+    });
+
+    testWidgets('a picked receipt reaches the result', (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(
+        receiptsEnabled: true,
+        pickReceipt: (_) async => XFile.fromData(Uint8List(4), name: 'r.jpg', path: 'r.jpg'),
+        onSubmit: (r) async {
+          got = r;
+          return true;
+        },
+      ));
+      await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Lunch');
+      await _keys(tester, '50');
+      await tester.tap(find.text('Receipt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose from gallery'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.receiptFile!.name, 'r.jpg');
+    });
+
+    testWidgets('editing keeps the existing receipt link', (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(
+        receiptsEnabled: true,
+        initial: withReceipt(),
+        onSubmit: (r) async {
+          got = r;
+          return true;
+        },
+      ));
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.receiptUrl, 'https://r');
+      expect(got!.receiptFile, isNull);
+    });
+
+    testWidgets('removing the receipt clears the link', (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(
+        receiptsEnabled: true,
+        initial: withReceipt(),
+        onSubmit: (r) async {
+          got = r;
+          return true;
+        },
+      ));
+      await tester.tap(find.text('Receipt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.receiptUrl, isNull);
+    });
+  });
+
+  group('split', () {
+    testWidgets('cannot save until the parts add up', (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(onSubmit: (r) async {
+        got = r;
+        return true;
+      }));
+      await tester.enterText(find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Keells');
+      await _keys(tester, '5000');
+      await tester.tap(find.text('Split'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SplitEditor), findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('split-amount-0')), '3500');
+      await tester.enterText(find.byKey(const ValueKey('split-amount-1')), '1000');
+      await tester.pump();
+      expect(find.text('\$ 500 left to assign'), findsOneWidget);
+      await tester.tap(find.text('Save Expense'));
+      await _flushToast(tester);
+      expect(got, isNull);
+
+      await tester.enterText(find.byKey(const ValueKey('split-amount-1')), '1500');
+      await tester.pump();
+      expect(find.text('Adds up'), findsOneWidget);
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.split!.map((p) => p.amount), [3500, 1500]);
+      expect(got!.split!.map((p) => p.category), ['Food', 'Bills']);
+      expect(got!.category, 'Food');
+      await _flushToast(tester);
+    });
+
+    testWidgets('switching to income leaves split mode', (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(
+        allowTypeSwitch: true,
+        onSubmit: (r) async {
+          got = r;
+          return true;
+        },
+      ));
+      await tester.tap(find.text('Split'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SplitEditor), findsOneWidget);
+
+      await tester.tap(find.text('Income'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SplitEditor), findsNothing);
+      expect(find.text('Split'), findsNothing);
+
+      await tester.enterText(find.widgetWithText(TextField, 'e.g. Monthly salary'), 'Pay');
+      await _keys(tester, '100');
+      await tester.tap(find.text('Save income'));
+      await tester.pump();
+      expect(got!.split, isNull);
+    });
+
+    testWidgets('split is not offered when editing', (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(
+        onSubmit: (_) async => true,
+        initial: TransactionModel(
+            id: 't', userId: 'u', title: 'x', amount: 1, type: 'expense',
+            category: 'Food', date: DateTime(2026, 9, 1)),
+      ));
+      expect(find.text('Split'), findsNothing);
+    });
   });
 }
