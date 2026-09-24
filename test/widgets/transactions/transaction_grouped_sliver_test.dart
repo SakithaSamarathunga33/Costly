@@ -6,11 +6,20 @@ import 'package:expense_tracker/utils/transaction_grouping.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_grouped_sliver.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-TransactionModel _tx(String id, String type, double amount, DateTime d, {List<String> tags = const []}) =>
-    TransactionModel(id: id, userId: 'u', title: 'T-$id', amount: amount, type: type,
-        category: 'Food', date: d, tags: tags);
+TransactionModel _tx(String id, String type, double amount, DateTime d,
+        {List<String> tags = const []}) =>
+    TransactionModel(
+        id: id,
+        userId: 'u',
+        title: 'T-$id',
+        amount: amount,
+        type: type,
+        category: 'Food',
+        date: d,
+        tags: tags);
 
-Widget _host(List<TransactionModel> txs, {
+Widget _host(
+  List<TransactionModel> txs, {
   Set<String> selected = const {},
   bool selectionMode = false,
   ValueChanged<TransactionModel>? onTap,
@@ -18,6 +27,7 @@ Widget _host(List<TransactionModel> txs, {
   ValueChanged<TransactionModel>? onSwipe,
   Future<bool> Function(TransactionModel)? confirmSwipe,
   ValueChanged<String>? onTag,
+  Map<String, String> walletNames = const {},
 }) {
   return MaterialApp(
     theme: AppTheme.light,
@@ -35,6 +45,8 @@ Widget _host(List<TransactionModel> txs, {
           onSwipeDelete: onSwipe ?? (_) {},
           confirmSwipeDelete: confirmSwipe,
           onTagTap: onTag,
+          walletNames: walletNames,
+          defaultWalletId: 'main',
         ),
       ]),
     ),
@@ -47,7 +59,8 @@ void main() {
     _tx('b', 'income', 100, DateTime(2026, 3, 13, 9)),
   ];
 
-  testWidgets('renders a header per day and a tile per transaction', (tester) async {
+  testWidgets('renders a header per day and a tile per transaction',
+      (tester) async {
     await tester.pumpWidget(_host(txs));
     expect(find.text('14 MARCH'), findsOneWidget);
     expect(find.text('13 MARCH'), findsOneWidget);
@@ -58,7 +71,10 @@ void main() {
   testWidgets('tap, long-press and tag tap are reported', (tester) async {
     TransactionModel? tapped, pressed;
     String? tag;
-    await tester.pumpWidget(_host(txs, onTap: (t) => tapped = t, onLongPress: (t) => pressed = t, onTag: (t) => tag = t));
+    await tester.pumpWidget(_host(txs,
+        onTap: (t) => tapped = t,
+        onLongPress: (t) => pressed = t,
+        onTag: (t) => tag = t));
     await tester.tap(find.text('T-a'));
     expect(tapped?.id, 'a');
     await tester.longPress(find.text('T-b'));
@@ -67,7 +83,8 @@ void main() {
     expect(tag, 'work');
   });
 
-  testWidgets('swipe deletes when not selecting, not while selecting', (tester) async {
+  testWidgets('swipe deletes when not selecting, not while selecting',
+      (tester) async {
     TransactionModel? swiped;
     await tester.pumpWidget(_host(txs, onSwipe: (t) => swiped = t));
     await tester.drag(find.text('T-a'), const Offset(-600, 0));
@@ -75,7 +92,8 @@ void main() {
     expect(swiped?.id, 'a');
 
     swiped = null;
-    await tester.pumpWidget(_host(txs, selectionMode: true, selected: {'b'}, onSwipe: (t) => swiped = t));
+    await tester.pumpWidget(_host(txs,
+        selectionMode: true, selected: {'b'}, onSwipe: (t) => swiped = t));
     await tester.drag(find.text('T-b'), const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(swiped, isNull);
@@ -100,5 +118,37 @@ void main() {
     expect(asked?.id, 'a');
     expect(swiped, isNull);
     expect(find.text('T-a'), findsOneWidget);
+  });
+
+  testWidgets(
+      'with several wallets the subtitle names the wallet, and a transfer reads From → To',
+      (tester) async {
+    final rows = [
+      _tx('x', 'expense', 10, DateTime(2026, 3, 14, 9)),
+      TransactionModel(
+          id: 'm',
+          userId: 'u',
+          title: 'Transfer',
+          amount: 200,
+          type: 'transfer',
+          category: 'Transfer',
+          date: DateTime(2026, 3, 14, 8),
+          walletId: 'main',
+          toWalletId: 'cash'),
+    ];
+    await tester
+        .pumpWidget(_host(rows, walletNames: {'main': 'Main', 'cash': 'Cash'}));
+    expect(find.textContaining('Main · Food ·'), findsOneWidget);
+    expect(find.textContaining('Main → Cash'), findsOneWidget);
+    expect(find.text('\$ 200'), findsOneWidget);
+    expect(find.byIcon(Symbols.swap_horiz_rounded), findsOneWidget);
+  });
+
+  testWidgets('with one wallet the subtitle stays as it was', (tester) async {
+    await tester.pumpWidget(_host(
+        [_tx('x', 'expense', 10, DateTime(2026, 3, 14, 9))],
+        walletNames: {'main': 'Main'}));
+    expect(find.textContaining('Main ·'), findsNothing);
+    expect(find.textContaining('Food ·'), findsOneWidget);
   });
 }

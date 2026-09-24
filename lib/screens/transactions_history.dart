@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/category_provider.dart';
+import '../providers/wallet_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/top_toast.dart';
+import '../utils/transaction_filters.dart';
 import '../utils/transaction_search.dart';
 import '../utils/transaction_grouping.dart';
 import '../widgets/app_animations.dart';
@@ -23,6 +25,7 @@ import '../widgets/inputs/search_field.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/money_text.dart';
+import '../widgets/inputs/wallet_picker.dart';
 import '../widgets/transactions/transaction_filter_sheet.dart';
 import '../widgets/transactions/transaction_grouped_sliver.dart';
 import '../widgets/transactions/transaction_summary_strip.dart';
@@ -80,29 +83,12 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   }
 
   List<TransactionModel> _filtered(TransactionProvider p) {
-    var list = switch (_filters.typeIndex) {
-      1 => p.incomeList,
-      2 => p.expenses,
-      _ => p.transactions,
-    };
-    final range = _filters.range;
-    if (range != null) {
-      final start = DateUtils.dateOnly(range.start);
-      final end = DateUtils.dateOnly(range.end).add(const Duration(days: 1));
-      list = list
-          .where((t) => !t.date.isBefore(start) && t.date.isBefore(end))
-          .toList();
-    }
-    if (_filters.categories.isNotEmpty) {
-      list =
-          list.where((t) => _filters.categories.contains(t.category)).toList();
-    }
-    if (_filters.maxAmount != null) {
-      list = list
-          .where((t) =>
-              t.amount >= _filters.minAmount && t.amount <= _filters.maxAmount!)
-          .toList();
-    }
+    final wallets = context.read<WalletProvider>();
+    var list = applyTransactionFilters(
+      p.transactions,
+      _filters,
+      defaultWalletId: wallets.wallets.isEmpty ? '' : wallets.defaultWallet.id,
+    );
     if (_tagFilter != null) {
       list = list.where((t) => t.tags.contains(_tagFilter)).toList();
     }
@@ -171,6 +157,11 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
       amountCeiling: maxAmount,
       currencySymbol:
           Provider.of<AuthProvider>(context, listen: false).currencySymbol,
+      wallets: [
+        for (final w in context.read<WalletProvider>().wallets)
+          WalletOption(
+              id: w.id, name: w.name, iconKey: w.icon, colorValue: w.color),
+      ],
     );
     if (result != null && mounted) setState(() => _filters = result);
   }
@@ -184,7 +175,8 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     final ok = await showConfirmDialog(
       context,
       title: n == 1 ? 'Delete transaction?' : 'Delete $n transactions?',
-      message: "This can't be undone, but we'll give you a chance to undo right after.",
+      message:
+          "This can't be undone, but we'll give you a chance to undo right after.",
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -222,6 +214,8 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
         .where((t) => t.type == 'expense')
         .fold(0.0, (s, t) => s + t.amount);
     final loading = txProvider.isLoading && txProvider.transactions.isEmpty;
+    final walletProvider = context.watch<WalletProvider>();
+    final walletNames = {for (final w in walletProvider.wallets) w.id: w.name};
 
     // Inside MainShell a hidden tab runs with tickers off. Only the visible
     // Activity tab may spend a back press, or a selection left open here would
@@ -351,6 +345,10 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                           groups: groupByDay(filtered),
                           currencySymbol: symbol,
                           customCategories: customCats,
+                          walletNames: walletNames,
+                          defaultWalletId: walletProvider.wallets.isEmpty
+                              ? ''
+                              : walletProvider.defaultWallet.id,
                           selectedIds: _selectedIds,
                           selectionMode: _selectionActive,
                           useRelativeDayLabels:
@@ -371,8 +369,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                           }),
                           confirmSwipeDelete: (tx) =>
                               _confirmSwipe(tx, txProvider),
-                          onSwipeDelete: (tx) =>
-                              _deleteSwiped(tx, txProvider),
+                          onSwipeDelete: (tx) => _deleteSwiped(tx, txProvider),
                           onTagTap: (tag) => setState(() =>
                               _tagFilter = _tagFilter == tag ? null : tag),
                         ),

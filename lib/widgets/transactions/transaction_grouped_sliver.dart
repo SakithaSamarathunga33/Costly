@@ -32,6 +32,9 @@ List<Widget> transactionGroupSlivers({
   Future<bool> Function(TransactionModel)? confirmSwipeDelete,
   ValueChanged<String>? onTagTap,
   Set<String> recurringTitles = const {},
+  // id -> name. With more than one, the subtitle names the row's wallet.
+  Map<String, String> walletNames = const {},
+  String defaultWalletId = '',
 }) {
   return [
     for (final g in groups) ...[
@@ -59,6 +62,8 @@ List<Widget> transactionGroupSlivers({
           onSwipeDelete: onSwipeDelete,
           confirmSwipeDelete: confirmSwipeDelete,
           onTagTap: onTagTap,
+          walletNames: walletNames,
+          defaultWalletId: defaultWalletId,
         ),
       ),
     ],
@@ -79,6 +84,8 @@ class _Row extends StatelessWidget {
     required this.onSwipeDelete,
     required this.confirmSwipeDelete,
     required this.onTagTap,
+    required this.walletNames,
+    required this.defaultWalletId,
   });
 
   final TransactionModel tx;
@@ -93,17 +100,34 @@ class _Row extends StatelessWidget {
   final Future<bool> Function(TransactionModel)? confirmSwipeDelete;
   final ValueChanged<TransactionModel> onSwipeDelete;
   final ValueChanged<String>? onTagTap;
+  final Map<String, String> walletNames;
+  final String defaultWalletId;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final time = DateFormat('h:mm a').format(tx.date);
+    String wallet(String? id) => walletNames[id ?? defaultWalletId] ?? 'Wallet';
+    final subtitle = tx.isTransfer
+        ? '${wallet(tx.walletId)} → ${wallet(tx.toWalletId)} · $time'
+        : walletNames.length > 1
+            ? '${wallet(tx.walletId)} · ${tx.category} · $time'
+            : '${tx.category} · $time';
     final tile = TransactionTile(
       title: tx.title,
-      subtitle: '${tx.category} · ${DateFormat('h:mm a').format(tx.date)}',
+      subtitle: subtitle,
       amount: tx.amount,
-      type: tx.type == 'income' ? MoneyType.income : MoneyType.expense,
-      icon: getCategoryIconByName(tx.category, customCategories),
-      iconColor: getCategoryColor(tx.category, customCategories),
+      type: tx.isTransfer
+          ? MoneyType.transfer
+          : tx.type == 'income'
+              ? MoneyType.income
+              : MoneyType.expense,
+      icon: tx.isTransfer
+          ? Symbols.swap_horiz_rounded
+          : getCategoryIconByName(tx.category, customCategories),
+      iconColor: tx.isTransfer
+          ? colors.lavender
+          : getCategoryColor(tx.category, customCategories),
       currencySymbol: currencySymbol,
       tags: tx.tags,
       selected: selected,
@@ -120,9 +144,8 @@ class _Row extends StatelessWidget {
     return Dismissible(
       key: ValueKey(tx.id),
       direction: DismissDirection.endToStart,
-      confirmDismiss: confirmSwipeDelete == null
-          ? null
-          : (_) => confirmSwipeDelete!(tx),
+      confirmDismiss:
+          confirmSwipeDelete == null ? null : (_) => confirmSwipeDelete!(tx),
       onDismissed: (_) => onSwipeDelete(tx),
       background: Container(
         alignment: Alignment.centerRight,

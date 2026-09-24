@@ -8,6 +8,7 @@ import '../../theme/app_typography.dart';
 import '../feedback/app_button.dart';
 import '../inputs/filter_chip_row.dart';
 import '../inputs/segmented_toggle.dart';
+import '../inputs/wallet_picker.dart';
 import '../layout/app_bottom_sheet.dart';
 import '../money/money_text.dart';
 
@@ -20,11 +21,15 @@ class TransactionFilters {
     this.range,
     this.minAmount = 0,
     this.maxAmount,
+    this.walletIds = const {},
   });
 
-  /// 0 = all, 1 = income, 2 = expenses.
+  /// 0 = all, 1 = income, 2 = expenses, 3 = transfers.
   final int typeIndex;
   final Set<String> categories;
+
+  /// Wallet ids to keep; empty means every wallet.
+  final Set<String> walletIds;
   final DateTimeRange? range;
   final double minAmount;
 
@@ -35,13 +40,15 @@ class TransactionFilters {
       typeIndex != 0 ||
       categories.isNotEmpty ||
       range != null ||
-      maxAmount != null;
+      maxAmount != null ||
+      walletIds.isNotEmpty;
 
   int get activeCount =>
       (typeIndex != 0 ? 1 : 0) +
       categories.length +
       (range != null ? 1 : 0) +
-      (maxAmount != null ? 1 : 0);
+      (maxAmount != null ? 1 : 0) +
+      walletIds.length;
 
   TransactionFilters copyWith({
     int? typeIndex,
@@ -51,6 +58,7 @@ class TransactionFilters {
     double? minAmount,
     double? maxAmount,
     bool clearAmount = false,
+    Set<String>? walletIds,
   }) =>
       TransactionFilters(
         typeIndex: typeIndex ?? this.typeIndex,
@@ -58,6 +66,7 @@ class TransactionFilters {
         range: clearRange ? null : (range ?? this.range),
         minAmount: clearAmount ? 0 : (minAmount ?? this.minAmount),
         maxAmount: clearAmount ? null : (maxAmount ?? this.maxAmount),
+        walletIds: walletIds ?? this.walletIds,
       );
 }
 
@@ -69,6 +78,7 @@ Future<TransactionFilters?> showTransactionFilterSheet(
   required List<String> categories,
   required double amountCeiling,
   required String currencySymbol,
+  List<WalletOption> wallets = const [],
 }) {
   return showAppBottomSheet<TransactionFilters>(
     context,
@@ -77,6 +87,7 @@ Future<TransactionFilters?> showTransactionFilterSheet(
       categories: categories,
       amountCeiling: amountCeiling,
       currencySymbol: currencySymbol,
+      wallets: wallets,
     ),
   );
 }
@@ -87,12 +98,16 @@ class _FilterSheetBody extends StatefulWidget {
     required this.categories,
     required this.amountCeiling,
     required this.currencySymbol,
+    this.wallets = const [],
   });
 
   final TransactionFilters initial;
   final List<String> categories;
   final double amountCeiling;
   final String currencySymbol;
+
+  /// The WALLET chip row appears only with more than one.
+  final List<WalletOption> wallets;
 
   @override
   State<_FilterSheetBody> createState() => _FilterSheetBodyState();
@@ -158,8 +173,9 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
       end: DateTime(now.year, now.month, 0),
     );
 
-    final visibleCategories =
-        _showAllCategories ? widget.categories : widget.categories.take(7).toList();
+    final visibleCategories = _showAllCategories
+        ? widget.categories
+        : widget.categories.take(7).toList();
     final hidden = widget.categories.length - visibleCategories.length;
 
     return Column(
@@ -172,8 +188,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                 style: AppTypography.titleLarge
                     .copyWith(color: colors.textPrimary)),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: colors.surfaceVariant,
                 borderRadius: BorderRadius.circular(AppRadius.full),
@@ -194,6 +209,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
             SegmentOption(0, 'All'),
             SegmentOption(1, 'Income'),
             SegmentOption(2, 'Expense'),
+            SegmentOption(3, 'Transfer'),
           ],
           value: _f.typeIndex,
           onChanged: (i) => setState(() => _f = _f.copyWith(typeIndex: i)),
@@ -234,6 +250,26 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
             ],
           ),
         ],
+        if (widget.wallets.length > 1) ...[
+          const SizedBox(height: AppSpacing.xl),
+          _label('WALLET'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final w in widget.wallets)
+                AppFilterChip(
+                  label: w.name,
+                  selected: _f.walletIds.contains(w.id),
+                  onTap: () {
+                    final next = Set<String>.from(_f.walletIds);
+                    next.contains(w.id) ? next.remove(w.id) : next.add(w.id);
+                    setState(() => _f = _f.copyWith(walletIds: next));
+                  },
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: AppSpacing.xl),
         _label('DATE RANGE'),
         SingleChildScrollView(
@@ -251,9 +287,8 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                   child: AppFilterChip(
                     label: label,
                     showCheck: false,
-                    selected: range == null
-                        ? _f.range == null
-                        : _isPreset(range),
+                    selected:
+                        range == null ? _f.range == null : _isPreset(range),
                     onTap: () => _preset(range),
                   ),
                 ),
@@ -350,8 +385,8 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
         padding: EdgeInsets.only(bottom: padded ? 10 : 0),
         child: Text(
           text,
-          style: AppTypography.labelSmall
-              .copyWith(letterSpacing: 1.2, color: context.colors.textSecondary),
+          style: AppTypography.labelSmall.copyWith(
+              letterSpacing: 1.2, color: context.colors.textSecondary),
         ),
       );
 }
