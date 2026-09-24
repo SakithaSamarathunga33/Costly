@@ -25,7 +25,6 @@ import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/inputs/search_field.dart';
-import '../widgets/root_back_handler.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class _Item {
@@ -67,24 +66,30 @@ class ProfileScreen extends StatelessWidget {
                     Container(
                       width: 40,
                       height: 40,
-                      decoration: BoxDecoration(color: ctx.colors.surfaceVariant, borderRadius: BorderRadius.circular(12)),
+                      decoration: BoxDecoration(
+                          color: ctx.colors.surfaceVariant,
+                          borderRadius: BorderRadius.circular(12)),
                       child: Icon(icon, color: ctx.colors.lavender, size: 20),
                     ),
                     const SizedBox(width: 12),
-                    Text(label, style: AppTypography.labelLarge.copyWith(color: ctx.colors.textPrimary)),
+                    Text(label,
+                        style: AppTypography.labelLarge
+                            .copyWith(color: ctx.colors.textPrimary)),
                   ],
                 ),
               ),
             );
         return Column(children: [
-          row(Symbols.photo_library_rounded, 'Choose from Gallery', ImageSource.gallery),
+          row(Symbols.photo_library_rounded, 'Choose from Gallery',
+              ImageSource.gallery),
           row(Symbols.photo_camera_rounded, 'Take a Photo', ImageSource.camera),
         ]);
       }),
     );
   }
 
-  static void _pickAndUploadImage(BuildContext context, AuthProvider authProvider, ImageSource source) async {
+  static void _pickAndUploadImage(BuildContext context,
+      AuthProvider authProvider, ImageSource source) async {
     try {
       final cloudinary = CloudinaryService();
       final imageFile = await cloudinary.pickImage(source: source);
@@ -110,7 +115,9 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 Material(
                   color: Colors.transparent,
-                  child: Text('Uploading photo...', style: AppTypography.labelLarge.copyWith(color: ctx.colors.textPrimary)),
+                  child: Text('Uploading photo...',
+                      style: AppTypography.labelLarge
+                          .copyWith(color: ctx.colors.textPrimary)),
                 ),
               ],
             ),
@@ -124,7 +131,8 @@ class ProfileScreen extends StatelessWidget {
       if (success) {
         showTopToast(context, 'Profile picture updated!');
       } else {
-        showTopToast(context, authProvider.error ?? 'Failed to upload image', isError: true);
+        showTopToast(context, authProvider.error ?? 'Failed to upload image',
+            isError: true);
       }
     } catch (e) {
       if (!context.mounted) return;
@@ -135,11 +143,13 @@ class ProfileScreen extends StatelessWidget {
 
   // ── Account ────────────────────────────────────────────────────────────
 
-  void _showChangePasswordSheet(BuildContext context, AuthProvider authProvider) {
+  void _showChangePasswordSheet(
+      BuildContext context, AuthProvider authProvider) {
     showAppBottomSheet<void>(
       context,
       title: 'Change Password',
-      child: _ChangePasswordForm(authProvider: authProvider, parentContext: context),
+      child: _ChangePasswordForm(
+          authProvider: authProvider, parentContext: context),
     );
   }
 
@@ -176,12 +186,14 @@ class ProfileScreen extends StatelessWidget {
     showTopToast(context, 'All data erased');
   }
 
-  Future<void> _showDeleteAccountDialog(BuildContext context, AuthProvider authProvider) async {
+  Future<void> _showDeleteAccountDialog(
+      BuildContext context, AuthProvider authProvider) async {
     final passwordCtrl = TextEditingController();
     final ok = await showConfirmDialog(
       context,
       title: 'Delete account?',
-      message: 'This will permanently delete your account and all data. This cannot be undone.',
+      message:
+          'This will permanently delete your account and all data. This cannot be undone.',
       confirmLabel: 'Delete',
       destructive: true,
       icon: Symbols.delete_forever_rounded,
@@ -201,14 +213,16 @@ class ProfileScreen extends StatelessWidget {
     if (deleted) {
       Navigator.pushNamedAndRemoveUntil(context, '/login_screen', (_) => false);
     } else {
-      showTopToast(context, authProvider.error ?? 'Failed to delete account', isError: true);
+      showTopToast(context, authProvider.error ?? 'Failed to delete account',
+          isError: true);
     }
   }
 
   bool _isGoogleUser() {
     try {
       final user = FirebaseAuth.instance.currentUser;
-      return user?.providerData.any((p) => p.providerId == 'google.com') ?? false;
+      return user?.providerData.any((p) => p.providerId == 'google.com') ??
+          false;
     } catch (_) {
       return false; // Firebase not initialised (tests, preview harness)
     }
@@ -243,9 +257,13 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    SizedBox(height: 62, width: double.infinity, child: preview),
+                    SizedBox(
+                        height: 62, width: double.infinity, child: preview),
                     const SizedBox(height: 10),
-                    Text(label, style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w700, color: colors.textPrimary)),
+                    Text(label,
+                        style: AppTypography.labelMedium.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: colors.textPrimary)),
                   ],
                 ),
               ),
@@ -273,12 +291,20 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 5),
                   FractionallySizedBox(
                     widthFactor: 0.7,
-                    child: Container(height: 7, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3))),
+                    child: Container(
+                        height: 7,
+                        decoration: BoxDecoration(
+                            color: line,
+                            borderRadius: BorderRadius.circular(3))),
                   ),
                   const SizedBox(height: 5),
                   FractionallySizedBox(
                     widthFactor: 0.5,
-                    child: Container(height: 7, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3))),
+                    child: Container(
+                        height: 7,
+                        decoration: BoxDecoration(
+                            color: line,
+                            borderRadius: BorderRadius.circular(3))),
                   ),
                 ],
               ),
@@ -290,9 +316,17 @@ class ProfileScreen extends StatelessWidget {
         const darkLine = Color(0xFF25253A);
         return Row(
           children: [
-            option(ThemeMode.light, 'Light', mini(lightBg, lightLine, const [Color(0xFF3B2360), Color(0xFF9B6BD6)])),
+            option(
+                ThemeMode.light,
+                'Light',
+                mini(lightBg, lightLine,
+                    const [Color(0xFF3B2360), Color(0xFF9B6BD6)])),
             const SizedBox(width: 10),
-            option(ThemeMode.dark, 'Dark', mini(darkBg, darkLine, const [Color(0xFF3B2360), Color(0xFF9B6BD6)])),
+            option(
+                ThemeMode.dark,
+                'Dark',
+                mini(darkBg, darkLine,
+                    const [Color(0xFF3B2360), Color(0xFF9B6BD6)])),
             const SizedBox(width: 10),
             option(
               ThemeMode.system,
@@ -300,11 +334,17 @@ class ProfileScreen extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  decoration: BoxDecoration(border: Border.all(color: colors.border), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(
+                      border: Border.all(color: colors.border),
+                      borderRadius: BorderRadius.circular(12)),
                   child: const Row(
                     children: [
-                      Expanded(child: ColoredBox(color: lightBg, child: SizedBox.expand())),
-                      Expanded(child: ColoredBox(color: darkBg, child: SizedBox.expand())),
+                      Expanded(
+                          child: ColoredBox(
+                              color: lightBg, child: SizedBox.expand())),
+                      Expanded(
+                          child: ColoredBox(
+                              color: darkBg, child: SizedBox.expand())),
                     ],
                   ),
                 ),
@@ -332,8 +372,15 @@ class ProfileScreen extends StatelessWidget {
     final authProvider = Provider.of<AuthProvider>(context);
     final txProvider = Provider.of<TransactionProvider>(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
-    final name = authProvider.userName.isNotEmpty ? authProvider.userName : 'User';
-    final initials = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).map((p) => p[0].toUpperCase()).join();
+    final name =
+        authProvider.userName.isNotEmpty ? authProvider.userName : 'User';
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p[0].toUpperCase())
+        .join();
 
     final groups = <(String, List<_Item>)>[
       (
@@ -397,182 +444,182 @@ class ProfileScreen extends StatelessWidget {
       ),
     ];
 
-    return RootBackHandler(
-      child: Scaffold(
-        backgroundColor: colors.background,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 10, AppSpacing.xl, kGlassNavClearance),
-                children: staggered([
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text('Profile',
-                        style: AppTypography.screenTitle
-                            .copyWith(color: colors.textPrimary)),
-                  ),
-                  const SizedBox(height: 20),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Row(
-                      children: [
-                        Semantics(
-                          button: true,
-                          label: 'Change profile photo',
-                          excludeSemantics: true,
-                          child: GestureDetector(
-                            onTap: () => showPhotoOptions(context),
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Container(
-                                  width: 60,
-                                  height: 60,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: colors.pillGradient,
-                                    image: authProvider.userProfilePicUrl != null
-                                        ? DecorationImage(
-                                            image: NetworkImage(
-                                                authProvider.userProfilePicUrl!),
-                                            fit: BoxFit.cover,
-                                          )
-                                        : null,
-                                    boxShadow: AppShadows.glow(
-                                        colors.primary.withValues(alpha: 0.8)),
-                                  ),
-                                  child: authProvider.userProfilePicUrl != null
-                                      ? null
-                                      : Text(
-                                          initials.isEmpty ? 'U' : initials,
-                                          style: AppTypography.titleLarge
-                                              .copyWith(color: Colors.white),
-                                        ),
-                                ),
-                                Positioned(
-                                  right: -2,
-                                  bottom: -2,
-                                  child: Container(
-                                    width: 24,
-                                    height: 24,
-                                    decoration: BoxDecoration(
-                                      color: colors.surfaceVariant,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                          color: colors.background, width: 2),
-                                    ),
-                                    child: Icon(Symbols.photo_camera_rounded,
-                                        size: 13, color: colors.textPrimary),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl, 10, AppSpacing.xl, kGlassNavClearance),
+              children: staggered([
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text('Profile',
+                      style: AppTypography.screenTitle
+                          .copyWith(color: colors.textPrimary)),
+                ),
+                const SizedBox(height: 20),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    children: [
+                      Semantics(
+                        button: true,
+                        label: 'Change profile photo',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          onTap: () => showPhotoOptions(context),
+                          child: Stack(
+                            clipBehavior: Clip.none,
                             children: [
-                              Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.titleMedium.copyWith(
-                                    fontSize: 18, color: colors.textPrimary),
+                              Container(
+                                width: 60,
+                                height: 60,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: colors.pillGradient,
+                                  image: authProvider.userProfilePicUrl != null
+                                      ? DecorationImage(
+                                          image: NetworkImage(
+                                              authProvider.userProfilePicUrl!),
+                                          fit: BoxFit.cover,
+                                        )
+                                      : null,
+                                  boxShadow: AppShadows.glow(
+                                      colors.primary.withValues(alpha: 0.8)),
+                                ),
+                                child: authProvider.userProfilePicUrl != null
+                                    ? null
+                                    : Text(
+                                        initials.isEmpty ? 'U' : initials,
+                                        style: AppTypography.titleLarge
+                                            .copyWith(color: Colors.white),
+                                      ),
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                [
-                                  if (authProvider.userEmail.isNotEmpty)
-                                    authProvider.userEmail,
-                                  if (_isGoogleUser()) 'Google',
-                                ].join(' · '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.bodySmall
-                                    .copyWith(color: colors.textSecondary),
+                              Positioned(
+                                right: -2,
+                                bottom: -2,
+                                child: Container(
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                    color: colors.surfaceVariant,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                        color: colors.background, width: 2),
+                                  ),
+                                  child: Icon(Symbols.photo_camera_rounded,
+                                      size: 13, color: colors.textPrimary),
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        PillButton(
-                          label: 'Edit',
-                          onPressed: () =>
-                              Navigator.pushNamed(context, '/edit_profile'),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.titleMedium.copyWith(
+                                  fontSize: 18, color: colors.textPrimary),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              [
+                                if (authProvider.userEmail.isNotEmpty)
+                                  authProvider.userEmail,
+                                if (_isGoogleUser()) 'Google',
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.bodySmall
+                                  .copyWith(color: colors.textSecondary),
+                            ),
+                          ],
                         ),
+                      ),
+                      const SizedBox(width: 10),
+                      PillButton(
+                        label: 'Edit',
+                        onPressed: () =>
+                            Navigator.pushNamed(context, '/edit_profile'),
+                      ),
+                    ],
+                  ),
+                ),
+                for (final g in groups) ...[
+                  const SizedBox(height: 20),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6, bottom: 8),
+                    child: Text(
+                      g.$1.toUpperCase(),
+                      style: AppTypography.labelSmall.copyWith(
+                          letterSpacing: 1.2, color: colors.textSecondary),
+                    ),
+                  ),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: colors.border),
+                      boxShadow: AppShadows.card(colors),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < g.$2.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                                height: 1, thickness: 1, color: colors.border),
+                          _row(context, g.$2[i]),
+                        ],
                       ],
                     ),
                   ),
-                  for (final g in groups) ...[
-                    const SizedBox(height: 20),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6, bottom: 8),
-                      child: Text(
-                        g.$1.toUpperCase(),
-                        style: AppTypography.labelSmall.copyWith(
-                            letterSpacing: 1.2, color: colors.textSecondary),
-                      ),
-                    ),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        border: Border.all(color: colors.border),
-                        boxShadow: AppShadows.card(colors),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < g.$2.length; i++) ...[
-                            if (i > 0)
-                              Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: colors.border),
-                            _row(context, g.$2[i]),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 18),
-                  AppButton(
-                    label: authProvider.isLoading ? 'Logging out...' : 'Log Out',
-                    icon: Symbols.logout_rounded,
-                    variant: AppButtonVariant.outline,
-                    onPressed: authProvider.isLoading
-                        ? null
-                        : () async {
-                            final catProvider = Provider.of<CategoryProvider>(context, listen: false);
-                            await authProvider.logout();
-                            txProvider.clear();
-                            catProvider.clear();
-                            if (context.mounted) {
-                              Navigator.pushNamedAndRemoveUntil(context, '/login_screen', (route) => false);
-                            }
-                          },
-                  ),
-                  const SizedBox(height: 14),
-                  Center(
-                    child: FutureBuilder<PackageInfo>(
-                      future: PackageInfo.fromPlatform(),
-                      builder: (context, snap) => Text(
-                        snap.hasData ? 'Costly v${snap.data!.version}' : 'Costly',
-                        style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary),
-                      ),
+                ],
+                const SizedBox(height: 18),
+                AppButton(
+                  label: authProvider.isLoading ? 'Logging out...' : 'Log Out',
+                  icon: Symbols.logout_rounded,
+                  variant: AppButtonVariant.outline,
+                  onPressed: authProvider.isLoading
+                      ? null
+                      : () async {
+                          final catProvider = Provider.of<CategoryProvider>(
+                              context,
+                              listen: false);
+                          await authProvider.logout();
+                          txProvider.clear();
+                          catProvider.clear();
+                          if (context.mounted) {
+                            Navigator.pushNamedAndRemoveUntil(
+                                context, '/login_screen', (route) => false);
+                          }
+                        },
+                ),
+                const SizedBox(height: 14),
+                Center(
+                  child: FutureBuilder<PackageInfo>(
+                    future: PackageInfo.fromPlatform(),
+                    builder: (context, snap) => Text(
+                      snap.hasData ? 'Costly v${snap.data!.version}' : 'Costly',
+                      style: AppTypography.bodySmall
+                          .copyWith(fontSize: 12, color: colors.textSecondary),
                     ),
                   ),
-                ]),
-              ),
+                ),
+              ]),
             ),
-            const GlassBottomNav(currentIndex: 3),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -636,7 +683,8 @@ class ProfileScreen extends StatelessWidget {
 }
 
 class _ChangePasswordForm extends StatefulWidget {
-  const _ChangePasswordForm({required this.authProvider, required this.parentContext});
+  const _ChangePasswordForm(
+      {required this.authProvider, required this.parentContext});
 
   final AuthProvider authProvider;
   final BuildContext parentContext;
@@ -664,17 +712,21 @@ class _ChangePasswordFormState extends State<_ChangePasswordForm> {
       return;
     }
     if (_new.text.length < 8) {
-      showTopToast(context, 'Password must be at least 8 characters', isError: true);
+      showTopToast(context, 'Password must be at least 8 characters',
+          isError: true);
       return;
     }
     final parent = widget.parentContext;
     final auth = widget.authProvider;
     Navigator.pop(context);
-    final ok = await auth.changePassword(currentPassword: _current.text, newPassword: _new.text);
+    final ok = await auth.changePassword(
+        currentPassword: _current.text, newPassword: _new.text);
     if (!parent.mounted) return;
     showTopToast(
       parent,
-      ok ? 'Password updated successfully' : (auth.error ?? 'Failed to change password'),
+      ok
+          ? 'Password updated successfully'
+          : (auth.error ?? 'Failed to change password'),
       isError: !ok,
     );
   }
@@ -714,7 +766,8 @@ class _ChangePasswordFormState extends State<_ChangePasswordForm> {
 }
 
 class _CurrencyList extends StatefulWidget {
-  const _CurrencyList({required this.authProvider, required this.parentContext});
+  const _CurrencyList(
+      {required this.authProvider, required this.parentContext});
 
   final AuthProvider authProvider;
   final BuildContext parentContext;
@@ -738,7 +791,10 @@ class _CurrencyListState extends State<_CurrencyList> {
     final colors = context.colors;
     final q = _query.toLowerCase();
     final items = kCurrencyOptions
-        .where((c) => q.isEmpty || (c['name'] ?? '').toLowerCase().contains(q) || (c['code'] ?? '').toLowerCase().contains(q))
+        .where((c) =>
+            q.isEmpty ||
+            (c['name'] ?? '').toLowerCase().contains(q) ||
+            (c['code'] ?? '').toLowerCase().contains(q))
         .toList();
     return Column(
       children: [
@@ -758,32 +814,46 @@ class _CurrencyListState extends State<_CurrencyList> {
               if (selected) return;
               final ok = await auth.updateCurrency(c['code'] ?? 'USD');
               if (!parent.mounted) return;
-              showTopToast(parent, ok ? 'Currency updated!' : 'Failed to update currency', isError: !ok);
+              showTopToast(parent,
+                  ok ? 'Currency updated!' : 'Failed to update currency',
+                  isError: !ok);
             },
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: colors.border))),
+              decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: colors.border))),
               child: Row(
                 children: [
                   Container(
                     width: 40,
                     height: 40,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: colors.surfaceVariant, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(
+                        color: colors.surfaceVariant,
+                        borderRadius: BorderRadius.circular(12)),
                     child: Text(c['symbol'] ?? '\$',
-                        style: AppTypography.labelMedium.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: colors.textPrimary)),
+                        style: AppTypography.labelMedium.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(c['name'] ?? '', style: AppTypography.labelMedium.copyWith(fontSize: 14, color: colors.textPrimary)),
-                        Text(c['code'] ?? '', style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary)),
+                        Text(c['name'] ?? '',
+                            style: AppTypography.labelMedium.copyWith(
+                                fontSize: 14, color: colors.textPrimary)),
+                        Text(c['code'] ?? '',
+                            style: AppTypography.bodySmall.copyWith(
+                                fontSize: 12, color: colors.textSecondary)),
                       ],
                     ),
                   ),
-                  if (c['code'] == widget.authProvider.userCurrency) Icon(Symbols.check_rounded, size: 21, color: colors.lavender),
+                  if (c['code'] == widget.authProvider.userCurrency)
+                    Icon(Symbols.check_rounded,
+                        size: 21, color: colors.lavender),
                 ],
               ),
             ),

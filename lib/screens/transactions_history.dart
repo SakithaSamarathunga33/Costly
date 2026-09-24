@@ -22,10 +22,10 @@ import '../widgets/inputs/search_field.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/money_text.dart';
-import '../widgets/root_back_handler.dart';
 import '../widgets/transactions/transaction_filter_sheet.dart';
 import '../widgets/transactions/transaction_grouped_sliver.dart';
 import '../widgets/transactions/transaction_summary_strip.dart';
+import 'main_shell.dart';
 
 /// Recent search terms for the session.
 // ponytail: in-memory only; persist to SharedPreferences if people ask for it
@@ -199,183 +199,183 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
         .fold(0.0, (s, t) => s + t.amount);
     final loading = txProvider.isLoading && txProvider.transactions.isEmpty;
 
+    // Inside MainShell a hidden tab runs with tickers off. Only the visible
+    // Activity tab may spend a back press, or a selection left open here would
+    // swallow back on the other tabs.
+    final visible = TickerMode.valuesOf(context).enabled;
     return PopScope(
-      canPop: !_selectionActive && !_searching,
+      canPop: !visible || (!_selectionActive && !_searching),
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
+        if (didPop || !visible) return;
+        if (!_selectionActive && !_searching) return;
+        TabSwitcher.maybeOf(context)?.claimBack();
         if (_selectionActive) return _exitSelection();
-        if (_searching) {
-          _search.clear();
-          setState(() {
-            _searching = false;
-            _query = '';
-          });
-        }
+        _search.clear();
+        setState(() {
+          _searching = false;
+          _query = '';
+        });
       },
-      child: RootBackHandler(
-        child: Scaffold(
-          backgroundColor: colors.background,
-          appBar: _selectionActive
-              ? AppTopBar.selection(
-                  count: _selectedIds.length,
-                  onClose: _exitSelection,
-                  onSelectAll: () => setState(
-                      () => _selectedIds.addAll(filtered.map((t) => t.id))),
-                  onDelete: () => _deleteSelected(txProvider),
-                )
-              : null,
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              // The only nav screen without an app bar of its own, so nothing
-              // else insets it out from under the status bar. The nav pill and
-              // FAB stay outside it — they position off the bottom edge.
-              SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
-                  child: ScreenEntrance(
-                    beginOffset: const Offset(0, 0.04),
-                    child: CustomScrollView(
-                      slivers: [
-                        if (!_selectionActive) ...[
-                          SliverToBoxAdapter(child: _headerRow(txProvider)),
-                          if (!_searching) ...[
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 16),
-                                child: SegmentedToggle<int>(
-                                  height: 46,
-                                  options: const [
-                                    SegmentOption(0, 'All'),
-                                    SegmentOption(1, 'Income'),
-                                    SegmentOption(2, 'Expenses'),
-                                  ],
-                                  value: _filters.typeIndex,
-                                  onChanged: (i) => setState(() => _filters =
-                                      _filters.copyWith(typeIndex: i)),
-                                ),
+      child: Scaffold(
+        backgroundColor: colors.background,
+        appBar: _selectionActive
+            ? AppTopBar.selection(
+                count: _selectedIds.length,
+                onClose: _exitSelection,
+                onSelectAll: () => setState(
+                    () => _selectedIds.addAll(filtered.map((t) => t.id))),
+                onDelete: () => _deleteSelected(txProvider),
+              )
+            : null,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // The only nav screen without an app bar of its own, so nothing
+            // else insets it out from under the status bar. The nav pill and
+            // FAB stay outside it — they position off the bottom edge.
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+                child: ScreenEntrance(
+                  beginOffset: const Offset(0, 0.04),
+                  child: CustomScrollView(
+                    slivers: [
+                      if (!_selectionActive) ...[
+                        SliverToBoxAdapter(child: _headerRow(txProvider)),
+                        if (!_searching) ...[
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: SegmentedToggle<int>(
+                                height: 46,
+                                options: const [
+                                  SegmentOption(0, 'All'),
+                                  SegmentOption(1, 'Income'),
+                                  SegmentOption(2, 'Expenses'),
+                                ],
+                                value: _filters.typeIndex,
+                                onChanged: (i) => setState(() =>
+                                    _filters = _filters.copyWith(typeIndex: i)),
                               ),
                             ),
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 16),
-                                child: TransactionSummaryStrip(
-                                  income: totalIn,
-                                  expense: totalOut,
-                                  count: filtered.length,
-                                  periodLabel: DateFormat('MMMM')
-                                      .format(txProvider.selectedMonth),
-                                  currencySymbol: symbol,
-                                ),
-                              ),
-                            ),
-                          ] else
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 16),
-                                child: _searchSummary(filtered, symbol),
-                              ),
-                            ),
-                          if (_tagFilter != null)
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: ActiveFilterBanner(
-                                  label: 'Filtered by #$_tagFilter',
-                                  onClear: () =>
-                                      setState(() => _tagFilter = null),
-                                ),
-                              ),
-                            ),
-                        ],
-                        if (loading)
-                          SliverList.builder(
-                              itemCount: 6,
-                              itemBuilder: (_, __) => const SkeletonListTile())
-                        else if (filtered.isEmpty)
-                          SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: Center(
-                              child: _hasFilters
-                                  ? EmptyState(
-                                      icon: Symbols.search_rounded,
-                                      title: 'No matches.',
-                                      subtitle: _query.isEmpty
-                                          ? 'Nothing matches the filters\nyou have on right now.'
-                                          : 'Nothing matches "$_query".',
-                                      actionLabel: 'Clear filters',
-                                      onAction: _clearFilters,
-                                    )
-                                  : EmptyState(
-                                      icon: Symbols.add_rounded,
-                                      title: 'No transactions yet.',
-                                      subtitle:
-                                          'Start tracking your first\nexpense or income.',
-                                      actionLabel: 'Add transaction',
-                                      onAction: () => Navigator.pushNamed(
-                                          context, '/add_expense'),
-                                    ),
-                            ),
-                          )
-                        else
-                          ...transactionGroupSlivers(
-                            groups: groupByDay(filtered),
-                            currencySymbol: symbol,
-                            customCategories: customCats,
-                            selectedIds: _selectedIds,
-                            selectionMode: _selectionActive,
-                            useRelativeDayLabels:
-                                txProvider.isViewingCurrentMonth,
-                            onTap: (tx) => _selectionActive
-                                ? setState(() {
-                                    _selecting = true;
-                                    if (!_selectedIds.add(tx.id)) {
-                                      _selectedIds.remove(tx.id);
-                                    }
-                                  })
-                                : Navigator.pushNamed(
-                                    context, '/edit_transaction',
-                                    arguments: tx),
-                            onLongPress: (tx) => setState(() {
-                              _selecting = true;
-                              _selectedIds.add(tx.id);
-                            }),
-                            onSwipeDelete: (tx) {
-                              txProvider.deleteTransaction(tx.id);
-                              showTopToast(
-                                context,
-                                '${tx.title} deleted',
-                                onUndo: () =>
-                                    txProvider.restoreTransactions([tx]),
-                              );
-                            },
-                            onTagTap: (tag) => setState(() =>
-                                _tagFilter = _tagFilter == tag ? null : tag),
                           ),
-                        if (_searching && _recentSearches.isNotEmpty)
-                          SliverToBoxAdapter(child: _recentChips()),
-                        const SliverToBoxAdapter(
-                            child: SizedBox(height: kGlassNavClearance)),
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: TransactionSummaryStrip(
+                                income: totalIn,
+                                expense: totalOut,
+                                count: filtered.length,
+                                periodLabel: DateFormat('MMMM')
+                                    .format(txProvider.selectedMonth),
+                                currencySymbol: symbol,
+                              ),
+                            ),
+                          ),
+                        ] else
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: _searchSummary(filtered, symbol),
+                            ),
+                          ),
+                        if (_tagFilter != null)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: ActiveFilterBanner(
+                                label: 'Filtered by #$_tagFilter',
+                                onClear: () =>
+                                    setState(() => _tagFilter = null),
+                              ),
+                            ),
+                          ),
                       ],
-                    ),
+                      if (loading)
+                        SliverList.builder(
+                            itemCount: 6,
+                            itemBuilder: (_, __) => const SkeletonListTile())
+                      else if (filtered.isEmpty)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: _hasFilters
+                                ? EmptyState(
+                                    icon: Symbols.search_rounded,
+                                    title: 'No matches.',
+                                    subtitle: _query.isEmpty
+                                        ? 'Nothing matches the filters\nyou have on right now.'
+                                        : 'Nothing matches "$_query".',
+                                    actionLabel: 'Clear filters',
+                                    onAction: _clearFilters,
+                                  )
+                                : EmptyState(
+                                    icon: Symbols.add_rounded,
+                                    title: 'No transactions yet.',
+                                    subtitle:
+                                        'Start tracking your first\nexpense or income.',
+                                    actionLabel: 'Add transaction',
+                                    onAction: () => Navigator.pushNamed(
+                                        context, '/add_expense'),
+                                  ),
+                          ),
+                        )
+                      else
+                        ...transactionGroupSlivers(
+                          groups: groupByDay(filtered),
+                          currencySymbol: symbol,
+                          customCategories: customCats,
+                          selectedIds: _selectedIds,
+                          selectionMode: _selectionActive,
+                          useRelativeDayLabels:
+                              txProvider.isViewingCurrentMonth,
+                          onTap: (tx) => _selectionActive
+                              ? setState(() {
+                                  _selecting = true;
+                                  if (!_selectedIds.add(tx.id)) {
+                                    _selectedIds.remove(tx.id);
+                                  }
+                                })
+                              : Navigator.pushNamed(
+                                  context, '/edit_transaction',
+                                  arguments: tx),
+                          onLongPress: (tx) => setState(() {
+                            _selecting = true;
+                            _selectedIds.add(tx.id);
+                          }),
+                          onSwipeDelete: (tx) {
+                            txProvider.deleteTransaction(tx.id);
+                            showTopToast(
+                              context,
+                              '${tx.title} deleted',
+                              onUndo: () =>
+                                  txProvider.restoreTransactions([tx]),
+                            );
+                          },
+                          onTagTap: (tag) => setState(() =>
+                              _tagFilter = _tagFilter == tag ? null : tag),
+                        ),
+                      if (_searching && _recentSearches.isNotEmpty)
+                        SliverToBoxAdapter(child: _recentChips()),
+                      const SliverToBoxAdapter(
+                          child: SizedBox(height: kGlassNavClearance)),
+                    ],
                   ),
                 ),
               ),
-              if (!_selectionActive && !_searching)
-                Positioned(
-                  right: 22,
-                  bottom: kGlassNavClearance,
-                  child: AppFab(
-                    label: 'Add transaction',
-                    onPressed: () =>
-                        Navigator.pushNamed(context, '/add_expense'),
-                  ),
+            ),
+            if (!_selectionActive && !_searching)
+              Positioned(
+                right: 22,
+                bottom: kGlassNavClearance,
+                child: AppFab(
+                  label: 'Add transaction',
+                  onPressed: () => Navigator.pushNamed(context, '/add_expense'),
                 ),
-              const GlassBottomNav(currentIndex: 1),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

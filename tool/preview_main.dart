@@ -210,7 +210,7 @@ class _HistoryPage extends StatelessWidget {
               ],
             ),
           ),
-          const GlassBottomNav(currentIndex: 1),
+          GlassBottomNav(currentIndex: 1, onSelect: (_) {}),
         ],
       ),
     );
@@ -379,7 +379,7 @@ class _HomePage extends StatelessWidget {
             TransactionTile(title: 'Uber to office', subtitle: 'Transport · ${_d(now, 2)}', amount: 640.5, type: MoneyType.expense, icon: Symbols.directions_car_rounded, iconColor: const Color(0xFF3B82F6), currencySymbol: 'Rs'),
           ],
         ),
-        const GlassBottomNav(currentIndex: 0),
+        GlassBottomNav(currentIndex: 0, onSelect: (_) {}),
       ],
     );
   }

@@ -83,7 +83,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             title!,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTypography.screenTitle.copyWith(color: colors.textPrimary),
+            style:
+                AppTypography.screenTitle.copyWith(color: colors.textPrimary),
           ),
           actions: actions,
         ),
@@ -122,10 +123,16 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                 onTap: onClose,
               ),
               const SizedBox(width: 12),
-              Text(
-                '$count selected',
-                style: AppTypography.titleMedium
-                    .copyWith(color: colors.textPrimary),
+              // Flexible so a large text scale ellipsises instead of
+              // overflowing into Select all / Delete.
+              Flexible(
+                child: Text(
+                  '$count selected',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.titleMedium
+                      .copyWith(color: colors.textPrimary),
+                ),
               ),
             ],
           ),
@@ -133,13 +140,13 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             TextButton(
               onPressed: onSelectAll,
               child: Text('Select all',
-                  style:
-                      AppTypography.labelMedium.copyWith(color: colors.lavender)),
+                  style: AppTypography.labelMedium
+                      .copyWith(color: colors.lavender)),
             ),
             IconButton(
               tooltip: 'Delete selected',
-              icon: Icon(Symbols.delete_rounded,
-                  size: 23, color: colors.danger),
+              icon:
+                  Icon(Symbols.delete_rounded, size: 23, color: colors.danger),
               onPressed: onDelete,
             ),
           ],
@@ -199,8 +206,7 @@ class CircleIconButton extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: gradient ? null : colors.surfaceVariant,
                     gradient: gradient ? colors.pillGradient : null,
-                    border:
-                        gradient ? null : Border.all(color: colors.border),
+                    border: gradient ? null : Border.all(color: colors.border),
                   ),
                   child: Icon(
                     icon,

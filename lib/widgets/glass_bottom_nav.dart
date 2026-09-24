@@ -1,6 +1,5 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -10,45 +9,32 @@ import '../theme/app_typography.dart';
 /// clear the floating bar.
 const double kGlassNavClearance = 112;
 
-/// Which tab the bar last showed, so a freshly built bar can animate *from*
-/// there.
-///
-/// The app navigates between tabs with `pushReplacementNamed`, so every screen
-/// builds its own nav bar from scratch and nothing survives to animate. Holding
-/// the previous index here lets the new bar replay the transition.
-// ponytail: session-scoped, like the dashboard's boot flag; a persistent
-// IndexedStack shell would make it unnecessary.
-int _lastIndex = 0;
-
 /// Floating glass nav: four tabs in a 66px pill, blurred card at 72%.
 ///
 /// The active tab expands into a gradient pill carrying icon + label. Switching
 /// tabs replays the design's transition: the pill's leading edge runs ahead of
 /// its trailing edge so it stretches and settles, a light sweep crosses it, a
 /// ring ripples out of the new tab and its glyph pops.
+///
+/// One bar lives in `MainShell` for the whole session; a tab switch arrives
+/// as a new [currentIndex] and animates from [State.didUpdateWidget].
 class GlassBottomNav extends StatefulWidget {
   const GlassBottomNav({
     super.key,
     required this.currentIndex,
-    this.onSelect,
-    this.visible = true,
+    required this.onSelect,
   });
 
   final int currentIndex;
 
   /// Called with the tapped tab's index. The shell owns the switch.
-  final ValueChanged<int>? onSelect;
-  final bool visible;
+  final ValueChanged<int> onSelect;
 
   static const tabs = [
-    (label: 'Home', route: '/home_dashboard', icon: Symbols.home_rounded),
-    (
-      label: 'Activity',
-      route: '/transactions_history',
-      icon: Symbols.receipt_long_rounded
-    ),
-    (label: 'Analytics', route: '/analytics', icon: Symbols.pie_chart_rounded),
-    (label: 'Profile', route: '/profile', icon: Symbols.person_rounded),
+    (label: 'Home', icon: Symbols.home_rounded),
+    (label: 'Activity', icon: Symbols.receipt_long_rounded),
+    (label: 'Analytics', icon: Symbols.pie_chart_rounded),
+    (label: 'Profile', icon: Symbols.person_rounded),
   ];
 
   static const double _barHeight = 66;
@@ -84,13 +70,8 @@ class _GlassBottomNavState extends State<GlassBottomNav>
   @override
   void initState() {
     super.initState();
-    _from = _lastIndex;
-    _lastIndex = widget.currentIndex;
-    if (_from == widget.currentIndex) {
-      _ctrl.value = 1;
-    } else {
-      _ctrl.forward();
-    }
+    _from = widget.currentIndex;
+    _ctrl.value = 1;
   }
 
   @override
@@ -98,7 +79,6 @@ class _GlassBottomNavState extends State<GlassBottomNav>
     super.didUpdateWidget(old);
     if (old.currentIndex != widget.currentIndex) {
       _from = old.currentIndex;
-      _lastIndex = widget.currentIndex;
       _ctrl.forward(from: 0);
     }
   }
@@ -151,142 +131,136 @@ class _GlassBottomNavState extends State<GlassBottomNav>
       left: 18,
       right: 18,
       bottom: 28,
-      child: AnimatedSlide(
-        duration: AppMotion.of(context, AppMotion.normal),
-        curve: AppMotion.standard,
-        offset: widget.visible ? Offset.zero : const Offset(0, 1.8),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final pillWidths = [
-              for (final t in GlassBottomNav.tabs) _pillWidth(context, t.label),
-            ];
-            final (fromLefts, fromWidths) =
-                _layout(constraints.maxWidth, pillWidths, _from);
-            final (toLefts, toWidths) =
-                _layout(constraints.maxWidth, pillWidths, widget.currentIndex);
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final pillWidths = [
+            for (final t in GlassBottomNav.tabs) _pillWidth(context, t.label),
+          ];
+          final (fromLefts, fromWidths) =
+              _layout(constraints.maxWidth, pillWidths, _from);
+          final (toLefts, toWidths) =
+              _layout(constraints.maxWidth, pillWidths, widget.currentIndex);
 
-            return AnimatedBuilder(
-              animation: _ctrl,
-              builder: (context, _) {
-                final t = reduced ? 1.0 : _ctrl.value;
-                final goingRight = widget.currentIndex > _from;
+          return AnimatedBuilder(
+            animation: _ctrl,
+            builder: (context, _) {
+              final t = reduced ? 1.0 : _ctrl.value;
+              final goingRight = widget.currentIndex > _from;
 
-                double edge(double a, double b, Curve c) =>
-                    a + (b - a) * c.transform(t.clamp(0.0, 1.0));
+              double edge(double a, double b, Curve c) =>
+                  a + (b - a) * c.transform(t.clamp(0.0, 1.0));
 
-                // The leading edge moves on the fast curve, the trailing edge
-                // on the slow one, so the pill stretches before it settles.
-                final left = edge(
-                  fromLefts[_from],
-                  toLefts[widget.currentIndex],
-                  goingRight ? GlassBottomNav._trail : GlassBottomNav._lead,
-                );
-                final right = edge(
-                  constraints.maxWidth - (fromLefts[_from] + fromWidths[_from]),
-                  constraints.maxWidth -
-                      (toLefts[widget.currentIndex] +
-                          toWidths[widget.currentIndex]),
-                  goingRight ? GlassBottomNav._lead : GlassBottomNav._trail,
-                );
+              // The leading edge moves on the fast curve, the trailing edge
+              // on the slow one, so the pill stretches before it settles.
+              final left = edge(
+                fromLefts[_from],
+                toLefts[widget.currentIndex],
+                goingRight ? GlassBottomNav._trail : GlassBottomNav._lead,
+              );
+              final right = edge(
+                constraints.maxWidth - (fromLefts[_from] + fromWidths[_from]),
+                constraints.maxWidth -
+                    (toLefts[widget.currentIndex] +
+                        toWidths[widget.currentIndex]),
+                goingRight ? GlassBottomNav._lead : GlassBottomNav._trail,
+              );
 
-                return SizedBox(
-                  height: GlassBottomNav._barHeight,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      // Glow of the pill spilling under the bar. A BoxShadow
-                      // rather than an ImageFiltered twin: the shadow blur is
-                      // a cheap analytic mask, the twin re-rasterised a full
-                      // gaussian every frame the pill moved.
-                      Positioned(
-                        left: left,
-                        right: right,
-                        top: 16,
-                        height: GlassBottomNav._itemHeight,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(23),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: colors.primary.withValues(alpha: 0.55),
-                                  blurRadius: 36,
-                                ),
-                              ],
-                            ),
+              return SizedBox(
+                height: GlassBottomNav._barHeight,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    // Glow of the pill spilling under the bar. A BoxShadow
+                    // rather than an ImageFiltered twin: the shadow blur is
+                    // a cheap analytic mask, the twin re-rasterised a full
+                    // gaussian every frame the pill moved.
+                    Positioned(
+                      left: left,
+                      right: right,
+                      top: 16,
+                      height: GlassBottomNav._itemHeight,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(23),
+                            boxShadow: [
+                              BoxShadow(
+                                color: colors.primary.withValues(alpha: 0.55),
+                                blurRadius: 36,
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.nav),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                          child: Container(
-                            height: GlassBottomNav._barHeight,
-                            decoration: BoxDecoration(
-                              color: colors.glassSurface,
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.nav),
-                              border: Border.all(color: colors.glassStroke),
-                              boxShadow: AppShadows.floating(colors),
-                            ),
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                _Pill(
-                                  left: left,
-                                  right: right,
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.nav),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                        child: Container(
+                          height: GlassBottomNav._barHeight,
+                          decoration: BoxDecoration(
+                            color: colors.glassSurface,
+                            borderRadius: BorderRadius.circular(AppRadius.nav),
+                            border: Border.all(color: colors.glassStroke),
+                            boxShadow: AppShadows.floating(colors),
+                          ),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              _Pill(
+                                left: left,
+                                right: right,
+                                progress: t,
+                                colors: colors,
+                              ),
+                              if (!reduced && t < 1)
+                                _Ripple(
+                                  center: toLefts[widget.currentIndex] +
+                                      toWidths[widget.currentIndex] / 2,
                                   progress: t,
-                                  colors: colors,
+                                  color: colors.lavender,
                                 ),
-                                if (!reduced && t < 1)
-                                  _Ripple(
-                                    center: toLefts[widget.currentIndex] +
-                                        toWidths[widget.currentIndex] / 2,
-                                    progress: t,
-                                    color: colors.lavender,
+                              for (var i = 0;
+                                  i < GlassBottomNav.tabs.length;
+                                  i++)
+                                Positioned(
+                                  left: fromLefts[i] +
+                                      (toLefts[i] - fromLefts[i]) *
+                                          GlassBottomNav._ease.transform(t),
+                                  top: (GlassBottomNav._barHeight -
+                                          GlassBottomNav._itemHeight) /
+                                      2,
+                                  width: fromWidths[i] +
+                                      (toWidths[i] - fromWidths[i]) *
+                                          GlassBottomNav._ease.transform(t),
+                                  height: GlassBottomNav._itemHeight,
+                                  child: _Tab(
+                                    index: i,
+                                    active: i == widget.currentIndex,
+                                    // 0 while the pill is still arriving, 1
+                                    // once it has: drives the label reveal
+                                    // and the glyph pop.
+                                    progress: i == widget.currentIndex
+                                        ? t
+                                        : (i == _from ? 1 - t : 0),
+                                    justArrived:
+                                        i == widget.currentIndex && !reduced,
+                                    colors: colors,
+                                    onSelect: widget.onSelect,
                                   ),
-                                for (var i = 0;
-                                    i < GlassBottomNav.tabs.length;
-                                    i++)
-                                  Positioned(
-                                    left: fromLefts[i] +
-                                        (toLefts[i] - fromLefts[i]) *
-                                            GlassBottomNav._ease.transform(t),
-                                    top: (GlassBottomNav._barHeight -
-                                            GlassBottomNav._itemHeight) /
-                                        2,
-                                    width: fromWidths[i] +
-                                        (toWidths[i] - fromWidths[i]) *
-                                            GlassBottomNav._ease.transform(t),
-                                    height: GlassBottomNav._itemHeight,
-                                    child: _Tab(
-                                      index: i,
-                                      active: i == widget.currentIndex,
-                                      // 0 while the pill is still arriving, 1
-                                      // once it has: drives the label reveal
-                                      // and the glyph pop.
-                                      progress: i == widget.currentIndex
-                                          ? t
-                                          : (i == _from ? 1 - t : 0),
-                                      justArrived:
-                                          i == widget.currentIndex && !reduced,
-                                      colors: colors,
-                                      onSelect: widget.onSelect,
-                                    ),
-                                  ),
-                              ],
-                            ),
+                                ),
+                            ],
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                );
-              },
-            );
-          },
-        ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
@@ -418,7 +392,7 @@ class _Tab extends StatelessWidget {
   final double progress;
   final bool justArrived;
   final AppColors colors;
-  final ValueChanged<int>? onSelect;
+  final ValueChanged<int> onSelect;
 
   /// scale 1 → .72 → 1.14 → 1, the design's `navPop`.
   static double _pop(double t) {
@@ -441,13 +415,7 @@ class _Tab extends StatelessWidget {
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: active
-            ? null
-            : () {
-                if (onSelect != null) return onSelect!(index);
-                HapticFeedback.selectionClick();
-                Navigator.pushReplacementNamed(context, tab.route);
-              },
+        onTap: active ? null : () => onSelect(index),
         // The box width and the label reveal run on different curves, so
         // mid-flight the content can be wider than the box. Clip it and let it
         // spill invisibly rather than reporting an overflow.

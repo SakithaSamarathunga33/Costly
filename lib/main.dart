@@ -29,6 +29,7 @@ import 'screens/transactions_history.dart';
 import 'screens/analytics.dart';
 import 'screens/profile.dart';
 import 'screens/edit_profile.dart';
+import 'screens/main_shell.dart';
 import 'screens/income_list_screen.dart';
 import 'screens/expense_list_screen.dart';
 import 'screens/budget_settings.dart';
@@ -38,7 +39,7 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
     case '/splash_screen':
       return _slideUpRoute(const CostlySplashScreen());
     case '/home_dashboard':
-      return _fadeThroughRoute(const HomeDashboard());
+      return _fadeThroughRoute(const MainShell());
     case '/register_screen':
       return _fadeRoute(const RegisterScreen());
     case '/login_screen':
@@ -54,13 +55,13 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
       if (tx is TransactionModel) {
         return _sheetRoute(EditTransactionScreen(transaction: tx));
       }
-      return _slideUpRoute(const HomeDashboard());
+      return _slideUpRoute(const MainShell());
     case '/transactions_history':
-      return _fadeThroughRoute(const TransactionsHistoryScreen());
+      return _fadeThroughRoute(const MainShell(initialIndex: 1));
     case '/analytics':
-      return _fadeThroughRoute(const AnalyticsScreen());
+      return _fadeThroughRoute(const MainShell(initialIndex: 2));
     case '/profile':
-      return _fadeThroughRoute(const ProfileScreen());
+      return _fadeThroughRoute(const MainShell(initialIndex: 3));
     case '/edit_profile':
       return _slideUpRoute(const EditProfileScreen());
     case '/income_list':
@@ -105,8 +106,9 @@ PageRouteBuilder<T> _sheetRoute<T>(Widget page) {
       return FadeTransition(
         opacity: curved,
         child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero)
-              .animate(curved),
+          position:
+              Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero)
+                  .animate(curved),
           child: child,
         ),
       );
@@ -175,9 +177,9 @@ PageRouteBuilder<T> _fadeThroughRoute<T>(Widget page) {
         opacity: curved,
         child: SlideTransition(
           // 8px of horizontal travel, expressed against the page width.
-          position: Tween<Offset>(
-                  begin: const Offset(0.02, 0), end: Offset.zero)
-              .animate(curved),
+          position:
+              Tween<Offset>(begin: const Offset(0.02, 0), end: Offset.zero)
+                  .animate(curved),
           child: RepaintBoundary(child: child),
         ),
       );

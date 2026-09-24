@@ -26,8 +26,8 @@ import '../widgets/money/balance_hero_card.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/money/stat_card.dart';
 import '../widgets/money/transaction_tile.dart';
+import 'main_shell.dart';
 import '../widgets/progress/progress_bar_with_label.dart';
-import '../widgets/root_back_handler.dart';
 
 class HomeDashboard extends StatefulWidget {
   const HomeDashboard({super.key});
@@ -130,204 +130,204 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final booting = txProvider.isLoading && txProvider.transactions.isEmpty;
     final recent = txProvider.recentTransactions;
 
-    return RootBackHandler(
-      child: Scaffold(
-        backgroundColor: colors.background,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Home is the only screen with the drifting orb.
-            const AmbientOrb(left: -100, top: -140, diameter: 440, drift: true),
-            SafeArea(
-              child: booting
-                  ? const HomeSkeleton()
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 6,
-                          AppSpacing.gutter, kGlassNavClearance),
-                      child: StaggeredColumn(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _header(context, authProvider, firstName, initials),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 18),
-                            child: BalanceHeroCard(
-                              balance: txProvider.lifetimeBalance,
-                              series: txProvider.balanceSeries(_period.window),
-                              period: _period,
-                              onPeriodChanged: (p) =>
-                                  setState(() => _period = p),
-                              changePercent: txProvider
-                                  .balanceChangePercent(_period.window),
-                              changeCaption: switch (_period) {
-                                BalancePeriod.week => 'this week',
-                                BalancePeriod.month => 'this month',
-                                BalancePeriod.quarter => 'over 3 months',
-                                BalancePeriod.year => 'this year',
-                              },
-                              currencySymbol: currencySymbol,
-                            ),
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Home is the only screen with the drifting orb.
+          const AmbientOrb(left: -100, top: -140, diameter: 440, drift: true),
+          SafeArea(
+            child: booting
+                ? const HomeSkeleton()
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 6,
+                        AppSpacing.gutter, kGlassNavClearance),
+                    child: StaggeredColumn(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _header(context, authProvider, firstName, initials),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 18),
+                          child: BalanceHeroCard(
+                            balance: txProvider.lifetimeBalance,
+                            series: txProvider.balanceSeries(_period.window),
+                            period: _period,
+                            onPeriodChanged: (p) => setState(() => _period = p),
+                            changePercent:
+                                txProvider.balanceChangePercent(_period.window),
+                            changeCaption: switch (_period) {
+                              BalancePeriod.week => 'this week',
+                              BalancePeriod.month => 'this month',
+                              BalancePeriod.quarter => 'over 3 months',
+                              BalancePeriod.year => 'this year',
+                            },
+                            currencySymbol: currencySymbol,
                           ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 18),
-                            // IntrinsicHeight, not CrossAxisAlignment.stretch:
-                            // the row lives in a vertical scroll view, so
-                            // stretching would ask for an infinite height.
-                            child: IntrinsicHeight(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(
-                                    child: StatCard(
-                                      label: 'Income',
-                                      amount: txProvider.totalIncome,
-                                      currencySymbol: currencySymbol,
-                                      tone: colors.income,
-                                      icon: Symbols.south_west_rounded,
-                                      colorDelta: true,
-                                      deltaPercent: _delta(
-                                          txProvider.totalIncome,
-                                          txProvider.totalForMonth(
-                                              prevMonth, 'income')),
-                                      deltaCaption: 'vs $prevLabel',
-                                      onTap: () => Navigator.pushNamed(
-                                          context, '/income_list'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: StatCard(
-                                      label: 'Expenses',
-                                      amount: txProvider.totalExpenses,
-                                      currencySymbol: currencySymbol,
-                                      tone: colors.expense,
-                                      icon: Symbols.north_east_rounded,
-                                      deltaPercent: _delta(
-                                          txProvider.totalExpenses,
-                                          txProvider.totalForMonth(
-                                              prevMonth, 'expense')),
-                                      deltaCaption: 'vs $prevLabel',
-                                      onTap: () => Navigator.pushNamed(
-                                          context, '/expense_list'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(
-                                top: 18, left: 6, right: 6),
-                            // Equal quarters rather than spaceBetween: the
-                            // cells then share the width instead of being
-                            // sized by their longest label.
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 18),
+                          // IntrinsicHeight, not CrossAxisAlignment.stretch:
+                          // the row lives in a vertical scroll view, so
+                          // stretching would ask for an infinite height.
+                          child: IntrinsicHeight(
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Expanded(
-                                  child: QuickActionButton(
-                                    icon: Symbols.add_rounded,
+                                  child: StatCard(
                                     label: 'Income',
+                                    amount: txProvider.totalIncome,
+                                    currencySymbol: currencySymbol,
+                                    tone: colors.income,
+                                    icon: Symbols.south_west_rounded,
+                                    colorDelta: true,
+                                    deltaPercent: _delta(
+                                        txProvider.totalIncome,
+                                        txProvider.totalForMonth(
+                                            prevMonth, 'income')),
+                                    deltaCaption: 'vs $prevLabel',
                                     onTap: () => Navigator.pushNamed(
-                                        context, '/add_income'),
+                                        context, '/income_list'),
                                   ),
                                 ),
+                                const SizedBox(width: 12),
                                 Expanded(
-                                  child: QuickActionButton(
-                                    icon: Symbols.remove_rounded,
-                                    label: 'Expense',
+                                  child: StatCard(
+                                    label: 'Expenses',
+                                    amount: txProvider.totalExpenses,
+                                    currencySymbol: currencySymbol,
+                                    tone: colors.expense,
+                                    icon: Symbols.north_east_rounded,
+                                    deltaPercent: _delta(
+                                        txProvider.totalExpenses,
+                                        txProvider.totalForMonth(
+                                            prevMonth, 'expense')),
+                                    deltaCaption: 'vs $prevLabel',
                                     onTap: () => Navigator.pushNamed(
-                                        context, '/add_expense'),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: QuickActionButton(
-                                    icon: Symbols.target_rounded,
-                                    label: 'Budget',
-                                    onTap: () => Navigator.pushNamed(
-                                        context, '/budget_settings'),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: QuickActionButton(
-                                    icon: Symbols.repeat_rounded,
-                                    label: 'Recurring',
-                                    onTap: () => Navigator.pushNamed(
-                                        context, '/recurring_transactions'),
+                                        context, '/expense_list'),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          // Fixed slot: keeping the child count constant stops
-                          // the stagger replaying when the budget loads in.
-                          budgetProvider.hasOverallBudget
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 18),
-                                  child: _budgetCard(
-                                      context,
-                                      txProvider.totalExpenses,
-                                      budgetProvider.budget!.overall,
-                                      currencySymbol),
+                        ),
+                        Padding(
+                          padding:
+                              const EdgeInsets.only(top: 18, left: 6, right: 6),
+                          // Equal quarters rather than spaceBetween: the
+                          // cells then share the width instead of being
+                          // sized by their longest label.
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: QuickActionButton(
+                                  icon: Symbols.add_rounded,
+                                  label: 'Income',
+                                  onTap: () => Navigator.pushNamed(
+                                      context, '/add_income'),
+                                ),
+                              ),
+                              Expanded(
+                                child: QuickActionButton(
+                                  icon: Symbols.remove_rounded,
+                                  label: 'Expense',
+                                  onTap: () => Navigator.pushNamed(
+                                      context, '/add_expense'),
+                                ),
+                              ),
+                              Expanded(
+                                child: QuickActionButton(
+                                  icon: Symbols.target_rounded,
+                                  label: 'Budget',
+                                  onTap: () => Navigator.pushNamed(
+                                      context, '/budget_settings'),
+                                ),
+                              ),
+                              Expanded(
+                                child: QuickActionButton(
+                                  icon: Symbols.repeat_rounded,
+                                  label: 'Recurring',
+                                  onTap: () => Navigator.pushNamed(
+                                      context, '/recurring_transactions'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // Fixed slot: keeping the child count constant stops
+                        // the stagger replaying when the budget loads in.
+                        budgetProvider.hasOverallBudget
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 18),
+                                child: _budgetCard(
+                                    context,
+                                    txProvider.totalExpenses,
+                                    budgetProvider.budget!.overall,
+                                    currencySymbol),
+                              )
+                            : const SizedBox.shrink(),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                child: SectionHeader(
+                                  label: 'Recent activity',
+                                  trailingText: 'See all',
+                                  onTrailingTap: () {
+                                    final tabs = TabSwitcher.maybeOf(context);
+                                    if (tabs != null) return tabs.select(1);
+                                    Navigator.pushNamed(
+                                        context, '/transactions_history');
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              if (recent.isEmpty)
+                                EmptyState(
+                                  icon: Symbols.add_rounded,
+                                  title: 'No transactions yet.',
+                                  subtitle:
+                                      'Start tracking your first\nexpense or income.',
+                                  actionLabel: 'Add transaction',
+                                  onAction: () => Navigator.pushNamed(
+                                      context, '/add_expense'),
                                 )
-                              : const SizedBox.shrink(),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 4),
-                                  child: SectionHeader(
-                                    label: 'Recent activity',
-                                    trailingText: 'See all',
-                                    onTrailingTap: () => Navigator.pushNamed(
-                                        context, '/transactions_history'),
+                              else
+                                for (var i = 0; i < recent.length; i++)
+                                  TransactionTile(
+                                    title: recent[i].title,
+                                    subtitle: _rowSubtitle(
+                                        recent[i].date, recent[i].category),
+                                    amount: recent[i].amount,
+                                    type: recent[i].type == 'income'
+                                        ? MoneyType.income
+                                        : MoneyType.expense,
+                                    icon: getCategoryIconByName(
+                                        recent[i].category, customCats),
+                                    iconColor: getCategoryColor(
+                                        recent[i].category, customCats),
+                                    currencySymbol: currencySymbol,
+                                    tags: recent[i].tags,
+                                    showDivider: i != recent.length - 1,
+                                    animationDelay:
+                                        Duration(milliseconds: 70 * i),
+                                    onTap: () => Navigator.pushNamed(
+                                        context, '/edit_transaction',
+                                        arguments: recent[i]),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                if (recent.isEmpty)
-                                  EmptyState(
-                                    icon: Symbols.add_rounded,
-                                    title: 'No transactions yet.',
-                                    subtitle:
-                                        'Start tracking your first\nexpense or income.',
-                                    actionLabel: 'Add transaction',
-                                    onAction: () => Navigator.pushNamed(
-                                        context, '/add_expense'),
-                                  )
-                                else
-                                  for (var i = 0; i < recent.length; i++)
-                                    TransactionTile(
-                                      title: recent[i].title,
-                                      subtitle: _rowSubtitle(
-                                          recent[i].date, recent[i].category),
-                                      amount: recent[i].amount,
-                                      type: recent[i].type == 'income'
-                                          ? MoneyType.income
-                                          : MoneyType.expense,
-                                      icon: getCategoryIconByName(
-                                          recent[i].category, customCats),
-                                      iconColor: getCategoryColor(
-                                          recent[i].category, customCats),
-                                      currencySymbol: currencySymbol,
-                                      tags: recent[i].tags,
-                                      showDivider: i != recent.length - 1,
-                                      animationDelay:
-                                          Duration(milliseconds: 70 * i),
-                                      onTap: () => Navigator.pushNamed(
-                                          context, '/edit_transaction',
-                                          arguments: recent[i]),
-                                    ),
-                              ],
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-            ),
-            const GlassBottomNav(currentIndex: 0),
-          ],
-        ),
+                  ),
+          ),
+        ],
       ),
     );
   }

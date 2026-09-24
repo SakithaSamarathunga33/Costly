@@ -83,7 +83,8 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Profile'));
     await _settle(tester);
 
-    final home = tester.element(find.byKey(const ValueKey('t0'), skipOffstage: false));
+    final home =
+        tester.element(find.byKey(const ValueKey('t0'), skipOffstage: false));
     final profile = tester.element(find.byKey(const ValueKey('t3')));
     expect(TickerMode.valuesOf(home).enabled, isFalse);
     expect(TickerMode.valuesOf(profile).enabled, isTrue);
@@ -132,5 +133,38 @@ void main() {
     await tester.binding.handlePopRoute();
     await _settle(tester);
     expect(calls, contains('SystemNavigator.pop'));
+  });
+
+  testWidgets('a tab that claims back keeps the shell on that tab',
+      (tester) async {
+    var handled = 0;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark,
+      home: MainShell(
+        initialIndex: 1,
+        tabs: [
+          const _Counter('home'),
+          Builder(
+            builder: (context) => PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) {
+                handled++;
+                TabSwitcher.maybeOf(context)?.claimBack();
+              },
+              child: const _Counter('activity'),
+            ),
+          ),
+          const _Counter('analytics'),
+          const _Counter('profile'),
+        ],
+      ),
+    ));
+    await _settle(tester);
+
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+
+    expect(handled, 1);
+    expect(find.text('activity 0'), findsOneWidget);
   });
 }

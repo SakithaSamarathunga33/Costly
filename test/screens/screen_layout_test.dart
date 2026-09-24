@@ -24,6 +24,7 @@ import 'package:expense_tracker/screens/home_dashboard.dart';
 import 'package:expense_tracker/screens/income_list_screen.dart';
 import 'package:expense_tracker/screens/edit_profile.dart';
 import 'package:expense_tracker/screens/login_screen.dart';
+import 'package:expense_tracker/screens/main_shell.dart';
 import 'package:expense_tracker/screens/notification_settings_screen.dart';
 import 'package:expense_tracker/screens/recurring_transactions_screen.dart';
 import 'package:expense_tracker/screens/splash_screen.dart';
@@ -90,6 +91,7 @@ void main() {
     'add income': () => const AddIncomeScreen(),
     'login': () => const LoginScreen(),
     'register': () => const RegisterScreen(),
+    'shell': () => const MainShell(),
   };
 
   for (final entry in screens.entries) {
@@ -210,5 +212,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
     expect(tester.takeException(), isNull);
     expect(find.byType(CostlySplashScreen), findsNothing);
+  });
+
+  testWidgets('back in Activity selection mode exits selection, not the tab',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MultiProvider(
+      providers: _providers(),
+      child: MaterialApp(
+        theme: AppTheme.dark,
+        home: const MainShell(initialIndex: 1),
+      ),
+    ));
+    await settle(tester);
+
+    // Enter selection mode through the header's checklist action.
+    await tester.tap(find.bySemanticsLabel('Select transactions'));
+    await settle(tester);
+    expect(find.text('Select all'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+
+    expect(find.text('Select all'), findsNothing);
+    expect(find.byType(TransactionsHistoryScreen), findsOneWidget);
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,9 +11,19 @@ import 'transactions_history.dart';
 
 /// Lets a tab screen change tab without knowing about the shell.
 class TabSwitcher extends InheritedWidget {
-  const TabSwitcher({super.key, required this.select, required super.child});
+  const TabSwitcher({
+    super.key,
+    required this.select,
+    required this.claimBack,
+    required super.child,
+  });
 
   final ValueChanged<int> select;
+
+  /// Call from a tab's own `PopScope` handler when it used the back press
+  /// (closing search, leaving selection mode) so the shell does not also act
+  /// on it.
+  final VoidCallback claimBack;
 
   /// Null when no shell is above [context] (tests, previews).
   static TabSwitcher? maybeOf(BuildContext context) =>
@@ -53,6 +65,9 @@ class _MainShellState extends State<MainShell> {
   late int _index = widget.initialIndex;
   late final Set<int> _built = {widget.initialIndex};
 
+  /// Set by [TabSwitcher.claimBack] while a back press is being dispatched.
+  bool _backClaimed = false;
+
   void _select(int i) {
     if (i == _index) return;
     HapticFeedback.selectionClick();
@@ -69,14 +84,22 @@ class _MainShellState extends State<MainShell> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_index != 0) {
-          _select(0);
-        } else if (!kIsWeb) {
-          SystemNavigator.pop();
-        }
+        // Flutter calls every PopScope on the route, the shell's included, in
+        // no order a tab can rely on. Decide once they have all run: if a tab
+        // used this press, it is spent.
+        _backClaimed = false;
+        scheduleMicrotask(() {
+          if (!mounted || _backClaimed) return;
+          if (_index != 0) {
+            _select(0);
+          } else if (!kIsWeb) {
+            SystemNavigator.pop();
+          }
+        });
       },
       child: TabSwitcher(
         select: _select,
+        claimBack: () => _backClaimed = true,
         // The bar sits outside every tab's Scaffold; this gives its text a
         // Material to render against.
         child: Material(

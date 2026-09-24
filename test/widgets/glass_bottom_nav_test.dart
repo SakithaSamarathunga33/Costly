@@ -9,8 +9,9 @@ void main() {
       (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
-      home: const Scaffold(
-          body: Stack(children: [GlassBottomNav(currentIndex: 0)])),
+      home: Scaffold(
+          body: Stack(
+              children: [GlassBottomNav(currentIndex: 0, onSelect: (_) {})])),
     ));
     await tester.pump(const Duration(seconds: 1));
 
@@ -37,7 +38,10 @@ void main() {
   testWidgets('switching tabs slides the pill across', (tester) async {
     Widget host(int index) => MaterialApp(
           theme: AppTheme.dark,
-          home: Scaffold(body: Stack(children: [GlassBottomNav(currentIndex: index)])),
+          home: Scaffold(
+              body: Stack(children: [
+            GlassBottomNav(currentIndex: index, onSelect: (_) {}),
+          ])),
         );
 
     // The Text keeps its natural size; the clip around it is what opens up.
@@ -64,7 +68,8 @@ void main() {
     expect(clipWidth('Home'), 0);
   });
 
-  testWidgets('tapping an inactive tab reports its index, the active one does not',
+  testWidgets(
+      'tapping an inactive tab reports its index, the active one does not',
       (tester) async {
     final picked = <int>[];
     await tester.pumpWidget(MaterialApp(

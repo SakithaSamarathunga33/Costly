@@ -22,7 +22,6 @@ import '../widgets/money/category_icon.dart';
 import '../widgets/money/financial_amount.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/progress/app_progress_bar.dart';
-import '../widgets/root_back_handler.dart';
 
 enum _Tab { expenses, income, trends }
 
@@ -120,94 +119,91 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final rangeLabel = hasRange
         ? '${DateFormat('d MMM').format(tx.customDateRange!.start)} – ${DateFormat('d MMM').format(tx.customDateRange!.end)}'
         : DateFormat('MMMM').format(tx.selectedMonth);
-    final prev =
-        DateTime(tx.selectedMonth.year, tx.selectedMonth.month - 1, 1);
+    final prev = DateTime(tx.selectedMonth.year, tx.selectedMonth.month - 1, 1);
 
     final (headline, sub) = switch (_tab) {
-      _Tab.expenses => ('Your spending', hasRange ? 'this range' : 'this month'),
+      _Tab.expenses => (
+          'Your spending',
+          hasRange ? 'this range' : 'this month'
+        ),
       _Tab.income => ('Your income', hasRange ? 'this range' : 'this month'),
       _Tab.trends => ('Category', 'trends'),
     };
 
-    return RootBackHandler(
-      child: Scaffold(
-        backgroundColor: colors.background,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            const AmbientOrb(top: 180, left: -5, diameter: 400, opacity: 0.5),
-            SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 10,
-                    AppSpacing.gutter, kGlassNavClearance),
-                children: staggered([
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: RichText(
-                          text: TextSpan(
-                            style: AppTypography.screenTitle.copyWith(
-                                fontSize: 30,
-                                height: 1.08,
-                                color: colors.textPrimary),
-                            children: [
-                              TextSpan(text: '$headline\n'),
-                              TextSpan(
-                                  text: sub,
-                                  style:
-                                      TextStyle(color: colors.textSecondary)),
-                            ],
-                          ),
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const AmbientOrb(top: 180, left: -5, diameter: 400, opacity: 0.5),
+          SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.gutter, 10, AppSpacing.gutter, kGlassNavClearance),
+              children: staggered([
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: RichText(
+                        text: TextSpan(
+                          style: AppTypography.screenTitle.copyWith(
+                              fontSize: 30,
+                              height: 1.08,
+                              color: colors.textPrimary),
+                          children: [
+                            TextSpan(text: '$headline\n'),
+                            TextSpan(
+                                text: sub,
+                                style: TextStyle(color: colors.textSecondary)),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      _rangePill(tx, rangeLabel, hasRange),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  SegmentedToggle<_Tab>(
-                    options: const [
-                      SegmentOption(_Tab.expenses, 'Expenses'),
-                      SegmentOption(_Tab.income, 'Income'),
-                      SegmentOption(_Tab.trends, 'Trends'),
-                    ],
-                    value: _tab,
-                    onChanged: (t) => setState(() => _tab = t),
-                  ),
-                  const SizedBox(height: 18),
-                  // Tab bodies cross-fade and shift 8px instead of sliding.
-                  AnimatedSwitcher(
-                    duration: AppMotion.of(context, AppMotion.smooth),
-                    switchInCurve: AppMotion.standard,
-                    switchOutCurve: Curves.easeIn,
-                    transitionBuilder: (child, anim) => FadeTransition(
-                      opacity: anim,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                                begin: const Offset(0.02, 0), end: Offset.zero)
-                            .animate(anim),
-                        child: child,
-                      ),
                     ),
-                    child: KeyedSubtree(
-                      key: ValueKey(_tab),
-                      child: switch (_tab) {
-                        _Tab.expenses => _expensesTab(context, tx, budget,
-                            customCats, money, prev, hasRange),
-                        _Tab.income => _incomeTab(
-                            context, tx, customCats, money, prev, hasRange),
-                        _Tab.trends =>
-                          _trendsTab(context, tx, customCats, money),
-                      },
+                    const SizedBox(width: 12),
+                    _rangePill(tx, rangeLabel, hasRange),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                SegmentedToggle<_Tab>(
+                  options: const [
+                    SegmentOption(_Tab.expenses, 'Expenses'),
+                    SegmentOption(_Tab.income, 'Income'),
+                    SegmentOption(_Tab.trends, 'Trends'),
+                  ],
+                  value: _tab,
+                  onChanged: (t) => setState(() => _tab = t),
+                ),
+                const SizedBox(height: 18),
+                // Tab bodies cross-fade and shift 8px instead of sliding.
+                AnimatedSwitcher(
+                  duration: AppMotion.of(context, AppMotion.smooth),
+                  switchInCurve: AppMotion.standard,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                              begin: const Offset(0.02, 0), end: Offset.zero)
+                          .animate(anim),
+                      child: child,
                     ),
                   ),
-                ]),
-              ),
+                  child: KeyedSubtree(
+                    key: ValueKey(_tab),
+                    child: switch (_tab) {
+                      _Tab.expenses => _expensesTab(context, tx, budget,
+                          customCats, money, prev, hasRange),
+                      _Tab.income => _incomeTab(
+                          context, tx, customCats, money, prev, hasRange),
+                      _Tab.trends => _trendsTab(context, tx, customCats, money),
+                    },
+                  ),
+                ),
+              ]),
             ),
-            const GlassBottomNav(currentIndex: 2),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -302,8 +298,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         ? null
         : _trendChip(context, total, tx.totalForMonth(prev, 'expense'),
             upIsGood: false);
-    final expanded = _expandedCategory ??
-        (sorted.isNotEmpty ? sorted.first.key : null);
+    final expanded =
+        _expandedCategory ?? (sorted.isNotEmpty ? sorted.first.key : null);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -395,11 +391,19 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             e.key == expanded
                 ? Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _expandedCategoryCard(context, e.key, e.value,
-                        counts[e.key] ?? 0, total, budget, customCats, money, tx),
+                    child: _expandedCategoryCard(
+                        context,
+                        e.key,
+                        e.value,
+                        counts[e.key] ?? 0,
+                        total,
+                        budget,
+                        customCats,
+                        money,
+                        tx),
                   )
-                : _compactCategoryRow(context, e.key, e.value, total,
-                    customCats, money),
+                : _compactCategoryRow(
+                    context, e.key, e.value, total, customCats, money),
         ],
       ],
     );
@@ -545,8 +549,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               height: 10,
               decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: colors
-                      .categoryTone(getCategoryColor(name, customCats))),
+                  color:
+                      colors.categoryTone(getCategoryColor(name, customCats))),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -631,8 +635,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     'Net ${net >= 0 ? '+' : '−'} ${money(net.abs())}',
                     style: AppTypography.moneyStyle(MoneySize.body).copyWith(
                         fontSize: 13,
-                        color:
-                            net >= 0 ? colors.income : colors.textPrimary),
+                        color: net >= 0 ? colors.income : colors.textPrimary),
                   ),
                 ],
               ),
@@ -739,8 +742,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           Container(
               width: 10,
               height: 10,
-              decoration:
-                  BoxDecoration(color: color, shape: BoxShape.circle)),
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 8),
           Text(label,
               style: AppTypography.bodySmall
