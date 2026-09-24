@@ -270,7 +270,9 @@ Profile.
 - `costly_general` — instant alerts (budget warning / exceeded)
 - `costly_daily` — daily scheduled reminder (ID 1, `matchDateTimeComponents: time`)
 
-Settings persisted in `SharedPreferences` keys: `notif_daily_enabled`, `notif_daily_hour`, `notif_daily_minute`, `notif_budget_alerts`.
+Settings persisted in `SharedPreferences` keys: `notif_daily_enabled`, `notif_daily_hour`, `notif_daily_minute`, `notif_budget_alerts`, `notif_monthly_report`.
+
+Monthly report: `NotificationService.showMonthlyReport` runs after Home's first fetch. The first time the app loads in a new month it notifies last month's spending vs the month before (`monthlyReport()` in `lib/utils/monthly_report.dart`, notification ID 3); `report_last_month` stops repeats. It cannot be scheduled for the 1st in advance, since the figures only exist once the app has loaded them.
 
 Budget alerts: `AddExpenseScreen` calls `NotificationService.showBudgetAlert` once when an expense takes the month's overall budget past 80% or 100% (`crossedBudgetThreshold` in `lib/utils/budget_alert.dart`); the switch in Notification settings gates it. The old preview card and "Send test notification" button were removed.
 
@@ -278,7 +280,19 @@ Android manifest has the required `ScheduledNotificationReceiver` and `Scheduled
 
 ### Recurring Transactions
 
-`RecurringTransactionProvider.fetchAndProcess(userId)` is called from `HomeDashboard.initState()`. It checks each active recurring template: if `nextDueDate` ≤ today, a real transaction is created and `nextDueDate` is advanced by the frequency interval.
+`RecurringTransactionProvider.fetchAndProcess(userId)` is called from `HomeDashboard.initState()`. For each active template it books **every** missed due date (`RecurringTransactionModel.dueDatesUntil`), not just one, then advances `nextDueDate`; a template past `endDate` books what is left and deactivates. It returns how many rows it created and Home refetches transactions when that is non-zero. Monthly templates keep an `anchorDay` so the 31st goes 31 Jan → 28 Feb → 31 Mar; older docs without it fall back to `nextDueDate.day`.
+
+### Offline Writes
+
+Firestore applies writes to its local cache at once but only completes the Future on server ack. Every service write (transactions, categories, budgets, recurring, goals, debts) goes through `committed()` in `database_service.dart`, which hands the write to the SDK and logs a server rejection instead of waiting, so saving works with no signal. Auth and profile writes in `AuthService` still wait on purpose.
+
+### App Lock
+
+Optional, off by default (`app_lock_enabled`). `AppLock` (`lib/services/app_lock_service.dart`, `local_auth`) holds the setting in a `ValueNotifier`; `AppLockGate` (`lib/widgets/app_lock_gate.dart`) sits in `MaterialApp.builder` and covers everything on launch and after `kAppLockGrace` (1 min) in the background. Unlock accepts fingerprint, face or the phone's screen lock. Android needs `MainActivity : FlutterFragmentActivity`, `USE_BIOMETRIC` and an AppCompat `LaunchTheme` parent — do not revert those.
+
+### Search & PDF Statement
+
+Activity search goes through `matchesQuery()` (`lib/utils/transaction_search.dart`): title, category, notes, `#tags`, and amounts as typed (`1500` finds 1500, 1500.50, 21500). Profile → **Export PDF statement** builds a statement with `buildStatementPdf()` (`lib/utils/statement_pdf.dart`, `pdf` package, Geist embedded for currency symbols), saves it to the documents folder and opens it with `open_file`.
 
 ## Firebase Setup
 
