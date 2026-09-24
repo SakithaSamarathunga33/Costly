@@ -17,8 +17,10 @@ class WalletService {
     return list;
   }
 
+  /// A wallet with an id set is written at that id (`set` is idempotent), so
+  /// the default wallet can never be created twice.
   Future<WalletModel> add(WalletModel wallet) async {
-    final ref = _col.doc();
+    final ref = wallet.id.isEmpty ? _col.doc() : _col.doc(wallet.id);
     final w = wallet.copyWith(id: ref.id);
     await committed(ref.set(w.toMap()));
     return w;
@@ -30,6 +32,7 @@ class WalletService {
       'icon': wallet.icon,
       'color': wallet.color,
       'openingBalance': wallet.openingBalance,
+      'isDefault': wallet.isDefault,
     }));
   }
 

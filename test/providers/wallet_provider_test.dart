@@ -19,7 +19,8 @@ class _FakeService extends WalletService {
 
   @override
   Future<WalletModel> add(WalletModel wallet) async {
-    final saved = wallet.copyWith(id: 'w${_next++}');
+    final saved =
+        wallet.id.isEmpty ? wallet.copyWith(id: 'w${_next++}') : wallet;
     stored.add(saved);
     return saved;
   }
@@ -52,6 +53,37 @@ void main() {
 
     await p.fetch('u1');
     expect(service.stored.length, 1);
+  });
+
+  test('the default has a fixed id, so a racing second create is a no-op',
+      () async {
+    await p.fetch('u1');
+    expect(p.defaultWallet.id, 'u1_main');
+    // A second device that read an empty list writes the same doc.
+    await service.add(p.defaultWallet);
+    expect(service.stored.map((w) => w.id).toSet().length, 1);
+  });
+
+  test('two defaults from older data heal to one, the oldest', () async {
+    service.stored.addAll([
+      WalletModel(
+          id: 'a',
+          userId: 'u1',
+          name: 'Main',
+          isDefault: true,
+          createdAt: DateTime(2026, 1, 1)),
+      WalletModel(
+          id: 'b',
+          userId: 'u1',
+          name: 'Main',
+          isDefault: true,
+          createdAt: DateTime(2026, 2, 1)),
+    ]);
+    await p.fetch('u1');
+    expect(p.defaultWallet.id, 'a');
+    expect(p.wallets.where((w) => w.isDefault).length, 1);
+    expect(service.stored.firstWhere((w) => w.id == 'b').isDefault, isFalse);
+    expect(await p.delete('b', rowCount: 0), isNull);
   });
 
   test('adding a wallet keeps Main as the default', () async {

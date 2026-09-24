@@ -52,14 +52,28 @@ class WalletProvider extends ChangeNotifier {
       final loaded = await _service.getAll(userId);
       if (loaded.isEmpty) {
         // The default is only created after a successful read: a failed
-        // read must not add a second "Main" next to the real one.
+        // read must not add a second "Main" next to the real one. Its id is
+        // fixed, so two devices racing on a fresh account write one doc.
         loaded.add(await _service.add(WalletModel(
-          id: '',
+          id: defaultWalletId(userId),
           userId: userId,
           name: 'Main',
           isDefault: true,
           createdAt: DateTime.now(),
         )));
+      }
+      // Accounts from before the fixed id could end up with two defaults,
+      // each claiming every unassigned row. Keep the oldest; demote the rest
+      // so they show only their own rows and can be deleted from Wallets.
+      var seen = false;
+      for (var i = 0; i < loaded.length; i++) {
+        if (!loaded[i].isDefault) continue;
+        if (!seen) {
+          seen = true;
+          continue;
+        }
+        loaded[i] = loaded[i].copyWith(isDefault: false);
+        await _service.update(loaded[i]);
       }
       _wallets = loaded;
     } catch (e) {
@@ -111,6 +125,8 @@ class WalletProvider extends ChangeNotifier {
     notifyListeners();
     return null;
   }
+
+  static String defaultWalletId(String userId) => '${userId}_main';
 
   /// Logout: the next account starts from its own fetch.
   void clear() {

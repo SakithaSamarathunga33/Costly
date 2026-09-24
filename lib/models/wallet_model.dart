@@ -60,6 +60,7 @@ class WalletModel {
     String? icon,
     int? color,
     double? openingBalance,
+    bool? isDefault,
   }) =>
       WalletModel(
         id: id ?? this.id,
@@ -68,7 +69,7 @@ class WalletModel {
         icon: icon ?? this.icon,
         color: color ?? this.color,
         openingBalance: openingBalance ?? this.openingBalance,
-        isDefault: isDefault,
+        isDefault: isDefault ?? this.isDefault,
         createdAt: createdAt,
       );
 }
