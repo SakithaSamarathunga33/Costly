@@ -183,6 +183,30 @@ Every account has at least one wallet. `WalletProvider.fetch` creates a default 
 - **UI:** the add/edit sheet's Wallet pill and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) lists balances, adds and edits through the category editor sheet's optional amount field, and refuses to delete the default or a wallet with rows (`rowCountForWallet`). Home shows `WalletsCard` when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
 - **Out of scope:** per-wallet currencies, recurring transfers, wallets on goals or debts.
 
+### Pay-Later Plans (Koko / Mintpay / Payzy)
+
+A plan is a `DebtModel` row with `installments` > 0, `purchaseDate` and
+`category`; `person` is the provider name (`kPayLaterProviders`). No new
+collection. The Debts screen's third segment, **Pay later**, lists them; the
+other two segments exclude them, and `totalOwedByMe` includes them.
+
+- Money moves only on **Mark paid**: `bookInstallment` (`debts_screen.dart`)
+  adds an expense in the plan's category dated today, then `recordPayment`.
+  Nothing is booked on the purchase date, so the balance matches the bank and
+  budgets see the monthly outflow. The add form's "First installment paid at
+  checkout" switch (default on) books installment 1 straight away.
+- Installment `i` is due `purchaseDate` + `i` months, clamped to month end
+  (`installmentDue`). `installmentAmount` is the equal part to the cent; the
+  last one takes the remainder (`nextInstallmentAmount`). `nextDue` is the
+  next unpaid date for a plan and the stored `dueDate` otherwise — alerts and
+  the card read `nextDue`, never `dueDate` directly.
+- Reminders: `NotificationService.syncInstallmentReminders` schedules a local
+  notification at 09:00 two days before each unpaid due date
+  (`installmentReminderTime`) and is idempotent, so `DebtProvider` runs it
+  after every fetch, add and payment; delete cancels the plan's ids. IDs come
+  from `installmentReminderId` (FNV-1a of the doc id, from 1000 up), which is
+  why `scheduleDailyReminder` cancels id 1 only, not `cancelAll()`.
+
 ### Transaction Tags
 
 `TransactionModel` has a `List<String> tags` field stored as a Firestore array. Tags are added via `TagInputField` (lib/widgets/tag_input_field.dart), reached from the Tags detail pill in the add/edit sheet. In `transactions_history.dart`, tapping a `#tag` chip on a transaction tile sets `_tagFilter`; an `ActiveFilterBanner` appears at the top.

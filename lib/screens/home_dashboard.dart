@@ -88,8 +88,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
         });
         Provider.of<SavingsGoalProvider>(context, listen: false)
             .fetchGoals(authProvider.userId);
-        Provider.of<DebtProvider>(context, listen: false)
-            .fetchDebts(authProvider.userId);
+        Provider.of<DebtProvider>(context, listen: false).fetchDebts(
+            authProvider.userId,
+            currencySymbol: authProvider.currencySymbol);
       }
       // Outside the gate: logout clears the wallets but leaves the
       // transactions flag, so a re-login would otherwise never reload them.

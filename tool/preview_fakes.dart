@@ -109,7 +109,7 @@ class FakeDebts extends ChangeNotifier implements DebtProvider {
   @override
   double get totalOwedToMe => _debts.where((d) => d.debtType == 'owed_to_me').fold(0.0, (s, d) => s + d.remainingAmount);
   @override
-  Future<void> fetchDebts(String userId) async {}
+  Future<void> fetchDebts(String userId, {String? currencySymbol}) async {}
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

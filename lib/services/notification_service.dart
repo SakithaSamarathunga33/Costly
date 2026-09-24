@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/debt_model.dart';
 import '../models/transaction_model.dart';
 import '../utils/monthly_report.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -87,7 +88,7 @@ class NotificationService {
     String title = 'Time to log your expenses!',
     String body = 'Stay on top of your finances — add today\'s transactions.',
   }) async {
-    await _plugin.cancelAll(); // cancel existing daily reminder
+    await _plugin.cancel(id: 1); // replace the existing daily reminder
     final scheduled = nextDailyReminder(DateTime.now(), hour, minute);
     await _plugin.zonedSchedule(
       id: 1, // fixed ID for daily reminder
@@ -157,6 +158,59 @@ class NotificationService {
     await showInstant(id: 3, title: 'Your monthly report', body: body);
   }
 
+  // ── Pay-later installment reminders ───────────────────────────────────────
+
+  /// Re-schedules every pending installment reminder from the current plans
+  /// and clears the ones already paid. Idempotent, so it runs after every
+  /// fetch, add, payment and delete.
+  Future<void> syncInstallmentReminders(
+    List<DebtModel> debts, {
+    required String currencySymbol,
+  }) async {
+    final now = DateTime.now();
+    var asked = false;
+    for (final d in debts.where((d) => d.isPayLater)) {
+      for (var i = 0; i < d.installments; i++) {
+        final id = installmentReminderId(d.id, i);
+        await _plugin.cancel(id: id);
+        if (i < d.paidInstallments) continue;
+        final at = installmentReminderTime(d.installmentDue(i));
+        if (!at.isAfter(now)) continue;
+        if (!asked) {
+          asked = true;
+          if (!await requestPermission()) return;
+        }
+        final amount = i == d.installments - 1
+            ? d.totalAmount - d.installmentAmount * i
+            : d.installmentAmount;
+        await _plugin.zonedSchedule(
+          id: id,
+          title: '${d.person} payment due in 2 days',
+          body:
+              '${d.name} · $currencySymbol ${amount.toStringAsFixed(2)} (${i + 1} of ${d.installments})',
+          scheduledDate: at,
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'costly_general',
+              'General',
+              channelDescription: 'General Costly notifications',
+              importance: Importance.high,
+              priority: Priority.high,
+            ),
+            iOS: DarwinNotificationDetails(),
+          ),
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        );
+      }
+    }
+  }
+
+  Future<void> cancelInstallmentReminders(DebtModel d) async {
+    for (var i = 0; i < d.installments; i++) {
+      await _plugin.cancel(id: installmentReminderId(d.id, i));
+    }
+  }
+
   // ── Cancel all ────────────────────────────────────────────────────────────
 
   Future<void> cancelAll() async {
@@ -178,4 +232,18 @@ tz.TZDateTime nextDailyReminder(DateTime now, int hour, int minute) {
     next = DateTime(now.year, now.month, now.day + 1, hour, minute);
   }
   return tz.TZDateTime.from(next, tz.UTC);
+}
+
+/// 09:00 on the phone's clock, two days before [due].
+tz.TZDateTime installmentReminderTime(DateTime due) =>
+    tz.TZDateTime.from(DateTime(due.year, due.month, due.day - 2, 9), tz.UTC);
+
+/// Stable per-installment notification id. IDs 1-3 are taken by the daily
+/// reminder, budget alert and monthly report, so plans start at 1000.
+int installmentReminderId(String debtId, int installment) {
+  var h = 0x811C9DC5; // FNV-1a: String.hashCode is not promised stable
+  for (final c in debtId.codeUnits) {
+    h = ((h ^ c) * 0x01000193) & 0xFFFFFFFF;
+  }
+  return 1000 + (h & 0xFFFFF) * 16 + installment;
 }

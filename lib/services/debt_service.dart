@@ -15,18 +15,7 @@ class DebtService {
 
   Future<DebtModel> add(DebtModel debt) async {
     final ref = _col.doc();
-    final d = DebtModel(
-      id: ref.id,
-      userId: debt.userId,
-      name: debt.name,
-      person: debt.person,
-      totalAmount: debt.totalAmount,
-      paidAmount: debt.paidAmount,
-      debtType: debt.debtType,
-      dueDate: debt.dueDate,
-      notes: debt.notes,
-      createdAt: debt.createdAt,
-    );
+    final d = debt.copyWith(id: ref.id);
     await committed(ref.set(d.toMap()));
     return d;
   }

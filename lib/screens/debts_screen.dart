@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/auth_provider.dart';
+import '../providers/category_provider.dart';
 import '../providers/debt_provider.dart';
+import '../providers/transaction_provider.dart';
 import '../models/debt_model.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -12,7 +14,11 @@ import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
+import '../widgets/inputs/app_switch.dart';
 import '../widgets/inputs/app_text_field.dart';
+import '../widgets/inputs/category_selector.dart';
+import '../widgets/inputs/date_field.dart';
+import '../widgets/inputs/filter_chip_row.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/layout/app_card.dart';
@@ -38,7 +44,11 @@ class _DebtsScreenState extends State<DebtsScreen> {
     final provider = context.watch<DebtProvider>();
     final auth = context.watch<AuthProvider>();
     final symbol = auth.currencySymbol;
-    final list = provider.debts.where((d) => d.debtType == _tab).toList();
+    final list = provider.debts
+        .where((d) => _tab == 'paylater'
+            ? d.isPayLater
+            : d.debtType == _tab && !d.isPayLater)
+        .toList();
 
     return AppScaffold(
       topBar: const AppTopBar.standard(title: 'Debts & loans'),
@@ -83,7 +93,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                     SegmentedToggle<String>(
                       options: const [
                         SegmentOption('owed_by_me', 'Owed by me'),
-                        SegmentOption('owed_to_me', 'Owed to me')
+                        SegmentOption('owed_to_me', 'Owed to me'),
+                        SegmentOption('paylater', 'Pay later'),
                       ],
                       value: _tab,
                       onChanged: (v) => setState(() => _tab = v),
@@ -91,12 +102,19 @@ class _DebtsScreenState extends State<DebtsScreen> {
                     const SizedBox(height: 16),
                     if (list.isEmpty)
                       EmptyState(
-                        icon: Symbols.handshake_rounded,
-                        title: 'No debts recorded.',
-                        subtitle: _tab == 'owed_by_me'
-                            ? 'Nothing you owe right now'
-                            : 'Nobody owes you right now',
-                        actionLabel: 'Add debt',
+                        icon: _tab == 'paylater'
+                            ? Symbols.credit_card_rounded
+                            : Symbols.handshake_rounded,
+                        title: _tab == 'paylater'
+                            ? 'No pay-later plans.'
+                            : 'No debts recorded.',
+                        subtitle: switch (_tab) {
+                          'owed_by_me' => 'Nothing you owe right now',
+                          'owed_to_me' => 'Nobody owes you right now',
+                          _ => 'Koko, Mintpay and Payzy purchases go here',
+                        },
+                        actionLabel:
+                            _tab == 'paylater' ? 'Add plan' : 'Add debt',
                         onAction: () => _showAddSheet(context, auth.userId),
                       )
                     else
@@ -106,8 +124,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
                           child: _DebtCard(
                             debt: debt,
                             symbol: symbol,
-                            onPayment: () =>
-                                _showPaymentSheet(context, debt, symbol),
+                            onPayment: () => debt.isPayLater
+                                ? _payInstallment(context, debt, auth.userId)
+                                : _showPaymentSheet(context, debt, symbol),
                             onDelete: () async {
                               final ok = await showConfirmDialog(
                                 context,
@@ -130,7 +149,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
             right: 0,
             bottom: 24,
             child: AppFab(
-                label: 'Add debt or loan',
+                label: _tab == 'paylater'
+                    ? 'Add pay-later plan'
+                    : 'Add debt or loan',
                 onPressed: () => _showAddSheet(context, auth.userId)),
           ),
         ],
@@ -139,11 +160,36 @@ class _DebtsScreenState extends State<DebtsScreen> {
   }
 
   void _showAddSheet(BuildContext context, String userId) {
+    if (_tab == 'paylater') {
+      showAppBottomSheet<void>(
+        context,
+        title: 'Add pay-later plan',
+        subtitle: 'Each installment is booked as an expense when marked paid',
+        child: _AddPayLaterForm(userId: userId),
+      );
+      return;
+    }
     showAppBottomSheet<void>(
       context,
       title: 'Add debt or loan',
       child: _AddDebtForm(userId: userId, initialType: _tab),
     );
+  }
+
+  Future<void> _payInstallment(
+      BuildContext context, DebtModel debt, String userId) async {
+    final n = debt.paidInstallments + 1;
+    final symbol = context.read<AuthProvider>().currencySymbol;
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Mark installment $n of ${debt.installments} paid?',
+      message:
+          'Adds a ${AppMoneyFormat.currency(symbol, debt.nextInstallmentAmount)} ${debt.category} expense dated today.',
+      confirmLabel: 'Mark paid',
+    );
+    if (!ok || !context.mounted) return;
+    await bookInstallment(context, debt, userId);
+    if (context.mounted) showTopToast(context, 'Installment $n paid');
   }
 
   void _showPaymentSheet(BuildContext context, DebtModel debt, String symbol) {
@@ -184,12 +230,13 @@ class _DebtCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final settled = debt.isSettled;
-    final due = debt.dueDate;
+    final due = debt.nextDue;
     final overdue = !settled &&
         due != null &&
         DateUtils.dateOnly(due).isBefore(DateUtils.dateOnly(DateTime.now()));
-    final personLabel =
-        '${debt.debtType == 'owed_by_me' ? 'To' : 'From'}: ${debt.person}';
+    final personLabel = debt.isPayLater
+        ? '${debt.person} · ${debt.paidInstallments} of ${debt.installments} paid'
+        : '${debt.debtType == 'owed_by_me' ? 'To' : 'From'}: ${debt.person}';
     final dueText = settled
         ? 'Paid off'
         : due == null
@@ -324,7 +371,9 @@ class _DebtCard extends StatelessWidget {
                   ),
                 ),
                 if (!settled)
-                  PillButton(label: 'Record Payment', onPressed: onPayment)
+                  PillButton(
+                      label: debt.isPayLater ? 'Mark paid' : 'Record Payment',
+                      onPressed: onPayment)
                 else
                   Container(
                     padding:
@@ -568,6 +617,180 @@ class _PaymentFormState extends State<_PaymentForm> {
         SizedBox(
             height: AppSpacing.xxl,
             child: Divider(color: colors.border, height: 1)),
+        AppButton(
+            label: 'Save', loading: _saving, onPressed: _saving ? null : _save),
+      ],
+    );
+  }
+}
+
+/// Books one installment: an expense in the plan's category dated today, then
+/// the matching payment on the plan. Shared by the card and the add form.
+Future<void> bookInstallment(
+    BuildContext context, DebtModel debt, String userId) async {
+  final amount = debt.nextInstallmentAmount;
+  final n = debt.paidInstallments + 1;
+  await context.read<TransactionProvider>().addExpense(
+        userId: userId,
+        title: '${debt.person} · ${debt.name} ($n/${debt.installments})',
+        amount: amount,
+        category: debt.category,
+        date: DateTime.now(),
+      );
+  if (!context.mounted) return;
+  await context.read<DebtProvider>().recordPayment(debt.id, amount);
+}
+
+class _AddPayLaterForm extends StatefulWidget {
+  final String userId;
+  const _AddPayLaterForm({required this.userId});
+
+  @override
+  State<_AddPayLaterForm> createState() => _AddPayLaterFormState();
+}
+
+class _AddPayLaterFormState extends State<_AddPayLaterForm> {
+  final _nameCtrl = TextEditingController();
+  final _amountCtrl = TextEditingController();
+  int _provider = 0;
+  int _installments = 3;
+  DateTime _purchaseDate = DateUtils.dateOnly(DateTime.now());
+  String _category = 'Shopping';
+  bool _paidFirst = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _amountCtrl.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _amountCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _nameCtrl.text.trim();
+    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0;
+    if (name.isEmpty || amount <= 0) {
+      showTopToast(context, 'Fill in all required fields', isError: true);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final plan = await context.read<DebtProvider>().addDebt(
+            userId: widget.userId,
+            name: name,
+            person: kPayLaterProviders[_provider],
+            totalAmount: amount,
+            debtType: 'owed_by_me',
+            installments: _installments,
+            purchaseDate: _purchaseDate,
+            category: _category,
+          );
+      if (_paidFirst && mounted) {
+        await bookInstallment(context, plan, widget.userId);
+      }
+      if (!mounted) return;
+      Navigator.pop(context);
+      showTopToast(context, 'Plan added');
+    } catch (e) {
+      if (!mounted) return;
+      showTopToast(context, 'Failed to save', isError: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final symbol = context.watch<AuthProvider>().currencySymbol;
+    final options = context
+        .watch<CategoryProvider>()
+        .allExpenseCategories
+        .map(CategoryOption.fromMap)
+        .toList();
+    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0;
+    Widget label(String t) => Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: Text(t,
+              style: AppTypography.labelMedium
+                  .copyWith(color: colors.textSecondary)),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        label('Provider'),
+        FilterChipRow(
+          labels: kPayLaterProviders,
+          selectedIndex: _provider,
+          onSelected: (i) => setState(() => _provider = i),
+        ),
+        const SizedBox(height: 16),
+        AppTextField(
+            label: 'What did you buy?',
+            controller: _nameCtrl,
+            hint: 'e.g. Running shoes'),
+        const SizedBox(height: 16),
+        AppTextField(
+          label: 'Total amount',
+          controller: _amountCtrl,
+          hint: '0',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        ),
+        const SizedBox(height: 16),
+        label('Installments'),
+        FilterChipRow(
+          labels: const ['3 months', '4 months'],
+          selectedIndex: _installments - 3,
+          onSelected: (i) => setState(() => _installments = i + 3),
+        ),
+        if (amount > 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            '${AppMoneyFormat.currency(symbol, (amount / _installments * 100).round() / 100)} a month',
+            style:
+                AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+          ),
+        ],
+        const SizedBox(height: 16),
+        label('Purchase date'),
+        DateField(
+          value: _purchaseDate,
+          firstDate: DateTime.now().subtract(const Duration(days: 365)),
+          lastDate: DateTime.now(),
+          onChanged: (d) =>
+              setState(() => _purchaseDate = DateUtils.dateOnly(d)),
+        ),
+        const SizedBox(height: 16),
+        label('Category'),
+        CategorySelector(
+          options: options,
+          selected: _category,
+          onSelected: (n) => setState(() => _category = n),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Text('First installment paid at checkout',
+                  style: AppTypography.bodyLarge
+                      .copyWith(fontSize: 14, color: colors.textPrimary)),
+            ),
+            AppSwitch(
+                value: _paidFirst,
+                onChanged: (v) => setState(() => _paidFirst = v)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text('You get a reminder 2 days before each payment.',
+            style:
+                AppTypography.bodySmall.copyWith(color: colors.textSecondary)),
+        const SizedBox(height: AppSpacing.xxl),
         AppButton(
             label: 'Save', loading: _saving, onPressed: _saving ? null : _save),
       ],

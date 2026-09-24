@@ -64,9 +64,9 @@ List<AppAlert> buildAlerts({
   }
 
   for (final debt in debts) {
-    if (debt.isSettled || debt.dueDate == null) continue;
-    final due = DateTime(
-        debt.dueDate!.year, debt.dueDate!.month, debt.dueDate!.day);
+    final next = debt.nextDue;
+    if (debt.isSettled || next == null) continue;
+    final due = DateTime(next.year, next.month, next.day);
     final days = due.difference(today).inDays;
     if (days > 7) continue;
     final owedByMe = debt.debtType == 'owed_by_me';
