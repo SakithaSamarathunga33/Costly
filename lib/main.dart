@@ -28,6 +28,7 @@ import 'screens/edit_profile.dart';
 import 'screens/main_shell.dart';
 import 'services/app_lock_service.dart';
 import 'widgets/app_lock_gate.dart';
+import 'widgets/home_widget_updater.dart';
 import 'screens/income_list_screen.dart';
 import 'screens/expense_list_screen.dart';
 import 'screens/budget_settings.dart';
@@ -237,26 +238,28 @@ class ExpenseTrackerApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => SavingsGoalProvider()),
         ChangeNotifierProvider(create: (_) => DebtProvider()),
       ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, theme, _) => MaterialApp(
-          title: 'COSTLY',
-          debugShowCheckedModeBanner: false,
-          themeMode: theme.mode,
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          initialRoute: '/splash_screen',
-          onGenerateRoute: generateRoute,
-          // Honour the system font size (accessibility) but cap it so fixed-height
-          // rows, chips and the hero card cannot overflow at the extreme settings.
-          builder: (context, child) => ValueListenableBuilder<bool>(
-            valueListenable: AppLock.enabled,
-            builder: (context, locked, _) => AppLockGate(
-              enabled: locked,
-              authenticate: AppLock.authenticate,
-              child: MediaQuery.withClampedTextScaling(
-                minScaleFactor: 1.0,
-                maxScaleFactor: 1.3,
-                child: child!,
+      child: HomeWidgetUpdater(
+        child: Consumer<ThemeProvider>(
+          builder: (context, theme, _) => MaterialApp(
+            title: 'COSTLY',
+            debugShowCheckedModeBanner: false,
+            themeMode: theme.mode,
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            initialRoute: '/splash_screen',
+            onGenerateRoute: generateRoute,
+            // Honour the system font size (accessibility) but cap it so fixed-height
+            // rows, chips and the hero card cannot overflow at the extreme settings.
+            builder: (context, child) => ValueListenableBuilder<bool>(
+              valueListenable: AppLock.enabled,
+              builder: (context, locked, _) => AppLockGate(
+                enabled: locked,
+                authenticate: AppLock.authenticate,
+                child: MediaQuery.withClampedTextScaling(
+                  minScaleFactor: 1.0,
+                  maxScaleFactor: 1.3,
+                  child: child!,
+                ),
               ),
             ),
           ),
