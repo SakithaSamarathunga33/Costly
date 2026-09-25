@@ -32,7 +32,7 @@ flutter analyze
 
 ### Release (CI)
 
-Releases are triggered by pushing a version tag — CI builds a signed APK and publishes a GitHub Release automatically:
+Releases are triggered by pushing a version tag — CI builds a signed APK (sideload) and AAB (Play upload) and publishes a GitHub Release automatically:
 
 ```bash
 git tag v1.3.0
@@ -364,9 +364,11 @@ Profile photo uploads use `--dart-define` at build time. See `cloudinary.defines
 ## Security Notes
 
 - `firestore.rules` is the only thing protecting user data (owner-only per document). Deploy with `firebase deploy --only firestore:rules`; add a `match` block for every new collection.
-- In-app update verifies the APK against GitHub's asset `digest` (SHA-256) when the release has one; Android's same-signer check is the real authenticity guard.
 - `android:allowBackup="false"` — app data is not included in adb/cloud backups.
-- App Check is deliberately not used: releases are sideloaded, so Play Integrity attestation would fail for every user.
+- App Check is not enabled yet. Turn it on with Play Integrity once the Play build is the only one in use; sideloaded APKs would fail attestation.
+- No self-update: Play forbids apps installing APKs, so `REQUEST_INSTALL_PACKAGES` is gone and updates come from Play (sideload users install the release APK by hand).
+- Reminders use `AndroidScheduleMode.inexactAllowWhileIdle`; `USE_EXACT_ALARM` is reserved by Play for alarm and calendar apps.
+- Privacy policy and the deletion-request page live in `docs/` (GitHub Pages) and are linked from Profile → About (`kPrivacyPolicyUrl`, `kDeleteAccountUrl`). `docs/play-store.md` is the launch checklist.
 
 ## CI Notes
 
@@ -374,10 +376,9 @@ Profile photo uploads use `--dart-define` at build time. See `cloudinary.defines
 - Required GitHub secrets: `DEBUG_KEYSTORE_BASE64`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET`. Optional: `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD` (default to the stock debug keystore's `android` / `androiddebugkey`).
 - The workflow only accepts tags shaped `vMAJOR[.MINOR[.PATCH]]`.
 - `versionCode` is set from Unix time (not `run_number`) to guarantee strictly increasing codes across re-tags
-- The release APK is arm64-only (`--target-platform android-arm64 --split-debug-info=build/symbols`): ~22 MB instead of the old 63.5 MB fat APK. 32-bit-only phones and x86 emulators need a debug build (`flutter run`). The keystore is passed via `COSTLY_KEYSTORE` and the workflow verifies the APK's signer before publishing.
+- Package id is `com.sakithasamarathunga.costly` (Play refuses `com.example.*`; fixed after the first upload). The Play AAB is built with every ABI; the release APK is arm64-only (`--target-platform android-arm64 --split-debug-info=build/symbols`): ~22 MB instead of the old 63.5 MB fat APK. 32-bit-only phones and x86 emulators need a debug build (`flutter run`). The keystore is passed via `COSTLY_KEYSTORE` and the workflow verifies the APK's signer before publishing.
 - Original app icon lives in `assets/source/newicon.png` (not bundled); `assets/images/newicon.png` is a 336px runtime copy. Regenerate launcher icons from the source file.
 - `tool/preview_main.dart` is a dev-only web harness (widgets/login/history/download dialog in light+dark with real fonts, no Firebase login): `flutter build web --target tool/preview_main.dart`.
-- In-app update (`AppUpdateService`) streams the APK with a live progress dialog (`DownloadProgressDialog`: bytes, percent, speed, time left, Cancel).
 
 ## All Features Implemented
 

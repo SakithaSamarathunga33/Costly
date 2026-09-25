@@ -1,4 +1,4 @@
-package com.example.expense_tracker
+package com.sakithasamarathunga.costly
 
 import android.content.Intent
 import android.os.Bundle

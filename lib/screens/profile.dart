@@ -10,6 +10,7 @@ import 'package:open_file/open_file.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/budget_provider.dart';
@@ -21,7 +22,6 @@ import '../providers/theme_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../services/app_lock_service.dart';
-import '../services/app_update_service.dart';
 import '../services/cloudinary_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -39,7 +39,7 @@ import '../widgets/layout/app_bottom_sheet.dart';
 
 class _Item {
   const _Item(this.icon, this.title, this.onTap,
-      {this.value = '', this.destructive = false, this.versionValue = false});
+      {this.value = '', this.destructive = false});
   final IconData icon;
   final String title;
   final VoidCallback onTap;
@@ -47,9 +47,6 @@ class _Item {
   /// Trailing value shown before the chevron.
   final String value;
   final bool destructive;
-
-  /// Fills [value] with the installed version once package_info resolves.
-  final bool versionValue;
 }
 
 class ProfileScreen extends StatelessWidget {
@@ -504,9 +501,12 @@ class ProfileScreen extends StatelessWidget {
       (
         'About',
         [
-          _Item(Symbols.system_update_rounded, 'Check for updates',
-              () => AppUpdateService.checkForUpdate(context),
-              versionValue: true),
+          _Item(Symbols.privacy_tip_rounded, 'Privacy policy',
+              () => launchUrl(Uri.parse(kPrivacyPolicyUrl),
+                  mode: LaunchMode.externalApplication)),
+          _Item(Symbols.person_remove_rounded, 'Data deletion request page',
+              () => launchUrl(Uri.parse(kDeleteAccountUrl),
+                  mode: LaunchMode.externalApplication)),
         ],
       ),
       (
@@ -741,16 +741,7 @@ class ProfileScreen extends StatelessWidget {
                       .copyWith(fontWeight: FontWeight.w500, color: ink),
                 ),
               ),
-              if (item.versionValue)
-                FutureBuilder<PackageInfo>(
-                  future: PackageInfo.fromPlatform(),
-                  builder: (context, snap) => Text(
-                    snap.hasData ? 'v${snap.data!.version}' : '',
-                    style: AppTypography.bodyMedium
-                        .copyWith(color: colors.textSecondary),
-                  ),
-                )
-              else if (item.value.isNotEmpty)
+              if (item.value.isNotEmpty)
                 Text(item.value,
                     style: AppTypography.bodyMedium
                         .copyWith(color: colors.textSecondary)),

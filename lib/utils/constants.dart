@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+/// Public pages Play requires: hosted from `docs/` by GitHub Pages.
+const String kPrivacyPolicyUrl =
+    'https://sakithasamarathunga33.github.io/Costly/privacy-policy';
+const String kDeleteAccountUrl =
+    'https://sakithasamarathunga33.github.io/Costly/delete-account';
+
 /// Shown in launcher (Android/iOS) via native config; keep in sync with UI copy.
 const String kAppDisplayName = 'Costly';
 /// Use [PackageInfo.version] / [PackageInfo.buildNumber] in UI — do not hardcode a version string.
-
-/// Public GitHub repo used by **Check for updates** (GitHub REST API, no token).
-/// Set `kGitHubRepoOwner` to your username or org (same repo you push this app to).
-/// Leave empty to hide/disable update checks.
-const String kGitHubRepoOwner = 'SakithaSamarathunga33';
-const String kGitHubRepoName = 'Costly';
 
 // Category tones are authored at their Midnight (dark) value; light mode
 // darkens them at render time via `AppColors.categoryTone`, exactly as the

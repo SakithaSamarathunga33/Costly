@@ -10,7 +10,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:212715503122:android:aeee100b3c62f2bfcfe2cb",
         "android_client_info": {
-          "package_name": "com.example.expense_tracker"
+          "package_name": "com.sakithasamarathunga.costly"
         }
       },
       "oauth_client": [
@@ -18,7 +18,7 @@
           "client_id": "212715503122-2mnj2651p8u78h3ienhc6688rbfihb3l.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.example.expense_tracker",
+            "package_name": "com.sakithasamarathunga.costly",
             "certificate_hash": "1cbeaad4ab40a477194a0ddfea518a3d0446eabc"
           }
         },
@@ -26,7 +26,7 @@
           "client_id": "212715503122-jo01o5hmihha3gbt707v9s5bbusj45jj.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.example.expense_tracker",
+            "package_name": "com.sakithasamarathunga.costly",
             "certificate_hash": "3d2985566c1eda3d29ebae55c5f8686f22d58146"
           }
         },
@@ -34,7 +34,7 @@
           "client_id": "212715503122-nu7g7kk5g1mj5bkf12astlfbfssu76qp.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.example.expense_tracker",
+            "package_name": "com.sakithasamarathunga.costly",
             "certificate_hash": "76588fdc102c8b1f78786e04afeb653a1b97402e"
           }
         },

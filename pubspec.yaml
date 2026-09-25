@@ -34,10 +34,6 @@ dependencies:
   path_provider: ^2.1.5
   open_file: ^4.0.0
   url_launcher: ^6.3.1
-  pub_semver: ^2.1.5
-  permission_handler: ^12.0.1
-  # For generating signatures
-  crypto: ^3.0.3
   # For multipart content type
   http_parser: ^4.0.2
   # Local notifications & scheduling

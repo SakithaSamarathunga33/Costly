@@ -26,7 +26,6 @@ import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/theme/app_typography.dart';
 import 'package:expense_tracker/utils/transaction_grouping.dart';
 import 'package:expense_tracker/widgets/feedback/app_button.dart';
-import 'package:expense_tracker/widgets/feedback/download_progress_dialog.dart';
 import 'package:expense_tracker/widgets/feedback/empty_state.dart';
 import 'package:expense_tracker/widgets/glass_bottom_nav.dart';
 import 'package:expense_tracker/widgets/inputs/app_text_field.dart';
@@ -127,12 +126,6 @@ class _Frame extends StatelessWidget {
               'budget' => const BudgetSettingsScreen(),
               'notifications' => const NotificationSettingsScreen(),
               'history' => const _HistoryPage(),
-              'download' => Center(
-                  child: DownloadProgressDialog(
-                    progress: ValueNotifier(const DownloadProgressState(8000000, 22658136, 2400000)),
-                    onCancel: () {},
-                  ),
-                ),
               'kit' => const _KitPage(),
               _ => const _HomePage(),
             };

@@ -15,7 +15,7 @@ fun env(name: String, fallback: String) =
     System.getenv(name)?.takeIf { it.isNotEmpty() } ?: fallback
 
 android {
-    namespace = "com.example.expense_tracker"
+    namespace = "com.sakithasamarathunga.costly"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -30,10 +30,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.expense_tracker"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // Fixed for life: Play ties the listing to this id after the first upload.
+        applicationId = "com.sakithasamarathunga.costly"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -43,7 +41,7 @@ android {
     signingConfigs {
         getByName("debug") {
             // CI restores the shared keystore and points COSTLY_KEYSTORE at it so every
-            // release is signed with the same key (Google Sign-In SHA-1 + in-app updates).
+            // release is signed with the same key (Google Sign-In SHA-1; Play upload key).
             // Locally the default ~/.android/debug.keystore is used.
             // The "android" defaults only fit the stock debug keystore: for a real release
             // key set COSTLY_STORE_PASSWORD / COSTLY_KEY_ALIAS / COSTLY_KEY_PASSWORD.
@@ -58,8 +56,6 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

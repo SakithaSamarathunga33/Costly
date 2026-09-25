@@ -81,6 +81,8 @@ class NotificationService {
   }
 
   // ── Daily reminder ────────────────────────────────────────────────────────
+  // Reminders are inexact: Play limits exact alarms to alarm/calendar apps,
+  // and a few minutes' drift does not matter for "log your expenses".
 
   Future<void> scheduleDailyReminder({
     required int hour,
@@ -105,7 +107,7 @@ class NotificationService {
         ),
         iOS: DarwinNotificationDetails(),
       ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,
     );
   }
@@ -199,7 +201,7 @@ class NotificationService {
             ),
             iOS: DarwinNotificationDetails(),
           ),
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         );
       }
     }
