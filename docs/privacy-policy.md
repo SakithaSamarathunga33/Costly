@@ -56,4 +56,4 @@ We will update this page and the date above when the policy changes.
 
 ## Contact
 
-Questions or deletion requests: **official@reguluscompliance.com**
+Questions or deletion requests: **devsakitha@gmail.com**
