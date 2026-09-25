@@ -11,17 +11,17 @@ What the code already does and what only you can do in the consoles. Work top to
 - Privacy policy and deletion page in `docs/`, linked from Profile → About.
 - CI builds `Costly-x.y.z.aab` next to the APK on every tag.
 
-## 1. Firebase: register the new package
+## 1. Firebase: register the new package (done)
 
-The old Android app in Firebase is `com.example.expense_tracker`. Google Sign-In will fail until the new id has its own OAuth client.
+Done with the Firebase CLI on 25 September 2026: Android app `1:212715503122:android:506ad263ad16a873cfe2cb` for `com.sakithasamarathunga.costly`, with the CI keystore SHA-1 (`76:58:8F:DC:…`) and the two debug fingerprints the old app had. `google-services.json`, `firebase.json` and `lib/firebase_options.dart` point at it. The old `com.example.expense_tracker` app is still registered so existing sideload installs keep working.
 
-1. Firebase console → Project settings → Your apps → **Add app → Android**.
-2. Package name `com.sakithasamarathunga.costly`, nickname "Costly (Play)".
-3. Add the SHA-1 of the CI keystore (the same key you use today) and, after step 3 below, the Play App Signing SHA-1.
-4. Download the new `google-services.json` and replace `android/app/google-services.json`. Commit it.
-5. Optionally run `flutterfire configure` so `lib/firebase_options.dart` and `firebase.json` point at the new app id.
+One SHA-1 remains: after step 3.2, add the **Play App Signing** certificate with
 
-The repo's current `google-services.json` only has the package name edited so the build passes; email sign-in works with it, Google Sign-In does not.
+```bash
+firebase apps:android:sha:create 1:212715503122:android:506ad263ad16a873cfe2cb <sha1-without-colons> --project costly-fe754
+```
+
+then re-download the config (`firebase apps:sdkconfig android <app id> -o <file>`) and replace `android/app/google-services.json`.
 
 ## 2. GitHub Pages
 
