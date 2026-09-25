@@ -32,14 +32,17 @@ import '../widgets/progress/app_progress_bar.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class DebtsScreen extends StatefulWidget {
-  const DebtsScreen({super.key});
+  const DebtsScreen({super.key, this.initialTab = 'owed_by_me'});
+
+  /// 'owed_by_me', 'owed_to_me' or 'paylater'.
+  final String initialTab;
 
   @override
   State<DebtsScreen> createState() => _DebtsScreenState();
 }
 
 class _DebtsScreenState extends State<DebtsScreen> {
-  String _tab = 'owed_by_me';
+  late String _tab = widget.initialTab;
 
   @override
   Widget build(BuildContext context) {

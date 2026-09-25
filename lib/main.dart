@@ -79,7 +79,9 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
     case '/savings_goals':
       return _slideUpRoute(const SavingsGoalsScreen());
     case '/debts':
-      return _slideUpRoute(const DebtsScreen());
+      // Argument: the segment to open, e.g. 'paylater'.
+      return _slideUpRoute(DebtsScreen(
+          initialTab: settings.arguments as String? ?? 'owed_by_me'));
     case '/wallets':
       return _slideUpRoute(const WalletsScreen());
     case '/notification_settings':
