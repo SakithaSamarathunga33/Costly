@@ -59,7 +59,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBFrKIybioXrdB-5-w8dK0kOs8DE4o7ArI',
-    appId: '1:212715503122:android:aeee100b3c62f2bfcfe2cb',
+    appId: '1:212715503122:android:506ad263ad16a873cfe2cb',
     messagingSenderId: '212715503122',
     projectId: 'costly-fe754',
     databaseURL: 'https://costly-fe754-default-rtdb.asia-southeast1.firebasedatabase.app',
