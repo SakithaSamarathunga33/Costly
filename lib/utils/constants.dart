@@ -3,9 +3,9 @@ import 'package:material_symbols_icons/symbols.dart';
 
 /// Public pages Play requires: hosted from `docs/` by GitHub Pages.
 const String kPrivacyPolicyUrl =
-    'https://sakithasamarathunga33.github.io/Costly/privacy-policy';
+    'https://costly.sakitha.com/privacy-policy';
 const String kDeleteAccountUrl =
-    'https://sakithasamarathunga33.github.io/Costly/delete-account';
+    'https://costly.sakitha.com/delete-account';
 
 /// Shown in launcher (Android/iOS) via native config; keep in sync with UI copy.
 const String kAppDisplayName = 'Costly';

@@ -25,10 +25,10 @@ then re-download the config (`firebase apps:sdkconfig android <app id> -o <file>
 
 ## 2. GitHub Pages (done)
 
-Enabled with `gh api -X POST repos/SakithaSamarathunga33/Costly/pages` (branch `main`, folder `/docs`) on 25 September 2026. The account's custom domain makes the site `https://sakithasamarathunga33.github.io/Costly/`; the github.io address redirects there. The site builds on each push to `main`, so these resolve once `docs/` is pushed:
+Enabled with `gh api -X POST repos/SakithaSamarathunga33/Costly/pages` (branch `main`, folder `/docs`) on 25 September 2026. The account's custom domain makes the site `https://costly.sakitha.com/`; the github.io address redirects there. The site builds on each push to `main`, so these resolve once `docs/` is pushed:
 
-- https://sakithasamarathunga33.github.io/Costly/privacy-policy
-- https://sakithasamarathunga33.github.io/Costly/delete-account
+- https://costly.sakitha.com/privacy-policy
+- https://costly.sakitha.com/delete-account
 
 ## 3. Play Console
 
