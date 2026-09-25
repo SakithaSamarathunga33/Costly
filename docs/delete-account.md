@@ -18,7 +18,7 @@ If you only want to start over while keeping your account, use **Erase all data*
 
 ## By email (if you no longer have the app)
 
-Send an email to **devsakitha@gmail.com** from the address you signed up with, with the subject **"Delete my Costly account"**. We delete the account and its data within 30 days and confirm by reply.
+Send an email to **devsakitha@gmail.com** from the address you signed up with, with the subject **"Delete my Costly account"**. I delete the account and its data within 30 days and confirm by reply.
 
 ## What is deleted
 

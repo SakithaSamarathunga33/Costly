@@ -6,9 +6,9 @@ title: Costly Privacy Policy
 
 **Last updated: 25 September 2026**
 
-Costly is a personal finance app for Android, published by Sakitha Samarathunga ("we", "us"). This policy explains what data the app collects, why, where it is stored, and how you can delete it.
+Costly is a personal finance app for Android, built and published by Sakitha Samarathunga, an independent solo developer ("I", "me"). This policy explains what data the app collects, why, where it is stored, and how you can delete it.
 
-## What we collect
+## What I collect
 
 | Data | Why | Where it is stored |
 |---|---|---|
@@ -17,17 +17,17 @@ Costly is a personal finance app for Android, published by Sakitha Samarathunga 
 | Profile photo and receipt photos, only if you choose to add them | To show them in the app | Cloudinary (image hosting). Receipt images are stored at an unlisted public link |
 | Preferences such as theme, currency, reminder time and app-lock setting | To remember your choices | On your device only |
 
-We do not collect your location, contacts, SMS, bank credentials or advertising identifiers. The app has no ads and no analytics SDK.
+I do not collect your location, contacts, SMS, bank credentials or advertising identifiers. The app has no ads and no analytics SDK.
 
-## What we do not do
+## What I do not do
 
-- We never sell or share your data with third parties for marketing.
-- We do not read your bank accounts or messages. Every record in Costly is typed in by you.
+- I never sell or share your data with third parties for marketing.
+- I do not read your bank accounts or messages. Every record in Costly is typed in by you.
 - Biometric unlock (fingerprint or face) is handled entirely by your phone. Costly only receives a yes or no.
 
 ## Service providers
 
-Your data is processed by these providers on our behalf:
+Your data is processed by these providers on my behalf:
 
 - **Google Firebase** (Authentication, Cloud Firestore) — account and financial records. Encrypted in transit and at rest. See [Google's privacy policy](https://policies.google.com/privacy).
 - **Cloudinary** — profile and receipt photos. See [Cloudinary's privacy policy](https://cloudinary.com/privacy).
@@ -48,11 +48,11 @@ Photos uploaded to Cloudinary are removed within 30 days of an account deletion 
 
 ## Children
 
-Costly is not directed at children under 13, and we do not knowingly collect data from them.
+Costly is not directed at children under 13, and I do not knowingly collect data from them.
 
 ## Changes
 
-We will update this page and the date above when the policy changes.
+I will update this page and the date above when the policy changes.
 
 ## Contact
 
