@@ -1,20 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../services/app_lock_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
-/// How long the app may sit in the background before it asks again.
+/// Default time the app may sit in the background before it asks again.
 const kAppLockGrace = Duration(minutes: 1);
 
 /// Whether a resume after [pausedAt] should lock the app.
-bool shouldLock({required DateTime? pausedAt, required DateTime now}) =>
-    pausedAt != null && now.difference(pausedAt) >= kAppLockGrace;
+bool shouldLock({
+  required DateTime? pausedAt,
+  required DateTime now,
+  Duration grace = kAppLockGrace,
+}) =>
+    pausedAt != null && now.difference(pausedAt) >= grace;
 
 /// Covers the whole app with a lock screen until [authenticate] passes.
 ///
 /// Sits in `MaterialApp.builder`, above the navigator, so no route can show
-/// through. Locks on launch and after [kAppLockGrace] in the background; the
+/// through. Locks on launch and after [grace] in the background; the
 /// system prompt opens by itself each time it locks.
 class AppLockGate extends StatefulWidget {
   const AppLockGate({
@@ -22,6 +27,7 @@ class AppLockGate extends StatefulWidget {
     required this.enabled,
     required this.child,
     required this.authenticate,
+    this.grace = kAppLockGrace,
     this.now = DateTime.now,
   });
 
@@ -30,6 +36,7 @@ class AppLockGate extends StatefulWidget {
 
   /// Fingerprint / face / device PIN. True when the user passed.
   final Future<bool> Function() authenticate;
+  final Duration grace;
   final DateTime Function() now;
 
   @override
@@ -66,11 +73,14 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!widget.enabled) return;
     if (state == AppLifecycleState.paused) {
+      // A system prompt (here or in Profile) is not leaving the app.
+      if (_prompting || AppLock.prompting) return;
       // The device-PIN screen is its own activity and pauses the app too;
       // keep the first time rather than restarting the clock.
       _pausedAt ??= widget.now();
     } else if (state == AppLifecycleState.resumed) {
-      final lock = shouldLock(pausedAt: _pausedAt, now: widget.now());
+      final lock = shouldLock(
+          pausedAt: _pausedAt, now: widget.now(), grace: widget.grace);
       _pausedAt = null;
       if (lock && !_locked) {
         setState(() => _locked = true);

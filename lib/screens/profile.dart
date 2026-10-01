@@ -37,6 +37,24 @@ import '../widgets/inputs/app_text_field.dart';
 import '../widgets/inputs/search_field.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 
+/// Removes exported statements from the documents folder, so a logout,
+/// erase or account deletion leaves no transaction list on the phone.
+Future<void> deleteStatements() async {
+  try {
+    final dir = await getApplicationDocumentsDirectory();
+    await for (final f in dir.list()) {
+      final name = f.uri.pathSegments.last;
+      if (f is File &&
+          name.startsWith('costly-statement-') &&
+          name.endsWith('.pdf')) {
+        await f.delete();
+      }
+    }
+  } catch (e) {
+    debugPrint('Statement cleanup: $e');
+  }
+}
+
 class _Item {
   const _Item(this.icon, this.title, this.onTap,
       {this.value = '', this.destructive = false});
@@ -165,6 +183,8 @@ class ProfileScreen extends StatelessWidget {
   /// here, otherwise their screens would keep showing erased rows.
   Future<void> _showEraseDataDialog(
       BuildContext context, AuthProvider authProvider) async {
+    final google = _isGoogleUser();
+    final passwordCtrl = TextEditingController();
     final ok = await showConfirmDialog(
       context,
       title: 'Erase all data?',
@@ -173,11 +193,24 @@ class ProfileScreen extends StatelessWidget {
       confirmLabel: 'Erase',
       destructive: true,
       icon: Symbols.mop_rounded,
+      // Google accounts confirm in Google's own sign-in sheet instead.
+      content: google
+          ? null
+          : AppTextField(
+              label: 'Password',
+              controller: passwordCtrl,
+              hint: 'Enter your password to confirm',
+              obscureText: true,
+              showObscureToggle: true,
+            ),
     );
+    final password = passwordCtrl.text;
+    passwordCtrl.dispose();
     if (!ok || !context.mounted) return;
 
     final userId = authProvider.userId;
-    final erased = await authProvider.eraseAllData();
+    final erased =
+        await authProvider.eraseAllData(password: google ? null : password);
     if (!context.mounted) return;
     if (!erased) {
       showTopToast(context, authProvider.error ?? 'Failed to erase data',
@@ -192,11 +225,13 @@ class ProfileScreen extends StatelessWidget {
     context.read<DebtProvider>().fetchDebts(userId);
     // Erase-all removed the wallets; fetch recreates the default.
     context.read<WalletProvider>().fetch(userId);
+    deleteStatements();
     showTopToast(context, 'All data erased');
   }
 
   Future<void> _showDeleteAccountDialog(
       BuildContext context, AuthProvider authProvider) async {
+    final google = _isGoogleUser();
     final passwordCtrl = TextEditingController();
     final ok = await showConfirmDialog(
       context,
@@ -206,20 +241,24 @@ class ProfileScreen extends StatelessWidget {
       confirmLabel: 'Delete',
       destructive: true,
       icon: Symbols.delete_forever_rounded,
-      content: AppTextField(
-        label: 'Password',
-        controller: passwordCtrl,
-        hint: 'Enter your password to confirm',
-        obscureText: true,
-        showObscureToggle: true,
-      ),
+      content: google
+          ? null
+          : AppTextField(
+              label: 'Password',
+              controller: passwordCtrl,
+              hint: 'Enter your password to confirm',
+              obscureText: true,
+              showObscureToggle: true,
+            ),
     );
     final password = passwordCtrl.text;
     passwordCtrl.dispose();
     if (!ok || !context.mounted) return;
-    final deleted = await authProvider.deleteAccount(password: password);
+    final deleted =
+        await authProvider.deleteAccount(password: google ? null : password);
     if (!context.mounted) return;
     if (deleted) {
+      deleteStatements();
       Navigator.pushNamedAndRemoveUntil(context, '/login_screen', (_) => false);
     } else {
       showTopToast(context, authProvider.error ?? 'Failed to delete account',
@@ -407,6 +446,49 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  static String _graceLabel(Duration d) => d == Duration.zero
+      ? 'Immediately'
+      : '${d.inMinutes} min';
+
+  void _showGracePicker(BuildContext context) {
+    showAppBottomSheet<void>(
+      context,
+      title: 'Lock after',
+      child: Builder(builder: (ctx) {
+        final colors = ctx.colors;
+        return Column(
+          children: [
+            for (final d in AppLock.graceOptions)
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  AppLock.setGrace(d);
+                  Navigator.pop(ctx);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                            d == Duration.zero
+                                ? 'Immediately'
+                                : 'After ${d.inMinutes} min in the background',
+                            style: AppTypography.labelLarge
+                                .copyWith(color: colors.textPrimary)),
+                      ),
+                      if (AppLock.grace.value == d)
+                        Icon(Symbols.check_rounded, color: colors.lavender),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      }),
+    );
+  }
+
   void _showCurrencyPicker(BuildContext context, AuthProvider authProvider) {
     showAppBottomSheet<void>(
       context,
@@ -418,10 +500,10 @@ class ProfileScreen extends StatelessWidget {
   // ── Build ──────────────────────────────────────────────────────────────
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-        // Rebuilds the list when the App lock row is toggled.
-        valueListenable: AppLock.enabled,
-        builder: (context, _, __) => _build(context),
+  Widget build(BuildContext context) => ListenableBuilder(
+        // Rebuilds the list when the App lock rows change.
+        listenable: Listenable.merge([AppLock.enabled, AppLock.grace]),
+        builder: (context, _) => _build(context),
       );
 
   Widget _build(BuildContext context) {
@@ -477,6 +559,10 @@ class ProfileScreen extends StatelessWidget {
             },
             value: AppLock.enabled.value ? 'On' : 'Off',
           ),
+          if (AppLock.enabled.value)
+            _Item(Symbols.timer_rounded, 'Lock after',
+                () => _showGracePicker(context),
+                value: _graceLabel(AppLock.grace.value)),
           _Item(Symbols.notifications_rounded, 'Notifications',
               () => Navigator.pushNamed(context, '/notification_settings')),
           _Item(
@@ -679,6 +765,7 @@ class ProfileScreen extends StatelessWidget {
                               listen: false);
                           final walletProvider = context.read<WalletProvider>();
                           await authProvider.logout();
+                          deleteStatements();
                           txProvider.clear();
                           catProvider.clear();
                           walletProvider.clear();

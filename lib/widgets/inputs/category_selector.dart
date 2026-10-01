@@ -12,12 +12,14 @@ class CategoryOption {
     required this.iconKey,
     required this.colorValue,
     this.id,
+    this.logoAsset,
   });
 
   final String name;
   final String iconKey;
   final int colorValue;
   final String? id;
+  final String? logoAsset;
 
   bool get isCustom => id != null;
   IconData get icon => getCategoryIcon(iconKey);
@@ -28,6 +30,7 @@ class CategoryOption {
         iconKey: m['icon'] as String,
         colorValue: m['color'] as int,
         id: m['id'] as String?,
+        logoAsset: m['logo'] as String?,
       );
 }
 
@@ -61,6 +64,7 @@ class CategorySelector extends StatelessWidget {
           for (final o in options)
             _Cell(
               icon: o.icon,
+              logoAsset: o.logoAsset,
               label: o.name,
               active: o.name == selected,
               onTap: () {
@@ -93,9 +97,11 @@ class _Cell extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     this.dashed = false,
+    this.logoAsset,
   });
 
   final IconData icon;
+  final String? logoAsset;
   final String label;
   final bool active;
   final VoidCallback onTap;
@@ -130,22 +136,39 @@ class _Cell extends StatelessWidget {
                   width: 52,
                   height: 52,
                   decoration: BoxDecoration(
-                    color: active ? null : colors.surfaceVariant,
-                    gradient: active ? colors.pillGradient : null,
+                    color: active && logoAsset == null
+                        ? null
+                        : colors.surfaceVariant,
+                    gradient: active && logoAsset == null
+                        ? colors.pillGradient
+                        : null,
                     borderRadius: BorderRadius.circular(AppRadius.md),
+                    // A logo keeps its own colours, so selection shows as a
+                    // ring around it instead of the gradient fill.
                     border: dashed
                         ? Border.all(color: colors.border, width: 1.5)
-                        : null,
+                        : logoAsset != null && active
+                            ? Border.all(color: colors.lavender, width: 2)
+                            : null,
                     boxShadow: active
                         ? AppShadows.glow(
                             colors.primary.withValues(alpha: 0.85))
                         : null,
                   ),
-                  child: Icon(
-                    icon,
-                    size: 22,
-                    color: active ? Colors.white : colors.textSecondary,
-                  ),
+                  child: logoAsset != null
+                      ? Padding(
+                          padding: EdgeInsets.all(active ? 2 : 0),
+                          child: ClipRRect(
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.md - 2),
+                            child: Image.asset(logoAsset!, fit: BoxFit.cover),
+                          ),
+                        )
+                      : Icon(
+                          icon,
+                          size: 22,
+                          color: active ? Colors.white : colors.textSecondary,
+                        ),
                 ),
               ),
               const SizedBox(height: 7),

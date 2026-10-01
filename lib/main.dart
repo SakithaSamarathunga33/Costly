@@ -260,11 +260,12 @@ class ExpenseTrackerApp extends StatelessWidget {
             onGenerateRoute: generateRoute,
             // Honour the system font size (accessibility) but cap it so fixed-height
             // rows, chips and the hero card cannot overflow at the extreme settings.
-            builder: (context, child) => ValueListenableBuilder<bool>(
-              valueListenable: AppLock.enabled,
-              builder: (context, locked, _) => AppLockGate(
-                enabled: locked,
+            builder: (context, child) => ListenableBuilder(
+              listenable: Listenable.merge([AppLock.enabled, AppLock.grace]),
+              builder: (context, _) => AppLockGate(
+                enabled: AppLock.enabled.value,
                 authenticate: AppLock.authenticate,
+                grace: AppLock.grace.value,
                 child: MediaQuery.withClampedTextScaling(
                   minScaleFactor: 1.0,
                   maxScaleFactor: 1.3,

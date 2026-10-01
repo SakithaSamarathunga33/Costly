@@ -18,6 +18,15 @@ void main() {
           isFalse);
     });
 
+    test('"Immediately" locks after any trip away', () {
+      expect(
+          shouldLock(
+              pausedAt: t0,
+              now: t0.add(const Duration(seconds: 1)),
+              grace: Duration.zero),
+          isTrue);
+    });
+
     test('does not lock when the app was never backgrounded', () {
       expect(shouldLock(pausedAt: null, now: t0), isFalse);
     });

@@ -260,7 +260,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Delete account — returns true on success; caller should navigate to login
-  Future<bool> deleteAccount({required String password}) async {
+  Future<bool> deleteAccount({String? password}) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -279,12 +279,12 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Erase all of this user's data, keeping the account itself.
-  Future<bool> eraseAllData() async {
+  Future<bool> eraseAllData({String? password}) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
     try {
-      await _authService.eraseUserData();
+      await _authService.eraseUserData(password: password);
       _isLoading = false;
       notifyListeners();
       return true;

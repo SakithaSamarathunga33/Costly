@@ -126,7 +126,11 @@ class AuthService {
   }
 
   /// Android / iOS: obtain a Firebase session via Google ID token.
-  Future<UserCredential> _signInWithGoogleMobile() async {
+  Future<UserCredential> _signInWithGoogleMobile() async =>
+      _auth.signInWithCredential(await _googleCredentialMobile());
+
+  /// Android / iOS: run the Google account picker and return its credential.
+  Future<AuthCredential> _googleCredentialMobile() async {
     final GoogleSignIn googleSignIn = _googleSignIn();
 
     // Always start from a clean Google session so stale tokens don't accumulate.
@@ -158,12 +162,28 @@ class AuthService {
       );
     }
 
-    final AuthCredential credential = GoogleAuthProvider.credential(
+    return GoogleAuthProvider.credential(
       idToken: googleAuth.idToken,
       accessToken: googleAuth.accessToken,
     );
+  }
 
-    return await _auth.signInWithCredential(credential);
+  /// Proves the person holding the phone owns the account before a
+  /// destructive action: the password for email accounts, Google's own
+  /// sign-in for Google accounts (when [password] is null).
+  Future<User> _reauthenticate(String? password) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('Not signed in');
+    if (password != null) {
+      if (user.email == null) throw Exception('Not signed in');
+      await user.reauthenticateWithCredential(
+          EmailAuthProvider.credential(email: user.email!, password: password));
+    } else if (kIsWeb) {
+      await user.reauthenticateWithPopup(GoogleAuthProvider());
+    } else {
+      await user.reauthenticateWithCredential(await _googleCredentialMobile());
+    }
+    return user;
   }
 
   /// Sign in with Google
@@ -271,13 +291,10 @@ class AuthService {
     }
   }
 
-  /// Delete account (requires re-authentication, then deletes all Firestore data + Auth account)
-  Future<void> deleteAccount({required String password}) async {
-    final user = _auth.currentUser;
-    if (user == null || user.email == null) throw Exception('Not signed in');
-    final cred = EmailAuthProvider.credential(
-        email: user.email!, password: password);
-    await user.reauthenticateWithCredential(cred);
+  /// Delete account (requires re-authentication, then deletes all Firestore
+  /// data + Auth account). A null [password] re-authenticates with Google.
+  Future<void> deleteAccount({String? password}) async {
+    final user = await _reauthenticate(password);
     // Data first: security rules need the signed-in user, so the Auth account goes last.
     await _deleteUserData(user.uid);
     await user.delete();
@@ -285,11 +302,10 @@ class AuthService {
 
   /// Wipe every document this user owns (transactions, budgets, recurring,
   /// goals, debts, custom categories) while keeping the account and its
-  /// profile document. No re-authentication: the caller is already signed in
-  /// and the confirmation lives in the UI.
-  Future<void> eraseUserData() async {
-    final user = _auth.currentUser;
-    if (user == null) throw Exception('Not signed in');
+  /// profile document. Re-authenticates first, like [deleteAccount], so an
+  /// unattended unlocked phone cannot wipe the account in one tap.
+  Future<void> eraseUserData({String? password}) async {
+    final user = await _reauthenticate(password);
     await _deleteUserData(user.uid, keepProfile: true);
   }
 

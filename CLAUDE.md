@@ -245,13 +245,15 @@ In `transactions_history.dart`, `income_list_screen.dart`, and `expense_list_scr
 
 `AuthProvider.eraseAllData()` → `AuthService.eraseUserData()` deletes every
 document the user owns while keeping the account and its profile doc
-(`_deleteUserData(uid, keepProfile: true)`). The Profile screen's handler then
+(`_deleteUserData(uid, keepProfile: true)`). Like account deletion it
+re-authenticates first (`_reauthenticate`: password for email accounts,
+Google's sign-in sheet for Google accounts). The Profile screen's handler then
 clears or refetches the six providers, otherwise their screens keep showing
 erased rows.
 
 ### Password Change / Account Deletion
 
-`AuthService.changePassword()` and `AuthService.deleteAccount()` re-authenticate with `EmailAuthProvider.credential` before calling Firebase Auth methods. The profile screen shows these in an ACCOUNT section above the logout button. Account deletion first deletes all the user's Firestore data (transactions, recurring, goals, debts, budgets, custom categories), then the `users` document, then the Auth account.
+`AuthService.changePassword()` re-authenticates with `EmailAuthProvider.credential`; `deleteAccount()` and `eraseUserData()` go through `_reauthenticate`, which uses Google sign-in when no password is passed (Google accounts see no password field). The profile screen shows these in an ACCOUNT section above the logout button. Account deletion first deletes all the user's Firestore data (transactions, recurring, goals, debts, budgets, custom categories), then the `users` document, then the Auth account.
 
 ### Navigation
 
@@ -347,7 +349,7 @@ Firestore applies writes to its local cache at once but only completes the Futur
 
 ### App Lock
 
-Optional, off by default (`app_lock_enabled`). `AppLock` (`lib/services/app_lock_service.dart`, `local_auth`) holds the setting in a `ValueNotifier`; `AppLockGate` (`lib/widgets/app_lock_gate.dart`) sits in `MaterialApp.builder` and covers everything on launch and after `kAppLockGrace` (1 min) in the background. Unlock accepts fingerprint, face or the phone's screen lock. Android needs `MainActivity : FlutterFragmentActivity`, `USE_BIOMETRIC` and an AppCompat `LaunchTheme` parent — do not revert those.
+Optional, off by default (`app_lock_enabled`). `AppLock` (`lib/services/app_lock_service.dart`, `local_auth`) holds the setting in a `ValueNotifier`; `AppLockGate` (`lib/widgets/app_lock_gate.dart`) sits in `MaterialApp.builder` and covers everything on launch and after `AppLock.grace` in the background (Profile → Lock after: immediately / 1 min default / 5 min; `app_lock_grace_seconds`). Pauses caused by the system prompt itself (`AppLock.prompting`) do not count. Turning the lock off also needs a passed check. While it is on, `MainActivity` sets `FLAG_SECURE` through the `costly/secure` channel, so Recents and screenshots show nothing. Unlock accepts fingerprint, face or the phone's screen lock. Android needs `MainActivity : FlutterFragmentActivity`, `USE_BIOMETRIC` and an AppCompat `LaunchTheme` parent — do not revert those.
 
 ### Search & PDF Statement
 
@@ -363,7 +365,8 @@ Profile photo uploads use `--dart-define` at build time. See `cloudinary.defines
 
 ## Security Notes
 
-- `firestore.rules` is the only thing protecting user data (owner-only per document). Deploy with `firebase deploy --only firestore:rules`; add a `match` block for every new collection.
+- `firestore.rules` is the only thing protecting user data (owner-only per document). Writes are also shape-checked (`validTx`, `validDebt`, …: string sizes, numeric amounts within ±1e12, ≤20 tags); keep those limits above the app's input limits (`kMaxSingleLine` 100, `kMaxMultiLine` 500 in `AppTextField`, `kMaxTags` / `kMaxTagLength` in `TagInputField`) and extend the matching `valid*()` when a model gains a field.
+- Notifications with amounts use `NotificationVisibility.private`. Exported PDF statements are deleted on logout, erase and account deletion (`deleteStatements()` in `profile.dart`). Deploy with `firebase deploy --only firestore:rules`; add a `match` block for every new collection.
 - `android:allowBackup="false"` — app data is not included in adb/cloud backups.
 - App Check is not enabled yet. Turn it on with Play Integrity once the Play build is the only one in use; sideloaded APKs would fail attestation.
 - No self-update: Play forbids apps installing APKs, so `REQUEST_INSTALL_PACKAGES` is gone and updates come from Play (sideload users install the release APK by hand).

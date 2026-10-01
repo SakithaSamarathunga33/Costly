@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+
+/// Longest text a single-line / multi-line field accepts. Kept under the
+/// limits in `firestore.rules` so a legitimate write is never rejected.
+const kMaxSingleLine = 100;
+const kMaxMultiLine = 500;
 
 /// Filled field from the login screen: a 64px r18 box on the secondary surface
 /// with the label stacked above the value inside it. On focus the border turns
@@ -143,6 +149,10 @@ class _AppTextFieldState extends State<AppTextField> {
                       readOnly: widget.readOnly,
                       keyboardType: widget.keyboardType,
                       maxLines: widget.maxLines,
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(
+                            multiline ? kMaxMultiLine : kMaxSingleLine),
+                      ],
                       autofocus: widget.autofocus,
                       onChanged: widget.onChanged,
                       onTap: widget.onTap,

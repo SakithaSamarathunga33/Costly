@@ -74,6 +74,8 @@ class NotificationService {
           channelDescription: 'General Costly notifications',
           importance: Importance.high,
           priority: Priority.high,
+          // Amounts stay off a locked screen.
+          visibility: NotificationVisibility.private,
         ),
         iOS: DarwinNotificationDetails(),
       ),
@@ -198,6 +200,7 @@ class NotificationService {
               channelDescription: 'General Costly notifications',
               importance: Importance.high,
               priority: Priority.high,
+              visibility: NotificationVisibility.private,
             ),
             iOS: DarwinNotificationDetails(),
           ),

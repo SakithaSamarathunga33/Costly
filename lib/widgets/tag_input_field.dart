@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Design tag field: one bordered box holding removable #chips and an inline input.
+/// Matches the tag limits in `firestore.rules`.
+const kMaxTags = 20;
+const kMaxTagLength = 30;
+
 class TagInputField extends StatefulWidget {
   final List<String> tags;
   final ValueChanged<List<String>> onChanged;
@@ -20,7 +25,11 @@ class _TagInputFieldState extends State<TagInputField> {
   void _add(String raw) {
     final tag = raw.replaceAll(',', '').trim().toLowerCase();
     _ctrl.clear();
-    if (tag.isEmpty || widget.tags.contains(tag)) return;
+    if (tag.isEmpty ||
+        widget.tags.contains(tag) ||
+        widget.tags.length >= kMaxTags) {
+      return;
+    }
     widget.onChanged([...widget.tags, tag]);
   }
 
@@ -75,6 +84,9 @@ class _TagInputFieldState extends State<TagInputField> {
             child: IntrinsicWidth(
               child: TextField(
                 controller: _ctrl,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(kMaxTagLength),
+                ],
                 textInputAction: TextInputAction.done,
                 style: AppTypography.bodyLarge.copyWith(fontSize: 13, color: colors.textPrimary),
                 onChanged: (v) {
