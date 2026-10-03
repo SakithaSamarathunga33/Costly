@@ -57,6 +57,7 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       COSTLY_STORE_PASSWORD: ${{ secrets.COSTLY_STORE_PASSWORD }}
       COSTLY_KEY_ALIAS: ${{ secrets.COSTLY_KEY_ALIAS }}
