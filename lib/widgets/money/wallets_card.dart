@@ -12,8 +12,6 @@ import '../../utils/constants.dart';
 import '../../utils/wallet_balance.dart';
 import '../layout/app_card.dart';
 import 'category_icon.dart';
-import '../feedback/tappable.dart';
-import '../../theme/app_spacing.dart';
 import 'money_text.dart';
 
 /// Balance as the wallet rows show it: signed with "−", no "+".
@@ -81,9 +79,6 @@ class WalletRow extends StatelessWidget {
     required this.isDefault,
     required this.balance,
     required this.currencySymbol,
-    this.onTap,
-    this.onLongPress,
-    this.onDelete,
   });
 
   final String name;
@@ -92,72 +87,53 @@ class WalletRow extends StatelessWidget {
   final bool isDefault;
   final double balance;
   final String currencySymbol;
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-
-  /// Shows a visible delete button (and a screen-reader action); long press
-  /// alone is not discoverable.
-  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return InkWell(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            CategoryIcon(
-                icon: getCategoryIcon(iconKey),
-                color: Color(colorValue),
-                size: 34),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.labelLarge
-                          .copyWith(color: colors.textPrimary)),
-                  if (isDefault) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceVariant,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text('Default',
-                          style: AppTypography.labelSmall
-                              .copyWith(color: colors.lavender)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          CategoryIcon(
+              icon: getCategoryIcon(iconKey),
+              color: Color(colorValue),
+              size: 34),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.labelLarge
+                        .copyWith(color: colors.textPrimary)),
+                if (isDefault) ...[
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceVariant,
+                      borderRadius: BorderRadius.circular(6),
                     ),
-                  ],
+                    child: Text('Default',
+                        style: AppTypography.labelSmall
+                            .copyWith(color: colors.lavender)),
+                  ),
                 ],
-              ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Text(
-              walletMoney(currencySymbol, balance),
-              style: AppTypography.moneyStyle(MoneySize.body)
-                  .copyWith(color: colors.textPrimary),
-            ),
-            if (onDelete != null)
-              Tappable(
-                label: 'Delete $name',
-                radius: AppRadius.full,
-                onTap: onDelete,
-                child: Icon(Symbols.delete_rounded,
-                    size: 20, color: colors.textSecondary),
-              ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            walletMoney(currencySymbol, balance),
+            style: AppTypography.moneyStyle(MoneySize.body)
+                .copyWith(color: colors.textPrimary),
+          ),
+        ],
       ),
     );
   }

@@ -15,6 +15,7 @@ import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/empty_state.dart';
+import '../widgets/feedback/tappable.dart';
 import '../widgets/inputs/app_switch.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/inputs/category_selector.dart';
@@ -68,7 +69,9 @@ class _RecurringTransactionsScreenState
     final list = all.where((r) => _tab == 'all' || r.type == _tab).toList();
 
     return AppScaffold(
-      topBar: const AppTopBar.standard(title: 'Recurring'),
+      topBar: const AppTopBar.standard(
+          title: 'Recurring',
+          subtitle: 'Manage your recurring income & expenses'),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -101,55 +104,15 @@ class _RecurringTransactionsScreenState
                       : ListView(
                           padding: const EdgeInsets.only(top: 6, bottom: 110),
                           children: [
-                            AppCard(
-                              padding: const EdgeInsets.all(16),
-                              child: Row(
-                                children: [
-                                  Icon(Symbols.repeat_rounded,
-                                      size: 20, color: colors.lavender),
-                                  const SizedBox(width: 10),
-                                  Text('Monthly impact:',
-                                      style: AppTypography.labelMedium.copyWith(
-                                          fontSize: 12,
-                                          color: colors.textSecondary)),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Text.rich(
-                                        TextSpan(
-                                          style: AppTypography.labelMedium
-                                              .copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures()
-                                            ],
-                                          ),
-                                          children: [
-                                            TextSpan(
-                                              text:
-                                                  '+ ${AppMoneyFormat.currency(symbol, income, decimalDigits: 0)}',
-                                              style: TextStyle(
-                                                  color: colors.income),
-                                            ),
-                                            const TextSpan(text: '   '),
-                                            TextSpan(
-                                              text:
-                                                  '− ${AppMoneyFormat.currency(symbol, expense, decimalDigits: 0)}',
-                                              style: TextStyle(
-                                                  color: colors.textPrimary),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            _MonthlySummary(
+                              income: income,
+                              expense: expense,
+                              activeCount: active.length,
+                              symbol: symbol,
                             ),
                             const SizedBox(height: 16),
                             SegmentedToggle<String>(
+                              filled: true,
                               options: const [
                                 SegmentOption('all', 'All'),
                                 SegmentOption('income', 'Income'),
@@ -158,10 +121,19 @@ class _RecurringTransactionsScreenState
                               value: _tab,
                               onChanged: (v) => setState(() => _tab = v),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 20),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(left: 4, bottom: 10),
+                              child: Text(
+                                '${list.length} TEMPLATE${list.length == 1 ? '' : 'S'}',
+                                style: AppTypography.labelSmall
+                                    .copyWith(color: colors.textSecondary),
+                              ),
+                            ),
                             for (final item in list)
                               Padding(
-                                padding: const EdgeInsets.only(bottom: 16),
+                                padding: const EdgeInsets.only(bottom: 12),
                                 child: _RecurringTile(
                                   item: item,
                                   symbol: symbol,
@@ -212,6 +184,129 @@ class _RecurringTransactionsScreenState
   }
 }
 
+/// Tinted card with the active templates' monthly income and expenses. Each
+/// figure carries a sign and a word, so it reads without colour.
+class _MonthlySummary extends StatelessWidget {
+  final double income;
+  final double expense;
+  final int activeCount;
+  final String symbol;
+
+  const _MonthlySummary({
+    required this.income,
+    required this.expense,
+    required this.activeCount,
+    required this.symbol,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    Widget figure(String label, String amount, Color tone, IconData icon,
+            Color amountColor) =>
+        Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: tone.withValues(alpha: colors.isDark ? 0.18 : 0.12),
+              ),
+              child: Icon(icon, size: 20, color: tone),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodySmall
+                          .copyWith(color: colors.textSecondary)),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      amount,
+                      style: AppTypography.moneyStyle(MoneySize.headline)
+                          .copyWith(fontSize: 20, color: amountColor),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+
+    final incomeText =
+        '+ ${AppMoneyFormat.currency(symbol, income, decimalDigits: 0)}';
+    final expenseText =
+        '− ${AppMoneyFormat.currency(symbol, expense, decimalDigits: 0)}';
+    return Semantics(
+      container: true,
+      label: 'Monthly impact of $activeCount active. '
+          'Income $incomeText, expenses $expenseText',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(
+              colors.primary.withValues(alpha: colors.isDark ? 0.12 : 0.06),
+              colors.surface),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: colors.border),
+          boxShadow: AppShadows.card(colors),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Symbols.repeat_rounded, size: 18, color: colors.lavender),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('MONTHLY IMPACT',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.labelSmall
+                          .copyWith(color: colors.textSecondary)),
+                ),
+                const SizedBox(width: 8),
+                Text('$activeCount active',
+                    style: AppTypography.bodySmall
+                        .copyWith(color: colors.textSecondary)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: figure('Income', incomeText, colors.income,
+                      Symbols.south_west_rounded, colors.income),
+                ),
+                Container(
+                  width: 1,
+                  height: 40,
+                  margin: const EdgeInsets.symmetric(horizontal: 10),
+                  color: colors.border,
+                ),
+                Expanded(
+                  child: figure('Expenses', expenseText, colors.expense,
+                      Symbols.north_east_rounded, colors.textPrimary),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _RecurringTile extends StatelessWidget {
   final RecurringTransactionModel item;
   final String symbol;
@@ -234,130 +329,159 @@ class _RecurringTile extends StatelessWidget {
     final colors = context.colors;
     final isIncome = item.type == 'income';
     final freq = item.frequency[0].toUpperCase() + item.frequency.substring(1);
-    return Opacity(
-      opacity: item.isActive ? 1 : 0.5,
-      child: AppCard(
-        padding: const EdgeInsets.all(16),
-        onTap: onEdit,
-        child: Column(
-          children: [
-            Row(
-              children: [
-                CategoryIcon(
-                  icon: getCategoryIconByName(item.category, customCats),
-                  color: getCategoryColor(item.category, customCats),
-                  size: 42,
+    final next = item.nextDueDate;
+    final nextLabel =
+        DateFormat(next.year == DateTime.now().year ? 'd MMM' : 'd MMM yyyy')
+            .format(next);
+    // Paused is a word and an icon, never just a dimmed row.
+    final status = item.isActive ? colors.lavender : colors.textSecondary;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 8, 6),
+      onTap: onEdit,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CategoryIcon(
+                icon: getCategoryIconByName(item.category, customCats),
+                color: getCategoryColor(item.category, customCats),
+                size: 44,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.labelLarge.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary)),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$freq · next $nextLabel',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodySmall
+                          .copyWith(color: colors.textSecondary),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.labelLarge
-                              .copyWith(color: colors.textPrimary)),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                                color: colors.primary.withValues(alpha: 0.22),
-                                borderRadius: BorderRadius.circular(8)),
-                            child: Text(
-                              freq.toUpperCase(),
-                              style: AppTypography.labelSmall.copyWith(
-                                  fontSize: 11,
-                                  letterSpacing: 0.8,
-                                  color: colors.lavender),
-                            ),
-                          ),
-                          const SizedBox(width: 7),
-                          Flexible(
-                            child: Text(
-                              'Next: ${DateFormat('d MMM yyyy').format(item.nextDueDate)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodySmall.copyWith(
-                                  fontSize: 12, color: colors.textSecondary),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                MoneyText(
-                  amount: item.amount,
-                  type: isIncome ? MoneyType.income : MoneyType.expense,
-                  currencySymbol: symbol,
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Container(
-              decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: colors.border))),
-              margin: const EdgeInsets.only(top: 7),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      item.endDate == null
-                          ? 'No end'
-                          : 'Ends ${DateFormat('MMM yyyy').format(item.endDate!)}',
-                      style: AppTypography.labelMedium
-                          .copyWith(fontSize: 12, color: colors.textSecondary),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: MoneyText(
+                      amount: item.amount,
+                      type: isIncome ? MoneyType.income : MoneyType.expense,
+                      size: MoneySize.body,
+                      currencySymbol: symbol,
+                      colorOverride:
+                          isIncome ? colors.income : colors.textPrimary,
                     ),
                   ),
-                  AppSwitch(
-                      value: item.isActive,
-                      onChanged: (_) => onToggle(),
-                      width: 44,
-                      height: 26),
-                  PopupMenuButton<String>(
-                    tooltip: 'More',
-                    icon: Icon(Symbols.more_vert_rounded,
-                        size: 21, color: colors.textDisabled),
-                    color: colors.surface,
-                    surfaceTintColor: Colors.transparent,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                    onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: Row(children: [
-                          Icon(Symbols.edit_rounded,
-                              size: 20, color: colors.textPrimary),
-                          const SizedBox(width: 10),
-                          const Text('Edit',
-                              style: TextStyle(fontWeight: FontWeight.w600)),
-                        ]),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Row(children: [
-                          Icon(Symbols.delete_rounded,
-                              size: 20, color: colors.danger),
-                          const SizedBox(width: 10),
-                          Text('Delete',
-                              style: TextStyle(
-                                  color: colors.danger,
-                                  fontWeight: FontWeight.w600)),
-                        ]),
+                ),
+              ),
+              Icon(Symbols.chevron_right_rounded,
+                  size: 20, color: colors.textSecondary),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Divider(height: 1, thickness: 1, color: colors.border),
+          Row(
+            children: [
+              Flexible(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color:
+                        status.withValues(alpha: colors.isDark ? 0.16 : 0.10),
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                          item.isActive
+                              ? Symbols.check_circle_rounded
+                              : Symbols.pause_circle_rounded,
+                          size: 14,
+                          color: status),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(item.isActive ? 'Active' : 'Paused',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelMedium.copyWith(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: status)),
                       ),
                     ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  item.endDate == null
+                      ? 'No end'
+                      : 'Ends ${DateFormat('MMM yyyy').format(item.endDate!)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodySmall
+                      .copyWith(color: colors.textSecondary),
+                ),
+              ),
+              AppSwitch(
+                  value: item.isActive,
+                  onChanged: (_) => onToggle(),
+                  width: 44,
+                  height: 26),
+              PopupMenuButton<String>(
+                tooltip: 'More',
+                icon: Icon(Symbols.more_vert_rounded,
+                    size: 21, color: colors.textSecondary),
+                color: colors.surface,
+                surfaceTintColor: Colors.transparent,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+                onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'edit',
+                    child: Row(children: [
+                      Icon(Symbols.edit_rounded,
+                          size: 20, color: colors.textPrimary),
+                      const SizedBox(width: 10),
+                      const Text('Edit',
+                          style: TextStyle(fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Row(children: [
+                      Icon(Symbols.delete_rounded,
+                          size: 20, color: colors.danger),
+                      const SizedBox(width: 10),
+                      Text('Delete',
+                          style: TextStyle(
+                              color: colors.danger,
+                              fontWeight: FontWeight.w600)),
+                    ]),
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -373,7 +497,6 @@ class _RecurringForm extends StatefulWidget {
 }
 
 class _RecurringFormState extends State<_RecurringForm> {
-  static const _freqs = ['daily', 'weekly', 'monthly'];
   static const _durations = ['3m', '6m', '12m', 'custom', 'none'];
   static const _durationLabels = [
     '3 months',
@@ -516,6 +639,35 @@ class _RecurringFormState extends State<_RecurringForm> {
     }
   }
 
+  /// Field-like pill: icon, value and a down chevron, as in the add sheet.
+  Widget _dropPill(BuildContext context,
+      {required IconData icon, required String text}) {
+    final colors = context.colors;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 50),
+      padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+      decoration: BoxDecoration(
+        color: colors.isDark ? colors.surfaceVariant : colors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: colors.border),
+        boxShadow: AppShadows.card(colors),
+      ),
+      child: Row(children: [
+        Icon(icon, size: 20, color: colors.textSecondary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.labelLarge.copyWith(
+                  fontWeight: FontWeight.w500, color: colors.textPrimary)),
+        ),
+        Icon(Symbols.expand_more_rounded,
+            size: 20, color: colors.textSecondary),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -523,20 +675,24 @@ class _RecurringFormState extends State<_RecurringForm> {
     final cats = context.watch<CategoryProvider>();
     final options = _options(cats);
     Widget label(String t) => Padding(
-          padding: const EdgeInsets.only(bottom: 9),
-          child: Text(t,
-              style: AppTypography.labelMedium
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          child: Text(t.toUpperCase(),
+              style: AppTypography.labelSmall
                   .copyWith(color: colors.textSecondary)),
         );
+    final dueLabel = DateFormat('d MMM yyyy').format(_startDate);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SegmentedToggle<String>(
-          options: const [
-            SegmentOption('expense', 'Expense'),
-            SegmentOption('income', 'Income')
+          options: [
+            SegmentOption('expense', 'Expense',
+                icon: Symbols.north_east_rounded, iconColor: colors.expense),
+            SegmentOption('income', 'Income',
+                icon: Symbols.south_west_rounded, iconColor: colors.income),
           ],
           value: _type,
+          height: 52,
           onChanged: (t) => setState(() {
             _type = t;
             final o = _options(cats);
@@ -545,29 +701,37 @@ class _RecurringFormState extends State<_RecurringForm> {
         ),
         const SizedBox(height: 16),
         AppTextField(
-            label: 'Title', controller: _titleCtrl, hint: 'e.g. Netflix'),
-        const SizedBox(height: 16),
+            label: 'Title',
+            controller: _titleCtrl,
+            hint: 'e.g. Netflix',
+            prefixIcon: Symbols.edit_rounded),
+        const SizedBox(height: 12),
         AppTextField(
           label: 'Amount',
           controller: _amountCtrl,
           hint: '0',
+          prefixIcon: Symbols.payments_rounded,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         label('Category'),
         CategorySelector(
           options: options,
           selected: _category,
           onSelected: (n) => setState(() => _category = n),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         label('Frequency'),
-        FilterChipRow(
-          labels: const ['Daily', 'Weekly', 'Monthly'],
-          selectedIndex: _freqs.indexOf(_frequency),
-          onSelected: (i) => setState(() => _frequency = _freqs[i]),
+        SegmentedToggle<String>(
+          options: const [
+            SegmentOption('daily', 'Daily'),
+            SegmentOption('weekly', 'Weekly'),
+            SegmentOption('monthly', 'Monthly'),
+          ],
+          value: _frequency,
+          onChanged: (f) => setState(() => _frequency = f),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 20),
         label('Duration'),
         FilterChipRow(
           labels: _durationLabels,
@@ -575,60 +739,48 @@ class _RecurringFormState extends State<_RecurringForm> {
           onSelected: (i) => setState(() => _duration = _durations[i]),
         ),
         if (_duration == 'custom') ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           AppTextField(
             label: 'Number of months',
             controller: _customMonthsCtrl,
             hint: 'e.g. 9',
+            prefixIcon: Symbols.event_repeat_rounded,
             keyboardType: TextInputType.number,
           ),
         ],
         if (walletProvider.hasMany) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
           label('Wallet'),
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () async {
-              final picked = await showWalletPicker(context,
-                  wallets: [
-                    for (final w in walletProvider.wallets)
-                      WalletOption(
-                          id: w.id,
-                          name: w.name,
-                          iconKey: w.icon,
-                          colorValue: w.color),
-                  ],
-                  selectedId: _walletId ?? walletProvider.defaultWallet.id);
-              if (picked != null) setState(() => _walletId = picked);
-            },
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: colors.border),
-              ),
-              child: Row(
-                children: [
-                  Icon(Symbols.account_balance_wallet_rounded,
-                      size: 18, color: colors.textSecondary),
-                  const SizedBox(width: 8),
-                  Text(
-                      (walletProvider.byId(_walletId) ??
-                              walletProvider.defaultWallet)
-                          .name,
-                      style: AppTypography.bodyLarge
-                          .copyWith(fontSize: 14, color: colors.textPrimary)),
-                ],
-              ),
-            ),
-          ),
+          Builder(builder: (context) {
+            final name =
+                (walletProvider.byId(_walletId) ?? walletProvider.defaultWallet)
+                    .name;
+            return Tappable(
+              label: 'Wallet: $name',
+              radius: AppRadius.md,
+              onTap: () async {
+                final picked = await showWalletPicker(context,
+                    wallets: [
+                      for (final w in walletProvider.wallets)
+                        WalletOption(
+                            id: w.id,
+                            name: w.name,
+                            iconKey: w.icon,
+                            colorValue: w.color),
+                    ],
+                    selectedId: _walletId ?? walletProvider.defaultWallet.id);
+                if (picked != null) setState(() => _walletId = picked);
+              },
+              child: _dropPill(context,
+                  icon: Symbols.account_balance_wallet_rounded, text: name),
+            );
+          }),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: 20),
         label('Next due'),
-        InkWell(
-          borderRadius: BorderRadius.circular(10),
+        Tappable(
+          label: 'Next due: $dueLabel',
+          radius: AppRadius.md,
           onTap: () async {
             final picked = await showDatePicker(
               context: context,
@@ -638,30 +790,14 @@ class _RecurringFormState extends State<_RecurringForm> {
             );
             if (picked != null) setState(() => _startDate = picked);
           },
-          child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: colors.border),
-            ),
-            child: Row(
-              children: [
-                Icon(Symbols.calendar_today_rounded,
-                    size: 18, color: colors.textSecondary),
-                const SizedBox(width: 8),
-                Text(DateFormat('d MMM yyyy').format(_startDate),
-                    style: AppTypography.bodyLarge
-                        .copyWith(fontSize: 14, color: colors.textPrimary)),
-              ],
-            ),
-          ),
+          child: _dropPill(context,
+              icon: Symbols.calendar_today_rounded, text: dueLabel),
         ),
         const SizedBox(height: AppSpacing.xxl),
         AppButton(
             label: _isEdit ? 'Update' : 'Save',
             loading: _saving,
+            trailingArrow: true,
             onPressed: _saving ? null : _save),
       ],
     );

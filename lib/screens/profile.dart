@@ -41,6 +41,7 @@ import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/inputs/search_field.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
+import 'main_shell.dart';
 
 /// Everything an ended session leaves on the phone: every provider's data,
 /// exported statements, scheduled reminders (installment texts name debts) and
@@ -73,10 +74,19 @@ Future<void> wipeLocalSession(BuildContext context,
 
 class _Item {
   const _Item(this.icon, this.title, this.onTap,
-      {this.value = '', this.destructive = false});
+      {this.subtitle = '',
+      this.tone,
+      this.value = '',
+      this.destructive = false});
   final IconData icon;
   final String title;
   final VoidCallback onTap;
+
+  /// Muted line under the title.
+  final String subtitle;
+
+  /// Icon tile tint; lavender when null.
+  final Color? tone;
 
   /// Trailing value shown before the chevron.
   final String value;
@@ -366,11 +376,14 @@ class ProfileScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: on
-                      ? colors.primary.withValues(alpha: 0.22)
-                      : colors.surfaceVariant,
+                      ? colors.primary
+                          .withValues(alpha: colors.isDark ? 0.18 : 0.08)
+                      : (colors.isDark
+                          ? colors.surfaceVariant
+                          : colors.surface),
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(
-                      color: on ? colors.primary : colors.border,
+                      color: on ? colors.lavender : colors.border,
                       width: on ? 1.5 : 1),
                 ),
                 child: Column(
@@ -378,10 +391,22 @@ class ProfileScreen extends StatelessWidget {
                     SizedBox(
                         height: 62, width: double.infinity, child: preview),
                     const SizedBox(height: 10),
-                    Text(label,
-                        style: AppTypography.labelMedium.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: colors.textPrimary)),
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      if (on) ...[
+                        Icon(Symbols.check_circle_rounded,
+                            size: 16, fill: 1, color: colors.lavender),
+                        const SizedBox(width: 4),
+                      ],
+                      Flexible(
+                        child: Text(label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelMedium.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color:
+                                    on ? colors.lavender : colors.textPrimary)),
+                      ),
+                    ]),
                   ],
                 ),
               ),
@@ -486,27 +511,48 @@ class ProfileScreen extends StatelessWidget {
         return Column(
           children: [
             for (final d in AppLock.graceOptions)
-              InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () {
-                  AppLock.setGrace(d);
-                  Navigator.pop(ctx);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                            d == Duration.zero
-                                ? 'Immediately'
-                                : 'After ${d.inMinutes} min in the background',
-                            style: AppTypography.labelLarge
-                                .copyWith(color: colors.textPrimary)),
-                      ),
-                      if (AppLock.grace.value == d)
-                        Icon(Symbols.check_rounded, color: colors.lavender),
-                    ],
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  onTap: () {
+                    AppLock.setGrace(d);
+                    Navigator.pop(ctx);
+                  },
+                  child: Ink(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: AppLock.grace.value == d
+                          ? colors.primary
+                              .withValues(alpha: colors.isDark ? 0.18 : 0.08)
+                          : (colors.isDark
+                              ? colors.surfaceVariant
+                              : colors.surface),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(
+                          color: AppLock.grace.value == d
+                              ? colors.lavender
+                              : colors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Symbols.timer_rounded,
+                            size: 20, color: colors.textSecondary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                              d == Duration.zero
+                                  ? 'Immediately'
+                                  : 'After ${d.inMinutes} min in the background',
+                              style: AppTypography.labelLarge
+                                  .copyWith(color: colors.textPrimary)),
+                        ),
+                        if (AppLock.grace.value == d)
+                          Icon(Symbols.check_circle_rounded,
+                              fill: 1, color: colors.lavender),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -548,27 +594,52 @@ class ProfileScreen extends StatelessWidget {
         .map((p) => p[0].toUpperCase())
         .join();
 
+    // amber-600 on paper: 3:1 for a glyph; gold on Midnight.
+    final amber = colors.isDark ? colors.gold : const Color(0xFFD97706);
+    final budget = Provider.of<BudgetProvider>(context).budget;
+    final budgetCount = budget == null
+        ? 0
+        : (budget.overall > 0 ? 1 : 0) +
+            budget.categories.values.where((v) => v > 0).length;
+    final goalCount = Provider.of<SavingsGoalProvider>(context).goals.length;
+    // Fixed height: the stats are Tappables (LayoutBuilders), which
+    // IntrinsicHeight cannot measure.
+    final divider = Container(
+        width: 1,
+        height: 32,
+        margin: const EdgeInsets.symmetric(horizontal: 8),
+        color: colors.border);
+
     final groups = <(String, List<_Item>)>[
       (
         'Money tools',
         [
           _Item(Symbols.target_rounded, 'Budgets',
-              () => Navigator.pushNamed(context, '/budget_settings')),
+              () => Navigator.pushNamed(context, '/budget_settings'),
+              subtitle: 'Set limits and track your spending'),
           _Item(Symbols.repeat_rounded, 'Recurring',
-              () => Navigator.pushNamed(context, '/recurring_transactions')),
+              () => Navigator.pushNamed(context, '/recurring_transactions'),
+              subtitle: 'Manage your recurring income & expenses',
+              tone: colors.info),
           _Item(Symbols.savings_rounded, 'Savings goals',
-              () => Navigator.pushNamed(context, '/savings_goals')),
+              () => Navigator.pushNamed(context, '/savings_goals'),
+              subtitle: 'Plan and achieve your goals', tone: colors.expense),
           _Item(Symbols.handshake_rounded, 'Debts & loans',
-              () => Navigator.pushNamed(context, '/debts')),
+              () => Navigator.pushNamed(context, '/debts'),
+              subtitle: 'Track your debts and repayments', tone: colors.income),
           _Item(
               Symbols.credit_card_rounded,
               'Pay later · Koko, Mintpay, Payzy',
-              () => Navigator.pushNamed(context, '/debts',
-                  arguments: 'paylater')),
+              () =>
+                  Navigator.pushNamed(context, '/debts', arguments: 'paylater'),
+              subtitle: 'Track your buy now pay later accounts',
+              tone: amber),
           _Item(Symbols.account_balance_wallet_rounded, 'Wallets',
-              () => Navigator.pushNamed(context, '/wallets')),
+              () => Navigator.pushNamed(context, '/wallets'),
+              subtitle: 'Manage your accounts and wallets'),
           _Item(Symbols.picture_as_pdf_rounded, 'Export PDF statement',
-              () => _exportPdf(context, authProvider, txProvider)),
+              () => _exportPdf(context, authProvider, txProvider),
+              subtitle: 'Download your transaction reports', tone: colors.info),
         ],
       ),
       (
@@ -588,17 +659,24 @@ class ProfileScreen extends StatelessWidget {
                   AppLock.enabled.value ? 'App lock on' : 'App lock off');
             },
             value: AppLock.enabled.value ? 'On' : 'Off',
+            subtitle: 'Protect your data',
+            tone: colors.expense,
           ),
           if (AppLock.enabled.value)
             _Item(Symbols.timer_rounded, 'Lock after',
                 () => _showGracePicker(context),
-                value: _graceLabel(AppLock.grace.value)),
+                value: _graceLabel(AppLock.grace.value),
+                subtitle: 'Lock again after leaving the app',
+                tone: colors.expense),
           _Item(Symbols.notifications_rounded, 'Notifications',
-              () => Navigator.pushNamed(context, '/notification_settings')),
+              () => Navigator.pushNamed(context, '/notification_settings'),
+              subtitle: 'Transaction alerts and updates'),
           _Item(
             Symbols.dark_mode_rounded,
             'Appearance',
             () => _showThemePicker(context, themeProvider),
+            subtitle: 'Light / Dark mode and theme',
+            tone: colors.info,
             value: switch (themeProvider.mode) {
               ThemeMode.dark => 'Dark',
               ThemeMode.light => 'Light',
@@ -609,6 +687,8 @@ class ProfileScreen extends StatelessWidget {
             Symbols.payments_rounded,
             'Currency',
             () => _showCurrencyPicker(context, authProvider),
+            subtitle: 'Used for every amount in the app',
+            tone: colors.income,
             value:
                 '${getCurrencySymbol(authProvider.userCurrency)} (${authProvider.userCurrency})',
           ),
@@ -621,12 +701,14 @@ class ProfileScreen extends StatelessWidget {
               Symbols.privacy_tip_rounded,
               'Privacy policy',
               () => launchUrl(Uri.parse(kPrivacyPolicyUrl),
-                  mode: LaunchMode.externalApplication)),
+                  mode: LaunchMode.externalApplication),
+              subtitle: 'How your data is handled'),
           _Item(
               Symbols.person_remove_rounded,
               'Data deletion request page',
               () => launchUrl(Uri.parse(kDeleteAccountUrl),
-                  mode: LaunchMode.externalApplication)),
+                  mode: LaunchMode.externalApplication),
+              subtitle: 'Ask us to delete your data'),
         ],
       ),
       (
@@ -634,13 +716,15 @@ class ProfileScreen extends StatelessWidget {
         [
           if (!_isGoogleUser())
             _Item(Symbols.lock_rounded, 'Change password',
-                () => _showChangePasswordSheet(context, authProvider)),
+                () => _showChangePasswordSheet(context, authProvider),
+                subtitle: 'Update your sign-in password'),
           _Item(Symbols.mop_rounded, 'Erase all data',
               () => _showEraseDataDialog(context, authProvider),
+              subtitle: 'Delete every record, keep the account',
               destructive: true),
           _Item(Symbols.delete_forever_rounded, 'Delete account',
               () => _showDeleteAccountDialog(context, authProvider),
-              destructive: true),
+              subtitle: 'Remove your account for good', destructive: true),
         ],
       ),
     ];
@@ -657,14 +741,32 @@ class ProfileScreen extends StatelessWidget {
               children: staggered([
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text('Profile',
-                      style: AppTypography.screenTitle
-                          .copyWith(color: colors.textPrimary)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Profile',
+                          style: AppTypography.screenTitle
+                              .copyWith(color: colors.textPrimary)),
+                      Text('Manage your account and preferences',
+                          style: AppTypography.bodyMedium
+                              .copyWith(color: colors.textSecondary)),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 20),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend(
+                        colors.primary
+                            .withValues(alpha: colors.isDark ? 0.12 : 0.06),
+                        colors.surface),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(color: colors.border),
+                    boxShadow: AppShadows.card(colors),
+                  ),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Tappable(
                         label: 'Change profile photo',
@@ -674,8 +776,8 @@ class ProfileScreen extends StatelessWidget {
                           clipBehavior: Clip.none,
                           children: [
                             Container(
-                              width: 60,
-                              height: 60,
+                              width: 72,
+                              height: 72,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
@@ -687,8 +789,6 @@ class ProfileScreen extends StatelessWidget {
                                         fit: BoxFit.cover,
                                       )
                                     : null,
-                                boxShadow: AppShadows.glow(
-                                    colors.primary.withValues(alpha: 0.8)),
                               ),
                               child: authProvider.userProfilePicUrl != null
                                   ? null
@@ -702,16 +802,15 @@ class ProfileScreen extends StatelessWidget {
                               right: -2,
                               bottom: -2,
                               child: Container(
-                                width: 24,
-                                height: 24,
+                                width: 28,
+                                height: 28,
                                 decoration: BoxDecoration(
-                                  color: colors.surfaceVariant,
+                                  color: colors.surface,
                                   shape: BoxShape.circle,
-                                  border: Border.all(
-                                      color: colors.background, width: 2),
+                                  boxShadow: AppShadows.card(colors),
                                 ),
                                 child: Icon(Symbols.photo_camera_rounded,
-                                    size: 13, color: colors.textPrimary),
+                                    size: 15, color: colors.textPrimary),
                               ),
                             ),
                           ],
@@ -722,33 +821,94 @@ class ProfileScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.titleMedium.copyWith(
-                                  fontSize: 18, color: colors.textPrimary),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.titleMedium
+                                            .copyWith(
+                                                fontSize: 18,
+                                                color: colors.textPrimary),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        [
+                                          if (authProvider.userEmail.isNotEmpty)
+                                            authProvider.userEmail,
+                                          if (_isGoogleUser()) 'Google',
+                                        ].join(' · '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.bodySmall.copyWith(
+                                            color: colors.textSecondary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Tappable(
+                                  label: 'Edit profile',
+                                  radius: AppRadius.full,
+                                  onTap: () => Navigator.pushNamed(
+                                      context, '/edit_profile'),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: colors.isDark
+                                          ? colors.surfaceVariant
+                                          : colors.surface,
+                                      borderRadius:
+                                          BorderRadius.circular(AppRadius.full),
+                                    ),
+                                    child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Symbols.edit_rounded,
+                                              size: 16, color: colors.lavender),
+                                          const SizedBox(width: 6),
+                                          Text('Edit',
+                                              style: AppTypography.labelLarge
+                                                  .copyWith(
+                                                      color: colors.lavender)),
+                                        ]),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              [
-                                if (authProvider.userEmail.isNotEmpty)
-                                  authProvider.userEmail,
-                                if (_isGoogleUser()) 'Google',
-                              ].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodySmall
-                                  .copyWith(color: colors.textSecondary),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                _stat(
+                                    context,
+                                    '${txProvider.allTransactions.length}',
+                                    'Transactions',
+                                    highlight: true, onTap: () {
+                                  final tabs = TabSwitcher.maybeOf(context);
+                                  if (tabs != null) return tabs.select(1);
+                                  Navigator.pushNamed(
+                                      context, '/transactions_history');
+                                }),
+                                divider,
+                                _stat(context, '$budgetCount', 'Budgets',
+                                    onTap: () => Navigator.pushNamed(
+                                        context, '/budget_settings')),
+                                divider,
+                                _stat(context, '$goalCount', 'Goals',
+                                    onTap: () => Navigator.pushNamed(
+                                        context, '/savings_goals')),
+                              ],
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      PillButton(
-                        label: 'Edit',
-                        onPressed: () =>
-                            Navigator.pushNamed(context, '/edit_profile'),
                       ),
                     ],
                   ),
@@ -776,7 +936,11 @@ class ProfileScreen extends StatelessWidget {
                         for (var i = 0; i < g.$2.length; i++) ...[
                           if (i > 0)
                             Divider(
-                                height: 1, thickness: 1, color: colors.border),
+                                height: 1,
+                                thickness: 1,
+                                indent: 72,
+                                endIndent: 14,
+                                color: colors.border),
                           _row(context, g.$2[i]),
                         ],
                       ],
@@ -820,47 +984,95 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  /// A figure over its label in the profile card; tapping opens that list.
+  Widget _stat(BuildContext context, String value, String label,
+      {bool highlight = false, required VoidCallback onTap}) {
+    final colors = context.colors;
+    return Expanded(
+      child: Tappable(
+        label: '$value $label',
+        radius: AppRadius.sm,
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value,
+                  style: AppTypography.moneyStyle(MoneySize.title).copyWith(
+                      color: highlight ? colors.lavender : colors.textPrimary)),
+            ),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodySmall
+                    .copyWith(color: colors.textSecondary)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _row(BuildContext context, _Item item) {
     final colors = context.colors;
     final ink = item.destructive ? colors.danger : colors.textPrimary;
+    final tone =
+        item.destructive ? colors.danger : (item.tone ?? colors.lavender);
     return InkWell(
       onTap: item.onTap,
-      child: SizedBox(
-        height: 56,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 68),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
           child: Row(
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: item.destructive
-                      ? colors.danger.withValues(alpha: 0.14)
-                      : colors.surfaceVariant,
-                  borderRadius: BorderRadius.circular(11),
+                  color: tone.withValues(alpha: colors.isDark ? 0.16 : 0.10),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                child: Icon(item.icon,
-                    size: 17,
-                    color: item.destructive ? colors.danger : colors.lavender),
+                child: Icon(item.icon, size: 22, color: tone),
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.labelLarge
-                      .copyWith(fontWeight: FontWeight.w500, color: ink),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.labelLarge
+                          .copyWith(fontWeight: FontWeight.w600, color: ink),
+                    ),
+                    if (item.subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        item.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodySmall
+                            .copyWith(color: colors.textSecondary),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (item.value.isNotEmpty)
-                Text(item.value,
-                    style: AppTypography.bodyMedium
-                        .copyWith(color: colors.textSecondary)),
+              if (item.value.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(item.value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodyMedium
+                          .copyWith(color: colors.textSecondary)),
+                ),
+              ],
               const SizedBox(width: 6),
               Icon(Symbols.chevron_right_rounded,
-                  size: 16, color: colors.textSecondary),
+                  size: 20, color: colors.textSecondary),
             ],
           ),
         ),

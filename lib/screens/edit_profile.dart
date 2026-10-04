@@ -93,65 +93,90 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         .join();
 
     return AppScaffold(
-      topBar: const AppTopBar.standard(title: 'Edit profile'),
+      topBar: const AppTopBar.standard(
+          title: 'Edit profile', subtitle: 'Update your name and photo'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(top: 6, bottom: 24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Tappable(
-                label: 'Change profile photo',
-                radius: 60,
-                onTap: () => ProfileScreen.showPhotoOptions(context),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 120,
-                      height: 120,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: colors.pillGradient,
-                        image: auth.userProfilePicUrl != null
-                            ? DecorationImage(
-                                image: avatarImage(auth.userProfilePicUrl!),
-                                fit: BoxFit.cover)
-                            : null,
-                        boxShadow: AppShadows.glow(
-                            colors.primary.withValues(alpha: 0.8)),
-                      ),
-                      child: auth.userProfilePicUrl != null
-                          ? null
-                          : Text(initials.isEmpty ? 'U' : initials,
-                              style: AppTypography.displayLarge
-                                  .copyWith(fontSize: 42, color: Colors.white)),
-                    ),
-                    Positioned(
-                      right: 2,
-                      bottom: 2,
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: colors.surfaceVariant,
-                          shape: BoxShape.circle,
-                          border:
-                              Border.all(color: colors.background, width: 3),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
+              decoration: BoxDecoration(
+                color: Color.alphaBlend(
+                    colors.primary
+                        .withValues(alpha: colors.isDark ? 0.12 : 0.06),
+                    colors.surface),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: colors.border),
+                boxShadow: AppShadows.card(colors),
+              ),
+              child: Column(
+                children: [
+                  Tappable(
+                    label: 'Change profile photo',
+                    radius: AppRadius.full,
+                    onTap: () => ProfileScreen.showPhotoOptions(context),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: 88,
+                          height: 88,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: colors.pillGradient,
+                            image: auth.userProfilePicUrl != null
+                                ? DecorationImage(
+                                    image: avatarImage(auth.userProfilePicUrl!),
+                                    fit: BoxFit.cover)
+                                : null,
+                          ),
+                          child: auth.userProfilePicUrl != null
+                              ? null
+                              : Text(initials.isEmpty ? 'U' : initials,
+                                  style: AppTypography.titleLarge.copyWith(
+                                      fontSize: 30, color: Colors.white)),
                         ),
-                        child: Icon(Symbols.photo_camera_rounded,
-                            size: 16, color: colors.textPrimary),
-                      ),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              shape: BoxShape.circle,
+                              boxShadow: AppShadows.card(colors),
+                            ),
+                            child: Icon(Symbols.photo_camera_rounded,
+                                size: 16, color: colors.textPrimary),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text('Tap to change photo',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodySmall
+                          .copyWith(color: colors.textSecondary)),
+                ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.only(left: 6, bottom: 8),
+              child: Text('PERSONAL DETAILS',
+                  style: AppTypography.labelSmall.copyWith(
+                      letterSpacing: 1.2, color: colors.textSecondary)),
+            ),
             AppTextField(
                 label: 'Full name',
                 controller: _nameController,
                 focusNode: _nameFocus,
+                prefixIcon: Symbols.person_rounded,
                 errorText: _nameError,
                 onChanged: (_) {
                   if (_nameError != null) setState(() => _nameError = null);
@@ -171,13 +196,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             AppTextField(
               label: 'Phone',
               controller: _phoneController,
+              prefixIcon: Symbols.call_rounded,
               hint: '+1 234 567 890',
               autofillHints: const [AutofillHints.telephoneNumber],
               keyboardType: TextInputType.phone,
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 28),
             AppButton(
                 label: 'Save changes',
+                trailingArrow: true,
                 loading: _isSaving,
                 onPressed: _isSaving ? null : _saveChanges),
           ],

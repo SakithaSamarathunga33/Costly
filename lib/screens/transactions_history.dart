@@ -41,6 +41,10 @@ final List<String> _recentSearches = [];
 class TransactionsHistoryScreen extends StatefulWidget {
   const TransactionsHistoryScreen({super.key});
 
+  /// Set by Home's search button; the screen opens its search bar on first
+  /// build or live, then clears it.
+  static final searchRequested = ValueNotifier<bool>(false);
+
   @override
   State<TransactionsHistoryScreen> createState() =>
       _TransactionsHistoryScreenState();
@@ -78,7 +82,26 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    TransactionsHistoryScreen.searchRequested.addListener(_openSearch);
+    // setState is not allowed yet, so a request made before this tab was
+    // built is taken directly.
+    if (TransactionsHistoryScreen.searchRequested.value) {
+      TransactionsHistoryScreen.searchRequested.value = false;
+      _searching = true;
+    }
+  }
+
+  void _openSearch() {
+    if (!TransactionsHistoryScreen.searchRequested.value) return;
+    TransactionsHistoryScreen.searchRequested.value = false;
+    if (mounted) setState(() => _searching = true);
+  }
+
+  @override
   void dispose() {
+    TransactionsHistoryScreen.searchRequested.removeListener(_openSearch);
     _search.dispose();
     super.dispose();
   }
@@ -300,6 +323,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                               padding: const EdgeInsets.only(top: 16),
                               child: SegmentedToggle<int>(
                                 height: 46,
+                                filled: true,
                                 options: const [
                                   SegmentOption(0, 'All'),
                                   SegmentOption(1, 'Income'),
@@ -318,8 +342,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                                 income: totalIn,
                                 expense: totalOut,
                                 count: filtered.length,
-                                periodLabel: DateFormat('MMMM')
-                                    .format(txProvider.selectedMonth),
+                                header: _monthHeader(txProvider),
                                 currencySymbol: symbol,
                               ),
                             ),
@@ -476,12 +499,24 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        'Transactions',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.screenTitle
-                            .copyWith(color: colors.textPrimary),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Transactions',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.screenTitle
+                                .copyWith(color: colors.textPrimary),
+                          ),
+                          Text(
+                            'All your income and expenses',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodyMedium
+                                .copyWith(color: colors.textSecondary),
+                          ),
+                        ],
                       ),
                     ),
                     CircleIconButton(
@@ -506,6 +541,84 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                 ),
               ),
       ),
+    );
+  }
+
+  /// Rounded pill used by the month controls.
+  Widget _pill(String text, {IconData? icon, required Color ink}) {
+    final colors = context.colors;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+      decoration: BoxDecoration(
+        color: colors.isDark ? colors.surfaceVariant : colors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.full),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[
+          Icon(icon, size: 20, color: colors.lavender),
+          const SizedBox(width: 8),
+        ],
+        Flexible(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.labelLarge.copyWith(color: ink)),
+        ),
+        const SizedBox(width: 2),
+        Icon(Symbols.expand_more_rounded, size: 18, color: ink),
+      ]),
+    );
+  }
+
+  /// Month picker (last 12 months) and This / Last Month shortcuts. The month
+  /// is the provider's, so Home and Analytics follow it.
+  Widget _monthHeader(TransactionProvider p) {
+    final colors = context.colors;
+    final now = DateTime.now();
+    final months = [
+      for (var i = 0; i < 12; i++) DateTime(now.year, now.month - i)
+    ];
+    final m = p.selectedMonth;
+    final ago = (now.year - m.year) * 12 + now.month - m.month;
+    final label = DateFormat('MMMM yyyy').format(m);
+    // Wrap, not Row: both pills keep their natural width and the shortcut
+    // drops to its own line at large text.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        PopupMenuButton<DateTime>(
+          tooltip: 'Month: $label',
+          position: PopupMenuPosition.under,
+          onSelected: p.setSelectedMonth,
+          itemBuilder: (_) => [
+            for (final d in months)
+              PopupMenuItem(
+                  value: d, child: Text(DateFormat('MMMM yyyy').format(d))),
+          ],
+          child: _pill(label,
+              icon: Symbols.calendar_month_rounded, ink: colors.textPrimary),
+        ),
+        PopupMenuButton<int>(
+          tooltip: 'Jump to month',
+          position: PopupMenuPosition.under,
+          onSelected: (i) => p.setSelectedMonth(months[i]),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 0, child: Text('This Month')),
+            PopupMenuItem(value: 1, child: Text('Last Month')),
+          ],
+          child: _pill(
+              switch (ago) {
+                0 => 'This Month',
+                1 => 'Last Month',
+                _ => '$ago months ago',
+              },
+              ink: colors.lavender),
+        ),
+      ],
     );
   }
 

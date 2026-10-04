@@ -124,7 +124,9 @@ class AddExpenseScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final cat = ModalRoute.of(context)?.settings.arguments;
     return SheetScreen(
-      title: 'Add transaction',
+      title: 'Add Transaction',
+      subtitle: 'Track your money, build a better tomorrow.',
+      action: CloudinaryService.isConfigured ? const ScanReceiptButton() : null,
       child: TransactionFormHost(
         initialType: 'expense',
         initialCategory: cat is String ? cat : null,

@@ -9,7 +9,8 @@ import '../feedback/tappable.dart';
 
 /// A route that presents itself as the design's modal sheet: the screen behind
 /// blurs 10px and dims, and the content rises on a r32 card with a drag handle,
-/// a round close button and a centred title.
+/// a round close button, a left-aligned title with an optional subtitle and an
+/// optional trailing action.
 ///
 /// Used by add / edit transaction, which are routes rather than sheets so the
 /// keyboard, back gesture and deep links all behave normally.
@@ -21,6 +22,7 @@ class SheetScreen extends StatelessWidget {
     super.key,
     required this.title,
     required this.child,
+    this.subtitle,
     this.action,
     this.topInset = 62,
     this.padding = const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
@@ -28,6 +30,9 @@ class SheetScreen extends StatelessWidget {
 
   final String title;
   final Widget child;
+
+  /// Muted line under the title.
+  final String? subtitle;
 
   /// Trailing button in the header row (e.g. delete on edit).
   final Widget? action;
@@ -114,18 +119,39 @@ class SheetScreen extends StatelessWidget {
                                       _CloseButton(
                                           onTap: () =>
                                               Navigator.maybePop(context)),
+                                      const SizedBox(width: 12),
                                       Expanded(
-                                        child: Text(
-                                          title,
-                                          textAlign: TextAlign.center,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTypography.titleMedium
-                                              .copyWith(
-                                                  color: colors.textPrimary),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppTypography.titleLarge
+                                                  .copyWith(
+                                                      fontSize: 20,
+                                                      color:
+                                                          colors.textPrimary),
+                                            ),
+                                            if (subtitle != null)
+                                              Text(
+                                                subtitle!,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTypography.bodySmall
+                                                    .copyWith(
+                                                        color: colors
+                                                            .textSecondary),
+                                              ),
+                                          ],
                                         ),
                                       ),
-                                      SizedBox(width: 48, child: action),
+                                      if (action != null) ...[
+                                        const SizedBox(width: 8),
+                                        action!,
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -167,10 +193,12 @@ class _CloseButton extends StatelessWidget {
         height: 40,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: colors.surfaceVariant,
+          color: colors.isDark ? colors.surfaceVariant : colors.surface,
+          border: Border.all(color: colors.border),
+          boxShadow: AppShadows.card(colors),
         ),
         child:
-            Icon(Symbols.close_rounded, size: 18, color: colors.textSecondary),
+            Icon(Symbols.close_rounded, size: 20, color: colors.textPrimary),
       ),
     );
   }

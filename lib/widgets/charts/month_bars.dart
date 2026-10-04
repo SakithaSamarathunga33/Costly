@@ -23,7 +23,12 @@ class MonthBars extends StatelessWidget {
     this.showLabels = true,
     this.gradientHighlight = true,
     this.averageLabel,
+    this.ramp = false,
   });
+
+  /// Inactive bars take [color] at rising opacity (oldest faintest) instead of
+  /// the secondary surface; used by the per-category trend cards.
+  final bool ramp;
 
   final List<double> values;
   final List<String> labels;
@@ -113,7 +118,11 @@ class MonthBars extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: i == hi
                               ? (gradientHighlight ? null : color)
-                              : colors.surfaceVariant,
+                              : ramp
+                                  ? color.withValues(
+                                      alpha:
+                                          0.18 + 0.42 * i / (values.length - 1))
+                                  : colors.surfaceVariant,
                           gradient: i == hi && gradientHighlight
                               ? LinearGradient(
                                   colors: [

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -23,7 +24,11 @@ class AppButton extends StatelessWidget {
     this.expand = true,
     this.muted = false,
     this.autofocus = false,
+    this.trailingArrow = false,
   });
+
+  /// A round → badge pinned to the right end (the add sheet's Save).
+  final bool trailingArrow;
 
   final String label;
   final AppButtonVariant variant;
@@ -142,7 +147,25 @@ class AppButton extends StatelessWidget {
                   padding: expand
                       ? const EdgeInsets.symmetric(horizontal: AppSpacing.lg)
                       : const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                  child: Center(child: child),
+                  child: trailingArrow && !loading
+                      ? Row(
+                          children: [
+                            // Mirrors the badge so the label stays centred.
+                            const SizedBox(width: 36),
+                            Expanded(child: Center(child: child)),
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: labelColor.withValues(alpha: 0.2),
+                              ),
+                              child: Icon(Symbols.arrow_forward_rounded,
+                                  size: 20, color: labelColor),
+                            ),
+                          ],
+                        )
+                      : Center(child: child),
                 ),
               ),
             ),

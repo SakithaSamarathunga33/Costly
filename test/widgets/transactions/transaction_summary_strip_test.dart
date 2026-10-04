@@ -3,31 +3,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_summary_strip.dart';
 
-Widget _host(double income, double expense, {String? period}) => MaterialApp(
+Widget _host(double income, double expense, {Widget? header}) => MaterialApp(
       theme: AppTheme.light,
       home: Scaffold(
         body: TransactionSummaryStrip(
           income: income,
           expense: expense,
           count: 3,
-          periodLabel: period,
+          header: header,
           currencySymbol: 'Rs',
         ),
       ),
     );
 
 void main() {
-  testWidgets('shows money in and money out, each signed and labelled',
+  testWidgets('shows total income and total expenses, each labelled',
       (tester) async {
     await tester.pumpWidget(_host(1000, 400));
-    expect(find.textContaining('In'), findsOneWidget);
-    expect(find.textContaining('+ Rs 1,000'), findsOneWidget);
-    expect(find.textContaining('Out'), findsOneWidget);
-    expect(find.textContaining('\u2212 Rs 400'), findsOneWidget);
+    expect(find.text('Total Income'), findsOneWidget);
+    expect(find.text('Rs 1,000'), findsOneWidget);
+    expect(find.text('Total Expenses'), findsOneWidget);
+    expect(find.text('Rs 400'), findsOneWidget);
   });
 
-  testWidgets('the period label is shown when given', (tester) async {
-    await tester.pumpWidget(_host(100, 400, period: 'September'));
-    expect(find.text('September'), findsOneWidget);
+  testWidgets('the header row is shown when given', (tester) async {
+    await tester.pumpWidget(_host(100, 400, header: const Text('October 2026')));
+    expect(find.text('October 2026'), findsOneWidget);
   });
 }

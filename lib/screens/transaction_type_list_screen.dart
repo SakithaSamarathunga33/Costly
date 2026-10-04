@@ -14,14 +14,13 @@ import '../widgets/charts/month_bars.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/feedback/skeleton_loader.dart';
-import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/money/transaction_tile.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-/// Income / Expenses list: back bar, monthly total + 6-month bars, flat rows.
+/// Income / Expenses list: back bar, monthly total + 6-month bars, card rows.
 class TransactionTypeListScreen extends StatefulWidget {
   const TransactionTypeListScreen({super.key, required this.type});
 
@@ -137,29 +136,77 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
                     setState(() => _selectedIds.addAll(list.map((t) => t.id))),
                 onDelete: () => _deleteSelected(txProvider, list),
               )
-            : AppTopBar.standard(title: title),
+            : AppTopBar.standard(
+                title: title,
+                subtitle: _isIncome
+                    ? 'All income this month'
+                    : 'All expenses this month'),
         body: Builder(builder: (context) {
           // Header card + spacer, then either skeletons, the empty state or
           // one tile per row, built lazily as they scroll in.
           final rows = loading ? 5 : (list.isEmpty ? 1 : list.length);
           Widget item(int i) {
             if (i == 0) {
-              return AppCard(
-                padding: const EdgeInsets.all(18),
+              return Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Color.alphaBlend(
+                      colors.primary
+                          .withValues(alpha: colors.isDark ? 0.12 : 0.06),
+                      colors.surface),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(color: colors.border),
+                  boxShadow: AppShadows.card(colors),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${title.toUpperCase()} THIS MONTH',
-                        style: AppTypography.labelSmall.copyWith(
-                            letterSpacing: 1.2, color: colors.textSecondary)),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${_isIncome ? '+ ' : '− '}${AppMoneyFormat.currency(symbol, total)}',
-                      style: AppTypography.moneyStyle(MoneySize.headline)
-                          .copyWith(
-                              color: _isIncome
-                                  ? colors.income
-                                  : colors.textPrimary),
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: typeColor.withValues(
+                                alpha: colors.isDark ? 0.18 : 0.12),
+                          ),
+                          child: Icon(
+                              _isIncome
+                                  ? Symbols.arrow_upward_rounded
+                                  : Symbols.arrow_downward_rounded,
+                              size: 20,
+                              color: typeColor),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${title.toUpperCase()} THIS MONTH',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.labelSmall.copyWith(
+                                      letterSpacing: 1.2,
+                                      color: colors.textSecondary)),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  '${_isIncome ? '+ ' : '− '}${AppMoneyFormat.currency(symbol, total)}',
+                                  style: AppTypography.moneyStyle(
+                                          MoneySize.headline)
+                                      .copyWith(
+                                          color: _isIncome
+                                              ? colors.income
+                                              : colors.textPrimary),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
                     SizedBox(
@@ -193,7 +240,9 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
               );
             }
             final tx = list[r];
-            return TransactionTile(
+            final tile = TransactionTile(
+              card: true,
+              radius: AppRadius.lg,
               title: tx.title,
               subtitle: subtitle(tx),
               amount: tx.amount,
@@ -218,6 +267,8 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
                 unawaited(_deleteSelected(txProvider, list));
               },
             );
+            return Padding(
+                padding: const EdgeInsets.only(bottom: 8), child: tile);
           }
 
           return ListView.builder(

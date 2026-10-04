@@ -143,6 +143,7 @@ class _TransferSheetState extends State<TransferSheet> {
 
     return SheetScreen(
       title: widget.initial == null ? 'Transfer' : 'Edit transfer',
+      subtitle: 'Move money between your wallets.',
       child: Column(
         children: [
           Expanded(
@@ -155,6 +156,7 @@ class _TransferSheetState extends State<TransferSheet> {
                     controller: _amount,
                     currencySymbol: auth.currencySymbol,
                     type: MoneyType.transfer,
+                    boxed: true,
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -219,6 +221,7 @@ class _TransferSheetState extends State<TransferSheet> {
               label: widget.initial == null ? 'Move money' : 'Save changes',
               loading: _saving,
               muted: _amount.text.isEmpty,
+              trailingArrow: true,
               onPressed: _saving ? null : _submit,
             ),
           ),

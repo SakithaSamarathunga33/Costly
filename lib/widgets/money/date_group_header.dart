@@ -59,10 +59,11 @@ class DateGroupHeader extends StatelessWidget {
           ),
           Text(
             '$sign${AppMoneyFormat.currency(currencySymbol, net.abs(), decimalDigits: 0)}',
+            // Green only for a net inflow, which also carries its "+".
             style: AppTypography.moneyStyle(MoneySize.body).copyWith(
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: colors.textSecondary),
+                color: net > 0 ? colors.income : colors.textSecondary),
           ),
         ],
       ),

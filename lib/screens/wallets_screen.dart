@@ -8,16 +8,18 @@ import '../providers/recurring_transaction_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../utils/constants.dart';
 import '../utils/friendly_error.dart';
 import '../utils/top_toast.dart';
 import '../utils/wallet_balance.dart';
 import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
+import '../widgets/feedback/tappable.dart';
 import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/category_editor_sheet.dart';
-import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/wallets_card.dart';
@@ -110,10 +112,12 @@ class WalletsScreen extends StatelessWidget {
     final tx = context.watch<TransactionProvider>();
     final symbol = context.watch<AuthProvider>().currencySymbol;
     final total = tx.lifetimeBalance + wallets.totalOpeningBalance;
+    final count = wallets.wallets.length;
 
     return AppScaffold(
       topBar: AppTopBar.standard(
         title: 'Wallets',
+        subtitle: 'Manage your accounts and wallets',
         actions: [
           IconButton(
             tooltip: 'Transfer',
@@ -139,51 +143,79 @@ class WalletsScreen extends StatelessWidget {
                   padding:
                       const EdgeInsets.only(top: 6, bottom: kGlassNavClearance),
                   children: [
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('TOTAL',
-                              style: AppTypography.labelSmall.copyWith(
-                                  letterSpacing: 1.2,
-                                  color: colors.textSecondary)),
-                          const SizedBox(height: 4),
-                          Text(walletMoney(symbol, total),
-                              style:
-                                  AppTypography.moneyStyle(MoneySize.headline)
-                                      .copyWith(color: colors.textPrimary)),
-                        ],
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Color.alphaBlend(
+                            colors.primary
+                                .withValues(alpha: colors.isDark ? 0.12 : 0.06),
+                            colors.surface),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        border: Border.all(color: colors.border),
+                        boxShadow: AppShadows.card(colors),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    AppCard(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 18, vertical: 6),
-                      child: Column(
+                      child: Row(
                         children: [
-                          for (final w in wallets.wallets)
-                            WalletRow(
-                              name: w.name,
-                              iconKey: w.icon,
-                              colorValue: w.color,
-                              isDefault: w.isDefault,
-                              balance: walletBalance(
-                                walletId: w.id,
-                                isDefault: w.isDefault,
-                                openingBalance: w.openingBalance,
-                                txs: tx.allTransactions,
-                              ),
-                              currencySymbol: symbol,
-                              onTap: () => _edit(context, w),
-                              onLongPress: () => _delete(context, w),
-                              onDelete: wallets.wallets.length > 1
-                                  ? () => _delete(context, w)
-                                  : null,
+                          _tile(colors, Symbols.account_balance_wallet_rounded,
+                              colors.lavender),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('TOTAL BALANCE',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.labelSmall.copyWith(
+                                        letterSpacing: 1.2,
+                                        color: colors.textSecondary)),
+                                const SizedBox(height: 4),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(walletMoney(symbol, total),
+                                      style: AppTypography.moneyStyle(
+                                              MoneySize.headline)
+                                          .copyWith(color: colors.textPrimary)),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                    'Across $count wallet${count == 1 ? '' : 's'}',
+                                    style: AppTypography.bodySmall
+                                        .copyWith(color: colors.textSecondary)),
+                              ],
                             ),
+                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6, bottom: 8),
+                      child: Text('YOUR WALLETS',
+                          style: AppTypography.labelSmall.copyWith(
+                              letterSpacing: 1.2, color: colors.textSecondary)),
+                    ),
+                    for (final w in wallets.wallets) ...[
+                      _WalletCard(
+                        name: w.name,
+                        iconKey: w.icon,
+                        colorValue: w.color,
+                        isDefault: w.isDefault,
+                        balance: walletBalance(
+                          walletId: w.id,
+                          isDefault: w.isDefault,
+                          openingBalance: w.openingBalance,
+                          txs: tx.allTransactions,
+                        ),
+                        currencySymbol: symbol,
+                        onTap: () => _edit(context, w),
+                        onLongPress: () => _delete(context, w),
+                        onDelete: count > 1 ? () => _delete(context, w) : null,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    const SizedBox(height: 4),
                     Text(
                       'Tap a wallet to edit it. Delete moves its rows to another wallet.',
                       textAlign: TextAlign.center,
@@ -200,6 +232,134 @@ class WalletsScreen extends StatelessWidget {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// 44px tinted icon tile, as in Profile's rows.
+Widget _tile(AppColors colors, IconData icon, Color tone) => Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: colors.isDark ? 0.16 : 0.10),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      child: Icon(icon, size: 22, color: tone),
+    );
+
+/// One wallet as its own card: tone tile, name + Default chip, balance, a
+/// visible delete button (long press alone is not discoverable) and a chevron.
+class _WalletCard extends StatelessWidget {
+  const _WalletCard({
+    required this.name,
+    required this.iconKey,
+    required this.colorValue,
+    required this.isDefault,
+    required this.balance,
+    required this.currencySymbol,
+    required this.onTap,
+    required this.onLongPress,
+    required this.onDelete,
+  });
+
+  final String name;
+  final String iconKey;
+  final int colorValue;
+  final bool isDefault;
+  final double balance;
+  final String currencySymbol;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final shape = BorderRadius.circular(AppRadius.lg);
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: shape,
+        border: Border.all(color: colors.border),
+        boxShadow: AppShadows.card(colors),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: shape,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          borderRadius: shape,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 68),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+              child: Row(
+                children: [
+                  _tile(colors, getCategoryIcon(iconKey),
+                      colors.categoryTone(Color(colorValue))),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelLarge.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary)),
+                        if (isDefault)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: colors.primary.withValues(
+                                  alpha: colors.isDark ? 0.18 : 0.10),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.full),
+                            ),
+                            child: Text('Default',
+                                style: AppTypography.labelSmall
+                                    .copyWith(color: colors.lavender)),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        walletMoney(currencySymbol, balance),
+                        style: AppTypography.moneyStyle(MoneySize.body)
+                            .copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colors.textPrimary),
+                      ),
+                    ),
+                  ),
+                  if (onDelete != null)
+                    Tappable(
+                      label: 'Delete $name',
+                      radius: AppRadius.full,
+                      onTap: onDelete,
+                      child: Icon(Symbols.delete_rounded,
+                          size: 20, color: colors.textSecondary),
+                    )
+                  else
+                    const SizedBox(width: 6),
+                  Icon(Symbols.chevron_right_rounded,
+                      size: 20, color: colors.textSecondary),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

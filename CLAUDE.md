@@ -121,8 +121,10 @@ ring particles, chart sweeps and count-ups.
 ### Splash
 
 `CostlySplashScreen` (`lib/screens/splash_screen.dart`) is the design's `Costly
-Splash` screen. It is **always dark**, whatever theme the app is set to — it
-wraps itself in `Theme(data: AppTheme.dark)`.
+Splash` screen. It follows the app's theme (Midnight or Warm Minimal); in
+light mode the two big blooms are toned down (`isDark` checks in the painter)
+so they read as a soft tint rather than a smudge. The native Android launch
+background follows the system setting (`values` / `values-night`).
 
 A 2700ms `_intro` controller drives every phase as an interval against it
 (`_phase` works in absolute milliseconds, so the controller must outlast the
@@ -230,7 +232,7 @@ other two segments exclude them, and `totalOwedByMe` includes them.
   GestureDetector`: it hides activation from assistive tech. `InkWell` is fine
   (it is focusable). Gestures with no visible alternative (swipe, long press)
   need a screen-reader action or a visible button: `TransactionTile` takes
-  `onSelect` / `onDelete`, `WalletRow` has a delete button.
+  `onSelect` / `onDelete`, the Wallets screen's `_WalletCard` has a delete button.
 - **Text scale** is clamped to 1.0-2.0 in `main.dart` (WCAG 1.4.4).
   `test/widgets/text_scale_overflow_test.dart` and the 2x variants in
   `test/screens/screen_layout_test.dart` fail on any RenderFlex overflow, so
@@ -343,22 +345,22 @@ Profile.
 | Route | Screen |
 |-------|--------|
 | `/splash_screen` | `CostlySplashScreen` — 2700ms brand build-up, then orbit / progress / status until init finishes; decides auth redirect |
-| `/home_dashboard` | `MainShell` tab 0. Greeting, balance hero card (sparkline + 1W/1M/3M/1Y), income & expense stat cards, first-run checklist, five quick actions (the last, More, opens Savings goals / Debts / Wallets), budget card, recent activity |
-| `/transactions_history` | `MainShell` tab 1. Day-grouped ledger with pinned headers, morphing search, filter sheet, tag filter, bulk delete, FAB |
-| `/analytics` | `MainShell` tab 2. 3-tab analytics: Expenses / Income / Trends; donut + legend, spending-trend card, per-category budget bars; date-range pill |
-| `/profile` | `MainShell` tab 3. Compact profile row, grouped settings lists, currency, appearance, account management |
-| `/budget_settings` | Ring summary + editable overall limit, per-category limits with threshold bars |
-| `/recurring_transactions` | Manage repeating income/expense templates (daily/weekly/monthly) |
-| `/savings_goals` | Featured goal with a 184px ring and milestone chip, compact ring rows for the rest |
-| `/debts` | Two stat cards, owed-by-me / owed-to-me toggle, debt cards, record payments |
-| `/notification_settings` | Toggle daily reminder, pick time, budget alerts |
-| `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens: type toggle, 58pt amount, keypad, category strip, detail pills |
+| `/home_dashboard` | `MainShell` tab 0. Logo row (`assets/images/logo_light.png` / `logo_dark.png` by theme) with search (opens Activity search via `TransactionsHistoryScreen.searchRequested`), bell and avatar; greeting + daily tip card (opens Analytics); balance hero card (eye toggle persisted as `hide_balance`, This Week/Month/3 Months/Year dropdown, area chart with day/month axis); tinted income & expense stat cards with 5-month mini bars; first-run checklist; five tinted quick actions in a card (More opens Savings goals / Debts / Wallets); budget card; recent activity card |
+| `/transactions_history` | `MainShell` tab 1. Title + subtitle, purple-filled All/Income/Expenses toggle (`SegmentedToggle.filled`), summary card (month picker for the last 12 months + This/Last Month shortcut, both setting `TransactionProvider.selectedMonth`; Total Income / Total Expenses), day-grouped list with pinned headers (net green when positive) and each row its own card with a chevron (`TransactionTile.card`), morphing search, filter sheet, tag filter, bulk delete, FAB |
+| `/analytics` | `MainShell` tab 2. 3-tab analytics (purple-filled toggle with icons): Expenses / Income / Trends; calendar date-range pill |
+| `/profile` | `MainShell` tab 3. Title + subtitle; tinted profile card (72px avatar, Edit pill, tappable Transactions / Budgets / Goals counts); grouped rows with tinted 44px icon tiles and a subtitle each; currency, appearance, account management |
+| `/budget_settings` | Title + subtitle; tinted overall card (ring, editable limit, status pill with icon + word, Spent / Left columns); one card per category with its limit field and a threshold bar |
+| `/recurring_transactions` | Monthly-impact summary card, filled All/Income/Expenses toggle, one card per template (Active/Paused pill with icon + word); add/edit form with tinted type toggle and a frequency toggle |
+| `/savings_goals` | "Savings goals" + subtitle; tinted summary card (saved / target / goals + overall bar); featured goal card with the 184px ring and milestone chip; other goals as card rows with tinted icon tiles and progress bars |
+| `/debts` | Summary card (I owe / Owed to me), filled three-way toggle (Owed by me / Owed to me / Pay later), debt cards whose due line always carries an icon + word (Overdue, Due soon, Due, Paid off), record payments |
+| `/notification_settings` | Two grouped cards (Daily reminder, Alerts) of Profile-style rows: daily reminder + time, budget alerts, monthly report |
+| `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens: left-aligned title + subtitle, header **Scan** (camera receipt via `TransactionForm.scanRequested`; add sheets only, needs Cloudinary), tinted Expense/Income toggle, boxed amount card, Date menu / Details / Wallet pills, five-column tinted category grid, inline "Add a note" field (the title, 100 chars), boxed keypad, Save with arrow |
 
 ### Analytics Screen (3 tabs)
 
-- **Expenses tab** — hero total + trend chip, 236px donut with a centred total, legend rows with share bars, a "Spending trend" card (6 bars + average line), then the focused category card and compact rows for the rest
+- **Expenses tab** — one card with TOTAL EXPENSES, the trend line (↗/↘, signed %, "from last month"; red when spending rose), an Amount / Percentage toggle (switches the donut centre between the total and the top category's share) and the 236px donut with a callout for the biggest slice; then one card per category (icon, amount, share %, bar in its tone, chevron) that opens in place to show count, budget use and its three biggest entries; then the "Spending trend" card (6 bars + average line)
 - **Income tab** — hero total + trend chip, income-vs-expenses grouped bars with the net figure, income-by-source donut + legend
-- **Trends tab** — per-category 6-month bar charts
+- **Trends tab** — one card per category: this month's figure, a ▲/▼ chip against its 6-month average, and six bars in the category tone (`MonthBars.ramp`) with month labels; tapping opens that category on the Expenses tab
 - **Date range filter** — tap the month pill to pick a custom range; `TransactionProvider.setCustomDateRange()` / `clearCustomDateRange()`; filtered getters: `filteredTransactions`, `filteredTotalExpenses`, `filteredTotalIncome`, `filteredExpensesByCategory`, `filteredIncomeByCategory`
 
 ### Notifications

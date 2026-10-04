@@ -8,7 +8,6 @@ import '../providers/auth_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import '../widgets/brand_mark.dart';
 import 'login_screen.dart';
@@ -187,31 +186,27 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    // The splash keeps Midnight regardless of the app's theme.
-    final theme = AppTheme.dark;
-    final colors = theme.extension<AppColors>()!;
+    // Follows the app's theme: Midnight in dark, Warm Minimal in light.
+    final colors = context.colors;
 
-    return Theme(
-      data: theme,
-      child: Scaffold(
-        backgroundColor: colors.background,
-        // Only this wrapper follows the exit; each element below listens to
-        // the controllers it needs, so a frame no longer rebuilds the lot.
-        body: AnimatedBuilder(
-          animation: _exit,
-          child: _body(colors),
-          builder: (context, child) {
-            final exit = _exit.value;
-            return Opacity(
-              // The splash itself only starts leaving once the glow has flooded.
-              opacity: (1 - ((exit - 0.32) / 0.68).clamp(0.0, 1.0)),
-              child: Transform.scale(
-                scale: 1 + 0.06 * ((exit - 0.32) / 0.68).clamp(0.0, 1.0),
-                child: child,
-              ),
-            );
-          },
-        ),
+    return Scaffold(
+      backgroundColor: colors.background,
+      // Only this wrapper follows the exit; each element below listens to
+      // the controllers it needs, so a frame no longer rebuilds the lot.
+      body: AnimatedBuilder(
+        animation: _exit,
+        child: _body(colors),
+        builder: (context, child) {
+          final exit = _exit.value;
+          return Opacity(
+            // The splash itself only starts leaving once the glow has flooded.
+            opacity: (1 - ((exit - 0.32) / 0.68).clamp(0.0, 1.0)),
+            child: Transform.scale(
+              scale: 1 + 0.06 * ((exit - 0.32) / 0.68).clamp(0.0, 1.0),
+              child: child,
+            ),
+          );
+        },
       ),
     );
   }
@@ -628,7 +623,12 @@ class _SplashPainter extends CustomPainter {
       canvas,
       Offset(dx(-60 + 160) + drift * 20, dy(170 + 160) - drift * 15),
       dx(160),
-      Color.lerp(colors.primary, Colors.black, 0.35)!.withValues(alpha: 0.55),
+      // A deep-purple bloom reads as a smudge on paper, so light mode uses a
+      // faint brand tint instead.
+      colors.isDark
+          ? Color.lerp(colors.primary, Colors.black, 0.35)!
+              .withValues(alpha: 0.55)
+          : colors.primary.withValues(alpha: 0.14),
       0.68,
       glow2,
     );
@@ -644,7 +644,7 @@ class _SplashPainter extends CustomPainter {
       canvas,
       Offset(w / 2 + drift * 4, dy(354) - drift * 5),
       dx(190) * (reduced ? 1 : (0.85 + 0.15 * glowMain)) * exitScale,
-      colors.primary.withValues(alpha: 0.34),
+      colors.primary.withValues(alpha: colors.isDark ? 0.34 : 0.22),
       0.64,
       glowMain,
     );

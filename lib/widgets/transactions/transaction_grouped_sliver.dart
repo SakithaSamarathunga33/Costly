@@ -10,8 +10,7 @@ import '../money/transaction_look.dart';
 import '../money/transaction_tile.dart';
 
 /// Day-grouped transaction slivers: a pinned header carrying the day's net,
-/// then its rows separated by hairlines. No per-day cards, so the list reads as
-/// one continuous ledger.
+/// then its rows, each on its own card with a chevron.
 ///
 /// Returns the slivers rather than a single widget so the pinned headers are
 /// direct children of the viewport — that is what makes each new day's header
@@ -128,7 +127,9 @@ class _Row extends StatelessWidget {
       recurring: recurring,
       split: tx.splitId != null,
       hasReceipt: tx.receiptUrl != null,
-      showDivider: !last,
+      showDivider: false,
+      card: true,
+      radius: AppRadius.lg,
       onTap: () => onTap(tx),
       onLongPress: () => onLongPress(tx),
       onTagTap: onTagTap,
@@ -138,7 +139,11 @@ class _Row extends StatelessWidget {
         if (ok) onSwipeDelete(tx);
       },
     );
-    if (selectionMode) return tile;
+    final spaced = Padding(
+      padding: EdgeInsets.only(bottom: last ? 4 : 8),
+      child: tile,
+    );
+    if (selectionMode) return spaced;
     return Dismissible(
       key: ValueKey(tx.id),
       direction: DismissDirection.endToStart,
@@ -148,13 +153,14 @@ class _Row extends StatelessWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: AppSpacing.xxl),
+        margin: EdgeInsets.only(bottom: last ? 4 : 8),
         decoration: BoxDecoration(
           color: colors.danger.withValues(alpha: 0.22),
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         child: Icon(Symbols.delete_rounded, color: colors.danger),
       ),
-      child: tile,
+      child: spaced,
     );
   }
 }

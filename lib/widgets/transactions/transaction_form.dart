@@ -17,7 +17,6 @@ import '../inputs/amount_input.dart';
 import '../inputs/app_text_field.dart';
 import '../inputs/category_editor_sheet.dart';
 import '../inputs/category_selector.dart';
-import '../inputs/date_field.dart';
 import '../inputs/wallet_picker.dart';
 import '../inputs/segmented_toggle.dart';
 import '../layout/app_bottom_sheet.dart';
@@ -120,6 +119,10 @@ class TransactionForm extends StatefulWidget {
   /// How many saved transactions use [option]; shown in the delete warning.
   final int Function(String type, CategoryOption option)? usageCount;
 
+  /// Set by the sheet header's Scan button (outside this widget); the form
+  /// opens the camera for a receipt photo, then clears it.
+  static final scanRequested = ValueNotifier<bool>(false);
+
   @override
   State<TransactionForm> createState() => _TransactionFormState();
 }
@@ -136,7 +139,6 @@ class _TransactionFormState extends State<TransactionForm> {
   late String _snapshot;
   bool _saving = false;
   final _categoryKey = GlobalKey();
-  final _dateKey = GlobalKey();
   XFile? _receiptFile;
   String? _receiptUrl;
   bool _splitting = false;
@@ -173,6 +175,7 @@ class _TransactionFormState extends State<TransactionForm> {
             ? widget.initialCategory!
             : (options.isNotEmpty ? options.first.name : ''));
     _snapshot = _snap();
+    TransactionForm.scanRequested.addListener(_scan);
     for (final c in [_title, _amount, _notes]) {
       c.addListener(() => setState(() {}));
     }
@@ -195,8 +198,20 @@ class _TransactionFormState extends State<TransactionForm> {
     }
   }
 
+  /// Header Scan: a receipt photo from the camera, attached on save.
+  Future<void> _scan() async {
+    if (!TransactionForm.scanRequested.value) return;
+    TransactionForm.scanRequested.value = false;
+    if (!widget.receiptsEnabled || widget.pickReceipt == null) return;
+    final file = await widget.pickReceipt!(ImageSource.camera);
+    if (file == null || !mounted) return;
+    setState(() => _receiptFile = file);
+    showTopToast(context, 'Receipt attached');
+  }
+
   @override
   void dispose() {
+    TransactionForm.scanRequested.removeListener(_scan);
     _title.dispose();
     _amount.dispose();
     _notes.dispose();
@@ -537,11 +552,6 @@ class _TransactionFormState extends State<TransactionForm> {
     showTopToast(context, '"${option.name}" category deleted');
   }
 
-  /// Pills sit side by side and wrap onto a second line when large text or a
-  /// narrow phone leaves no room, rather than overflowing the sheet.
-  Widget _pillRow(BuildContext context, {required List<Widget> children}) =>
-      Wrap(spacing: 8, runSpacing: 8, children: children);
-
   Future<void> _pickDate() async {
     final lastDate = widget.lastDate ?? DateTime.now();
     final floor = DateTime(2020);
@@ -566,8 +576,8 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   /// How many optional details are filled in; shown on the Details button.
+  /// The note (title) has its own field on the sheet, so it is not counted.
   int get _detailCount =>
-      (_title.text.trim().isNotEmpty ? 1 : 0) +
       (_notes.text.trim().isNotEmpty ? 1 : 0) +
       (_tags.isNotEmpty ? 1 : 0) +
       (_hasReceipt ? 1 : 0) +
@@ -609,7 +619,7 @@ class _TransactionFormState extends State<TransactionForm> {
     );
   }
 
-  /// Title, notes, tags, receipt and split in one sheet. Fields are bound
+  /// Notes, tags, receipt and split in one sheet. Fields are bound
   /// straight to the form's controllers and state, so Done is only a close.
   Future<void> _openDetails() async {
     final action = await showAppBottomSheet<String>(
@@ -632,19 +642,11 @@ class _TransactionFormState extends State<TransactionForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AppTextField(
-                  label: 'Title',
-                  controller: _title,
-                  hint: 'Optional',
-                  helperText: 'Empty uses the category name',
-                  autofocus: true,
-                  textInputAction: TextInputAction.next,
-                ),
-                const SizedBox(height: 12),
-                AppTextField(
                   label: 'Notes',
                   controller: _notes,
                   hint: 'Add additional details…',
                   maxLines: 3,
+                  autofocus: true,
                 ),
                 const SizedBox(height: 12),
                 TagInputField(
@@ -692,85 +694,140 @@ class _TransactionFormState extends State<TransactionForm> {
     _detailsFocus.requestFocus();
   }
 
-  /// Sits in the Category header next to Manage; the badge counts filled
-  /// details (title, notes, tags, receipt, split).
-  Widget _detailsButton(BuildContext context) {
+  /// Field-like pill: icon, value and a down chevron (date, details, wallet).
+  Widget _dropPill(
+    BuildContext context, {
+    required IconData icon,
+    required String text,
+    Widget? badge,
+  }) {
+    final colors = context.colors;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 46),
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: colors.isDark ? colors.surfaceVariant : colors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: colors.border),
+        boxShadow: AppShadows.card(colors),
+      ),
+      child: Row(children: [
+        Icon(icon, size: 20, color: colors.textSecondary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.labelLarge.copyWith(
+                  fontWeight: FontWeight.w500, color: colors.textPrimary)),
+        ),
+        if (badge != null) ...[badge, const SizedBox(width: 4)],
+        Icon(Symbols.expand_more_rounded,
+            size: 20, color: colors.textSecondary),
+      ]),
+    );
+  }
+
+  /// Today / Yesterday / Pick date… behind the date pill.
+  Widget _datePill(BuildContext context, String dateLabel) {
+    return PopupMenuButton<int>(
+      tooltip: 'Date: $dateLabel',
+      position: PopupMenuPosition.under,
+      onSelected: (v) {
+        final now = DateTime.now();
+        switch (v) {
+          case 0:
+            setState(() => _date = now);
+          case 1:
+            setState(() => _date = now.subtract(const Duration(days: 1)));
+          default:
+            _pickDate();
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 0, child: Text('Today')),
+        PopupMenuItem(value: 1, child: Text('Yesterday')),
+        PopupMenuItem(value: 2, child: Text('Pick date')),
+      ],
+      child: _dropPill(context,
+          icon: Symbols.calendar_today_rounded, text: dateLabel),
+    );
+  }
+
+  /// Opens the Details sheet; the badge counts filled details.
+  Widget _detailsPill(BuildContext context) {
     final colors = context.colors;
     final n = _detailCount;
     return Tappable(
       key: const ValueKey('details-button'),
       label: n == 0 ? 'Add details' : 'Details, $n added',
       focusNode: _detailsFocus,
-      radius: AppRadius.full,
+      radius: AppRadius.md,
       onTap: _openDetails,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 32),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: colors.surfaceVariant,
-          borderRadius: BorderRadius.circular(AppRadius.full),
-          border: Border.all(color: colors.border),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Symbols.add_rounded, size: 16, color: colors.lavender),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text('Details',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    AppTypography.labelMedium.copyWith(color: colors.lavender)),
-          ),
-          if (n > 0) ...[
-            const SizedBox(width: 6),
-            Container(
-              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 5),
-              decoration: BoxDecoration(
-                  color: colors.primary,
-                  borderRadius: BorderRadius.circular(9)),
-              child: Text('$n',
-                  style: AppTypography.labelSmall.copyWith(
-                      color: Colors.white, fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ]),
+      child: _dropPill(
+        context,
+        icon: Symbols.sell_rounded,
+        text: 'Details',
+        badge: n == 0
+            ? null
+            : Container(
+                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(10)),
+                child: Text('$n',
+                    style: AppTypography.labelSmall.copyWith(
+                        color: Colors.white, fontWeight: FontWeight.w700)),
+              ),
       ),
     );
   }
 
-  Widget _summaryChip(
-    BuildContext context, {
-    required IconData icon,
-    required String text,
-    required String label,
-    required VoidCallback onTap,
-  }) {
+  /// The optional title, inline as "Add a note" with a live 0/100 count.
+  Widget _noteField(BuildContext context) {
     final colors = context.colors;
-    return Tappable(
-      label: label,
-      radius: AppRadius.sm,
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 36, maxWidth: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: colors.surfaceVariant,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 16, color: colors.textSecondary),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.labelMedium.copyWith(
-                    fontWeight: FontWeight.w600, color: colors.textPrimary)),
-          ),
-        ]),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
+      decoration: BoxDecoration(
+        color: colors.isDark ? colors.surfaceVariant : colors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: colors.border),
+        boxShadow: AppShadows.card(colors),
       ),
+      child: Row(children: [
+        Icon(Symbols.edit_rounded, size: 20, color: colors.textSecondary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            controller: _title,
+            maxLines: 1,
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(kMaxSingleLine),
+            ],
+            style: AppTypography.bodyLarge.copyWith(color: colors.textPrimary),
+            decoration: InputDecoration(
+              hintText: 'Add a note (optional)',
+              hintStyle:
+                  AppTypography.bodyLarge.copyWith(color: colors.placeholder),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        ExcludeSemantics(
+          child: Text('${_title.text.length}/$kMaxSingleLine',
+              style: AppTypography.bodySmall
+                  .copyWith(color: colors.textSecondary)),
+        ),
+      ]),
     );
   }
 
@@ -796,11 +853,7 @@ class _TransactionFormState extends State<TransactionForm> {
         ? 'Today'
         : isYesterday
             ? 'Yesterday'
-            : DateFormat('d MMM').format(_date);
-    final selectedOption = options.where((o) => o.name == _category);
-    final catIcon = selectedOption.isEmpty
-        ? Symbols.category_rounded
-        : selectedOption.first.icon;
+            : DateFormat('d MMM yyyy').format(_date);
 
     final top = <Widget>[
       if (widget.allowTypeSwitch) ...[
@@ -812,6 +865,7 @@ class _TransactionFormState extends State<TransactionForm> {
                 icon: Symbols.south_west_rounded, iconColor: colors.income),
           ],
           value: _type,
+          height: 52,
           onChanged: (v) => setState(() {
             _type = v;
             _category = _firstCategory(v);
@@ -819,7 +873,7 @@ class _TransactionFormState extends State<TransactionForm> {
             _splitting = false;
           }),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
       ],
       AmountInput(
         controller: _amount,
@@ -828,32 +882,27 @@ class _TransactionFormState extends State<TransactionForm> {
         focusNode: _amountFocus,
         errorText: _amountError,
         onSubmit: _saving ? null : _submit,
+        boxed: true,
       ),
-      const SizedBox(height: 6),
-      // Live summary: each chip jumps to its editor.
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 4,
-        children: [
-          _summaryChip(context,
-              icon: _splitting ? Symbols.call_split_rounded : catIcon,
-              text: _splitting ? 'Split bill' : _category,
-              label: 'Category: ${_splitting ? 'split bill' : _category}',
-              onTap: () => _scrollTo(_categoryKey)),
-          _summaryChip(context,
-              icon: Symbols.calendar_today_rounded,
-              text: dateLabel,
-              label: 'Date: $dateLabel',
-              onTap: () => _scrollTo(_dateKey)),
-          if (_showWallet)
-            _summaryChip(context,
-                icon: Symbols.account_balance_wallet_rounded,
-                text: _walletName,
-                label: 'Wallet: $_walletName',
-                onTap: _pickWallet),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: _datePill(context, dateLabel)),
+        const SizedBox(width: 10),
+        Expanded(child: _detailsPill(context)),
+        if (_showWallet) ...[
+          const SizedBox(width: 10),
+          Expanded(
+            child: Tappable(
+              label: 'Wallet: $_walletName',
+              radius: AppRadius.md,
+              onTap: _pickWallet,
+              child: _dropPill(context,
+                  icon: Symbols.account_balance_wallet_rounded,
+                  text: _walletName),
+            ),
+          ),
         ],
-      ),
+      ]),
     ];
 
     final body = <Widget>[
@@ -861,36 +910,34 @@ class _TransactionFormState extends State<TransactionForm> {
         key: _categoryKey,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Semantics(
-            header: true,
-            child: Text('Category',
-                style: AppTypography.labelSmall
-                    .copyWith(color: colors.textSecondary)),
+          Flexible(
+            child: Semantics(
+              header: true,
+              child: Text(_splitting ? 'Split bill' : 'Category',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.titleMedium
+                      .copyWith(color: colors.textPrimary)),
+            ),
           ),
-          Expanded(
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _detailsButton(context),
-                Tappable(
-                  label: 'Manage categories',
-                  onTap: _manageCategories,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text('Manage',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.labelMedium
-                            .copyWith(color: colors.lavender)),
-                  ),
-                ),
-              ],
+          Tappable(
+            label: 'Manage categories',
+            onTap: _manageCategories,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('Manage',
+                    style: AppTypography.labelLarge
+                        .copyWith(color: colors.lavender)),
+                const SizedBox(width: 4),
+                Icon(Symbols.settings_rounded,
+                    size: 18, color: colors.lavender),
+              ]),
             ),
           ),
         ],
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: 8),
       _splitting
           ? SplitEditor(
               total: double.tryParse(_amount.text.trim()) ?? 0,
@@ -908,33 +955,8 @@ class _TransactionFormState extends State<TransactionForm> {
               onEditCustom: _editCategory,
               onDeleteCustom: _deleteCategory,
             ),
-      const SizedBox(height: 12),
-      Semantics(
-        header: true,
-        child: Text('Date',
-            key: _dateKey,
-            style:
-                AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
-      ),
-      const SizedBox(height: 6),
-      _pillRow(context, children: [
-        DetailPill(
-            label: 'Today',
-            selected: isToday,
-            onTap: () => setState(() => _date = DateTime.now())),
-        DetailPill(
-            label: 'Yesterday',
-            selected: isYesterday,
-            onTap: () => setState(() =>
-                _date = DateTime.now().subtract(const Duration(days: 1)))),
-        DetailPill(
-            icon: Symbols.calendar_today_rounded,
-            label: isToday || isYesterday
-                ? 'Pick date'
-                : DateFormat('d MMM yyyy').format(_date),
-            selected: !isToday && !isYesterday,
-            onTap: _pickDate),
-      ]),
+      const SizedBox(height: 14),
+      _noteField(context),
     ];
 
     return PopScope(
@@ -956,14 +978,14 @@ class _TransactionFormState extends State<TransactionForm> {
         // scrolls so the keypad and Save button always fit below.
         final pinTop = c.maxHeight >= 700 && scale <= 1.3;
         // Keys shrink (never under 44) before anything is allowed to scroll.
-        final keyHeight = c.maxHeight >= 700 ? 52.0 : 44.0;
+        final keyHeight = c.maxHeight >= 700 ? 48.0 : 44.0;
         final topBlock = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: top);
         return Column(
           children: [
             if (pinTop)
               Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 8),
+                  padding: const EdgeInsets.only(top: 12, bottom: 12),
                   child: topBlock),
             Expanded(
               child: Semantics(
@@ -1002,16 +1024,16 @@ class _TransactionFormState extends State<TransactionForm> {
                 ),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 10),
             AmountKeypad(controller: _amount, keyHeight: keyHeight),
             Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 16),
+              padding: const EdgeInsets.only(top: 12, bottom: 16),
               child: AppButton(
                 label: widget.allowTypeSwitch && widget.initial == null
-                    ? (isIncome ? 'Save income' : 'Save expense')
+                    ? (isIncome ? 'Save Income' : 'Save Expense')
                     : widget.submitLabel,
                 loading: _saving,
-                muted: _amount.text.isEmpty,
+                trailingArrow: true,
                 onPressed: _saving ? null : _submit,
               ),
             ),
@@ -1060,6 +1082,38 @@ class _MoreBelowHint extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Header "Scan" pill on the add sheets: asks the form below for a receipt
+/// photo from the camera. Shown only when receipts are configured.
+class ScanReceiptButton extends StatelessWidget {
+  const ScanReceiptButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Tappable(
+      label: 'Scan receipt',
+      radius: AppRadius.md,
+      onTap: () => TransactionForm.scanRequested.value = true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: colors.primary.withValues(alpha: colors.isDark ? 0.18 : 0.08),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Symbols.document_scanner_rounded,
+              size: 20, color: colors.lavender),
+          const SizedBox(width: 8),
+          Text('Scan',
+              style:
+                  AppTypography.labelLarge.copyWith(color: colors.lavender)),
+        ]),
       ),
     );
   }

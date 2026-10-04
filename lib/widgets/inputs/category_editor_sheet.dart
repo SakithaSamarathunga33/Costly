@@ -122,23 +122,39 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            CategoryIcon(
-                icon: getCategoryIcon(_iconKey),
-                color: Color(_colorValue),
-                size: 56),
-            const SizedBox(width: AppSpacing.lg),
-            Expanded(
-              child: Text(
-                name.isEmpty ? 'Preview' : name,
-                style: AppTypography.titleMedium.copyWith(
-                  color:
-                      name.isEmpty ? colors.textSecondary : colors.textPrimary,
+        // Live preview on a card washed in the chosen tone.
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(
+                colors
+                    .categoryTone(Color(_colorValue))
+                    .withValues(alpha: colors.isDark ? 0.12 : 0.06),
+                colors.surface),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: colors.border),
+          ),
+          child: Row(
+            children: [
+              CategoryIcon(
+                  icon: getCategoryIcon(_iconKey),
+                  color: Color(_colorValue),
+                  size: 56),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Text(
+                  name.isEmpty ? 'Preview' : name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.titleMedium.copyWith(
+                    color: name.isEmpty
+                        ? colors.textSecondary
+                        : colors.textPrimary,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
         AppTextField(
@@ -157,9 +173,10 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
           ),
         ],
         const SizedBox(height: AppSpacing.lg),
-        Text('Color',
-            style: AppTypography.labelMedium
-                .copyWith(color: colors.textSecondary)),
+        Text('COLOR',
+            semanticsLabel: 'Color',
+            style: AppTypography.labelSmall
+                .copyWith(letterSpacing: 1.2, color: colors.textSecondary)),
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           children: [
@@ -176,7 +193,7 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: Color(c),
+                    color: colors.categoryTone(Color(c)),
                     shape: BoxShape.circle,
                     border: c == _colorValue
                         ? Border.all(color: colors.textPrimary, width: 2.5)
@@ -191,9 +208,10 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text('Icon',
-            style: AppTypography.labelMedium
-                .copyWith(color: colors.textSecondary)),
+        Text('ICON',
+            semanticsLabel: 'Icon',
+            style: AppTypography.labelSmall
+                .copyWith(letterSpacing: 1.2, color: colors.textSecondary)),
         const SizedBox(height: AppSpacing.sm),
         CategoryIconPickerGrid(
           selectedIcon: _iconKey,

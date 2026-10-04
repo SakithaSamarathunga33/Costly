@@ -23,6 +23,8 @@ class StatCard extends StatelessWidget {
     this.deltaCaption,
     this.colorDelta = false,
     this.onTap,
+    this.tinted = false,
+    this.bars,
   });
 
   final String label;
@@ -41,14 +43,30 @@ class StatCard extends StatelessWidget {
   final bool colorDelta;
   final VoidCallback? onTap;
 
+  /// Home look: a [tone]-washed card, a larger icon and figure.
+  final bool tinted;
+
+  /// Recent totals, oldest first, drawn as mini bars beside the figure.
+  final List<double>? bars;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final up = (deltaPercent ?? 0) >= 0;
+    final iconSize = tinted ? 28.0 : 30.0;
+    final deltaColor = colorDelta ? tone : colors.textPrimary;
 
     return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: tinted
+          ? const EdgeInsets.fromLTRB(12, 10, 12, 10)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       onTap: onTap,
+      color: tinted
+          ? Color.alphaBlend(
+              tone.withValues(alpha: colors.isDark ? 0.10 : 0.06),
+              colors.surface)
+          : null,
+      borderColor: tinted ? tone.withValues(alpha: 0.18) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -56,8 +74,8 @@ class StatCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 30,
-                height: 30,
+                width: iconSize,
+                height: iconSize,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: tone.withValues(alpha: colors.isDark ? 0.14 : 0.16),
@@ -67,7 +85,7 @@ class StatCard extends StatelessWidget {
                       (up
                           ? Symbols.south_west_rounded
                           : Symbols.north_east_rounded),
-                  size: 16,
+                  size: iconSize / 2,
                   color: tone,
                 ),
               ),
@@ -77,22 +95,36 @@ class StatCard extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodySmall
-                      .copyWith(color: colors.textSecondary),
+                  style: tinted
+                      ? AppTypography.bodySmall
+                          .copyWith(fontSize: 13, color: colors.textPrimary)
+                      : AppTypography.bodySmall
+                          .copyWith(color: colors.textSecondary),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          FinancialAmount(
-            amount: amount,
-            currency: currencySymbol,
-            size: FinancialAmountSize.card,
-            showDecimals: false,
-            mutedColor: colors.textSecondary,
+          SizedBox(height: tinted ? 8 : 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: FinancialAmount(
+                  amount: amount,
+                  currency: currencySymbol,
+                  size: FinancialAmountSize.card,
+                  showDecimals: false,
+                  mutedColor: colors.textSecondary,
+                ),
+              ),
+              if (bars != null && bars!.any((b) => b > 0)) ...[
+                const SizedBox(width: 8),
+                _MiniBars(values: bars!, tone: tone),
+              ],
+            ],
           ),
           if (deltaPercent != null) ...[
-            const SizedBox(height: 10),
+            SizedBox(height: tinted ? 6 : 10),
             RichText(
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -100,12 +132,24 @@ class StatCard extends StatelessWidget {
                 style: AppTypography.bodySmall
                     .copyWith(fontSize: 12, color: colors.textSecondary),
                 children: [
+                  if (tinted)
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Icon(
+                        up
+                            ? Symbols.north_east_rounded
+                            : Symbols.south_east_rounded,
+                        size: 12,
+                        color: deltaColor,
+                      ),
+                    ),
                   TextSpan(
-                    text:
-                        '${up ? '↑' : '↓'} ${deltaPercent!.abs().toStringAsFixed(1)}%',
+                    text: tinted
+                        ? ' ${up ? '+' : '−'}${deltaPercent!.abs().toStringAsFixed(1)}%'
+                        : '${up ? '↑' : '↓'} ${deltaPercent!.abs().toStringAsFixed(1)}%',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: colorDelta ? tone : colors.textPrimary,
+                      color: deltaColor,
                     ),
                   ),
                   if (deltaCaption != null) TextSpan(text: ' $deltaCaption'),
@@ -114,6 +158,41 @@ class StatCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Decorative trend bars; the figures are in the amount and the delta line.
+class _MiniBars extends StatelessWidget {
+  const _MiniBars({required this.values, required this.tone});
+
+  final List<double> values;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final max = values.reduce((a, b) => a > b ? a : b);
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 20,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var i = 0; i < values.length; i++) ...[
+              if (i > 0) const SizedBox(width: 2),
+              Container(
+                width: 4,
+                height: 4 + 16 * (values[i] / max),
+                decoration: BoxDecoration(
+                  color: tone.withValues(
+                      alpha: 0.25 + 0.6 * (i + 1) / values.length),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

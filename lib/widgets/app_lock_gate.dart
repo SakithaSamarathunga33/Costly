@@ -3,7 +3,9 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/app_lock_service.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import 'feedback/app_button.dart';
 
 /// Default time the app may sit in the background before it asks again.
 const kAppLockGrace = Duration(minutes: 1);
@@ -140,25 +142,60 @@ class _LockScreen extends StatelessWidget {
       color: colors.background,
       child: SafeArea(
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Symbols.lock_rounded, size: 44, color: colors.lavender),
-              const SizedBox(height: 16),
-              Text('Costly is locked',
-                  style: AppTypography.screenTitle
-                      .copyWith(fontSize: 24, color: colors.textPrimary)),
-              const SizedBox(height: 6),
-              Text('Use your fingerprint, face or screen lock',
-                  style: AppTypography.bodyMedium
-                      .copyWith(color: colors.textSecondary)),
-              const SizedBox(height: 24),
-              FilledButton(onPressed: onUnlock, child: const Text('Unlock')),
-              if (onSignOut != null) ...[
-                const SizedBox(height: 8),
-                TextButton(onPressed: onSignOut, child: const Text('Sign out')),
-              ],
-            ],
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Image.asset(
+                    colors.isDark
+                        ? 'assets/images/logo_dark.png'
+                        : 'assets/images/logo_light.png',
+                    height: 44,
+                    semanticLabel: 'Costly',
+                  ),
+                  const SizedBox(height: 36),
+                  Container(
+                    width: 84,
+                    height: 84,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colors.primary
+                          .withValues(alpha: colors.isDark ? 0.18 : 0.08),
+                      border: Border.all(color: colors.border),
+                    ),
+                    child: Icon(Symbols.lock_rounded,
+                        size: 38, color: colors.lavender),
+                  ),
+                  const SizedBox(height: 20),
+                  Text('Costly is locked',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.screenTitle
+                          .copyWith(fontSize: 26, color: colors.textPrimary)),
+                  const SizedBox(height: 6),
+                  Text('Use your fingerprint, face or screen lock',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodyMedium
+                          .copyWith(color: colors.textSecondary)),
+                  const SizedBox(height: 28),
+                  AppButton(
+                    label: 'Unlock',
+                    icon: Symbols.fingerprint_rounded,
+                    onPressed: onUnlock,
+                  ),
+                  if (onSignOut != null) ...[
+                    const SizedBox(height: 8),
+                    AppButton(
+                      label: 'Sign out',
+                      variant: AppButtonVariant.text,
+                      onPressed: onSignOut,
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),

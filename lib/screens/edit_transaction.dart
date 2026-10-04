@@ -114,7 +114,8 @@ class EditTransactionScreen extends StatelessWidget {
     // A transfer has no category or type toggle; it edits in its own sheet.
     if (transaction.isTransfer) return TransferSheet(initial: transaction);
     return SheetScreen(
-      title: 'Edit transaction',
+      title: 'Edit Transaction',
+      subtitle: 'Change the details or delete it.',
       action: IconButton(
         tooltip: 'Delete',
         icon: Icon(Symbols.delete_rounded,

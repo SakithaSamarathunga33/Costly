@@ -37,7 +37,12 @@ class TransactionTile extends StatefulWidget {
     this.onSelect,
     this.animationDelay,
     this.radius = AppRadius.sm,
+    this.card = false,
   });
+
+  /// Activity's look: each row its own bordered card with a trailing chevron,
+  /// instead of hairline-separated rows.
+  final bool card;
 
   final String title;
   final String subtitle;
@@ -147,18 +152,33 @@ class _TransactionTileState extends State<TransactionTile>
         borderRadius: BorderRadius.circular(widget.radius),
         child: AnimatedContainer(
           duration: AppMotion.of(context, AppMotion.fast),
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-          decoration: BoxDecoration(
-            color: widget.selected
-                ? colors.primary.withValues(alpha: 0.18)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(widget.radius),
-            border: widget.showDivider && !widget.selected
-                ? Border(
-                    bottom:
-                        BorderSide(color: colors.border.withValues(alpha: 0.7)))
-                : null,
-          ),
+          padding: widget.card
+              ? const EdgeInsets.fromLTRB(12, 12, 8, 12)
+              : const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          decoration: widget.card
+              ? BoxDecoration(
+                  color: widget.selected
+                      ? Color.alphaBlend(colors.primary.withValues(alpha: 0.18),
+                          colors.surface)
+                      : colors.surface,
+                  borderRadius: BorderRadius.circular(widget.radius),
+                  border: Border.all(
+                      color: widget.selected
+                          ? colors.primary.withValues(alpha: 0.5)
+                          : colors.border),
+                  boxShadow: AppShadows.card(colors),
+                )
+              : BoxDecoration(
+                  color: widget.selected
+                      ? colors.primary.withValues(alpha: 0.18)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(widget.radius),
+                  border: widget.showDivider && !widget.selected
+                      ? Border(
+                          bottom: BorderSide(
+                              color: colors.border.withValues(alpha: 0.7)))
+                      : null,
+                ),
           child: LayoutBuilder(
               builder: (context, box) => Row(
                     children: [
@@ -280,6 +300,11 @@ class _TransactionTileState extends State<TransactionTile>
                           ),
                         ),
                       ),
+                      if (widget.card && !widget.selectionMode) ...[
+                        const SizedBox(width: 6),
+                        Icon(Symbols.chevron_right_rounded,
+                            size: 20, color: colors.textSecondary),
+                      ],
                     ],
                   )),
         ),

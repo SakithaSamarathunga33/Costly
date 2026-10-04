@@ -11,11 +11,13 @@ enum _Variant { large, standard, selection }
 ///
 /// * `large` — a 32/600 Geist screen title, left aligned, with optional round
 ///   action buttons on the right.
-/// * `standard` — a 40px circular back/close button then a 30/600 title.
+/// * `standard` — a 40px circular back/close button then a 26/600 title, with
+///   an optional muted [subtitle] line under it.
 /// * `selection` — close · "N selected" · Select all · Delete.
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   const AppTopBar.large({super.key, required this.title, this.actions})
       : _variant = _Variant.large,
+        subtitle = null,
         closeIcon = false,
         onBack = null,
         count = null,
@@ -29,6 +31,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.onBack,
     this.actions,
     this.closeIcon = false,
+    this.subtitle,
   })  : _variant = _Variant.standard,
         count = null,
         onClose = null,
@@ -44,11 +47,15 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   })  : _variant = _Variant.selection,
         closeIcon = false,
         title = null,
+        subtitle = null,
         onBack = null,
         actions = null;
 
   final _Variant _variant;
   final String? title;
+
+  /// Muted line under a standard bar's title.
+  final String? subtitle;
   final VoidCallback? onBack;
   final bool closeIcon;
   final List<Widget>? actions;
@@ -57,13 +64,15 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onSelectAll;
   final VoidCallback? onDelete;
 
+  double get _height => subtitle == null ? 64 : 80;
+
   @override
-  Size get preferredSize => const Size.fromHeight(64);
+  Size get preferredSize => Size.fromHeight(_height);
 
   AppBar _bar(AppColors colors,
           {required Widget title, List<Widget>? actions}) =>
       AppBar(
-        toolbarHeight: 64,
+        toolbarHeight: _height,
         backgroundColor: colors.background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -102,12 +111,29 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  title!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.screenTitle
-                      .copyWith(fontSize: 26, color: colors.textPrimary),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.screenTitle
+                          .copyWith(fontSize: 26, color: colors.textPrimary),
+                    ),
+                    // Decorative, and the bar's height is fixed: dropped
+                    // at large text so the title never overflows.
+                    if (subtitle != null &&
+                        MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodyMedium
+                            .copyWith(color: colors.textSecondary),
+                      ),
+                  ],
                 ),
               ),
             ],

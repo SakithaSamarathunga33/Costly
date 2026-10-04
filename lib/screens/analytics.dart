@@ -4,6 +4,7 @@ import '../widgets/feedback/tappable.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
+import '../models/transaction_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/category_provider.dart';
@@ -38,6 +39,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   _Tab _tab = _Tab.expenses;
   String? _expandedCategory;
 
+  /// Donut centre: the total (false) or the top category's share (true).
+  bool _percent = false;
+
   Future<void> _pickDateRange(TransactionProvider txProvider) async {
     final initial = txProvider.customDateRange ??
         DateTimeRange(
@@ -54,54 +58,36 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     if (picked != null) txProvider.setCustomDateRange(picked);
   }
 
-  /// Chip carrying an arrow, the percentage and what it is compared against.
-  /// Green only ever means "the number moved the good way".
+  /// Arrow, signed percentage and "from last month". Green when the number
+  /// moved the good way, red when it moved the bad way; the arrow and sign
+  /// carry the direction without colour.
   Widget? _trendChip(BuildContext context, double now, double before,
       {required bool upIsGood}) {
     if (before <= 0) return null;
     final colors = context.colors;
     final pct = (now - before) / before * 100;
     final up = pct >= 0;
-    final good = up == upIsGood;
-    final tone = good ? colors.income : colors.textPrimary;
-    return Row(
+    final tone = up == upIsGood ? colors.income : colors.expense;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 2,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: good
-                ? colors.income.withValues(alpha: 0.14)
-                : colors.surfaceVariant,
-            borderRadius: BorderRadius.circular(AppRadius.full),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(up ? Symbols.north_east_rounded : Symbols.south_east_rounded,
+              size: 16, color: tone),
+          const SizedBox(width: 4),
+          Text(
+            '${up ? '+' : '−'}${pct.abs().toStringAsFixed(1)}%',
+            style: AppTypography.bodyMedium.copyWith(
+                fontWeight: FontWeight.w600,
+                color: tone,
+                fontFeatures: AppTypography.tabular),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                  up
-                      ? Symbols.trending_up_rounded
-                      : Symbols.trending_down_rounded,
-                  size: 14,
-                  color: tone),
-              const SizedBox(width: 4),
-              Text(
-                '${pct.abs().toStringAsFixed(1)}%',
-                style: AppTypography.bodySmall.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: tone,
-                    fontFeatures: AppTypography.tabular),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text('compared with last month',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.bodySmall
-                  .copyWith(color: colors.textSecondary)),
-        ),
+        ]),
+        Text('from last month',
+            style:
+                AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
       ],
     );
   }
@@ -120,7 +106,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final hasRange = tx.hasCustomRange;
     final rangeLabel = hasRange
         ? '${DateFormat('d MMM').format(tx.customDateRange!.start)} – ${DateFormat('d MMM').format(tx.customDateRange!.end)}'
-        : DateFormat('MMMM').format(tx.selectedMonth);
+        : DateFormat('MMMM yyyy').format(tx.selectedMonth);
     final prev = DateTime(tx.selectedMonth.year, tx.selectedMonth.month - 1, 1);
 
     final (headline, sub) = switch (_tab) {
@@ -131,6 +117,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       _Tab.income => ('Your income', hasRange ? 'this range' : 'this month'),
       _Tab.trends => ('Category', 'trends'),
     };
+    final note = _tab == _Tab.trends ? '6-month history per category' : null;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -143,35 +130,55 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               padding: const EdgeInsets.fromLTRB(
                   AppSpacing.gutter, 10, AppSpacing.gutter, kGlassNavClearance),
               children: staggered([
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                // Wrap: at large text the date pill drops under the title
+                // instead of squeezing it.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  runSpacing: 12,
                   children: [
-                    Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: AppTypography.screenTitle.copyWith(
-                              fontSize: 30,
-                              height: 1.08,
-                              color: colors.textPrimary),
-                          children: [
-                            TextSpan(text: '$headline\n'),
-                            TextSpan(
-                                text: sub,
-                                style: TextStyle(color: colors.textSecondary)),
+                    SizedBox(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          RichText(
+                            text: TextSpan(
+                              style: AppTypography.screenTitle.copyWith(
+                                  fontSize: 30,
+                                  height: 1.08,
+                                  color: colors.textPrimary),
+                              children: [
+                                TextSpan(text: '$headline\n'),
+                                TextSpan(
+                                    text: sub,
+                                    style:
+                                        TextStyle(color: colors.textSecondary)),
+                              ],
+                            ),
+                          ),
+                          if (note != null) ...[
+                            const SizedBox(height: 4),
+                            Text(note,
+                                style: AppTypography.bodyMedium
+                                    .copyWith(color: colors.textSecondary)),
                           ],
-                        ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 12),
                     _rangePill(tx, rangeLabel, hasRange),
                   ],
                 ),
                 const SizedBox(height: 18),
                 SegmentedToggle<_Tab>(
+                  height: 52,
+                  filled: true,
                   options: const [
-                    SegmentOption(_Tab.expenses, 'Expenses'),
-                    SegmentOption(_Tab.income, 'Income'),
-                    SegmentOption(_Tab.trends, 'Trends'),
+                    SegmentOption(_Tab.expenses, 'Expenses',
+                        icon: Symbols.pie_chart_rounded),
+                    SegmentOption(_Tab.income, 'Income',
+                        icon: Symbols.trending_up_rounded),
+                    SegmentOption(_Tab.trends, 'Trends',
+                        icon: Symbols.bar_chart_rounded),
                   ],
                   value: _tab,
                   onChanged: (t) => setState(() => _tab = t),
@@ -222,19 +229,27 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               tx.clearCustomDateRange,
       },
       child: Container(
-        padding: const EdgeInsets.only(left: 14, right: 8),
-        height: 38,
+        padding: const EdgeInsets.only(left: 12, right: 8),
+        height: 44,
         decoration: BoxDecoration(
-          color: colors.surfaceVariant,
+          color: colors.isDark ? colors.surfaceVariant : colors.surface,
           borderRadius: BorderRadius.circular(AppRadius.full),
           border: Border.all(color: colors.border),
+          boxShadow: AppShadows.card(colors),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label,
-                style: AppTypography.labelMedium
-                    .copyWith(color: colors.textPrimary)),
+            Icon(Symbols.calendar_today_rounded,
+                size: 18, color: colors.textSecondary),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.labelMedium
+                      .copyWith(color: colors.textPrimary)),
+            ),
             const SizedBox(width: 4),
             hasRange
                 ? Tappable(
@@ -301,44 +316,104 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         ? null
         : _trendChip(context, total, tx.totalForMonth(prev, 'expense'),
             upIsGood: false);
-    final expanded =
-        _expandedCategory ?? (sorted.isNotEmpty ? sorted.first.key : null);
+    final top = sorted.isEmpty ? null : sorted.first;
+    final topShare =
+        top == null || total <= 0 ? 0 : (top.value / total * 100).round();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FinancialAmount(
-          amount: total,
-          currency:
-              Provider.of<AuthProvider>(context, listen: false).currencySymbol,
-          size: FinancialAmountSize.hero,
-          showDecimals: false,
-          mutedColor: colors.textSecondary,
-        ),
-        if (trend != null) ...[const SizedBox(height: 10), trend],
-        if (sorted.isNotEmpty) ...[
-          const SizedBox(height: 26),
-          Center(
-            child: AppDonutChart(
-              slices: [
-                for (var i = 0; i < sorted.length; i++)
-                  DonutSlice(sorted[i].key, sorted[i].value,
-                      getCategoryColor(sorted[i].key, customCats)),
+        AppCard(
+          radius: 26,
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _caption(context, 'Total expenses'),
+                        const SizedBox(height: 8),
+                        FinancialAmount(
+                          amount: total,
+                          currency:
+                              Provider.of<AuthProvider>(context, listen: false)
+                                  .currencySymbol,
+                          size: FinancialAmountSize.hero,
+                          showDecimals: false,
+                          mutedColor: colors.textPrimary,
+                        ),
+                        if (trend != null) ...[
+                          const SizedBox(height: 8),
+                          trend
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (sorted.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 168,
+                      child: SegmentedToggle<bool>(
+                        height: 38,
+                        options: const [
+                          SegmentOption(false, 'Amount'),
+                          SegmentOption(true, 'Percentage'),
+                        ],
+                        value: _percent,
+                        onChanged: (v) => setState(() => _percent = v),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              if (sorted.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                SizedBox(
+                  height: 236,
+                  child: Stack(
+                    children: [
+                      Center(
+                        child: AppDonutChart(
+                          slices: [
+                            for (var i = 0; i < sorted.length; i++)
+                              DonutSlice(sorted[i].key, sorted[i].value,
+                                  getCategoryColor(sorted[i].key, customCats)),
+                          ],
+                          centerTitle: _percent ? '$topShare%' : money(total),
+                          centerCaption: _percent ? top!.key : 'Total spent',
+                        ),
+                      ),
+                      // Callout for the biggest slice, as in the design.
+                      Positioned(
+                        right: 0,
+                        top: 18,
+                        child: ExcludeSemantics(
+                          child: _calloutChip(context, top!.key, topShare,
+                              getCategoryColor(top.key, customCats)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
-              centerTitle: money(total),
-              centerCaption: 'Total spent',
-            ),
+            ],
           ),
-          const SizedBox(height: 20),
+        ),
+        if (sorted.isNotEmpty) ...[
+          const SizedBox(height: 14),
           for (final e in sorted)
-            ChartLegendRow(
-              label: e.key,
-              amount: money(e.value),
-              percent: total <= 0 ? 0 : e.value / total,
-              color: getCategoryColor(e.key, customCats),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _categoryCard(context, e.key, e.value, counts[e.key] ?? 0,
+                  total, budget, customCats, money, tx),
             ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
         AppCard(
           radius: 26,
           child: Column(
@@ -386,29 +461,45 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             ],
           ),
         ),
-        if (sorted.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          _caption(context, 'By category'),
-          const SizedBox(height: 12),
-          for (final e in sorted)
-            e.key == expanded
-                ? Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _expandedCategoryCard(
-                        context,
-                        e.key,
-                        e.value,
-                        counts[e.key] ?? 0,
-                        total,
-                        budget,
-                        customCats,
-                        money,
-                        tx),
-                  )
-                : _compactCategoryRow(
-                    context, e.key, e.value, total, customCats, money),
-        ],
       ],
+    );
+  }
+
+  Widget _calloutChip(
+      BuildContext context, String name, int share, Color stored) {
+    final colors = context.colors;
+    final tone = colors.categoryTone(stored);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: colors.isDark ? colors.surfaceVariant : colors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: colors.border),
+        boxShadow: AppShadows.card(colors),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 90),
+              child: Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodySmall.copyWith(color: tone)),
+            ),
+            Text('$share%',
+                style: AppTypography.labelLarge
+                    .copyWith(color: colors.textPrimary)),
+          ],
+        ),
+      ]),
     );
   }
 
@@ -427,9 +518,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return labels[best];
   }
 
-  /// The focused category: icon, count, share bar against its budget (or its
-  /// share of total when there is no limit), and its biggest entries.
-  Widget _expandedCategoryCard(
+  /// One category: icon, name, amount, share and a bar in its tone. Tapping
+  /// opens it in place: count, budget use and the three biggest entries.
+  Widget _categoryCard(
     BuildContext context,
     String name,
     double amount,
@@ -438,20 +529,27 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     BudgetProvider budget,
     List<Map<String, dynamic>> customCats,
     String Function(double) money,
-    TransactionProvider tx,
-  ) {
+    TransactionProvider tx, {
+    String type = 'expense',
+  }) {
     final colors = context.colors;
-    final limit = budget.categoryLimit(name);
-    final hasLimit = limit > 0;
-    final ratio =
-        hasLimit ? amount / limit : (total <= 0 ? 0.0 : amount / total);
-    final top = tx.filteredTransactions
-        .where((t) => t.type == 'expense' && t.category == name)
-        .toList()
-      ..sort((a, b) => b.amount.compareTo(a.amount));
-
+    final stored = getCategoryColor(name, customCats);
+    final tone = colors.categoryTone(stored);
+    final open = _expandedCategory == name;
+    final share = total <= 0 ? 0.0 : amount / total;
+    // Budgets are spending limits; income sources have none.
+    final limit = type == 'expense' ? budget.categoryLimit(name) : 0.0;
+    final top = open
+        ? (tx.filteredTransactions
+            .where((t) => t.type == type && t.category == name)
+            .toList()
+          ..sort((a, b) => b.amount.compareTo(a.amount)))
+        : const <TransactionModel>[];
     return AppCard(
-      borderColor: Color.lerp(colors.border, colors.primary, 0.55),
+      padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+      onTap: () => setState(() => _expandedCategory = open ? null : name),
+      borderColor:
+          open ? Color.lerp(colors.border, colors.primary, 0.55) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -459,55 +557,63 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             children: [
               CategoryIcon(
                   icon: getCategoryIconByName(name, customCats),
-                  color: getCategoryColor(name, customCats),
-                  size: 36),
-              const SizedBox(width: 10),
+                  color: stored,
+                  size: 44),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.labelLarge
-                            .copyWith(color: colors.textPrimary)),
-                    const SizedBox(height: 2),
-                    Text('$n transaction${n == 1 ? '' : 's'}',
-                        style: AppTypography.bodySmall.copyWith(
-                            fontSize: 12, color: colors.textSecondary)),
+                    Row(children: [
+                      Expanded(
+                        child: Text(name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelLarge
+                                .copyWith(color: colors.textPrimary)),
+                      ),
+                      Text(money(amount),
+                          style: AppTypography.bodyMedium
+                              .copyWith(color: colors.textSecondary)),
+                      const SizedBox(width: 12),
+                      Text('${(share * 100).round()}%',
+                          style: AppTypography.moneyStyle(MoneySize.body)
+                              .copyWith(
+                                  fontSize: 14, color: colors.textPrimary)),
+                    ]),
+                    const SizedBox(height: 8),
+                    AppProgressBar(value: share, color: tone, height: 6),
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(money(amount),
-                      style: AppTypography.moneyStyle(MoneySize.body)
-                          .copyWith(color: colors.textPrimary)),
-                  const SizedBox(height: 2),
-                  Text(
-                    hasLimit
-                        ? '${(ratio * 100).round()}% of limit'
-                        : '${(ratio * 100).round()}% of spending',
-                    style: AppTypography.bodySmall
-                        .copyWith(fontSize: 12, color: colors.textSecondary),
-                  ),
-                ],
+              const SizedBox(width: 4),
+              AnimatedRotation(
+                turns: open ? 0.25 : 0,
+                duration: AppMotion.of(context, AppMotion.fast),
+                child: Icon(Symbols.chevron_right_rounded,
+                    size: 20, color: colors.textSecondary),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          AppProgressBar(
-            value: ratio,
-            color: hasLimit ? budgetColor(colors, ratio) : colors.primary,
-            gradient: hasLimit && ratio >= 0.8 ? null : colors.pillGradient,
-            height: 6,
-          ),
-          if (top.isNotEmpty) ...[
-            const SizedBox(height: 14),
+          if (open) ...[
+            const SizedBox(height: 12),
+            Text(
+              '$n transaction${n == 1 ? '' : 's'}'
+              '${limit > 0 ? ' · ${(amount / limit * 100).round()}% of its ${money(limit)} limit' : ''}',
+              style:
+                  AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+            ),
+            if (limit > 0) ...[
+              const SizedBox(height: 8),
+              AppProgressBar(
+                  value: amount / limit,
+                  color: budgetColor(colors, amount / limit),
+                  height: 6),
+            ],
+            const SizedBox(height: 10),
             for (final t in top.take(3))
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 8, right: 8),
                 child: Row(
                   children: [
                     Expanded(
@@ -527,54 +633,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               ),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _compactCategoryRow(
-    BuildContext context,
-    String name,
-    double amount,
-    double total,
-    List<Map<String, dynamic>> customCats,
-    String Function(double) money,
-  ) {
-    final colors = context.colors;
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      onTap: () => setState(() => _expandedCategory = name),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-        child: Row(
-          children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color:
-                      colors.categoryTone(getCategoryColor(name, customCats))),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.labelLarge
-                      .copyWith(color: colors.textPrimary)),
-            ),
-            Text(money(amount),
-                style: AppTypography.bodyMedium
-                    .copyWith(color: colors.textSecondary)),
-            const SizedBox(width: 10),
-            Text('${total <= 0 ? 0 : (amount / total * 100).round()}%',
-                style: AppTypography.moneyStyle(MoneySize.body)
-                    .copyWith(fontSize: 14, color: colors.textPrimary)),
-            const SizedBox(width: 6),
-            Icon(Symbols.chevron_right_rounded,
-                size: 16, color: colors.textSecondary),
-          ],
-        ),
       ),
     );
   }
@@ -610,19 +668,68 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         : _trendChip(context, income, tx.totalForMonth(prev, 'income'),
             upIsGood: true);
 
+    final counts = <String, int>{};
+    for (final t in tx.filteredTransactions.where((t) => t.type == 'income')) {
+      counts[t.category] = (counts[t.category] ?? 0) + 1;
+    }
+    final top = sources.isEmpty ? null : sources.first;
+    final topShare =
+        top == null || income <= 0 ? 0 : (top.value / income * 100).round();
+    final budget = Provider.of<BudgetProvider>(context, listen: false);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FinancialAmount(
-          amount: income,
-          currency:
-              Provider.of<AuthProvider>(context, listen: false).currencySymbol,
-          size: FinancialAmountSize.hero,
-          showDecimals: false,
-          mutedColor: colors.textSecondary,
+        AppCard(
+          radius: 26,
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _caption(context, 'Total income'),
+              const SizedBox(height: 8),
+              FinancialAmount(
+                amount: income,
+                currency: Provider.of<AuthProvider>(context, listen: false)
+                    .currencySymbol,
+                size: FinancialAmountSize.hero,
+                showDecimals: false,
+                mutedColor: colors.textPrimary,
+              ),
+              if (trend != null) ...[const SizedBox(height: 8), trend],
+              if (sources.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                SizedBox(
+                  height: 236,
+                  child: Stack(
+                    children: [
+                      Center(
+                        child: AppDonutChart(
+                          slices: [
+                            for (final s in sources)
+                              DonutSlice(s.key, s.value,
+                                  getCategoryColor(s.key, customCats)),
+                          ],
+                          centerTitle: money(income),
+                          centerCaption: 'Total income',
+                        ),
+                      ),
+                      Positioned(
+                        right: 0,
+                        top: 18,
+                        child: ExcludeSemantics(
+                          child: _calloutChip(context, top!.key, topShare,
+                              getCategoryColor(top.key, customCats)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
-        if (trend != null) ...[const SizedBox(height: 10), trend],
-        const SizedBox(height: 22),
+        const SizedBox(height: 14),
         AppCard(
           radius: 26,
           child: Column(
@@ -696,27 +803,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         if (sources.isNotEmpty) ...[
           const SizedBox(height: 22),
           _caption(context, 'Income by source'),
-          const SizedBox(height: 16),
-          Center(
-            child: AppDonutChart(
-              size: 200,
-              strokeWidth: 20,
-              slices: [
-                for (final s in sources)
-                  DonutSlice(
-                      s.key, s.value, getCategoryColor(s.key, customCats)),
-              ],
-              centerTitle: money(income),
-              centerCaption: 'Total income',
-            ),
-          ),
-          const SizedBox(height: 18),
-          for (final s in sources)
-            ChartLegendRow(
-              label: s.key,
-              amount: money(s.value),
-              percent: income <= 0 ? 0 : s.value / income,
-              color: getCategoryColor(s.key, customCats),
+          const SizedBox(height: 12),
+          for (final e in sources)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _categoryCard(context, e.key, e.value, counts[e.key] ?? 0,
+                  income, budget, customCats, money, tx,
+                  type: 'income'),
             ),
         ],
       ],
@@ -777,7 +870,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
     final cards = [
       for (final e in trends)
-        _trendCard(context, e.key, e.value, customCats, money),
+        _trendCard(context, e.key, e.value, customCats, money,
+            tx.rollingSixMonthLabels),
     ];
 
     return Column(
@@ -787,7 +881,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             style:
                 AppTypography.titleMedium.copyWith(color: colors.textPrimary)),
         const SizedBox(height: 4),
-        Text('6-month history per category',
+        Text('Compare your spending over the last 6 months',
             style:
                 AppTypography.bodySmall.copyWith(color: colors.textSecondary)),
         const SizedBox(height: 16),
@@ -811,81 +905,105 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
+  /// Icon, name, this month's figure and its change against the six-month
+  /// average on the left; six bars in the category's tone on the right.
+  /// Tapping opens the category on the Expenses tab.
   Widget _trendCard(
     BuildContext context,
     String name,
     List<double> series,
     List<Map<String, dynamic>> customCats,
     String Function(double) money,
+    List<String> labels,
   ) {
     final colors = context.colors;
-    final color = colors.categoryTone(getCategoryColor(name, customCats));
+    final stored = getCategoryColor(name, customCats);
+    final color = colors.categoryTone(stored);
     final now = series.last;
-    final before = series.length > 1 ? series[series.length - 2] : 0.0;
-    final pct = before > 0 ? ((now - before) / before * 100).round() : null;
+    final avg = series.reduce((a, b) => a + b) / series.length;
+    final pct = avg > 0 ? ((now - avg) / avg * 100).round() : null;
+    final up = (pct ?? 0) > 0;
+    final tone = up ? colors.expense : colors.income;
     return AppCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+      onTap: () => setState(() {
+        _tab = _Tab.expenses;
+        _expandedCategory = name;
+      }),
+      child: Row(
         children: [
-          Row(
-            children: [
-              CategoryIcon(
-                  icon: getCategoryIconByName(name, customCats),
-                  color: color,
-                  size: 36),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.labelLarge
-                            .copyWith(color: colors.textPrimary)),
-                    const SizedBox(height: 2),
-                    Text(money(now),
-                        style: AppTypography.moneyStyle(MoneySize.body)
-                            .copyWith(color: colors.textSecondary)),
-                  ],
+          CategoryIcon(
+              icon: getCategoryIconByName(name, customCats),
+              color: stored,
+              size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.labelLarge
+                        .copyWith(color: colors.textPrimary)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(money(now),
+                      style: AppTypography.moneyStyle(MoneySize.headline)
+                          .copyWith(fontSize: 20, color: colors.textPrimary)),
                 ),
-              ),
-              if (pct != null)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                        pct >= 0
-                            ? Symbols.trending_up_rounded
-                            : Symbols.trending_down_rounded,
-                        size: 14,
-                        color: pct > 0 ? colors.textPrimary : colors.income),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${pct.abs()}%',
-                      style: AppTypography.bodySmall.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: pct > 0 ? colors.textPrimary : colors.income,
-                        fontFeatures: AppTypography.tabular,
+                if (pct != null) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 2,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: tone.withValues(
+                              alpha: colors.isDark ? 0.18 : 0.10),
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                        ),
+                        child: Text(
+                          '${up ? '▲ +' : '▼ −'}${pct.abs()}%',
+                          style: AppTypography.bodySmall.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: tone,
+                              fontFeatures: AppTypography.tabular),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 48,
-            child: MonthBars(
-              values: series,
-              labels: List.filled(series.length, ''),
-              color: color,
-              gap: 6,
-              showLabels: false,
-              gradientHighlight: false,
+                      Text('vs 6-month avg',
+                          style: AppTypography.bodySmall.copyWith(
+                              fontSize: 12, color: colors.textSecondary)),
+                    ],
+                  ),
+                ],
+              ],
             ),
           ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 5,
+            child: SizedBox(
+              height: 78,
+              child: MonthBars(
+                values: series,
+                labels: labels,
+                color: color,
+                gap: 5,
+                ramp: true,
+                gradientHighlight: false,
+              ),
+            ),
+          ),
+          Icon(Symbols.chevron_right_rounded,
+              size: 20, color: colors.textSecondary),
         ],
       ),
     );

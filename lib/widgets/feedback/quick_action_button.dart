@@ -5,7 +5,8 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import 'tappable.dart';
 
-/// Home quick action: a 60px r20 card with a lavender glyph and a 12pt label.
+/// Home quick action: a full-width r18 tile washed in [tone] with the glyph in
+/// [tone] (lavender by default) and a 13pt label.
 /// Presses 1 → .94 → 1 with a light impact.
 class QuickActionButton extends StatefulWidget {
   const QuickActionButton({
@@ -13,11 +14,13 @@ class QuickActionButton extends StatefulWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.tone,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color? tone;
 
   @override
   State<QuickActionButton> createState() => _QuickActionButtonState();
@@ -47,6 +50,7 @@ class _QuickActionButtonState extends State<QuickActionButton>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final tone = widget.tone ?? colors.lavender;
     return Tappable(
       label: widget.label,
       radius: 20,
@@ -63,17 +67,15 @@ class _QuickActionButtonState extends State<QuickActionButton>
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 60,
-              height: 60,
+              height: 42,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: colors.border),
-                boxShadow: AppShadows.card(colors),
+                color: tone.withValues(alpha: colors.isDark ? 0.13 : 0.11),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(widget.icon, size: 22, color: colors.lavender),
+              child: Center(child: Icon(widget.icon, size: 22, color: tone)),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             // The label must never widen the cell: at a large text scale a
             // word like "Recurring" is wider than the 60px tile and would
             // push the row past the screen.

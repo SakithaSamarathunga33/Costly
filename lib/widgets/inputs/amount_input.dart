@@ -23,7 +23,12 @@ class AmountInput extends StatefulWidget {
     this.onSubmit,
     this.focusNode,
     this.errorText,
+    this.boxed = false,
   });
+
+  /// The add sheet's look: the figure left-aligned on a tinted card with the
+  /// currency in a pill beside it.
+  final bool boxed;
 
   final TextEditingController controller;
   final String currencySymbol;
@@ -112,6 +117,45 @@ class _AmountInputState extends State<AmountInput>
     super.dispose();
   }
 
+  Widget _boxed(BuildContext context, Row digits) {
+    final colors = context.colors;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: colors.isDark ? colors.background : colors.surfaceVariant,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+              border: Border.all(color: colors.border),
+            ),
+            child: Text(widget.currencySymbol,
+                style: AppTypography.labelLarge
+                    .copyWith(color: colors.textPrimary)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: ScaleTransition(
+              scale: _bump,
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: digits,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -137,6 +181,40 @@ class _AmountInputState extends State<AmountInput>
           MoneyType.transfer => 'Transfer ',
           MoneyType.neutral => '',
         };
+        // Integer, caret, decimals; the caller adds the currency.
+        Row digits(double big, double caret, double small) => Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  whole,
+                  style: g(
+                    big,
+                    FontWeight.w600,
+                    empty
+                        ? colors.textPrimary.withValues(alpha: 0.35)
+                        : colors.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                // Caret sits between the integer and the decimals, exactly
+                // where the next digit lands. It does not blink: a looping
+                // ticker for a painted bar costs frames all the time and
+                // buys nothing over the keypad's own feedback.
+                Container(
+                  width: 3,
+                  height: caret,
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                  decoration: BoxDecoration(
+                    color: colors.lavender,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Text(cents,
+                    style: g(small, FontWeight.w500, colors.textSecondary)),
+              ],
+            );
         // Live so each key press is read back as the figure changes.
         final figure = Semantics(
           label: '${kind}amount',
@@ -156,58 +234,35 @@ class _AmountInputState extends State<AmountInput>
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderRadius: BorderRadius.circular(
+                        widget.boxed ? AppRadius.lg : AppRadius.md),
                     border: _focused
                         ? Border.all(color: colors.ring, width: 2)
                         : null,
                   ),
-                  child: ScaleTransition(
-                    scale: _bump,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(widget.currencySymbol,
-                                style: g(
-                                    18, FontWeight.w500, colors.textSecondary)),
-                            const SizedBox(width: 8),
-                            Text(
-                              whole,
-                              style: g(
-                                58,
-                                FontWeight.w600,
-                                empty
-                                    ? colors.textPrimary.withValues(alpha: 0.35)
-                                    : colors.textPrimary,
+                  child: widget.boxed
+                      ? _boxed(context, digits(54, 40, 24))
+                      : ScaleTransition(
+                          scale: _bump,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(widget.currencySymbol,
+                                      style: g(18, FontWeight.w500,
+                                          colors.textSecondary)),
+                                  const SizedBox(width: 8),
+                                  ...digits(58, 46, 26).children,
+                                ],
                               ),
                             ),
-                            const SizedBox(width: 4),
-                            // Caret sits between the integer and the decimals, exactly
-                            // where the next digit lands. It does not blink: a looping
-                            // ticker for a painted bar costs frames all the time and
-                            // buys nothing over the keypad's own feedback.
-                            Container(
-                              width: 3,
-                              height: 46,
-                              margin: const EdgeInsets.symmetric(horizontal: 2),
-                              decoration: BoxDecoration(
-                                color: colors.lavender,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                            Text(cents,
-                                style: g(
-                                    26, FontWeight.w500, colors.textSecondary)),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
                 ),
               ),
             ),
@@ -242,9 +297,8 @@ class _AmountInputState extends State<AmountInput>
   }
 }
 
-/// 3×4 keypad (1–9, ., 0, backspace) that edits [controller]. Keys are 50dp
-/// tall with no chrome — the grid reads as keys because of the spacing, not
-/// because every key is boxed.
+/// 3×4 keypad (1–9, ., 0, backspace) that edits [controller]: raised r14
+/// keys on the surface colour with a hairline border.
 class AmountKeypad extends StatelessWidget {
   const AmountKeypad({
     super.key,
@@ -325,8 +379,14 @@ class AmountKeypad extends StatelessWidget {
             onLongPress: k == 'back' ? () => _set('') : null,
             excludeSemantics: true,
             child: Material(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
+              color: colors.isDark ? colors.surfaceVariant : colors.surface,
+              shadowColor: colors.primary.withValues(alpha: 0.25),
+              elevation: colors.isDark ? 0 : 1,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: colors.border),
+              ),
+              clipBehavior: Clip.antiAlias,
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: () => _press(k),
@@ -337,13 +397,13 @@ class AmountKeypad extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: k == 'back'
                         ? Icon(Symbols.backspace_rounded,
-                            size: 26, color: colors.textSecondary)
+                            size: 26, color: colors.textPrimary)
                         : Text(
                             k,
                             style: TextStyle(
                               fontFamily: AppTypography.headingFamily,
                               fontSize: 26,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                               color: colors.textPrimary,
                             ),
                           ),
@@ -357,12 +417,12 @@ class AmountKeypad extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var r = 0; r < 4; r++) ...[
-          if (r > 0) const SizedBox(height: 4),
+          if (r > 0) const SizedBox(height: 8),
           SizedBox(
             height: keyHeight,
             child: Row(children: [
               for (var c = 0; c < 3; c++) ...[
-                if (c > 0) const SizedBox(width: 4),
+                if (c > 0) const SizedBox(width: 8),
                 key(keys[r * 3 + c]),
               ],
             ]),

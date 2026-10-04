@@ -17,6 +17,8 @@ class Sparkline extends StatefulWidget {
     this.height = 60,
     this.strokeWidth = 2.5,
     this.semanticLabel,
+    this.gridLines = 0,
+    this.gridColor,
   });
 
   /// At least two points. Flat input still draws a centred line.
@@ -30,6 +32,11 @@ class Sparkline extends StatefulWidget {
 
   /// Spoken summary of the line. Defaults to first, last, low and high.
   final String? semanticLabel;
+
+  /// Dashed verticals centred in [gridLines] equal columns (lined up with an
+  /// axis row of Expanded labels), plus a drop line under the end dot.
+  final int gridLines;
+  final Color? gridColor;
 
   @override
   State<Sparkline> createState() => _SparklineState();
@@ -99,6 +106,8 @@ class _SparklineState extends State<Sparkline>
                 dotColor: widget.dotColor,
                 dotRingColor: widget.dotRingColor,
                 strokeWidth: widget.strokeWidth,
+                gridLines: widget.gridLines,
+                gridColor: widget.gridColor,
               ),
             ),
           ),
@@ -117,6 +126,8 @@ class _SparklinePainter extends CustomPainter {
     required this.dotColor,
     required this.dotRingColor,
     required this.strokeWidth,
+    required this.gridLines,
+    required this.gridColor,
   });
 
   final List<double> values;
@@ -126,20 +137,37 @@ class _SparklinePainter extends CustomPainter {
   final Color? dotColor;
   final Color? dotRingColor;
   final double strokeWidth;
+  final int gridLines;
+  final Color? gridColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (values.length < 2 || size.width <= 0) return;
+
+    if (gridColor != null) {
+      final grid = Paint()
+        ..color = gridColor!
+        ..strokeWidth = 1;
+      for (var g = 0; g < gridLines; g++) {
+        final x = size.width * (g + 0.5) / gridLines;
+        for (var y = 0.0; y < size.height; y += 6) {
+          canvas.drawLine(Offset(x, y), Offset(x, y + 3), grid);
+        }
+      }
+    }
 
     final inset = strokeWidth + 2;
     final maxV = values.reduce((a, b) => a > b ? a : b);
     final minV = values.reduce((a, b) => a < b ? a : b);
     final span = (maxV - minV).abs() < 1e-9 ? 1.0 : maxV - minV;
 
+    // With a grid the line ends on the last column's centre (today's label).
+    final w =
+        gridLines > 0 ? size.width * (gridLines - 0.5) / gridLines : size.width;
     final points = <Offset>[
       for (var i = 0; i < values.length; i++)
         Offset(
-          size.width * i / (values.length - 1),
+          w * i / (values.length - 1),
           inset + (size.height - inset * 2) * (1 - (values[i] - minV) / span),
         ),
     ];
@@ -166,7 +194,7 @@ class _SparklinePainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(Rect.fromLTWH(0, 0, size.width * progress, size.height));
     final area = Path.from(line)
-      ..lineTo(size.width, size.height)
+      ..lineTo(w, size.height)
       ..lineTo(0, size.height)
       ..close();
     canvas.drawPath(
@@ -199,6 +227,12 @@ class _SparklinePainter extends CustomPainter {
 
     if (progress >= 0.999 && dotColor != null) {
       final end = points.last;
+      if (gridColor != null) {
+        canvas.drawLine(end, Offset(end.dx, size.height),
+            Paint()
+              ..color = dotColor!.withValues(alpha: 0.5)
+              ..strokeWidth = 1);
+      }
       if (dotRingColor != null) {
         canvas.drawCircle(
             end, 4.5 + strokeWidth * 0.8, Paint()..color = dotRingColor!);
@@ -211,5 +245,6 @@ class _SparklinePainter extends CustomPainter {
   bool shouldRepaint(covariant _SparklinePainter old) =>
       old.progress != progress ||
       old.values != values ||
-      old.fillColor != fillColor;
+      old.fillColor != fillColor ||
+      old.gridLines != gridLines;
 }

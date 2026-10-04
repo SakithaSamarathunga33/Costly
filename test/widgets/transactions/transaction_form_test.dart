@@ -89,11 +89,20 @@ Future<void> _done(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens Details, types the optional Title, and closes with Done.
+/// Types the optional title into the inline "Add a note" field.
 Future<void> _title(WidgetTester tester, String value) async {
-  await _openDetails(tester);
-  await tester.enterText(find.widgetWithText(TextField, 'Optional'), value);
-  await _done(tester);
+  await tester.enterText(
+      find.widgetWithText(TextField, 'Add a note (optional)'), value);
+  await tester.pump();
+}
+
+/// Opens the date pill's menu and picks [item].
+Future<void> _pickDateItem(WidgetTester tester, String item) async {
+  await tester.ensureVisible(find.text('Today'));
+  await tester.tap(find.text('Today'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(item).last);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _flushToast(WidgetTester tester) async {
@@ -143,7 +152,7 @@ void main() {
     expect(got!.tags, isEmpty);
   });
 
-  testWidgets('type switch resets category and changes the title hint',
+  testWidgets('type switch resets category and names the type on Save',
       (tester) async {
     await _tall(tester);
     TransactionFormResult? got;
@@ -158,7 +167,7 @@ void main() {
     await _title(tester, 'Pay');
     await _keys(tester, '100');
     // With the type toggle on, the button names the type it will save.
-    await tester.tap(find.text('Save income'));
+    await tester.tap(find.text('Save Income'));
     await tester.pump();
     expect(got!.type, 'income');
     expect(got!.category, 'Salary');
@@ -179,10 +188,11 @@ void main() {
     );
     await tester.pumpWidget(_host(initial: tx, onSubmit: (r) async => true));
     expect(find.text('500'), findsOneWidget);
-    // Notes and tags count on the Details button and show in its sheet.
-    expect(find.bySemanticsLabel('Details, 3 added'), findsOneWidget);
-    await _openDetails(tester);
+    // The title sits in the inline note field.
     expect(find.text('Rent'), findsOneWidget);
+    // Notes and tags count on the Details button and show in its sheet.
+    expect(find.bySemanticsLabel('Details, 2 added'), findsOneWidget);
+    await _openDetails(tester);
     expect(find.text('March'), findsOneWidget);
     expect(find.text('#home'), findsOneWidget);
   });
@@ -426,6 +436,33 @@ void main() {
       expect(find.text('Receipt'), findsNothing);
     });
 
+    testWidgets('the header Scan button attaches a camera photo',
+        (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      ImageSource? source;
+      await tester.pumpWidget(_host(
+        receiptsEnabled: true,
+        pickReceipt: (s) async {
+          source = s;
+          return XFile.fromData(Uint8List(4), name: 'r.jpg', path: 'r.jpg');
+        },
+        onSubmit: (r) async {
+          got = r;
+          return true;
+        },
+      ));
+      TransactionForm.scanRequested.value = true;
+      await tester.pumpAndSettle();
+      expect(source, ImageSource.camera);
+      expect(TransactionForm.scanRequested.value, isFalse);
+      await _keys(tester, '5');
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.receiptFile?.name, 'r.jpg');
+      await _flushToast(tester);
+    });
+
     testWidgets('a picked receipt reaches the result', (tester) async {
       await _tall(tester);
       TransactionFormResult? got;
@@ -552,7 +589,7 @@ void main() {
 
       await _title(tester, 'Pay');
       await _keys(tester, '100');
-      await tester.tap(find.text('Save income'));
+      await tester.tap(find.text('Save Income'));
       await tester.pump();
       expect(got!.split, isNull);
     });
@@ -772,9 +809,7 @@ void main() {
         return true;
       }));
       await _keys(tester, '5');
-      await tester.ensureVisible(find.text('Yesterday'));
-      await tester.tap(find.text('Yesterday'));
-      await tester.pump();
+      await _pickDateItem(tester, 'Yesterday');
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       final y = DateTime.now().subtract(const Duration(days: 1));
@@ -790,9 +825,7 @@ void main() {
         return true;
       }));
       await _keys(tester, '5');
-      await tester.ensureVisible(find.text('Pick date'));
-      await tester.tap(find.text('Pick date'));
-      await tester.pumpAndSettle();
+      await _pickDateItem(tester, 'Pick date');
       await tester.tap(find
           .descendant(of: find.byType(Dialog), matching: find.text('1'))
           .first);
@@ -821,7 +854,7 @@ void main() {
       expect(find.text('1 Mar 2026'), findsOneWidget);
     });
 
-    testWidgets('recent categories lead the grid and summary follows picks',
+    testWidgets('recent categories lead the grid and the first is the default',
         (tester) async {
       await small(tester);
       TransactionFormResult? got;
@@ -832,8 +865,9 @@ void main() {
           return true;
         },
       ));
-      // Bills is first, so it is the default.
-      expect(find.bySemanticsLabel('Category: Bills'), findsOneWidget);
+      // Bills leads the grid, so it is the default.
+      expect(tester.getCenter(find.text('Bills')).dx,
+          lessThan(tester.getCenter(find.text('Food')).dx));
       await _keys(tester, '5');
       await tester.tap(find.text('Save Expense'));
       await tester.pump();

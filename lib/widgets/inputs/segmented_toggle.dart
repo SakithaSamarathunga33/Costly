@@ -11,14 +11,16 @@ class SegmentOption<T> {
   final String label;
   final IconData? icon;
 
-  /// Tints the icon only on the selected segment (expense red / income green).
+  /// Tints the selected segment: icon, label and a wash on the thumb
+  /// (expense red / income green).
   final Color? iconColor;
 }
 
 /// Segmented control from the design: an inset track (r16, 1px border, 4px
 /// padding) with a raised surface thumb (r12) that slides between segments.
 /// Selected text is foreground/600 — the brand colour is reserved for the
-/// gradient elements.
+/// gradient elements. A segment with an [SegmentOption.iconColor] tints the
+/// thumb and its label in that colour instead.
 class SegmentedToggle<T> extends StatelessWidget {
   const SegmentedToggle({
     super.key,
@@ -26,7 +28,12 @@ class SegmentedToggle<T> extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.height = 48,
+    this.filled = false,
   });
+
+  /// Brand-gradient thumb with white text (Activity's All / Income /
+  /// Expenses).
+  final bool filled;
 
   final List<SegmentOption<T>> options;
   final T value;
@@ -38,6 +45,8 @@ class SegmentedToggle<T> extends StatelessWidget {
     final colors = context.colors;
     final n = options.length;
     final index = options.indexWhere((o) => o.value == value).clamp(0, n - 1);
+    final tint = options[index].iconColor;
+    final thumb = colors.isDark ? colors.surfaceVariant : colors.surface;
     return Container(
       height: height,
       padding: const EdgeInsets.all(4),
@@ -60,9 +69,22 @@ class SegmentedToggle<T> extends StatelessWidget {
             child: FractionallySizedBox(
               widthFactor: 1 / n,
               heightFactor: 1,
-              child: DecoratedBox(
+              child: AnimatedContainer(
+                duration: AppMotion.of(context, AppMotion.smooth),
                 decoration: BoxDecoration(
-                  color: colors.isDark ? colors.surfaceVariant : colors.surface,
+                  gradient: filled ? colors.pillGradient : null,
+                  color: filled
+                      ? null
+                      : tint == null
+                          ? thumb
+                          : Color.alphaBlend(
+                              tint.withValues(
+                                  alpha: colors.isDark ? 0.16 : 0.08),
+                              thumb),
+                  border: tint == null
+                      ? null
+                      : Border.all(
+                          color: tint.withValues(alpha: 0.18), width: 1),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   boxShadow: [
                     BoxShadow(
@@ -97,10 +119,14 @@ class SegmentedToggle<T> extends StatelessWidget {
                         if (o.icon != null) ...[
                           Icon(
                             o.icon,
-                            size: 16,
+                            size: 18,
+                            // Unselected keeps its hue, dimmed, as in the
+                            // design; the label carries the state.
                             color: o.value == value
                                 ? (o.iconColor ?? colors.textPrimary)
-                                : colors.textSecondary,
+                                : (o.iconColor ?? colors.textSecondary)
+                                    .withValues(
+                                        alpha: o.iconColor == null ? 1 : 0.8),
                           ),
                           const SizedBox(width: 6),
                         ],
@@ -115,7 +141,9 @@ class SegmentedToggle<T> extends StatelessWidget {
                                   ? FontWeight.w600
                                   : FontWeight.w500,
                               color: o.value == value
-                                  ? colors.textPrimary
+                                  ? (filled
+                                      ? Colors.white
+                                      : (o.iconColor ?? colors.textPrimary))
                                   : colors.textSecondary,
                             ),
                           ),
