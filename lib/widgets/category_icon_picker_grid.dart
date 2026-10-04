@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'feedback/tappable.dart';
 import '../theme/app_spacing.dart';
 import '../utils/constants.dart';
 
@@ -23,8 +24,10 @@ class CategoryIconPickerGrid extends StatelessWidget {
   static const int _crossAxisCount = 6;
   static const double _mainAxisSpacing = 10;
   static const double _crossAxisSpacing = 10;
+
   /// Rows visible when IME is open (scroll inside grid for the rest).
   static const int _rowsWhenKeyboardOpen = 4;
+
   /// Extra px so rows are not clipped by subpixel / padding rounding.
   static const double _keyboardViewportHeightBuffer = 12;
 
@@ -71,7 +74,9 @@ class CategoryIconPickerGrid extends StatelessWidget {
             final entry = entries[index];
             final isActive = entry.key == selectedIcon;
             final colors = context.colors;
-            return GestureDetector(
+            return Tappable(
+              label: entry.key.replaceAll('_', ' '),
+              selected: isActive,
               onTap: () => onIconSelected(entry.key),
               child: AnimatedContainer(
                 duration: AppMotion.of(context, AppMotion.fast),

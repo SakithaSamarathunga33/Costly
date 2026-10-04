@@ -57,19 +57,19 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
   /// The whole build-up. Every element is an [Interval] of this one, in
   /// milliseconds, so it must outlast the latest phase (the sparkline dot
   /// settles at 2700).
-  late final AnimationController _intro =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 2700));
+  late final AnimationController _intro = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2700));
 
   /// Orbit rotation; the glow drifts and particles ride it at their own rates.
-  late final AnimationController _ambient =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 5200));
+  late final AnimationController _ambient = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 5200));
 
   /// Progress dot travelling the line and back.
-  late final AnimationController _dot =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+  late final AnimationController _dot = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1600));
 
-  late final AnimationController _exit =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 950));
+  late final AnimationController _exit = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 950));
 
   int _msg = 0;
   Timer? _msgTimer;
@@ -113,14 +113,19 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
     Future<void> load() async {
       await auth.initialize();
       if (auth.isLoggedIn) {
-        await tx.fetchTransactions(auth.userId);
-        await wallets.fetch(auth.userId);
+        // Independent reads, so they run together. The splash owns the one
+        // cold-start transactions fetch; Home skips it once this has loaded.
+        await Future.wait([
+          tx.fetchTransactions(auth.userId),
+          wallets.fetch(auth.userId),
+        ]);
       }
     }
 
     await Future.wait([
       load(),
-      Future<void>.delayed(_reduced ? const Duration(milliseconds: 300) : _minVisible),
+      Future<void>.delayed(
+          _reduced ? const Duration(milliseconds: 300) : _minVisible),
     ]);
     if (!mounted) return;
 
@@ -129,7 +134,8 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
 
     // The hand-off starts with the logo and glow; the incoming screen rises
     // under the tail of it.
-    await _exit.animateTo(_reduced ? 1 : 0.32, duration: _reduced ? Duration.zero : null);
+    await _exit.animateTo(_reduced ? 1 : 0.32,
+        duration: _reduced ? Duration.zero : null);
     if (!mounted) return;
 
     final loggedIn = auth.isLoggedIn;
@@ -171,7 +177,9 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
 
   /// Progress of one phase of the build-up, in milliseconds against [_intro].
   double _phase(int startMs, int durationMs, Curve curve) {
-    if (_reduced) return Curves.easeOut.transform((_intro.value * 12).clamp(0.0, 1.0));
+    if (_reduced) {
+      return Curves.easeOut.transform((_intro.value * 12).clamp(0.0, 1.0));
+    }
     final ms = _intro.value * _intro.duration!.inMilliseconds;
     final t = ((ms - startMs) / durationMs).clamp(0.0, 1.0);
     return curve.transform(t);
@@ -187,16 +195,19 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
       data: theme,
       child: Scaffold(
         backgroundColor: colors.background,
+        // Only this wrapper follows the exit; each element below listens to
+        // the controllers it needs, so a frame no longer rebuilds the lot.
         body: AnimatedBuilder(
-          animation: Listenable.merge([_intro, _ambient, _dot, _exit]),
-          builder: (context, _) {
+          animation: _exit,
+          child: _body(colors),
+          builder: (context, child) {
             final exit = _exit.value;
             return Opacity(
               // The splash itself only starts leaving once the glow has flooded.
               opacity: (1 - ((exit - 0.32) / 0.68).clamp(0.0, 1.0)),
               child: Transform.scale(
                 scale: 1 + 0.06 * ((exit - 0.32) / 0.68).clamp(0.0, 1.0),
-                child: _body(colors),
+                child: child,
               ),
             );
           },
@@ -215,27 +226,38 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
       children: [
         // Glows, orbit, particles and the sparkline are one painter.
         RepaintBoundary(
-          child: CustomPaint(
-            painter: _SplashPainter(
-              colors: colors,
-              glowMain: _phase(150, 700, _quart),
-              glow2: _phase(200, 1000, _out),
-              glow3: _phase(500, 1200, _out),
-              orbit: _phase(850, 700, _out),
-              particles: _phase(600, 1400, _out),
-              spark: _phase(1300, 1000, _io),
-              sparkFade: _phase(1300, 400, _out),
-              sparkDot: _phase(2250, 450, _out),
-              ambient: _ambient.value,
-              exit: _exit.value,
-              reduced: _reduced,
-              scaleX: sx,
-              scaleY: sy,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_intro, _ambient, _exit]),
+            builder: (context, _) => CustomPaint(
+              painter: _SplashPainter(
+                colors: colors,
+                glowMain: _phase(150, 700, _quart),
+                glow2: _phase(200, 1000, _out),
+                glow3: _phase(500, 1200, _out),
+                orbit: _phase(850, 700, _out),
+                particles: _phase(600, 1400, _out),
+                spark: _phase(1300, 1000, _io),
+                sparkFade: _phase(1300, 400, _out),
+                sparkDot: _phase(2250, 450, _out),
+                ambient: _ambient.value,
+                exit: _exit.value,
+                reduced: _reduced,
+                scaleX: sx,
+                scaleY: sy,
+              ),
             ),
           ),
         ),
-        _logoBlock(colors, sy),
-        _bottomBlock(colors, sy),
+        // A builder between Stack and Positioned is fine: the parent data
+        // still lands on the Stack's direct render child.
+        AnimatedBuilder(
+          animation: Listenable.merge([_intro, _exit]),
+          builder: (context, _) => _logoBlock(colors, sy),
+        ),
+        AnimatedBuilder(
+          animation: Listenable.merge([_intro, _dot]),
+          builder: (context, _) => _bottomBlock(colors, sy),
+        ),
       ],
     );
   }
@@ -246,7 +268,8 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
     final tag = _phase(1200, 450, _out);
     final sweep = _phase(1100, 650, _io);
     // The logo pushes to 1.08 as the exit begins.
-    final exitScale = 1 + 0.08 * _io.transform((_exit.value / 0.37).clamp(0.0, 1.0));
+    final exitScale =
+        1 + 0.08 * _io.transform((_exit.value / 0.37).clamp(0.0, 1.0));
 
     return Positioned(
       left: 0,
@@ -610,8 +633,8 @@ class _SplashPainter extends CustomPainter {
 
     // Ambient drift: one loop, each glow riding it at its own amplitude.
     final drift = reduced ? 0.0 : math.sin(ambient * math.pi * 2);
-    final exitScale = 1 + 4 * _CostlySplashScreenCurves.io(
-        (exit / 0.9).clamp(0.0, 1.0));
+    final exitScale =
+        1 + 4 * _CostlySplashScreenCurves.io((exit / 0.9).clamp(0.0, 1.0));
 
     _glow(
       canvas,
@@ -647,12 +670,11 @@ class _SplashPainter extends CustomPainter {
       Canvas canvas, double Function(double) dx, double Function(double) dy) {
     if (particles <= 0) return;
     for (final p in _motes) {
-      final t = reduced
-          ? 0.0
-          : (math.sin((ambient + p.phase) * math.pi * 2) + 1) / 2;
+      final t =
+          reduced ? 0.0 : (math.sin((ambient + p.phase) * math.pi * 2) + 1) / 2;
       final paint = Paint()
-        ..color = p.color
-            .withValues(alpha: p.opacity * (1 - 0.65 * t) * particles);
+        ..color =
+            p.color.withValues(alpha: p.opacity * (1 - 0.65 * t) * particles);
       if (p.blur > 0 && !reduced) {
         paint.maskFilter = MaskFilter.blur(BlurStyle.normal, p.blur);
       }
@@ -705,8 +727,8 @@ class _SplashPainter extends CustomPainter {
     const head = Offset(0, -r);
     canvas.drawCircle(
         head, 7, Paint()..color = _amber500.withValues(alpha: 0.18 * orbit));
-    canvas.drawCircle(head, 2.4,
-        Paint()..color = colors.gold.withValues(alpha: orbit));
+    canvas.drawCircle(
+        head, 2.4, Paint()..color = colors.gold.withValues(alpha: orbit));
     canvas.restore();
   }
 
@@ -715,9 +737,18 @@ class _SplashPainter extends CustomPainter {
       Canvas canvas, double w, double h, double Function(double) dy) {
     if (sparkFade <= 0) return;
     const pts = [
-      Offset(0, 22), Offset(14, 17), Offset(24, 20), Offset(36, 11),
-      Offset(48, 15), Offset(58, 15), Offset(70, 8), Offset(82, 13),
-      Offset(94, 13), Offset(106, 10), Offset(118, 5), Offset(130, 9),
+      Offset(0, 22),
+      Offset(14, 17),
+      Offset(24, 20),
+      Offset(36, 11),
+      Offset(48, 15),
+      Offset(58, 15),
+      Offset(70, 8),
+      Offset(82, 13),
+      Offset(94, 13),
+      Offset(106, 10),
+      Offset(118, 5),
+      Offset(130, 9),
       Offset(140, 3),
     ];
     // Fills the 44px slot at the top of the bottom block (44 + 16 + 14 + 6
@@ -737,7 +768,8 @@ class _SplashPainter extends CustomPainter {
       ..color = colors.lavender.withValues(alpha: 0.8 * 0.7 * sparkFade);
 
     for (final m in path.computeMetrics()) {
-      canvas.drawPath(m.extractPath(0, m.length * (reduced ? 1 : spark)), paint);
+      canvas.drawPath(
+          m.extractPath(0, m.length * (reduced ? 1 : spark)), paint);
     }
 
     if (sparkDot <= 0) return;

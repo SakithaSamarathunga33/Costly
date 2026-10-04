@@ -1,3 +1,4 @@
+import '../feedback/tappable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -5,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../layout/section_header.dart';
 import '../feedback/app_button.dart';
 import '../inputs/filter_chip_row.dart';
 import '../inputs/segmented_toggle.dart';
@@ -202,7 +204,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
           ],
         ),
         const SizedBox(height: AppSpacing.xl),
-        _label('TYPE'),
+        _label('Type'),
         SegmentedToggle<int>(
           height: 46,
           options: const [
@@ -216,7 +218,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
         ),
         if (widget.categories.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xl),
-          _label('CATEGORY'),
+          _label('Category'),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -232,8 +234,9 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                   },
                 ),
               if (hidden > 0)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                Tappable(
+                  minSize: 44,
+                  radius: AppRadius.sm,
                   onTap: () => setState(() => _showAllCategories = true),
                   child: SizedBox(
                     height: 44,
@@ -252,7 +255,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
         ],
         if (widget.wallets.length > 1) ...[
           const SizedBox(height: AppSpacing.xl),
-          _label('WALLET'),
+          _label('Wallet'),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -271,7 +274,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
           ),
         ],
         const SizedBox(height: AppSpacing.xl),
-        _label('DATE RANGE'),
+        _label('Date range'),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -325,7 +328,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            _label('AMOUNT', padded: false),
+            _label('Amount', padded: false),
             Text(
               '${AppMoneyFormat.currency(widget.currencySymbol, _f.minAmount, decimalDigits: 0)}'
               ' – '
@@ -383,7 +386,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
 
   Widget _label(String text, {bool padded = true}) => Padding(
         padding: EdgeInsets.only(bottom: padded ? 10 : 0),
-        child: Text(
+        child: OverlineText(
           text,
           style: AppTypography.labelSmall.copyWith(
               letterSpacing: 1.2, color: context.colors.textSecondary),

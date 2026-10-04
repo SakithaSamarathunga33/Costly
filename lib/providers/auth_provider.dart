@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/cloudinary_service.dart';
 import '../utils/constants.dart';
+import '../utils/friendly_error.dart';
 
 /// AuthProvider manages authentication state across the app
 class AuthProvider extends ChangeNotifier {
@@ -26,8 +28,14 @@ class AuthProvider extends ChangeNotifier {
   String? get userProfilePicUrl => _user?.profilePicUrl;
   String get userPhone => _user?.phone ?? '';
   String get userCurrency => _user?.currency ?? 'USD';
-  
+
   String get currencySymbol => getCurrencySymbol(userCurrency);
+
+  /// True once the user has picked a currency themselves (the default does not
+  /// count); drives Home's first-run checklist. Persisted on this device.
+  static const currencyChosenKey = 'currency_chosen';
+  bool _currencyChosen = false;
+  bool get currencyChosen => _currencyChosen;
 
   /// Initialize: check if user is already signed in via Firebase Auth
   Future<void> initialize() async {
@@ -35,9 +43,12 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Check if user is already signed in
-      final firebaseUser = FirebaseAuth.instance.currentUser;
-
+      _currencyChosen =
+          (await SharedPreferences.getInstance()).getBool(currencyChosenKey) ??
+              false;
+    } catch (_) {}
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    try {
       if (firebaseUser != null) {
         final user = await _authService.getUserById(firebaseUser.uid);
         if (user != null) {
@@ -45,10 +56,41 @@ class AuthProvider extends ChangeNotifier {
         }
       }
     } catch (e) {
-      _error = 'Failed to initialize: ${e.toString()}';
+      // The profile read failed (offline, no cached copy), but the Firebase
+      // session is real: stay signed in on what Auth knows instead of
+      // bouncing to the login screen. The profile loads on the next start.
+      _error = friendlyError(e, "Couldn't load your profile");
+      if (firebaseUser != null) {
+        _user = UserModel(
+          id: firebaseUser.uid,
+          name: firebaseUser.displayName ?? 'User',
+          email: firebaseUser.email ?? '',
+        );
+      }
     } finally {
       _isLoading = false;
       _isInitialized = true;
+      notifyListeners();
+    }
+  }
+
+  /// Runs [body] with the loading flag and error handling every action here
+  /// shares. True when it finished; otherwise [error] says why.
+  Future<bool> _run(Future<void> Function() body) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await body();
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _error = _firebaseAuthErrorMessage(e.code);
+      return false;
+    } catch (e) {
+      _error = friendlyError(e);
+      return false;
+    } finally {
+      _isLoading = false;
       notifyListeners();
     }
   }
@@ -58,243 +100,91 @@ class AuthProvider extends ChangeNotifier {
     required String name,
     required String email,
     required String password,
-  }) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      _user = await _authService.register(
-        name: name,
-        email: email,
-        password: password,
-      );
-
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } on FirebaseAuthException catch (e) {
-      _error = _firebaseAuthErrorMessage(e.code);
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
-  }
+  }) =>
+      _run(() async {
+        _user = await _authService.register(
+          name: name,
+          email: email,
+          password: password,
+        );
+      });
 
   /// Login with email and password
   Future<bool> login({
     required String email,
     required String password,
-  }) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      _user = await _authService.login(
-        email: email,
-        password: password,
-      );
-
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } on FirebaseAuthException catch (e) {
-      _error = _firebaseAuthErrorMessage(e.code);
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
-  }
+  }) =>
+      _run(() async {
+        _user = await _authService.login(email: email, password: password);
+      });
 
   /// Sign in with Google
-  Future<bool> signInWithGoogle() async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      _user = await _authService.signInWithGoogle();
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } on FirebaseAuthException catch (e) {
-      _error = _firebaseAuthErrorMessage(e.code);
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
-  }
+  Future<bool> signInWithGoogle() =>
+      _run(() async => _user = await _authService.signInWithGoogle());
 
   /// Upload profile picture to Cloudinary and save URL to Firestore
   Future<bool> updateProfilePicture(XFile imageFile) async {
     if (_user == null) return false;
-
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      final cloudinary = CloudinaryService();
-      final url = await cloudinary.uploadImage(
+    return _run(() async {
+      final url = await CloudinaryService().uploadImage(
         imageFile,
         folder: 'profile_pictures',
       );
-
-      if (url == null) {
-        throw Exception('Failed to upload image');
-      }
+      if (url == null) throw Exception('Failed to upload image');
 
       // Save URL to Firestore
       await _authService.updateProfilePicUrl(_user!.id, url);
 
       // Update local user model
       _user = _user!.copyWith(profilePicUrl: url);
-
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
+    });
   }
 
   /// Update user profile (name, phone)
   Future<bool> updateProfile({String? name, String? phone}) async {
     if (_user == null) return false;
-
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      await _authService.updateUserProfile(
-        _user!.id,
-        name: name,
-        phone: phone,
-      );
-
+    return _run(() async {
+      await _authService.updateUserProfile(_user!.id, name: name, phone: phone);
       _user = _user!.copyWith(
         name: name ?? _user!.name,
         phone: phone ?? _user!.phone,
       );
-
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
+    });
   }
 
   /// Update user currency
   Future<bool> updateCurrency(String currency) async {
     if (_user == null) return false;
-
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      await _authService.updateUserProfile(
-        _user!.id,
-        currency: currency,
-      );
-
+    return _run(() async {
+      await _authService.updateUserProfile(_user!.id, currency: currency);
       _user = _user!.copyWith(currency: currency);
-
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
+      _currencyChosen = true;
+      try {
+        await (await SharedPreferences.getInstance())
+            .setBool(currencyChosenKey, true);
+      } catch (_) {}
+    });
   }
 
   /// Change password — returns true on success, sets _error on failure
   Future<bool> changePassword({
     required String currentPassword,
     required String newPassword,
-  }) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-    try {
-      await _authService.changePassword(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
-      );
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
-  }
+  }) =>
+      _run(() => _authService.changePassword(
+            currentPassword: currentPassword,
+            newPassword: newPassword,
+          ));
 
   /// Delete account — returns true on success; caller should navigate to login
-  Future<bool> deleteAccount({String? password}) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-    try {
-      await _authService.deleteAccount(password: password);
-      _isLoading = false;
-      _user = null;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
-  }
+  Future<bool> deleteAccount({String? password}) => _run(() async {
+        await _authService.deleteAccount(password: password);
+        _user = null;
+      });
 
   /// Erase all of this user's data, keeping the account itself.
-  Future<bool> eraseAllData({String? password}) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-    try {
-      await _authService.eraseUserData(password: password);
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
-  }
+  Future<bool> eraseAllData({String? password}) =>
+      _run(() => _authService.eraseUserData(password: password));
 
   /// Logout the current user
   Future<void> logout() async {

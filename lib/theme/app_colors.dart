@@ -43,7 +43,8 @@ class AppColors extends ThemeExtension<AppColors> {
   /// `primary` mixed 45% with black; the dark end of the brand gradient.
   final Color primaryDeep;
 
-  /// The light end of the brand gradient.
+  /// The light end of the brand gradient. Darkened from #9B6BD6 (3.8:1) to
+  /// #8557C7 (5.0:1) so white text on any point of the gradient passes AA.
   final Color primaryGradientEnd;
 
   /// Tinted purple surface for selected chips and soft brand fills.
@@ -92,10 +93,17 @@ class AppColors extends ThemeExtension<AppColors> {
   Color get expenseTint => expense.withValues(alpha: isDark ? 0.14 : 0.12);
   Color get warningTint => gold.withValues(alpha: isDark ? 0.14 : 0.16);
   Color get dangerTint => danger.withValues(alpha: isDark ? 0.14 : 0.12);
+
+  /// Hint text inside inputs. [textDisabled] is ~2.1-2.8:1 and fails AA, so
+  /// placeholders use the secondary ink (4.8:1 or better on the field fill).
+  Color get placeholder => textSecondary;
+
+  /// Unselected radio / checkbox glyphs: a graphic, so 3:1 is the bar.
+  Color get unselectedGlyph => borderStrong;
+
   Color get warningInk => gold;
   Color get accentInk => gold;
-  Color get scrim =>
-      isDark ? const Color(0xA60B0B14) : const Color(0x801B1922);
+  Color get scrim => isDark ? const Color(0xA60B0B14) : const Color(0x801B1922);
 
   /// Fill behind the nav bar and modal sheets (blurred).
   Color get glassSurface => surface.withValues(alpha: isDark ? 0.72 : 0.78);
@@ -178,7 +186,7 @@ class AppColors extends ThemeExtension<AppColors> {
   factory AppColors.light() => const AppColors(
         primary: Color(0xFF6C43A8),
         primaryDeep: Color(0xFF3B2360),
-        primaryGradientEnd: Color(0xFF9B6BD6),
+        primaryGradientEnd: Color(0xFF8557C7),
         primaryContainer: Color(0xFFEFE9F9),
         onPrimary: Color(0xFFFFFFFF),
         ring: Color(0xFF8557C7),
@@ -206,7 +214,7 @@ class AppColors extends ThemeExtension<AppColors> {
   factory AppColors.dark() => const AppColors(
         primary: Color(0xFF6C43A8),
         primaryDeep: Color(0xFF3B2360),
-        primaryGradientEnd: Color(0xFF9B6BD6),
+        primaryGradientEnd: Color(0xFF8557C7),
         primaryContainer: Color(0xFF2A2140),
         onPrimary: Color(0xFFFFFFFF),
         ring: Color(0xFF8557C7),

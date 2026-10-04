@@ -31,12 +31,12 @@ class SavingsGoalModel {
   factory SavingsGoalModel.fromMap(Map<String, dynamic> map, String id) {
     return SavingsGoalModel(
       id: id,
-      userId: map['userId'] ?? '',
-      name: map['name'] ?? '',
-      targetAmount: (map['targetAmount'] ?? 0).toDouble(),
-      savedAmount: (map['savedAmount'] ?? 0).toDouble(),
-      icon: map['icon'] ?? 'savings',
-      color: map['color'] ?? 0xFF5D3891,
+      userId: (map['userId'] as String?) ?? '',
+      name: (map['name'] as String?) ?? '',
+      targetAmount: ((map['targetAmount'] ?? 0) as num).toDouble(),
+      savedAmount: ((map['savedAmount'] ?? 0) as num).toDouble(),
+      icon: (map['icon'] as String?) ?? 'savings',
+      color: (map['color'] as int?) ?? 0xFF5D3891,
       deadline: map['deadline'] != null
           ? (map['deadline'] as Timestamp).toDate()
           : null,

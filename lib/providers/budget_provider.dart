@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import '../models/budget_model.dart';
 import '../services/budget_service.dart';
+import '../utils/friendly_error.dart';
 
 class BudgetProvider extends ChangeNotifier {
   final BudgetService _service = BudgetService();
 
   BudgetModel? _budget;
   bool _isLoading = false;
+  String? _error;
+
+  /// Why the last fetch failed; null when it went fine.
+  String? get error => _error;
 
   BudgetModel? get budget => _budget;
   bool get isLoading => _isLoading;
@@ -19,14 +24,16 @@ class BudgetProvider extends ChangeNotifier {
   double categoryUsedPercent(String category, double spent) =>
       _budget?.categoryUsedPercent(category, spent) ?? 0;
 
-  double categoryLimit(String category) =>
-      _budget?.categories[category] ?? 0;
+  double categoryLimit(String category) => _budget?.categories[category] ?? 0;
 
   Future<void> fetchBudget(String userId, DateTime month) async {
     _isLoading = true;
+    _error = null;
     notifyListeners();
     try {
       _budget = await _service.getBudget(userId, month.year, month.month);
+    } catch (e) {
+      _error = friendlyError(e, "Couldn't load your budget");
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -50,6 +57,13 @@ class BudgetProvider extends ChangeNotifier {
     );
     await _service.saveBudget(model);
     _budget = model;
+    notifyListeners();
+  }
+
+  /// Logout: the next account starts from its own fetch.
+  void clear() {
+    _budget = null;
+    _error = null;
     notifyListeners();
   }
 }

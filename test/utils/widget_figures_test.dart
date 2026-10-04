@@ -37,7 +37,8 @@ void main() {
   });
 
   test('a negative balance keeps its sign', () {
-    final f = widgetFigures([_tx('expense', 1200, DateTime(2026, 9, 5))], now, '\$');
+    final f =
+        widgetFigures([_tx('expense', 1200, DateTime(2026, 9, 5))], now, '\$');
     expect(f.balance, '−\$ 1,200');
   });
 
@@ -51,16 +52,23 @@ void main() {
     final f = widgetFigures([
       _tx('income', 1000, DateTime(2026, 9, 1)),
       TransactionModel(
-          id: 'm', userId: 'u', title: 'm', amount: 400, type: 'transfer',
-          category: 'Transfer', date: DateTime(2026, 9, 2),
-          walletId: 'a', toWalletId: 'b'),
+          id: 'm',
+          userId: 'u',
+          title: 'm',
+          amount: 400,
+          type: 'transfer',
+          category: 'Transfer',
+          date: DateTime(2026, 9, 2),
+          walletId: 'a',
+          toWalletId: 'b'),
     ], now, 'Rs');
     expect(f.spent, 'Rs 0');
     expect(f.balance, 'Rs 1,000');
   });
 
   test('opening balances are part of the total', () {
-    final f = widgetFigures([_tx('income', 1000, DateTime(2026, 9, 1))], now, 'Rs',
+    final f = widgetFigures(
+        [_tx('income', 1000, DateTime(2026, 9, 1))], now, 'Rs',
         openingBalance: 5000);
     expect(f.balance, 'Rs 6,000');
   });

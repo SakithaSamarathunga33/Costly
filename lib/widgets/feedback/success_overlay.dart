@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -18,7 +19,7 @@ Future<void> showSuccessOverlay(
   required String currencySymbol,
   String? caption,
 }) async {
-  HapticFeedback.mediumImpact();
+  unawaited(HapticFeedback.mediumImpact());
   final navigator = Navigator.of(context, rootNavigator: true);
   // Holding the route means the dismissal removes *this* overlay, never
   // whatever happens to be on top after 1.4s.

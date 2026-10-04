@@ -15,10 +15,12 @@ class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
 
   @override
-  State<NotificationSettingsScreen> createState() => _NotificationSettingsScreenState();
+  State<NotificationSettingsScreen> createState() =>
+      _NotificationSettingsScreenState();
 }
 
-class _NotificationSettingsScreenState extends State<NotificationSettingsScreen> {
+class _NotificationSettingsScreenState
+    extends State<NotificationSettingsScreen> {
   bool _dailyReminder = false;
   bool _budgetAlerts = true;
   bool _monthlyReport = true;
@@ -63,20 +65,37 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
 
   Future<void> _toggleDailyReminder(bool value) async {
     final svc = NotificationService();
-    if (value) {
-      final granted = await svc.requestPermission();
-      if (!granted) {
-        if (mounted) showTopToast(context, 'Notification permission denied', isError: true);
-        return;
+    try {
+      if (value) {
+        final granted = await svc.requestPermission();
+        if (!mounted) return;
+        if (!granted) {
+          showTopToast(context, 'Notification permission denied',
+              isError: true);
+          return;
+        }
+        await svc.scheduleDailyReminder(
+            hour: _reminderTime.hour, minute: _reminderTime.minute);
+      } else {
+        await svc.cancelDailyReminder();
       }
-      await svc.scheduleDailyReminder(hour: _reminderTime.hour, minute: _reminderTime.minute);
-    } else {
-      await svc.cancelDailyReminder();
+    } catch (e) {
+      debugPrint('Daily reminder: $e');
+      if (mounted) {
+        showTopToast(context, "Couldn't change the daily reminder",
+            isError: true);
+      }
+      return;
     }
+    if (!mounted) return;
     setState(() => _dailyReminder = value);
     await _savePrefs();
     if (mounted) {
-      showTopToast(context, value ? 'Daily reminder set for ${_reminderTime.format(context)}' : 'Daily reminder disabled');
+      showTopToast(
+          context,
+          value
+              ? 'Daily reminder set for ${_reminderTime.format(context)}'
+              : 'Daily reminder disabled');
     }
   }
 
@@ -91,17 +110,30 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: _reminderTime);
-    if (picked == null) return;
-    setState(() => _reminderTime = picked);
+    final picked =
+        await showTimePicker(context: context, initialTime: _reminderTime);
+    if (picked == null || !mounted) return;
     if (_dailyReminder) {
-      await NotificationService().scheduleDailyReminder(hour: picked.hour, minute: picked.minute);
+      try {
+        await NotificationService()
+            .scheduleDailyReminder(hour: picked.hour, minute: picked.minute);
+      } catch (e) {
+        debugPrint('Daily reminder: $e');
+        if (mounted) {
+          showTopToast(context, "Couldn't change the reminder time",
+              isError: true);
+        }
+        return;
+      }
+      if (!mounted) return;
     }
+    setState(() => _reminderTime = picked);
     await _savePrefs();
     if (mounted) showTopToast(context, 'Reminder time updated');
   }
 
-  Widget _switchRow(BuildContext context, String title, String sub, bool value, ValueChanged<bool> onChanged) {
+  Widget _switchRow(BuildContext context, String title, String sub, bool value,
+      ValueChanged<bool> onChanged) {
     final colors = context.colors;
     return Row(
       children: [
@@ -109,9 +141,13 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: AppTypography.labelLarge.copyWith(fontWeight: FontWeight.w500, color: colors.textPrimary)),
+              Text(title,
+                  style: AppTypography.labelLarge.copyWith(
+                      fontWeight: FontWeight.w500, color: colors.textPrimary)),
               const SizedBox(height: 2),
-              Text(sub, style: AppTypography.bodySmall.copyWith(fontSize: 12, color: colors.textSecondary)),
+              Text(sub,
+                  style: AppTypography.bodySmall
+                      .copyWith(fontSize: 12, color: colors.textSecondary)),
             ],
           ),
         ),
@@ -137,7 +173,11 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: _switchRow(context, 'Enable daily reminder', "A gentle nudge to log today's spending", _dailyReminder,
+                  child: _switchRow(
+                      context,
+                      'Enable daily reminder',
+                      "A gentle nudge to log today's spending",
+                      _dailyReminder,
                       _toggleDailyReminder),
                 ),
                 Divider(height: 1, color: colors.border),
@@ -152,18 +192,25 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                           Container(
                             width: 34,
                             height: 34,
-                            decoration: BoxDecoration(color: colors.surfaceVariant, borderRadius: BorderRadius.circular(11)),
-                            child: Icon(Symbols.schedule_rounded, size: 18, color: colors.lavender),
+                            decoration: BoxDecoration(
+                                color: colors.surfaceVariant,
+                                borderRadius: BorderRadius.circular(11)),
+                            child: Icon(Symbols.schedule_rounded,
+                                size: 18, color: colors.lavender),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text('Reminder time',
-                                style: AppTypography.labelLarge.copyWith(fontWeight: FontWeight.w500, color: colors.textPrimary)),
+                                style: AppTypography.labelLarge.copyWith(
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.textPrimary)),
                           ),
                           Text(_reminderTime.format(context),
-                              style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
+                              style: AppTypography.bodyMedium
+                                  .copyWith(color: colors.textSecondary)),
                           const SizedBox(width: 6),
-                          Icon(Symbols.chevron_right_rounded, size: 16, color: colors.textSecondary),
+                          Icon(Symbols.chevron_right_rounded,
+                              size: 16, color: colors.textSecondary),
                         ],
                       ),
                     ),
@@ -175,12 +222,22 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
           const SizedBox(height: 16),
           AppCard(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: _switchRow(context, 'Budget exceeded alerts', 'Get notified when you go over a limit', _budgetAlerts, _toggleAlerts),
+            child: _switchRow(
+                context,
+                'Budget exceeded alerts',
+                'Get notified when you go over a limit',
+                _budgetAlerts,
+                _toggleAlerts),
           ),
           const SizedBox(height: 16),
           AppCard(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: _switchRow(context, 'Monthly report', "Last month's spending, when a new month starts", _monthlyReport, _toggleReport),
+            child: _switchRow(
+                context,
+                'Monthly report',
+                "Last month's spending, when a new month starts",
+                _monthlyReport,
+                _toggleReport),
           ),
         ],
       ),

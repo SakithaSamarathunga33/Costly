@@ -1,6 +1,9 @@
+import '../../utils/image_url.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../models/transaction_model.dart';
+import '../../utils/category_order.dart';
 import '../../utils/split.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -9,6 +12,7 @@ import 'package:intl/intl.dart';
 import '../../utils/top_toast.dart';
 import '../feedback/app_button.dart';
 import '../feedback/confirm_dialog.dart';
+import '../feedback/tappable.dart';
 import '../inputs/amount_input.dart';
 import '../inputs/app_text_field.dart';
 import '../inputs/category_editor_sheet.dart';
@@ -78,7 +82,13 @@ class TransactionForm extends StatefulWidget {
     this.pickReceipt,
     this.wallets = const [],
     this.initialWalletId,
+    this.usageCount,
+    this.recentCategories = const [],
   });
+
+  /// Category names, most used / most recent first. The grid lists these
+  /// first; with no history it keeps the stored order.
+  final List<String> recentCategories;
 
   final String initialType;
   final String submitLabel;
@@ -107,6 +117,9 @@ class TransactionForm extends StatefulWidget {
   /// Stored wallet when editing, else the last used or the default one.
   final String? initialWalletId;
 
+  /// How many saved transactions use [option]; shown in the delete warning.
+  final int Function(String type, CategoryOption option)? usageCount;
+
   @override
   State<TransactionForm> createState() => _TransactionFormState();
 }
@@ -115,20 +128,24 @@ class _TransactionFormState extends State<TransactionForm> {
   late final TextEditingController _title;
   late final TextEditingController _amount;
   late final TextEditingController _notes;
+  final ScrollController _scroll = ScrollController();
   late String _type;
   late String _category;
   late DateTime _date;
   late List<String> _tags;
   late String _snapshot;
   bool _saving = false;
-  bool _notesOpen = false;
-  bool _tagsOpen = false;
+  final _categoryKey = GlobalKey();
+  final _dateKey = GlobalKey();
   XFile? _receiptFile;
   String? _receiptUrl;
   bool _splitting = false;
   List<SplitPart> _parts = const [];
   String? _walletId;
   bool _walletTouched = false;
+  String? _amountError;
+  final _amountFocus = FocusNode();
+  final _detailsFocus = FocusNode();
 
   @override
   void initState() {
@@ -147,7 +164,7 @@ class _TransactionFormState extends State<TransactionForm> {
     _tags = List.of(initial?.tags ?? const <String>[]);
     _receiptUrl = initial?.receiptUrl;
     _walletId = widget.initialWalletId;
-    final options = widget.categoriesFor(_type);
+    final options = _options(_type);
     // Edit keeps the stored category even if it is not (yet) among the options.
     _category = initial != null
         ? initial.category
@@ -155,12 +172,15 @@ class _TransactionFormState extends State<TransactionForm> {
                 options.any((o) => o.name == widget.initialCategory)
             ? widget.initialCategory!
             : (options.isNotEmpty ? options.first.name : ''));
-    _notesOpen = _notes.text.isNotEmpty;
-    _tagsOpen = _tags.isNotEmpty;
     _snapshot = _snap();
     for (final c in [_title, _amount, _notes]) {
       c.addListener(() => setState(() {}));
     }
+    // The error clears as soon as the amount is fixed.
+    _amount.addListener(() {
+      final a = double.tryParse(_amount.text.trim());
+      if (_amountError != null && a != null && a > 0) _amountError = null;
+    });
   }
 
   @override
@@ -180,6 +200,9 @@ class _TransactionFormState extends State<TransactionForm> {
     _title.dispose();
     _amount.dispose();
     _notes.dispose();
+    _amountFocus.dispose();
+    _detailsFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -188,19 +211,20 @@ class _TransactionFormState extends State<TransactionForm> {
 
   bool get _dirty => _snap() != _snapshot;
 
+  List<CategoryOption> _options(String type) => orderByUsage(
+      widget.categoriesFor(type), (o) => o.name, widget.recentCategories);
+
   String _firstCategory(String type) {
-    final options = widget.categoriesFor(type);
+    final options = _options(type);
     return options.isNotEmpty ? options.first.name : '';
   }
 
   Future<void> _submit() async {
-    if (_title.text.trim().isEmpty) {
-      showTopToast(context, 'Please enter a title', isError: true);
-      return;
-    }
     final amount = double.tryParse(_amount.text.trim());
     if (amount == null || amount <= 0) {
-      showTopToast(context, 'Please enter a valid amount', isError: true);
+      // Inline, beside the figure, and focus moves there.
+      setState(() => _amountError = 'Enter an amount above 0');
+      _amountFocus.requestFocus();
       return;
     }
     if (_splitting && !splitIsValid(amount, _parts)) {
@@ -212,7 +236,10 @@ class _TransactionFormState extends State<TransactionForm> {
     var ok = false;
     try {
       ok = await widget.onSubmit(TransactionFormResult(
-        title: _title.text.trim(),
+        // Title is optional: it falls back to the category name.
+        title: _title.text.trim().isEmpty
+            ? (_splitting ? _parts.first.category : _category)
+            : _title.text.trim(),
         amount: amount,
         type: _type,
         category: _splitting ? _parts.first.category : _category,
@@ -312,7 +339,7 @@ class _TransactionFormState extends State<TransactionForm> {
     final file = _receiptFile;
     final image = file != null
         ? Image.memory(await file.readAsBytes())
-        : Image.network(_receiptUrl!);
+        : Image(image: receiptImage(_receiptUrl!));
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => Scaffold(
@@ -330,6 +357,89 @@ class _TransactionFormState extends State<TransactionForm> {
     final ok = await widget.onCreateCategory(_type, result);
     if (!mounted || !ok) return;
     setState(() => _category = result.name);
+  }
+
+  /// Lists the custom categories with Edit and Delete, so managing them is
+  /// visible rather than hidden behind a long press.
+  Future<void> _manageCategories() async {
+    await showAppBottomSheet<void>(
+      context,
+      title: 'Manage categories',
+      child: StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final colors = ctx.colors;
+          final custom =
+              widget.categoriesFor(_type).where((o) => o.isCustom).toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (custom.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text('You have not added any categories yet.',
+                      style: AppTypography.bodyLarge.copyWith(
+                          fontWeight: FontWeight.w400,
+                          color: colors.textSecondary)),
+                ),
+              for (final o in custom)
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceVariant,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(o.icon,
+                          size: 17, color: colors.categoryTone(o.color)),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(o.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelLarge.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: colors.textPrimary)),
+                    ),
+                    IconButton(
+                      tooltip: 'Edit ${o.name}',
+                      icon: Icon(Symbols.edit_rounded,
+                          size: 20, color: colors.textSecondary),
+                      onPressed: () async {
+                        await _editCategory(o);
+                        if (ctx.mounted) setSheet(() {});
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'Delete ${o.name}',
+                      icon: Icon(Symbols.delete_rounded,
+                          size: 20, color: colors.danger),
+                      onPressed: () async {
+                        await _deleteCategory(o);
+                        if (ctx.mounted) setSheet(() {});
+                      },
+                    ),
+                  ],
+                ),
+              const SizedBox(height: AppSpacing.sm),
+              AppButton(
+                label: 'New category',
+                variant: AppButtonVariant.secondary,
+                size: AppButtonSize.medium,
+                icon: Symbols.add_rounded,
+                onPressed: () async {
+                  await _addCategory();
+                  if (ctx.mounted) setSheet(() {});
+                },
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _customCategoryActions(CategoryOption option) async {
@@ -383,8 +493,8 @@ class _TransactionFormState extends State<TransactionForm> {
   Future<void> _editCategory(CategoryOption option) async {
     final result = await showCategoryEditorSheet(
       context,
-      title: 'Edit Category',
-      submitLabel: 'Save Category',
+      title: 'Edit category',
+      submitLabel: 'Save category',
       initialName: option.name,
       initialIconKey: option.iconKey,
       initialColorValue: option.colorValue,
@@ -403,11 +513,18 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   Future<void> _deleteCategory(CategoryOption option) async {
+    final n = widget.usageCount?.call(_type, option);
+    final what = n == null
+        ? 'all transactions in it'
+        : n == 0
+            ? 'no transactions use it'
+            : n == 1
+                ? '1 transaction will be deleted with it'
+                : '$n transactions will be deleted with it';
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Delete category',
-      message:
-          'Delete "${option.name}" and all expenses/income related to this category?',
+      title: 'Delete category?',
+      message: 'Delete "${option.name}": $what. This cannot be undone.',
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -420,10 +537,247 @@ class _TransactionFormState extends State<TransactionForm> {
     showTopToast(context, '"${option.name}" category deleted');
   }
 
+  /// Pills sit side by side and wrap onto a second line when large text or a
+  /// narrow phone leaves no room, rather than overflowing the sheet.
+  Widget _pillRow(BuildContext context, {required List<Widget> children}) =>
+      Wrap(spacing: 8, runSpacing: 8, children: children);
+
+  Future<void> _pickDate() async {
+    final lastDate = widget.lastDate ?? DateTime.now();
+    final floor = DateTime(2020);
+    final firstDate = _date.isBefore(floor) ? _date : floor;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date.isAfter(lastDate)
+          ? lastDate
+          : (_date.isBefore(firstDate) ? firstDate : _date),
+      firstDate: firstDate,
+      lastDate: lastDate,
+    );
+    if (picked != null && mounted) setState(() => _date = picked);
+  }
+
+  void _scrollTo(GlobalKey key) {
+    final ctx = key.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(ctx,
+        duration: AppMotion.of(context, AppMotion.smooth),
+        curve: AppMotion.standard);
+  }
+
+  /// How many optional details are filled in; shown on the Details button.
+  int get _detailCount =>
+      (_title.text.trim().isNotEmpty ? 1 : 0) +
+      (_notes.text.trim().isNotEmpty ? 1 : 0) +
+      (_tags.isNotEmpty ? 1 : 0) +
+      (_hasReceipt ? 1 : 0) +
+      (_splitting ? 1 : 0);
+
+  Widget _detailRow(BuildContext ctx,
+      {required IconData icon,
+      required String label,
+      required String value,
+      required VoidCallback onTap}) {
+    final colors = ctx.colors;
+    return Tappable(
+      label: value.isEmpty ? label : '$label, $value',
+      radius: AppRadius.sm,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(children: [
+          Icon(icon, size: 20, color: colors.textSecondary),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(label,
+                style: AppTypography.labelLarge.copyWith(
+                    fontWeight: FontWeight.w500, color: colors.textPrimary)),
+          ),
+          if (value.isNotEmpty)
+            Flexible(
+              child: Text(value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.labelMedium
+                      .copyWith(color: colors.textSecondary)),
+            ),
+          const SizedBox(width: 4),
+          Icon(Symbols.chevron_right_rounded,
+              size: 20, color: colors.textSecondary),
+        ]),
+      ),
+    );
+  }
+
+  /// Title, notes, tags, receipt and split in one sheet. Fields are bound
+  /// straight to the form's controllers and state, so Done is only a close.
+  Future<void> _openDetails() async {
+    final action = await showAppBottomSheet<String>(
+      context,
+      title: 'Details',
+      action: Builder(
+        builder: (ctx) => AppButton(
+          label: 'Done',
+          onPressed: () => Navigator.of(ctx).maybePop(),
+        ),
+      ),
+      child: Builder(builder: (sheetCtx) {
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                Navigator.of(sheetCtx).maybePop(),
+          },
+          child: StatefulBuilder(builder: (ctx, setSheet) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppTextField(
+                  label: 'Title',
+                  controller: _title,
+                  hint: 'Optional',
+                  helperText: 'Empty uses the category name',
+                  autofocus: true,
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: 12),
+                AppTextField(
+                  label: 'Notes',
+                  controller: _notes,
+                  hint: 'Add additional details…',
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 12),
+                TagInputField(
+                    tags: _tags,
+                    onChanged: (t) {
+                      setState(() => _tags = t);
+                      setSheet(() {});
+                    }),
+                if (widget.receiptsEnabled)
+                  _detailRow(ctx,
+                      icon: Symbols.receipt_long_rounded,
+                      label: 'Receipt',
+                      value: _hasReceipt ? 'Attached' : '', onTap: () async {
+                    await _receiptActions();
+                    if (ctx.mounted) setSheet(() {});
+                  }),
+                if (_canSplit)
+                  _detailRow(ctx,
+                      icon: Symbols.call_split_rounded,
+                      label:
+                          _splitting ? 'Split bill · edit' : 'Split this bill',
+                      value: '',
+                      onTap: () =>
+                          Navigator.of(ctx).pop(_splitting ? 'edit' : 'split')),
+                if (_canSplit && _splitting)
+                  _detailRow(ctx,
+                      icon: Symbols.close_rounded,
+                      label: 'Turn off split',
+                      value: '', onTap: () {
+                    setState(() => _splitting = false);
+                    setSheet(() {});
+                  }),
+              ],
+            );
+          }),
+        );
+      }),
+    );
+    if (!mounted) return;
+    if (action == 'split') setState(() => _splitting = true);
+    if (action != null) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _scrollTo(_categoryKey));
+    }
+    _detailsFocus.requestFocus();
+  }
+
+  /// Sits in the Category header next to Manage; the badge counts filled
+  /// details (title, notes, tags, receipt, split).
+  Widget _detailsButton(BuildContext context) {
+    final colors = context.colors;
+    final n = _detailCount;
+    return Tappable(
+      key: const ValueKey('details-button'),
+      label: n == 0 ? 'Add details' : 'Details, $n added',
+      focusNode: _detailsFocus,
+      radius: AppRadius.full,
+      onTap: _openDetails,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: colors.surfaceVariant,
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          border: Border.all(color: colors.border),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Symbols.add_rounded, size: 16, color: colors.lavender),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text('Details',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    AppTypography.labelMedium.copyWith(color: colors.lavender)),
+          ),
+          if (n > 0) ...[
+            const SizedBox(width: 6),
+            Container(
+              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              decoration: BoxDecoration(
+                  color: colors.primary,
+                  borderRadius: BorderRadius.circular(9)),
+              child: Text('$n',
+                  style: AppTypography.labelSmall.copyWith(
+                      color: Colors.white, fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _summaryChip(
+    BuildContext context, {
+    required IconData icon,
+    required String text,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    final colors = context.colors;
+    return Tappable(
+      label: label,
+      radius: AppRadius.sm,
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 36, maxWidth: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: colors.surfaceVariant,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 16, color: colors.textSecondary),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.labelMedium.copyWith(
+                    fontWeight: FontWeight.w600, color: colors.textPrimary)),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final options = widget.categoriesFor(_type);
+    final options = _options(_type);
     final initial = widget.initial;
     final keepStored = initial != null &&
         _type == initial.type &&
@@ -434,15 +788,154 @@ class _TransactionFormState extends State<TransactionForm> {
       _category = options.first.name;
     }
     final isIncome = _type == 'income';
-    final lastDate = widget.lastDate ?? DateTime.now();
-    final floor = DateTime(2020);
-    final firstDate = _date.isBefore(floor) ? _date : floor;
     final now = DateTime.now();
-    final dateLabel = DateUtils.isSameDay(_date, now)
+    final isToday = DateUtils.isSameDay(_date, now);
+    final isYesterday =
+        DateUtils.isSameDay(_date, now.subtract(const Duration(days: 1)));
+    final dateLabel = isToday
         ? 'Today'
-        : DateUtils.isSameDay(_date, now.subtract(const Duration(days: 1)))
+        : isYesterday
             ? 'Yesterday'
             : DateFormat('d MMM').format(_date);
+    final selectedOption = options.where((o) => o.name == _category);
+    final catIcon = selectedOption.isEmpty
+        ? Symbols.category_rounded
+        : selectedOption.first.icon;
+
+    final top = <Widget>[
+      if (widget.allowTypeSwitch) ...[
+        SegmentedToggle<String>(
+          options: [
+            SegmentOption('expense', 'Expense',
+                icon: Symbols.north_east_rounded, iconColor: colors.expense),
+            SegmentOption('income', 'Income',
+                icon: Symbols.south_west_rounded, iconColor: colors.income),
+          ],
+          value: _type,
+          onChanged: (v) => setState(() {
+            _type = v;
+            _category = _firstCategory(v);
+            // Only expenses split.
+            _splitting = false;
+          }),
+        ),
+        const SizedBox(height: 8),
+      ],
+      AmountInput(
+        controller: _amount,
+        currencySymbol: widget.currencySymbol,
+        type: isIncome ? MoneyType.income : MoneyType.expense,
+        focusNode: _amountFocus,
+        errorText: _amountError,
+        onSubmit: _saving ? null : _submit,
+      ),
+      const SizedBox(height: 6),
+      // Live summary: each chip jumps to its editor.
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          _summaryChip(context,
+              icon: _splitting ? Symbols.call_split_rounded : catIcon,
+              text: _splitting ? 'Split bill' : _category,
+              label: 'Category: ${_splitting ? 'split bill' : _category}',
+              onTap: () => _scrollTo(_categoryKey)),
+          _summaryChip(context,
+              icon: Symbols.calendar_today_rounded,
+              text: dateLabel,
+              label: 'Date: $dateLabel',
+              onTap: () => _scrollTo(_dateKey)),
+          if (_showWallet)
+            _summaryChip(context,
+                icon: Symbols.account_balance_wallet_rounded,
+                text: _walletName,
+                label: 'Wallet: $_walletName',
+                onTap: _pickWallet),
+        ],
+      ),
+    ];
+
+    final body = <Widget>[
+      Row(
+        key: _categoryKey,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Semantics(
+            header: true,
+            child: Text('Category',
+                style: AppTypography.labelSmall
+                    .copyWith(color: colors.textSecondary)),
+          ),
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _detailsButton(context),
+                Tappable(
+                  label: 'Manage categories',
+                  onTap: _manageCategories,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('Manage',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.labelMedium
+                            .copyWith(color: colors.lavender)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      _splitting
+          ? SplitEditor(
+              total: double.tryParse(_amount.text.trim()) ?? 0,
+              options: options,
+              currencySymbol: widget.currencySymbol,
+              onChanged: (p) => _parts = p,
+            )
+          : CategorySelector(
+              wrap: true,
+              options: options,
+              selected: _category,
+              onSelected: (n) => setState(() => _category = n),
+              onAddNew: _addCategory,
+              onLongPressCustom: _customCategoryActions,
+              onEditCustom: _editCategory,
+              onDeleteCustom: _deleteCategory,
+            ),
+      const SizedBox(height: 12),
+      Semantics(
+        header: true,
+        child: Text('Date',
+            key: _dateKey,
+            style:
+                AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
+      ),
+      const SizedBox(height: 6),
+      _pillRow(context, children: [
+        DetailPill(
+            label: 'Today',
+            selected: isToday,
+            onTap: () => setState(() => _date = DateTime.now())),
+        DetailPill(
+            label: 'Yesterday',
+            selected: isYesterday,
+            onTap: () => setState(() =>
+                _date = DateTime.now().subtract(const Duration(days: 1)))),
+        DetailPill(
+            icon: Symbols.calendar_today_rounded,
+            label: isToday || isYesterday
+                ? 'Pick date'
+                : DateFormat('d MMM yyyy').format(_date),
+            selected: !isToday && !isYesterday,
+            onTap: _pickDate),
+      ]),
+    ];
 
     return PopScope(
       canPop: !_dirty,
@@ -457,196 +950,116 @@ class _TransactionFormState extends State<TransactionForm> {
         );
         if (discard && context.mounted) Navigator.of(context).pop();
       },
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.only(top: 10, bottom: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.allowTypeSwitch) ...[
-                    SegmentedToggle<String>(
-                      options: [
-                        SegmentOption('expense', 'Expense',
-                            icon: Symbols.north_east_rounded,
-                            iconColor: colors.expense),
-                        SegmentOption('income', 'Income',
-                            icon: Symbols.south_west_rounded,
-                            iconColor: colors.income),
-                      ],
-                      value: _type,
-                      onChanged: (v) => setState(() {
-                        _type = v;
-                        _category = _firstCategory(v);
-                        // Only expenses split.
-                        _splitting = false;
-                      }),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  AmountInput(
-                    controller: _amount,
-                    currencySymbol: widget.currencySymbol,
-                    type: isIncome ? MoneyType.income : MoneyType.expense,
-                  ),
-                  const SizedBox(height: 14),
-                  AppTextField(
-                    label: 'Title',
-                    controller: _title,
-                    hint: isIncome
-                        ? 'e.g. Monthly salary'
-                        : 'e.g. Grocery shopping',
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('CATEGORY',
-                          style: AppTypography.labelSmall.copyWith(
-                              letterSpacing: 1.2, color: colors.textSecondary)),
-                      Semantics(
-                        button: true,
-                        label: 'Manage categories',
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _addCategory,
-                          child: Text('Manage',
-                              style: AppTypography.labelMedium
-                                  .copyWith(color: colors.lavender)),
+      child: LayoutBuilder(builder: (context, c) {
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        // Tall, normal-text screens keep the amount pinned; elsewhere it
+        // scrolls so the keypad and Save button always fit below.
+        final pinTop = c.maxHeight >= 700 && scale <= 1.3;
+        // Keys shrink (never under 44) before anything is allowed to scroll.
+        final keyHeight = c.maxHeight >= 700 ? 52.0 : 44.0;
+        final topBlock = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch, children: top);
+        return Column(
+          children: [
+            if (pinTop)
+              Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 8),
+                  child: topBlock),
+            Expanded(
+              child: Semantics(
+                container: true,
+                label: 'Transaction details',
+                child: Stack(
+                  children: [
+                    Scrollbar(
+                      controller: _scroll,
+                      thumbVisibility: true,
+                      child: SingleChildScrollView(
+                        controller: _scroll,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding:
+                            EdgeInsets.only(top: pinTop ? 0 : 10, bottom: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (!pinTop) ...[
+                              topBlock,
+                              const SizedBox(height: 14)
+                            ],
+                            ...body,
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  // Negative margin lets the strip bleed to the sheet edges.
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 0),
-                    child: _splitting
-                        ? SplitEditor(
-                            total: double.tryParse(_amount.text.trim()) ?? 0,
-                            options: options,
-                            currencySymbol: widget.currencySymbol,
-                            onChanged: (p) => _parts = p,
-                          )
-                        : CategorySelector(
-                            options: options,
-                            selected: _category,
-                            onSelected: (n) => setState(() => _category = n),
-                            onAddNew: _addCategory,
-                            onLongPressCustom: _customCategoryActions,
-                          ),
-                  ),
-                  const SizedBox(height: 14),
-                  // Detail pills: date, note, tags. Each expands in place.
-                  Row(
-                    children: [
-                      DetailPill(
-                        icon: Symbols.calendar_today_rounded,
-                        label: dateLabel,
-                        active: true,
-                        onTap: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: _date.isAfter(lastDate)
-                                ? lastDate
-                                : (_date.isBefore(firstDate)
-                                    ? firstDate
-                                    : _date),
-                            firstDate: firstDate,
-                            lastDate: lastDate,
-                          );
-                          if (picked != null) setState(() => _date = picked);
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: DetailPill(
-                          icon: Symbols.notes_rounded,
-                          label: _notes.text.isEmpty ? 'Add a note' : 'Note',
-                          active: _notes.text.isNotEmpty,
-                          onTap: () => setState(() => _notesOpen = !_notesOpen),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      DetailPill(
-                        icon: Symbols.sell_rounded,
-                        label: _tags.isEmpty ? 'Tags' : '${_tags.length}',
-                        active: _tags.isNotEmpty,
-                        onTap: () => setState(() => _tagsOpen = !_tagsOpen),
-                      ),
-                    ],
-                  ),
-                  if (_showWallet || widget.receiptsEnabled || _canSplit) ...[
-                    const SizedBox(height: 8),
-                    // Second row so the pills never crowd a 360px phone.
-                    Row(
-                      children: [
-                        for (final (i, pill) in <Widget>[
-                          if (_showWallet)
-                            DetailPill(
-                              icon: Symbols.account_balance_wallet_rounded,
-                              label: _walletName,
-                              active: true,
-                              onTap: _pickWallet,
-                            ),
-                          if (widget.receiptsEnabled)
-                            DetailPill(
-                              icon: Symbols.receipt_long_rounded,
-                              label: 'Receipt',
-                              active: _hasReceipt,
-                              onTap: _receiptActions,
-                            ),
-                          if (_canSplit)
-                            DetailPill(
-                              icon: Symbols.call_split_rounded,
-                              label: 'Split',
-                              active: _splitting,
-                              onTap: () =>
-                                  setState(() => _splitting = !_splitting),
-                            ),
-                        ].indexed) ...[
-                          if (i > 0) const SizedBox(width: 8),
-                          pill,
-                        ],
-                      ],
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _MoreBelowHint(controller: _scroll),
                     ),
                   ],
-                  if (_notesOpen) ...[
-                    const SizedBox(height: 12),
-                    AppTextField(
-                      label: 'Notes',
-                      controller: _notes,
-                      hint: 'Add additional details\u2026',
-                      maxLines: 3,
-                    ),
-                  ],
-                  if (_tagsOpen) ...[
-                    const SizedBox(height: 12),
-                    TagInputField(
-                        tags: _tags,
-                        onChanged: (t) => setState(() => _tags = t)),
-                  ],
-                  const SizedBox(height: 10),
-                  AmountKeypad(controller: _amount),
-                ],
+                ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 6, bottom: 16),
-            child: AppButton(
-              label: widget.allowTypeSwitch && widget.initial == null
-                  ? (isIncome ? 'Save income' : 'Save expense')
-                  : widget.submitLabel,
-              loading: _saving,
-              muted: _amount.text.isEmpty,
-              onPressed: _saving ? null : _submit,
+            const SizedBox(height: 4),
+            AmountKeypad(controller: _amount, keyHeight: keyHeight),
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 16),
+              child: AppButton(
+                label: widget.allowTypeSwitch && widget.initial == null
+                    ? (isIncome ? 'Save income' : 'Save expense')
+                    : widget.submitLabel,
+                loading: _saving,
+                muted: _amount.text.isEmpty,
+                onPressed: _saving ? null : _submit,
+              ),
             ),
-          ),
-        ],
+          ],
+        );
+      }),
+    );
+  }
+}
+
+/// A fade and a down chevron at the foot of the scroll area while more
+/// content waits below it, so the scrolling is discoverable.
+class _MoreBelowHint extends StatelessWidget {
+  const _MoreBelowHint({required this.controller});
+
+  final ScrollController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return IgnorePointer(
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final more = controller.hasClients &&
+              controller.position.hasContentDimensions &&
+              controller.position.extentAfter > 8;
+          return AnimatedOpacity(
+            opacity: more ? 1 : 0,
+            duration: AppMotion.of(context, AppMotion.fast),
+            child: Container(
+              height: 34,
+              alignment: Alignment.bottomLeft,
+              padding: const EdgeInsets.only(left: 16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [colors.surface.withValues(alpha: 0), colors.surface],
+                ),
+              ),
+              child: ExcludeSemantics(
+                child: Icon(Symbols.keyboard_arrow_down_rounded,
+                    size: 20, color: colors.textSecondary),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

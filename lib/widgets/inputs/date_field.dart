@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../feedback/tappable.dart';
 
 /// Detail pill that opens the platform date picker, plus Today / Yesterday
 /// shortcuts. Same 40px r12 pill the add sheet uses for its other details.
@@ -54,7 +55,7 @@ class DateField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(),
+        Text(label,
             style:
                 AppTypography.labelSmall.copyWith(color: colors.textSecondary)),
         const SizedBox(height: 10),
@@ -120,58 +121,54 @@ class DetailPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Semantics(
-      button: onTap != null,
+    return Tappable(
       selected: selected,
       label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap == null
-            ? null
-            : () {
-                HapticFeedback.selectionClick();
-                onTap!();
-              },
-        child: AnimatedContainer(
-          duration: AppMotion.of(context, AppMotion.fast),
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: selected
-                ? colors.primary.withValues(alpha: 0.26)
-                : colors.surfaceVariant,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: selected
-                ? Border.all(color: colors.primary.withValues(alpha: 0.7))
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon,
-                    size: 16,
-                    color: selected ? colors.lavender : colors.textSecondary),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.labelMedium.copyWith(
-                    fontWeight:
-                        active || selected ? FontWeight.w600 : FontWeight.w400,
-                    color: active || selected
-                        ? colors.textPrimary
-                        : colors.textSecondary,
-                  ),
+      radius: AppRadius.sm,
+      onTap: onTap == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onTap!();
+            },
+      child: AnimatedContainer(
+        duration: AppMotion.of(context, AppMotion.fast),
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: selected
+              ? colors.primary.withValues(alpha: 0.26)
+              : colors.surfaceVariant,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: selected
+              ? Border.all(color: colors.primary.withValues(alpha: 0.7))
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon,
+                  size: 16,
+                  color: selected ? colors.lavender : colors.textSecondary),
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.labelMedium.copyWith(
+                  fontWeight:
+                      active || selected ? FontWeight.w600 : FontWeight.w400,
+                  color: active || selected
+                      ? colors.textPrimary
+                      : colors.textSecondary,
                 ),
               ),
-              if (trailing != null) ...[const SizedBox(width: 6), trailing!],
-            ],
-          ),
+            ),
+            if (trailing != null) ...[const SizedBox(width: 6), trailing!],
+          ],
         ),
       ),
     );

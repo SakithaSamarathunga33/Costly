@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../widgets/layout/app_scaffold.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
@@ -10,6 +12,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/feedback/app_button.dart';
+import '../widgets/feedback/tappable.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/layout/auth_header.dart';
@@ -29,6 +32,10 @@ class _LoginScreenState extends State<LoginScreen> {
   // Controllers to capture form input
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  String? _emailError;
+  String? _passwordError;
 
   static const _rememberKey = 'remember_me';
   static const _emailKey = 'saved_email';
@@ -67,6 +74,8 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
@@ -99,6 +108,23 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Handle sign in button press
   Future<void> _handleLogin() async {
+    // Check the fields here, beside the field, and focus the first bad one.
+    final email = _emailController.text.trim();
+    setState(() {
+      _emailError = email.isEmpty
+          ? 'Enter your email'
+          : (email.contains('@') ? null : 'Enter a valid email address');
+      _passwordError =
+          _passwordController.text.isEmpty ? 'Enter your password' : null;
+    });
+    if (_emailError != null) {
+      _emailFocus.requestFocus();
+      return;
+    }
+    if (_passwordError != null) {
+      _passwordFocus.requestFocus();
+      return;
+    }
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final transactionProvider =
         Provider.of<TransactionProvider>(context, listen: false);
@@ -112,6 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
       // Save or clear credentials based on Remember Me
       await _saveCredentials();
       // Fetch user transactions after successful login
+      TextInput.finishAutofillContext();
       await transactionProvider.fetchTransactions(authProvider.userId);
       if (mounted) {
         Navigator.pushNamedAndRemoveUntil(
@@ -153,171 +180,176 @@ class _LoginScreenState extends State<LoginScreen> {
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(24, 40, 24, 44),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: MediaQuery.sizeOf(context).height -
-                      MediaQuery.paddingOf(context).vertical -
-                      84,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: staggered([
-                    const AuthHeader(
-                      title: 'Welcome back.',
-                      subtitle: 'Sign in to pick up where you left off.',
-                    ),
-                    const SizedBox(height: 36),
-                    AppTextField(
-                      label: 'Email',
-                      controller: _emailController,
-                      hint: 'name@example.com',
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 14),
-                    AppTextField(
-                      label: 'Password',
-                      controller: _passwordController,
-                      hint: '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022',
-                      obscureText: true,
-                      showObscureToggle: true,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) =>
-                          authProvider.isLoading ? null : _handleLogin(),
-                    ),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Semantics(
-                            container: true,
-                            checked: _rememberMe,
-                            label: 'Remember me',
-                            excludeSemantics: true,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () =>
-                                  setState(() => _rememberMe = !_rememberMe),
-                              child: SizedBox(
-                                height: 48,
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      _rememberMe
-                                          ? Symbols.check_box_rounded
-                                          : Symbols
-                                              .check_box_outline_blank_rounded,
-                                      fill: _rememberMe ? 1 : 0,
-                                      size: 20,
-                                      color: _rememberMe
-                                          ? colors.lavender
-                                          : colors.textSecondary,
+              child: Center(
+                  child: ConstrainedBox(
+                      constraints:
+                          const BoxConstraints(maxWidth: kContentMaxWidth),
+                      child: AutofillGroup(
+                          child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: MediaQuery.sizeOf(context).height -
+                              MediaQuery.paddingOf(context).vertical -
+                              84,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: staggered([
+                            const AuthHeader(
+                              title: 'Welcome back',
+                              subtitle:
+                                  'Sign in to pick up where you left off.',
+                            ),
+                            const SizedBox(height: 36),
+                            AppTextField(
+                              label: 'Email',
+                              controller: _emailController,
+                              focusNode: _emailFocus,
+                              errorText: _emailError,
+                              onChanged: (_) {
+                                if (_emailError != null) {
+                                  setState(() => _emailError = null);
+                                }
+                              },
+                              autofillHints: const [AutofillHints.email],
+                              hint: 'name@example.com',
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                            ),
+                            const SizedBox(height: 14),
+                            AppTextField(
+                              label: 'Password',
+                              controller: _passwordController,
+                              focusNode: _passwordFocus,
+                              errorText: _passwordError,
+                              onChanged: (_) {
+                                if (_passwordError != null) {
+                                  setState(() => _passwordError = null);
+                                }
+                              },
+                              autofillHints: const [AutofillHints.password],
+                              hint:
+                                  '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022',
+                              obscureText: true,
+                              showObscureToggle: true,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => authProvider.isLoading
+                                  ? null
+                                  : _handleLogin(),
+                            ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Tappable(
+                                    checked: _rememberMe,
+                                    label: 'Remember me',
+                                    onTap: () => setState(
+                                        () => _rememberMe = !_rememberMe),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          _rememberMe
+                                              ? Symbols.check_box_rounded
+                                              : Symbols
+                                                  .check_box_outline_blank_rounded,
+                                          fill: _rememberMe ? 1 : 0,
+                                          size: 20,
+                                          color: _rememberMe
+                                              ? colors.lavender
+                                              : colors.textSecondary,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text('Remember me',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppTypography.labelMedium
+                                                  .copyWith(
+                                                      color: colors
+                                                          .textSecondary)),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text('Remember me',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTypography.labelMedium
-                                              .copyWith(
-                                                  color: colors.textSecondary)),
-                                    ),
-                                  ],
+                                  ),
                                 ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Tappable(
+                                    onTap: () =>
+                                        _showForgotPasswordDialog(context),
+                                    child: Text('Forgot password?',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.labelMedium
+                                            .copyWith(color: colors.lavender)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 44),
+                            AppButton(
+                              label: 'Continue',
+                              loading:
+                                  authProvider.isLoading && !_googleLoading,
+                              onPressed:
+                                  (authProvider.isLoading || _googleLoading)
+                                      ? null
+                                      : _handleLogin,
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 18),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                      child: Divider(
+                                          height: 1, color: colors.border)),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12),
+                                    child: Text('or',
+                                        style: AppTypography.bodySmall.copyWith(
+                                            color: colors.textSecondary)),
+                                  ),
+                                  Expanded(
+                                      child: Divider(
+                                          height: 1, color: colors.border)),
+                                ],
                               ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Semantics(
-                            button: true,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => _showForgotPasswordDialog(context),
-                              child: SizedBox(
-                                height: 48,
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: Text('Forgot password?',
+                            AppButton(
+                              label: 'Continue with Google',
+                              variant: AppButtonVariant.google,
+                              loading: _googleLoading,
+                              onPressed:
+                                  (authProvider.isLoading || _googleLoading)
+                                      ? null
+                                      : _handleGoogleSignIn,
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: Text("Don't have an account?",
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: AppTypography.labelMedium
-                                          .copyWith(color: colors.lavender)),
+                                      style: AppTypography.bodyMedium.copyWith(
+                                          color: colors.textSecondary)),
                                 ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 44),
-                    AppButton(
-                      label: 'Continue',
-                      loading: authProvider.isLoading && !_googleLoading,
-                      onPressed: (authProvider.isLoading || _googleLoading)
-                          ? null
-                          : _handleLogin,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      child: Row(
-                        children: [
-                          Expanded(
-                              child: Divider(height: 1, color: colors.border)),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text('or',
-                                style: AppTypography.bodySmall
-                                    .copyWith(color: colors.textSecondary)),
-                          ),
-                          Expanded(
-                              child: Divider(height: 1, color: colors.border)),
-                        ],
-                      ),
-                    ),
-                    AppButton(
-                      label: 'Continue with Google',
-                      variant: AppButtonVariant.google,
-                      loading: _googleLoading,
-                      onPressed: (authProvider.isLoading || _googleLoading)
-                          ? null
-                          : _handleGoogleSignIn,
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: Text("Don't have an account?",
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodyMedium
-                                  .copyWith(color: colors.textSecondary)),
-                        ),
-                        Semantics(
-                          button: true,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => Navigator.pushNamed(
-                                context, '/register_screen'),
-                            child: SizedBox(
-                              height: 48,
-                              child: Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(left: 6),
-                                  child: Text('Sign up',
-                                      style: AppTypography.labelLarge
-                                          .copyWith(color: colors.lavender)),
+                                Tappable(
+                                  onTap: () => Navigator.pushNamed(
+                                      context, '/register_screen'),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(left: 6),
+                                    child: Text('Sign up',
+                                        style: AppTypography.labelLarge
+                                            .copyWith(color: colors.lavender)),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
-                          ),
+                          ]),
                         ),
-                      ],
-                    ),
-                  ]),
-                ),
-              ),
+                      )))),
             ),
           ),
         ],
@@ -339,9 +371,12 @@ class _ResetForm extends StatefulWidget {
 class _ResetFormState extends State<_ResetForm> {
   late final _email = TextEditingController(text: widget.initialEmail);
   bool _sending = false;
+  String? _error;
+  final _focus = FocusNode();
 
   @override
   void dispose() {
+    _focus.dispose();
     _email.dispose();
     super.dispose();
   }
@@ -349,7 +384,8 @@ class _ResetFormState extends State<_ResetForm> {
   Future<void> _send() async {
     final email = _email.text.trim();
     if (email.isEmpty) {
-      showTopToast(context, 'Please enter your email', isError: true);
+      setState(() => _error = 'Enter your email');
+      _focus.requestFocus();
       return;
     }
     setState(() => _sending = true);
@@ -377,13 +413,19 @@ class _ResetFormState extends State<_ResetForm> {
         AppTextField(
           label: 'Email',
           controller: _email,
+          focusNode: _focus,
+          errorText: _error,
+          autofillHints: const [AutofillHints.email],
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
           hint: 'name@example.com',
           prefixIcon: Symbols.mail_rounded,
           keyboardType: TextInputType.emailAddress,
         ),
         const SizedBox(height: AppSpacing.xxl),
         AppButton(
-            label: 'Send Reset Link',
+            label: 'Send reset link',
             loading: _sending,
             onPressed: _sending ? null : _send),
       ],

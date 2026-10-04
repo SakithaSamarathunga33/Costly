@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/feedback/tappable.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -69,31 +70,47 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
             SafeArea(
               child: provider.isLoading && goals.isEmpty
                   ? const Center(child: CircularProgressIndicator())
-                  : goals.isEmpty
+                  : provider.error != null && goals.isEmpty
                       ? Center(
-                          child: EmptyState(
-                            icon: Symbols.savings_rounded,
-                            title: 'No savings goals yet.',
-                            subtitle:
-                                'Set a target and watch\nthe ring close.',
-                            actionLabel: 'Create a goal',
-                            onAction: () => _showAddSheet(context, auth.userId),
+                          child: ErrorState(
+                            message: provider.error!,
+                            onRetry: () => provider.fetchGoals(auth.userId),
                           ),
                         )
-                      : ListView(
-                          padding: const EdgeInsets.fromLTRB(AppSpacing.gutter,
-                              6, AppSpacing.gutter, AppSpacing.huge),
-                          children: staggered([
-                            _header(context, saved, goals.length, symbol,
-                                auth.userId),
-                            const SizedBox(height: 18),
-                            if (featured != null)
-                              _featuredCard(context, featured, symbol),
-                            if (rest.isNotEmpty) const SizedBox(height: 6),
-                            for (final g in rest)
-                              _goalRow(context, g, symbol),
-                          ]),
-                        ),
+                      : goals.isEmpty
+                          ? Center(
+                              child: ListView(
+                                shrinkWrap: true,
+                                children: [
+                                  EmptyState(
+                                    icon: Symbols.savings_rounded,
+                                    title: 'No savings goals yet',
+                                    subtitle:
+                                        'Set a target and watch\nthe ring close.',
+                                    actionLabel: 'Create a goal',
+                                    onAction: () =>
+                                        _showAddSheet(context, auth.userId),
+                                  )
+                                ],
+                              ),
+                            )
+                          : ListView(
+                              padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.gutter,
+                                  6,
+                                  AppSpacing.gutter,
+                                  AppSpacing.huge),
+                              children: staggered([
+                                _header(context, saved, goals.length, symbol,
+                                    auth.userId),
+                                const SizedBox(height: 18),
+                                if (featured != null)
+                                  _featuredCard(context, featured, symbol),
+                                if (rest.isNotEmpty) const SizedBox(height: 6),
+                                for (final g in rest)
+                                  _goalRow(context, g, symbol),
+                              ]),
+                            ),
             ),
           ],
         ),
@@ -155,7 +172,8 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
       BuildContext context, SavingsGoalModel goal, String symbol) {
     final colors = context.colors;
     final milestone = _milestone(goal);
-    final remaining = (goal.targetAmount - goal.savedAmount).clamp(0, double.infinity);
+    final remaining =
+        (goal.targetAmount - goal.savedAmount).clamp(0, double.infinity);
     return AppCard(
       radius: AppRadius.xl,
       padding: const EdgeInsets.all(20),
@@ -227,11 +245,11 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('${goal.progressPercent.round()}%',
-                    style: AppTypography.titleLarge.copyWith(
-                        fontSize: 38, color: colors.textPrimary)),
+                    style: AppTypography.titleLarge
+                        .copyWith(fontSize: 38, color: colors.textPrimary)),
                 Text('saved',
-                    style: AppTypography.bodySmall.copyWith(
-                        fontSize: 12, color: colors.textSecondary)),
+                    style: AppTypography.bodySmall
+                        .copyWith(fontSize: 12, color: colors.textSecondary)),
               ],
             ),
           ),
@@ -263,11 +281,17 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
             ),
             child: Row(
               children: [
-                _stat(context, 'Target',
-                    AppMoneyFormat.currency(symbol, goal.targetAmount, decimalDigits: 0)),
+                _stat(
+                    context,
+                    'Target',
+                    AppMoneyFormat.currency(symbol, goal.targetAmount,
+                        decimalDigits: 0)),
                 _divider(context),
-                _stat(context, 'Remaining',
-                    AppMoneyFormat.currency(symbol, remaining.toDouble(), decimalDigits: 0)),
+                _stat(
+                    context,
+                    'Remaining',
+                    AppMoneyFormat.currency(symbol, remaining.toDouble(),
+                        decimalDigits: 0)),
                 _divider(context),
                 _stat(
                     context,
@@ -320,8 +344,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
       Container(width: 1, height: 46, color: context.colors.border);
 
   /// Compact row: a 52px ring with the goal glyph inside it.
-  Widget _goalRow(
-      BuildContext context, SavingsGoalModel goal, String symbol) {
+  Widget _goalRow(BuildContext context, SavingsGoalModel goal, String symbol) {
     final colors = context.colors;
     return InkWell(
       borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -390,7 +413,8 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
     final colors = context.colors;
     return PopupMenuButton<String>(
       tooltip: 'More',
-      icon: Icon(Symbols.more_vert_rounded, size: 20, color: colors.textSecondary),
+      icon: Icon(Symbols.more_vert_rounded,
+          size: 20, color: colors.textSecondary),
       color: colors.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -462,8 +486,15 @@ class _AddGoalFormState extends State<_AddGoalForm> {
   bool _saving = false;
 
   static const _icons = [
-    'savings', 'flight', 'home', 'laptop', 'directions_car',
-    'fitness_center', 'school', 'card_giftcard', 'favorite',
+    'savings',
+    'flight',
+    'home',
+    'laptop',
+    'directions_car',
+    'fitness_center',
+    'school',
+    'card_giftcard',
+    'favorite',
   ];
 
   @override
@@ -506,12 +537,15 @@ class _AddGoalFormState extends State<_AddGoalForm> {
     final colors = context.colors;
     Widget label(String t) => Padding(
           padding: const EdgeInsets.only(bottom: 9),
-          child: Text(t, style: AppTypography.labelMedium.copyWith(color: colors.textSecondary)),
+          child: Text(t,
+              style: AppTypography.labelMedium
+                  .copyWith(color: colors.textSecondary)),
         );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppTextField(label: 'Goal name', controller: _nameCtrl, hint: 'e.g. Vacation'),
+        AppTextField(
+            label: 'Goal name', controller: _nameCtrl, hint: 'e.g. Vacation'),
         const SizedBox(height: 16),
         AppTextField(
           label: 'Target amount',
@@ -526,7 +560,9 @@ class _AddGoalFormState extends State<_AddGoalForm> {
           runSpacing: 10,
           children: [
             for (final ic in _icons)
-              GestureDetector(
+              Tappable(
+                label: ic.replaceAll('_', ' '),
+                selected: _icon == ic,
                 onTap: () => setState(() => _icon = ic),
                 child: Container(
                   width: 44,
@@ -549,8 +585,11 @@ class _AddGoalFormState extends State<_AddGoalForm> {
           spacing: 10,
           runSpacing: 10,
           children: [
-            for (final c in kColorPool)
-              GestureDetector(
+            for (final (i, c) in kColorPool.indexed)
+              Tappable(
+                label: 'Color ${i + 1}',
+                selected: _color == c,
+                radius: 24,
                 onTap: () => setState(() => _color = c),
                 child: Container(
                   width: 32,
@@ -558,7 +597,9 @@ class _AddGoalFormState extends State<_AddGoalForm> {
                   decoration: BoxDecoration(
                     color: Color(c),
                     shape: BoxShape.circle,
-                    border: _color == c ? Border.all(color: colors.textPrimary, width: 2.5) : null,
+                    border: _color == c
+                        ? Border.all(color: colors.textPrimary, width: 2.5)
+                        : null,
                   ),
                 ),
               ),
@@ -587,13 +628,18 @@ class _AddGoalFormState extends State<_AddGoalForm> {
             ),
             child: Row(
               children: [
-                Icon(Symbols.calendar_today_rounded, size: 18, color: colors.textSecondary),
+                Icon(Symbols.calendar_today_rounded,
+                    size: 18, color: colors.textSecondary),
                 const SizedBox(width: 8),
                 Text(
-                  _deadline == null ? 'Optional' : DateFormat('d MMM yyyy').format(_deadline!),
+                  _deadline == null
+                      ? 'Optional'
+                      : DateFormat('d MMM yyyy').format(_deadline!),
                   style: AppTypography.bodyLarge.copyWith(
                     fontSize: 14,
-                    color: _deadline == null ? colors.textSecondary : colors.textPrimary,
+                    color: _deadline == null
+                        ? colors.textSecondary
+                        : colors.textPrimary,
                   ),
                 ),
               ],
@@ -601,7 +647,10 @@ class _AddGoalFormState extends State<_AddGoalForm> {
           ),
         ),
         const SizedBox(height: AppSpacing.xxl),
-        AppButton(label: 'Create Goal', loading: _saving, onPressed: _saving ? null : _save),
+        AppButton(
+            label: 'Create goal',
+            loading: _saving,
+            onPressed: _saving ? null : _save),
       ],
     );
   }
@@ -630,7 +679,9 @@ class _ContributeFormState extends State<_ContributeForm> {
 
   void _add(double v) => setState(() {
         final next = _amount + v;
-        _amountCtrl.text = next == next.roundToDouble() ? next.toStringAsFixed(0) : next.toString();
+        _amountCtrl.text = next == next.roundToDouble()
+            ? next.toStringAsFixed(0)
+            : next.toString();
       });
 
   Future<void> _save() async {
@@ -641,8 +692,11 @@ class _ContributeFormState extends State<_ContributeForm> {
     }
     setState(() => _saving = true);
     try {
-      final reached = widget.goal.savedAmount + amount >= widget.goal.targetAmount;
-      await context.read<SavingsGoalProvider>().contribute(widget.goal.id, amount);
+      final reached =
+          widget.goal.savedAmount + amount >= widget.goal.targetAmount;
+      await context
+          .read<SavingsGoalProvider>()
+          .contribute(widget.goal.id, amount);
       if (!mounted) return;
       Navigator.pop(context);
       showTopToast(
@@ -681,7 +735,9 @@ class _ContributeFormState extends State<_ContributeForm> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(widget.symbol, style: AppTypography.labelLarge.copyWith(fontSize: 18, color: colors.textSecondary)),
+              Text(widget.symbol,
+                  style: AppTypography.labelLarge
+                      .copyWith(fontSize: 18, color: colors.textSecondary)),
               const SizedBox(width: 5),
               IntrinsicWidth(
                 child: ConstrainedBox(
@@ -691,8 +747,11 @@ class _ContributeFormState extends State<_ContributeForm> {
                     autofocus: true,
                     onChanged: (_) => setState(() {}),
                     textAlign: TextAlign.center,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+                    ],
                     style: numStyle,
                     decoration: InputDecoration(
                       hintText: '0',
@@ -714,8 +773,8 @@ class _ContributeFormState extends State<_ContributeForm> {
           children: [
             for (final v in const [1000.0, 5000.0, 10000.0]) ...[
               Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: Tappable(
+                  label: 'Add ${NumberFormat('#,##0').format(v)}',
                   onTap: () => _add(v),
                   child: Container(
                     height: 44,
@@ -735,7 +794,8 @@ class _ContributeFormState extends State<_ContributeForm> {
           ],
         ),
         const SizedBox(height: 16),
-        AppButton(label: 'Save', loading: _saving, onPressed: _saving ? null : _save),
+        AppButton(
+            label: 'Save', loading: _saving, onPressed: _saving ? null : _save),
       ],
     );
   }

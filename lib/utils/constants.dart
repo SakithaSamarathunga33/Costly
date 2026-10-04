@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 /// Public pages Play requires: hosted from `docs/` by GitHub Pages.
-const String kPrivacyPolicyUrl =
-    'https://costly.sakitha.com/privacy-policy';
-const String kDeleteAccountUrl =
-    'https://costly.sakitha.com/delete-account';
+const String kPrivacyPolicyUrl = 'https://costly.sakitha.com/privacy-policy';
+const String kDeleteAccountUrl = 'https://costly.sakitha.com/delete-account';
 
 /// Shown in launcher (Android/iOS) via native config; keep in sync with UI copy.
 const String kAppDisplayName = 'Costly';
+
 /// Use [PackageInfo.version] / [PackageInfo.buildNumber] in UI — do not hardcode a version string.
 
 // Category tones are authored at their Midnight (dark) value; light mode
@@ -16,10 +15,22 @@ const String kAppDisplayName = 'Costly';
 // design's light screens do.
 const List<Map<String, dynamic>> kExpenseCategories = [
   {'name': 'Food', 'icon': 'restaurant', 'color': 0xFFC4B5FD}, // violet-300
-  {'name': 'Transport', 'icon': 'directions_car', 'color': 0xFFA5B4FC}, // indigo-300
-  {'name': 'Shopping', 'icon': 'shopping_bag', 'color': 0xFFA78BFA}, // violet-400
+  {
+    'name': 'Transport',
+    'icon': 'directions_car',
+    'color': 0xFFA5B4FC
+  }, // indigo-300
+  {
+    'name': 'Shopping',
+    'icon': 'shopping_bag',
+    'color': 0xFFA78BFA
+  }, // violet-400
   {'name': 'Bills', 'icon': 'receipt_long', 'color': 0xFFFBBF24}, // amber-400
-  {'name': 'Entertainment', 'icon': 'movie', 'color': 0xFFF0ABFC}, // fuchsia-300
+  {
+    'name': 'Entertainment',
+    'icon': 'movie',
+    'color': 0xFFF0ABFC
+  }, // fuchsia-300
   {'name': 'Health', 'icon': 'local_hospital', 'color': 0xFFFDA4AF}, // rose-300
   {'name': 'Education', 'icon': 'school', 'color': 0xFF7DD3FC}, // sky-300
   {'name': 'Travel', 'icon': 'flight', 'color': 0xFF5EEAD4}, // teal-300

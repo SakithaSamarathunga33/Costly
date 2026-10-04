@@ -23,4 +23,20 @@ void main() {
 
     expect(logged.single, contains('permission-denied'));
   });
+
+  test('a rejected write is published for the app root', () async {
+    final seen = <WriteFailure?>[];
+    void listener() => seen.add(WriteFailures.notifier.value);
+    WriteFailures.notifier.addListener(listener);
+    addTearDown(() => WriteFailures.notifier.removeListener(listener));
+    final original = debugPrint;
+    debugPrint = (message, {wrapWidth}) {};
+    addTearDown(() => debugPrint = original);
+
+    await committed(Future<void>.error(StateError('boom')));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(seen, hasLength(1));
+    expect(seen.single!.message, isNotEmpty);
+  });
 }

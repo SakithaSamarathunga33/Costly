@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../feedback/tappable.dart';
 
 enum _Variant { large, standard, selection }
 
@@ -184,55 +185,44 @@ class CircleIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Semantics(
-      button: true,
+    return Tappable(
       label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        // The visual circle can be 40–44; the hit box is always at least 44.
-        child: SizedBox(
-          width: size < 44 ? 44 : size,
-          height: size < 44 ? 44 : size,
-          child: Center(
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: gradient ? null : colors.surfaceVariant,
-                    gradient: gradient ? colors.pillGradient : null,
-                    border: gradient ? null : Border.all(color: colors.border),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: iconSize,
-                    color: gradient ? Colors.white : colors.textPrimary,
-                  ),
-                ),
-                if (badge)
-                  Positioned(
-                    top: size * 0.22,
-                    right: size * 0.24,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: colors.gold,
-                        border:
-                            Border.all(color: colors.surfaceVariant, width: 2),
-                      ),
-                    ),
-                  ),
-              ],
+      onTap: onTap,
+      radius: size / 2,
+      // The visual circle can be 40–44; the hit box is always at least 48.
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: gradient ? null : colors.surfaceVariant,
+              gradient: gradient ? colors.pillGradient : null,
+              border: gradient ? null : Border.all(color: colors.border),
+            ),
+            child: Icon(
+              icon,
+              size: iconSize,
+              color: gradient ? Colors.white : colors.textPrimary,
             ),
           ),
-        ),
+          if (badge)
+            Positioned(
+              top: size * 0.22,
+              right: size * 0.24,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.gold,
+                  border: Border.all(color: colors.surfaceVariant, width: 2),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

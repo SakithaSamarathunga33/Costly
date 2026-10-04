@@ -2,11 +2,24 @@ import 'package:flutter/material.dart';
 import '../models/debt_model.dart';
 import '../services/debt_service.dart';
 import '../services/notification_service.dart';
+import '../utils/friendly_error.dart';
+import 'transaction_provider.dart';
 
 class DebtProvider extends ChangeNotifier {
-  final DebtService _service = DebtService();
+  DebtProvider({DebtService? service}) : _service = service ?? DebtService();
+
+  final DebtService _service;
   List<DebtModel> _debts = [];
   bool _isLoading = false;
+  String? _error;
+  bool _remindersFailed = false;
+
+  /// Why the last fetch failed; null when it went fine.
+  String? get error => _error;
+
+  /// True when the last save worked but its reminders could not be scheduled
+  /// ("Saved, reminders not scheduled"). Never fails the save itself.
+  bool get remindersFailed => _remindersFailed;
 
   /// Used in installment reminder text; set by whoever fetches.
   String currencySymbol = '';
@@ -27,9 +40,12 @@ class DebtProvider extends ChangeNotifier {
   Future<void> fetchDebts(String userId, {String? currencySymbol}) async {
     if (currencySymbol != null) this.currencySymbol = currencySymbol;
     _isLoading = true;
+    _error = null;
     notifyListeners();
     try {
       _debts = await _service.getAll(userId);
+    } catch (e) {
+      _error = friendlyError(e, "Couldn't load debts");
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -74,8 +90,8 @@ class DebtProvider extends ChangeNotifier {
     final idx = _debts.indexWhere((d) => d.id == debtId);
     if (idx == -1) return;
     final updated = _debts[idx].copyWith(
-      paidAmount: (_debts[idx].paidAmount + amount)
-          .clamp(0, _debts[idx].totalAmount),
+      paidAmount:
+          (_debts[idx].paidAmount + amount).clamp(0, _debts[idx].totalAmount),
     );
     await _service.update(updated);
     _debts[idx] = updated;
@@ -83,16 +99,56 @@ class DebtProvider extends ChangeNotifier {
     await _syncReminders();
   }
 
+  /// Books one installment: an expense in the plan's category dated today,
+  /// then the matching payment on the plan. False, with nothing recorded,
+  /// when the expense could not be added.
+  Future<bool> bookInstallment(
+      DebtModel debt, String userId, TransactionProvider transactions) async {
+    final amount = debt.nextInstallmentAmount;
+    final n = debt.paidInstallments + 1;
+    final added = await transactions.addExpense(
+      userId: userId,
+      title: '${debt.person} · ${debt.name} ($n/${debt.installments})',
+      amount: amount,
+      category: debt.category,
+      date: DateTime.now(),
+    );
+    if (!added) return false;
+    await recordPayment(debt.id, amount);
+    return true;
+  }
+
   Future<void> deleteDebt(String id) async {
     await _service.delete(id);
     final gone = _debts.where((d) => d.id == id).toList();
     _debts.removeWhere((d) => d.id == id);
     notifyListeners();
-    for (final d in gone) {
-      await NotificationService().cancelInstallmentReminders(d);
+    try {
+      for (final d in gone) {
+        await NotificationService().cancelInstallmentReminders(d);
+      }
+    } catch (e) {
+      debugPrint('Debt reminders: $e');
     }
   }
 
-  Future<void> _syncReminders() => NotificationService()
-      .syncInstallmentReminders(_debts, currencySymbol: currencySymbol);
+  /// Reminders are a convenience: a failure here (no permission, plugin
+  /// error) is logged and flagged, never thrown into the save that called it.
+  Future<void> _syncReminders() async {
+    try {
+      await NotificationService()
+          .syncInstallmentReminders(_debts, currencySymbol: currencySymbol);
+      _remindersFailed = false;
+    } catch (e) {
+      debugPrint('Debt reminders: $e');
+      _remindersFailed = true;
+    }
+  }
+
+  /// Logout: the next account starts from its own fetch.
+  void clear() {
+    _debts = [];
+    _error = null;
+    notifyListeners();
+  }
 }

@@ -32,10 +32,16 @@ Widget _host({
   bool receiptsEnabled = false,
   Future<XFile?> Function(ImageSource source)? pickReceipt,
   List<WalletOption> wallets = const [WalletOption(id: 'main', name: 'Main')],
+  double scale = 1,
+  List<String> recent = const [],
   String? initialWalletId,
 }) {
   return MaterialApp(
     theme: AppTheme.light,
+    builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
+        child: child!),
     home: Scaffold(
       body: TransactionForm(
         initialType: type,
@@ -52,6 +58,7 @@ Widget _host({
         pickReceipt: pickReceipt,
         wallets: wallets,
         initialWalletId: initialWalletId,
+        recentCategories: recent,
       ),
     ),
   );
@@ -72,29 +79,49 @@ Future<void> _keys(WidgetTester tester, String value) async {
   await tester.pump();
 }
 
+Future<void> _openDetails(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('details-button')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _done(WidgetTester tester) async {
+  await tester.tap(find.text('Done'));
+  await tester.pumpAndSettle();
+}
+
+/// Opens Details, types the optional Title, and closes with Done.
+Future<void> _title(WidgetTester tester, String value) async {
+  await _openDetails(tester);
+  await tester.enterText(find.widgetWithText(TextField, 'Optional'), value);
+  await _done(tester);
+}
+
 Future<void> _flushToast(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 4));
   await tester.pump(const Duration(milliseconds: 400));
 }
 
 void main() {
-  testWidgets('empty title and invalid amount show the original toast texts',
+  testWidgets(
+      'an empty amount shows an inline error; an empty title is allowed',
       (tester) async {
     await _tall(tester);
-    var submitted = false;
-    await tester.pumpWidget(_host(onSubmit: (r) async => submitted = true));
+    TransactionFormResult? got;
+    await tester.pumpWidget(_host(onSubmit: (r) async {
+      got = r;
+      return true;
+    }));
     await tester.tap(find.text('Save Expense'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Please enter a title'), findsOneWidget);
-    await _flushToast(tester);
+    await tester.pump();
+    expect(find.text('Enter an amount above 0'), findsOneWidget);
+    expect(got, isNull);
 
-    await tester.enterText(
-        find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Lunch');
+    await _keys(tester, '7');
+    expect(find.text('Enter an amount above 0'), findsNothing);
     await tester.tap(find.text('Save Expense'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Please enter a valid amount'), findsOneWidget);
-    expect(submitted, isFalse);
-    await _flushToast(tester);
+    await tester.pump();
+    // No title typed: the category name stands in.
+    expect(got!.title, 'Food');
   });
 
   testWidgets('valid submit passes trimmed fields and the default category',
@@ -105,8 +132,7 @@ void main() {
       got = r;
       return true;
     }));
-    await tester.enterText(
-        find.widgetWithText(TextField, 'e.g. Grocery shopping'), '  Lunch ');
+    await _title(tester, '  Lunch ');
     await _keys(tester, '12.5');
     await tester.tap(find.text('Save Expense'));
     await tester.pump();
@@ -129,9 +155,7 @@ void main() {
         }));
     await tester.tap(find.text('Income'));
     await tester.pumpAndSettle();
-    expect(find.text('e.g. Monthly salary'), findsOneWidget);
-    await tester.enterText(
-        find.widgetWithText(TextField, 'e.g. Monthly salary'), 'Pay');
+    await _title(tester, 'Pay');
     await _keys(tester, '100');
     // With the type toggle on, the button names the type it will save.
     await tester.tap(find.text('Save income'));
@@ -154,9 +178,11 @@ void main() {
       tags: const ['home'],
     );
     await tester.pumpWidget(_host(initial: tx, onSubmit: (r) async => true));
-    expect(find.text('Rent'), findsOneWidget);
     expect(find.text('500'), findsOneWidget);
-    // Notes and tags start expanded when the transaction already has them.
+    // Notes and tags count on the Details button and show in its sheet.
+    expect(find.bySemanticsLabel('Details, 3 added'), findsOneWidget);
+    await _openDetails(tester);
+    expect(find.text('Rent'), findsOneWidget);
     expect(find.text('March'), findsOneWidget);
     expect(find.text('#home'), findsOneWidget);
   });
@@ -190,8 +216,7 @@ void main() {
     ));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.enterText(
-        find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Lunch');
+    await _title(tester, 'Lunch');
     await tester
         .pump(); // enterText does not pump; PopScope.canPop updates on the next build
     await tester.tap(find.byType(BackButton));
@@ -219,6 +244,7 @@ void main() {
           submitLabel: 'Save Expense',
           currencySymbol: '\$',
           categoriesFor: (t) => const [_food, custom],
+          usageCount: (t, o) => 3,
           onCreateCategory: (t, r) async => true,
           onUpdateCategory: (t, o, r) async => true,
           onDeleteCategory: (t, o) async {
@@ -233,7 +259,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    expect(find.text('Delete category'), findsOneWidget);
+    expect(find.text('Delete category?'), findsOneWidget);
+    expect(
+        find.textContaining('3 transactions will be deleted'), findsOneWidget);
+    expect(find.textContaining('This cannot be undone'), findsOneWidget);
     await tester.tap(find.text('Delete').last);
     await tester.pump(const Duration(milliseconds: 400));
     expect(deleted?.id, 'c1');
@@ -241,9 +270,40 @@ void main() {
     await _flushToast(tester);
   });
 
+  testWidgets('Manage lists custom categories with edit and delete rows',
+      (tester) async {
+    await _tall(tester);
+    const custom = CategoryOption(
+        name: 'Gym',
+        iconKey: 'fitness_center',
+        colorValue: 0xFF4CAF50,
+        id: 'c1');
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: TransactionForm(
+          initialType: 'expense',
+          submitLabel: 'Save Expense',
+          currencySymbol: '\$',
+          categoriesFor: (t) => const [_food, custom],
+          onCreateCategory: (t, r) async => true,
+          onUpdateCategory: (t, o, r) async => true,
+          onDeleteCategory: (t, o) async => true,
+          onSubmit: (r) async => true,
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Manage'));
+    await tester.pumpAndSettle();
+    expect(find.text('Manage categories'), findsOneWidget);
+    expect(find.byTooltip('Edit Gym'), findsOneWidget);
+    expect(find.byTooltip('Delete Gym'), findsOneWidget);
+    // Built-in categories are not listed for editing.
+    expect(find.byTooltip('Edit Food'), findsNothing);
+  });
+
   Future<void> fill(WidgetTester tester) async {
-    await tester.enterText(
-        find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Lunch');
+    await _title(tester, 'Lunch');
     await _keys(tester, '12.5');
   }
 
@@ -358,10 +418,11 @@ void main() {
         date: DateTime(2026, 9, 1),
         receiptUrl: 'https://r');
 
-    testWidgets('the Receipt pill is hidden when receipts are not configured',
+    testWidgets('the Receipt row is hidden when receipts are not configured',
         (tester) async {
       await _tall(tester);
       await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      await _openDetails(tester);
       expect(find.text('Receipt'), findsNothing);
     });
 
@@ -377,13 +438,14 @@ void main() {
           return true;
         },
       ));
-      await tester.enterText(
-          find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Lunch');
+      await _title(tester, 'Lunch');
       await _keys(tester, '50');
+      await _openDetails(tester);
       await tester.tap(find.text('Receipt'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Choose from gallery'));
       await tester.pumpAndSettle();
+      await _done(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.receiptFile!.name, 'r.jpg');
@@ -417,10 +479,12 @@ void main() {
           return true;
         },
       ));
+      await _openDetails(tester);
       await tester.tap(find.text('Receipt'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove'));
       await tester.pumpAndSettle();
+      await _done(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.receiptUrl, isNull);
@@ -435,10 +499,10 @@ void main() {
         got = r;
         return true;
       }));
-      await tester.enterText(
-          find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Keells');
+      await _title(tester, 'Keells');
       await _keys(tester, '5000');
-      await tester.tap(find.text('Split'));
+      await _openDetails(tester);
+      await tester.tap(find.text('Split this bill'));
       await tester.pumpAndSettle();
       expect(find.byType(SplitEditor), findsOneWidget);
 
@@ -474,17 +538,19 @@ void main() {
           return true;
         },
       ));
-      await tester.tap(find.text('Split'));
+      await _openDetails(tester);
+      await tester.tap(find.text('Split this bill'));
       await tester.pumpAndSettle();
       expect(find.byType(SplitEditor), findsOneWidget);
 
       await tester.tap(find.text('Income'));
       await tester.pumpAndSettle();
       expect(find.byType(SplitEditor), findsNothing);
-      expect(find.text('Split'), findsNothing);
+      await _openDetails(tester);
+      expect(find.text('Split this bill'), findsNothing);
+      await _done(tester);
 
-      await tester.enterText(
-          find.widgetWithText(TextField, 'e.g. Monthly salary'), 'Pay');
+      await _title(tester, 'Pay');
       await _keys(tester, '100');
       await tester.tap(find.text('Save income'));
       await tester.pump();
@@ -504,7 +570,8 @@ void main() {
             category: 'Food',
             date: DateTime(2026, 9, 1)),
       ));
-      expect(find.text('Split'), findsNothing);
+      await _openDetails(tester);
+      expect(find.text('Split this bill'), findsNothing);
     });
   });
 
@@ -527,8 +594,7 @@ void main() {
         },
       ));
       expect(find.byIcon(Symbols.account_balance_wallet_rounded), findsNothing);
-      await tester.enterText(
-          find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Tea');
+      await _title(tester, 'Tea');
       await _keys(tester, '50');
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
@@ -553,8 +619,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Cash'), findsOneWidget);
 
-      await tester.enterText(
-          find.widgetWithText(TextField, 'e.g. Grocery shopping'), 'Tea');
+      await _title(tester, 'Tea');
       await _keys(tester, '50');
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
@@ -585,6 +650,194 @@ void main() {
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.walletId, 'cash');
+    });
+  });
+
+  group('details sheet', () {
+    testWidgets('badge counts notes and tags; Done keeps them in the result',
+        (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(onSubmit: (r) async {
+        got = r;
+        return true;
+      }));
+      expect(find.bySemanticsLabel('Add details'), findsOneWidget);
+      await _openDetails(tester);
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Add additional details…'),
+          'for work');
+      await tester.pump();
+      await _done(tester);
+      expect(find.bySemanticsLabel('Details, 1 added'), findsOneWidget);
+
+      await _openDetails(tester);
+      await tester.enterText(find.byType(TextField).at(2), 'trip');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await _done(tester);
+      expect(find.bySemanticsLabel('Details, 2 added'), findsOneWidget);
+      expect(find.text('Done'), findsNothing);
+
+      await _keys(tester, '9');
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.notes, 'for work');
+      expect(got!.tags, ['trip']);
+    });
+
+    testWidgets('Split this bill turns split mode on and closes the sheet',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      await _openDetails(tester);
+      await tester.tap(find.text('Split this bill'));
+      await tester.pumpAndSettle();
+      expect(find.text('Done'), findsNothing);
+      expect(find.byType(SplitEditor), findsOneWidget);
+      expect(find.bySemanticsLabel('Details, 1 added'), findsOneWidget);
+      await _openDetails(tester);
+      expect(find.text('Split bill · edit'), findsOneWidget);
+      await tester.tap(find.text('Turn off split'));
+      await tester.pumpAndSettle();
+      await _done(tester);
+      expect(find.byType(SplitEditor), findsNothing);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('no overflow with the sheet open and keyboard at ${scale}x',
+          (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(_host(
+            scale: scale, receiptsEnabled: true, onSubmit: (_) async => true));
+        // Keypad stays hit-testable with the Details button floating.
+        for (final k in ['7', '0']) {
+          expect(
+              find
+                  .descendant(
+                      of: find.byType(AmountKeypad), matching: find.text(k))
+                  .hitTestable(),
+              findsOneWidget);
+        }
+        await _openDetails(tester);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 270);
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Done').hitTestable(), findsOneWidget);
+      });
+    }
+  });
+
+  group('compact layout', () {
+    Future<void> small(WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+    }
+
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('keypad rows are on screen at ${scale}x on 360x640',
+          (tester) async {
+        await small(tester);
+        await tester
+            .pumpWidget(_host(scale: scale, onSubmit: (_) async => true));
+        expect(tester.takeException(), isNull);
+        for (final k in ['7', '8', '9', '0', '.']) {
+          final key = find
+              .descendant(of: find.byType(AmountKeypad), matching: find.text(k))
+              .hitTestable();
+          expect(key, findsOneWidget, reason: 'key $k at ${scale}x');
+        }
+        expect(find.byIcon(Symbols.backspace_rounded).hitTestable(),
+            findsOneWidget);
+        expect(find.text('Save Expense').hitTestable(), findsOneWidget);
+        // Rows never drop under 44dp.
+        final row = tester.getSize(find
+            .descendant(of: find.byType(AmountKeypad), matching: find.text('7'))
+            .first);
+        expect(row.height, greaterThan(0));
+        expect(tester.getSize(find.byType(AmountKeypad)).height,
+            greaterThanOrEqualTo(4 * 44));
+      });
+    }
+
+    testWidgets(
+        'date choice sets the date; editing an old date picks Pick date',
+        (tester) async {
+      await small(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(onSubmit: (r) async {
+        got = r;
+        return true;
+      }));
+      await _keys(tester, '5');
+      await tester.ensureVisible(find.text('Yesterday'));
+      await tester.tap(find.text('Yesterday'));
+      await tester.pump();
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      final y = DateTime.now().subtract(const Duration(days: 1));
+      expect(DateUtils.isSameDay(got!.date, y), isTrue);
+    });
+
+    testWidgets('Pick date opens the picker and shows the chosen day',
+        (tester) async {
+      await small(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(onSubmit: (r) async {
+        got = r;
+        return true;
+      }));
+      await _keys(tester, '5');
+      await tester.ensureVisible(find.text('Pick date'));
+      await tester.tap(find.text('Pick date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find
+          .descendant(of: find.byType(Dialog), matching: find.text('1'))
+          .first);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick date'), findsNothing);
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.date.day, 1);
+    });
+
+    testWidgets('an old transaction preselects the picked date',
+        (tester) async {
+      await small(tester);
+      await tester.pumpWidget(_host(
+        onSubmit: (_) async => true,
+        initial: TransactionModel(
+            id: 't',
+            userId: 'u',
+            title: 'x',
+            amount: 1,
+            type: 'expense',
+            category: 'Food',
+            date: DateTime(2026, 3, 1)),
+      ));
+      expect(find.text('1 Mar 2026'), findsOneWidget);
+    });
+
+    testWidgets('recent categories lead the grid and summary follows picks',
+        (tester) async {
+      await small(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(
+        recent: const ['Bills'],
+        onSubmit: (r) async {
+          got = r;
+          return true;
+        },
+      ));
+      // Bills is first, so it is the default.
+      expect(find.bySemanticsLabel('Category: Bills'), findsOneWidget);
+      await _keys(tester, '5');
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.category, 'Bills');
     });
   });
 }

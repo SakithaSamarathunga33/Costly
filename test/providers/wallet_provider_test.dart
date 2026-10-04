@@ -163,4 +163,16 @@ void main() {
     expect(service.getAllCalls, 2);
     expect(p.wallets.map((w) => w.name), ['Main']);
   });
+
+  test(
+      'defaultWallet does not throw before wallets load or after a failed fetch',
+      () async {
+    expect(p.hasDefault, isFalse);
+    expect(p.defaultWallet.name, 'Main');
+    service.fail = true;
+    await p.fetch('u1');
+    expect(p.error, isNotNull);
+    expect(p.defaultWallet.isDefault, isTrue);
+    expect(p.byId(null), isNull);
+  });
 }

@@ -28,11 +28,11 @@ class DateGroupHeader extends StatelessWidget {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(date.year, date.month, date.day);
-    if (useRelativeLabels && day == today) return 'TODAY';
+    if (useRelativeLabels && day == today) return 'Today';
     if (useRelativeLabels && day == today.subtract(const Duration(days: 1))) {
-      return 'YESTERDAY';
+      return 'Yesterday';
     }
-    return DateFormat('d MMMM').format(date).toUpperCase();
+    return DateFormat('d MMMM').format(date);
   }
 
   @override
@@ -45,10 +45,17 @@ class DateGroupHeader extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: AppTypography.labelSmall.copyWith(
-                letterSpacing: 1.2, color: colors.textSecondary),
+          // Sentence case in the data and for screen readers; the small-caps
+          // look is display only.
+          Semantics(
+            header: true,
+            label: label,
+            excludeSemantics: true,
+            child: Text(
+              label.toUpperCase(),
+              style: AppTypography.labelSmall
+                  .copyWith(letterSpacing: 1.2, color: colors.textSecondary),
+            ),
           ),
           Text(
             '$sign${AppMoneyFormat.currency(currencySymbol, net.abs(), decimalDigits: 0)}',

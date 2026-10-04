@@ -19,8 +19,7 @@ class _FakeService extends TransactionService {
       deleted.addAll(ids);
 }
 
-TransactionModel _row(String id, String type,
-        {String? wallet, String? to}) =>
+TransactionModel _row(String id, String type, {String? wallet, String? to}) =>
     TransactionModel(
       id: id,
       userId: 'u1',

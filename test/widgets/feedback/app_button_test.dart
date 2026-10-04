@@ -8,7 +8,8 @@ void main() {
     var tapped = false;
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
-      home: Scaffold(body: AppButton(label: 'Save', onPressed: () => tapped = true)),
+      home: Scaffold(
+          body: AppButton(label: 'Save', onPressed: () => tapped = true)),
     ));
     await tester.tap(find.text('Save'));
     expect(tapped, isTrue);
@@ -18,7 +19,9 @@ void main() {
     var tapped = false;
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
-      home: Scaffold(body: AppButton(label: 'Save', loading: true, onPressed: () => tapped = true)),
+      home: Scaffold(
+          body: AppButton(
+              label: 'Save', loading: true, onPressed: () => tapped = true)),
     ));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.tap(find.byType(AppButton), warnIfMissed: false);
@@ -30,8 +33,10 @@ void main() {
       theme: AppTheme.light,
       home: const Scaffold(
         body: Column(children: [
-          AppButton(label: 'Off', variant: AppButtonVariant.outline, onPressed: null),
-          AppButton(label: 'On', variant: AppButtonVariant.outline, onPressed: _noop),
+          AppButton(
+              label: 'Off', variant: AppButtonVariant.outline, onPressed: null),
+          AppButton(
+              label: 'On', variant: AppButtonVariant.outline, onPressed: _noop),
         ]),
       ),
     ));

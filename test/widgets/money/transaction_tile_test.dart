@@ -6,7 +6,8 @@ import 'package:expense_tracker/widgets/money/transaction_tile.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 void main() {
-  testWidgets('shows title, subtitle, and signed amount; tap fires callback', (tester) async {
+  testWidgets('shows title, subtitle, and signed amount; tap fires callback',
+      (tester) async {
     var tapped = false;
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,

@@ -27,24 +27,22 @@ class NotificationService {
       requestBadgePermission: true,
       requestSoundPermission: true,
     );
-    const initSettings = InitializationSettings(
-        android: androidSettings, iOS: iosSettings);
+    const initSettings =
+        InitializationSettings(android: androidSettings, iOS: iosSettings);
 
     await _plugin.initialize(settings: initSettings);
     _initialized = true;
   }
 
   Future<bool> requestPermission() async {
-    final android = _plugin
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
     if (android != null) {
       final granted = await android.requestNotificationsPermission();
       return granted ?? false;
     }
-    final ios = _plugin
-        .resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin>();
+    final ios = _plugin.resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin>();
     if (ios != null) {
       final granted = await ios.requestPermissions(
         alert: true,
@@ -114,6 +112,17 @@ class NotificationService {
     );
   }
 
+  /// Re-schedules the daily reminder from the saved settings, for after a
+  /// [cancelAll] that was only meant to clear account-specific reminders.
+  Future<void> restoreDailyReminder() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool('notif_daily_enabled') ?? false)) return;
+    await scheduleDailyReminder(
+      hour: prefs.getInt('notif_daily_hour') ?? 20,
+      minute: prefs.getInt('notif_daily_minute') ?? 0,
+    );
+  }
+
   Future<void> cancelDailyReminder() async {
     await _plugin.cancel(id: 1);
   }
@@ -157,9 +166,10 @@ class NotificationService {
     if (prefs.getString('report_last_month') == key) return;
     final body = monthlyReport(transactions, last, currencySymbol);
     if (body == null) return;
-    await prefs.setString('report_last_month', key);
     if (!await requestPermission()) return;
     await showInstant(id: 3, title: 'Your monthly report', body: body);
+    // Only after it was shown: a failed show retries on the next launch.
+    await prefs.setString('report_last_month', key);
   }
 
   // ── Pay-later installment reminders ───────────────────────────────────────
@@ -174,7 +184,7 @@ class NotificationService {
     final now = DateTime.now();
     var asked = false;
     for (final d in debts.where((d) => d.isPayLater)) {
-      for (var i = 0; i < d.installments; i++) {
+      for (var i = 0; i < d.installments && i < kMaxReminderInstallments; i++) {
         final id = installmentReminderId(d.id, i);
         await _plugin.cancel(id: id);
         if (i < d.paidInstallments) continue;
@@ -211,7 +221,7 @@ class NotificationService {
   }
 
   Future<void> cancelInstallmentReminders(DebtModel d) async {
-    for (var i = 0; i < d.installments; i++) {
+    for (var i = 0; i < d.installments && i < kMaxReminderInstallments; i++) {
       await _plugin.cancel(id: installmentReminderId(d.id, i));
     }
   }
@@ -243,12 +253,18 @@ tz.TZDateTime nextDailyReminder(DateTime now, int hour, int minute) {
 tz.TZDateTime installmentReminderTime(DateTime due) =>
     tz.TZDateTime.from(DateTime(due.year, due.month, due.day - 2, 9), tz.UTC);
 
+/// Installments per plan that get a reminder. Each plan owns a block of this
+/// many ids, so installment ids never run into the next plan's block.
+const kMaxReminderInstallments = 64;
+
 /// Stable per-installment notification id. IDs 1-3 are taken by the daily
-/// reminder, budget alert and monthly report, so plans start at 1000.
+/// reminder, budget alert and monthly report, so plans start at 1000. Two
+/// plans can still share a block when their 20-bit hashes collide (about one
+/// in a million per pair).
 int installmentReminderId(String debtId, int installment) {
   var h = 0x811C9DC5; // FNV-1a: String.hashCode is not promised stable
   for (final c in debtId.codeUnits) {
     h = ((h ^ c) * 0x01000193) & 0xFFFFFFFF;
   }
-  return 1000 + (h & 0xFFFFF) * 16 + installment;
+  return 1000 + (h & 0xFFFFF) * kMaxReminderInstallments + installment;
 }

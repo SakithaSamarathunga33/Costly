@@ -1,3 +1,4 @@
+import '../widgets/feedback/tappable.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -82,12 +83,43 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     super.dispose();
   }
 
+  // Memo of the filtered list and its day groups: rebuilt only when the data
+  // (provider version), the filters, the tag, the query or the default wallet
+  // change, not on every unrelated rebuild (selection toggles, search focus).
+  int _memoVersion = -1;
+  TransactionFilters? _memoFilters;
+  String? _memoTag;
+  String _memoQuery = '';
+  String _memoWallet = '';
+  List<TransactionModel> _memoList = const [];
+  List<DayGroup> _memoGroups = const [];
+
   List<TransactionModel> _filtered(TransactionProvider p) {
     final wallets = context.read<WalletProvider>();
+    final defaultId = wallets.wallets.isEmpty ? '' : wallets.defaultWallet.id;
+    if (_memoVersion == p.version &&
+        identical(_memoFilters, _filters) &&
+        _memoTag == _tagFilter &&
+        _memoQuery == _query &&
+        _memoWallet == defaultId) {
+      return _memoList;
+    }
+    _memoVersion = p.version;
+    _memoFilters = _filters;
+    _memoTag = _tagFilter;
+    _memoQuery = _query;
+    _memoWallet = defaultId;
+    _memoList = _computeFiltered(p, defaultId);
+    _memoGroups = groupByDay(_memoList);
+    return _memoList;
+  }
+
+  List<TransactionModel> _computeFiltered(
+      TransactionProvider p, String defaultId) {
     var list = applyTransactionFilters(
       p.transactions,
       _filters,
-      defaultWalletId: wallets.wallets.isEmpty ? '' : wallets.defaultWallet.id,
+      defaultWalletId: defaultId,
     );
     if (_tagFilter != null) {
       list = list.where((t) => t.tags.contains(_tagFilter)).toList();
@@ -203,10 +235,10 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final txProvider = Provider.of<TransactionProvider>(context);
-    final auth = Provider.of<AuthProvider>(context);
+    final symbol =
+        context.select<AuthProvider, String>((a) => a.currencySymbol);
     final customCats = Provider.of<CategoryProvider>(context).customCategories;
     final filtered = _filtered(txProvider);
-    final symbol = auth.currencySymbol;
     final totalIn = filtered
         .where((t) => t.type == 'income')
         .fold(0.0, (s, t) => s + t.amount);
@@ -342,7 +374,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                         )
                       else
                         ...transactionGroupSlivers(
-                          groups: groupByDay(filtered),
+                          groups: _memoGroups,
                           currencySymbol: symbol,
                           customCategories: customCats,
                           walletNames: walletNames,
@@ -524,8 +556,9 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
             runSpacing: 8,
             children: [
               for (final term in _recentSearches)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                Tappable(
+                  minSize: 36,
+                  radius: AppRadius.full,
                   onTap: () {
                     _search.text = term;
                     setState(() => _query = term);

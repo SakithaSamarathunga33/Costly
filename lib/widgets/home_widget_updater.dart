@@ -44,7 +44,9 @@ class _HomeWidgetUpdaterState extends State<HomeWidgetUpdater> {
       l.addListener(_schedule);
     }
     _clicks = HomeWidget.widgetClicked.listen(_onLaunch);
-    HomeWidget.initiallyLaunchedFromHomeWidget().then(_onLaunch);
+    HomeWidget.initiallyLaunchedFromHomeWidget()
+        .then(_onLaunch)
+        .catchError((Object e) => debugPrint('Home widget launch: $e'));
     _schedule();
   }
 

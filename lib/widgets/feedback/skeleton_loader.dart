@@ -22,7 +22,8 @@ class SkeletonBox extends StatefulWidget {
   State<SkeletonBox> createState() => _SkeletonBoxState();
 }
 
-class _SkeletonBoxState extends State<SkeletonBox> with SingleTickerProviderStateMixin {
+class _SkeletonBoxState extends State<SkeletonBox>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1100),
@@ -92,11 +93,19 @@ class SkeletonListTile extends StatelessWidget {
               children: [
                 SkeletonBox(width: 120, height: 12, radius: 6),
                 SizedBox(height: 6),
-                SkeletonBox(width: 96, height: 9, radius: 5, delay: Duration(milliseconds: 80)),
+                SkeletonBox(
+                    width: 96,
+                    height: 9,
+                    radius: 5,
+                    delay: Duration(milliseconds: 80)),
               ],
             ),
           ),
-          SkeletonBox(width: 64, height: 13, radius: 6, delay: Duration(milliseconds: 140)),
+          SkeletonBox(
+              width: 64,
+              height: 13,
+              radius: 6,
+              delay: Duration(milliseconds: 140)),
         ],
       ),
     );
@@ -127,13 +136,25 @@ class HomeSkeleton extends StatelessWidget {
                         children: [
                           SkeletonBox(width: 88, height: 11, radius: 6),
                           SizedBox(height: 7),
-                          SkeletonBox(width: 132, height: 17, radius: 7, delay: Duration(milliseconds: 100)),
+                          SkeletonBox(
+                              width: 132,
+                              height: 17,
+                              radius: 7,
+                              delay: Duration(milliseconds: 100)),
                         ],
                       ),
                     ),
-                    SkeletonBox(width: 44, height: 44, radius: 999, delay: Duration(milliseconds: 200)),
+                    SkeletonBox(
+                        width: 44,
+                        height: 44,
+                        radius: 999,
+                        delay: Duration(milliseconds: 200)),
                     SizedBox(width: 10),
-                    SkeletonBox(width: 44, height: 44, radius: 999, delay: Duration(milliseconds: 300)),
+                    SkeletonBox(
+                        width: 44,
+                        height: 44,
+                        radius: 999,
+                        delay: Duration(milliseconds: 300)),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -141,9 +162,19 @@ class HomeSkeleton extends StatelessWidget {
                 const SizedBox(height: 18),
                 Row(
                   children: [
-                    Expanded(child: SkeletonBox(width: w, height: 118, radius: AppRadius.lg, delay: const Duration(milliseconds: 100))),
+                    Expanded(
+                        child: SkeletonBox(
+                            width: w,
+                            height: 118,
+                            radius: AppRadius.lg,
+                            delay: const Duration(milliseconds: 100))),
                     const SizedBox(width: 12),
-                    Expanded(child: SkeletonBox(width: w, height: 118, radius: AppRadius.lg, delay: const Duration(milliseconds: 160))),
+                    Expanded(
+                        child: SkeletonBox(
+                            width: w,
+                            height: 118,
+                            radius: AppRadius.lg,
+                            delay: const Duration(milliseconds: 160))),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -151,7 +182,11 @@ class HomeSkeleton extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     for (var i = 0; i < 4; i++)
-                      SkeletonBox(width: 60, height: 60, radius: 20, delay: Duration(milliseconds: 90 * i)),
+                      SkeletonBox(
+                          width: 60,
+                          height: 60,
+                          radius: 20,
+                          delay: Duration(milliseconds: 90 * i)),
                   ],
                 ),
                 const SizedBox(height: 22),

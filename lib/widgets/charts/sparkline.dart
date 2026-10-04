@@ -16,6 +16,7 @@ class Sparkline extends StatefulWidget {
     this.dotRingColor,
     this.height = 60,
     this.strokeWidth = 2.5,
+    this.semanticLabel,
   });
 
   /// At least two points. Flat input still draws a centred line.
@@ -26,6 +27,9 @@ class Sparkline extends StatefulWidget {
   final Color? dotRingColor;
   final double height;
   final double strokeWidth;
+
+  /// Spoken summary of the line. Defaults to first, last, low and high.
+  final String? semanticLabel;
 
   @override
   State<Sparkline> createState() => _SparklineState();
@@ -68,23 +72,34 @@ class _SparklineState extends State<Sparkline>
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
-    return RepaintBoundary(
-      child: SizedBox(
-        height: widget.height,
-        width: double.infinity,
-        child: AnimatedBuilder(
-          animation: _ctrl,
-          builder: (context, _) => CustomPaint(
-            painter: _SparklinePainter(
-              values: widget.values,
-              progress: reduced
-                  ? 1
-                  : AppMotion.standard.transform(_ctrl.value),
-              lineGradient: widget.lineGradient,
-              fillColor: widget.fillColor,
-              dotColor: widget.dotColor,
-              dotRingColor: widget.dotRingColor,
-              strokeWidth: widget.strokeWidth,
+    final v = widget.values;
+    String n(double x) => x.toStringAsFixed(0);
+    return Semantics(
+      label: widget.semanticLabel ??
+          (v.isEmpty
+              ? 'Trend chart, no data'
+              : 'Trend chart: from ${n(v.first)} to ${n(v.last)}, '
+                  'low ${n(v.reduce((a, b) => a < b ? a : b))}, '
+                  'high ${n(v.reduce((a, b) => a > b ? a : b))}'),
+      image: true,
+      excludeSemantics: true,
+      child: RepaintBoundary(
+        child: SizedBox(
+          height: widget.height,
+          width: double.infinity,
+          child: AnimatedBuilder(
+            animation: _ctrl,
+            builder: (context, _) => CustomPaint(
+              painter: _SparklinePainter(
+                values: widget.values,
+                progress:
+                    reduced ? 1 : AppMotion.standard.transform(_ctrl.value),
+                lineGradient: widget.lineGradient,
+                fillColor: widget.fillColor,
+                dotColor: widget.dotColor,
+                dotRingColor: widget.dotRingColor,
+                strokeWidth: widget.strokeWidth,
+              ),
             ),
           ),
         ),
@@ -125,8 +140,7 @@ class _SparklinePainter extends CustomPainter {
       for (var i = 0; i < values.length; i++)
         Offset(
           size.width * i / (values.length - 1),
-          inset +
-              (size.height - inset * 2) * (1 - (values[i] - minV) / span),
+          inset + (size.height - inset * 2) * (1 - (values[i] - minV) / span),
         ),
     ];
 
@@ -170,8 +184,8 @@ class _SparklinePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
-      ..shader = LinearGradient(colors: lineGradient)
-          .createShader(Offset.zero & size);
+      ..shader =
+          LinearGradient(colors: lineGradient).createShader(Offset.zero & size);
 
     final metrics = line.computeMetrics().toList();
     final total = metrics.fold<double>(0, (s, m) => s + m.length);
@@ -186,8 +200,8 @@ class _SparklinePainter extends CustomPainter {
     if (progress >= 0.999 && dotColor != null) {
       final end = points.last;
       if (dotRingColor != null) {
-        canvas.drawCircle(end, 4.5 + strokeWidth * 0.8,
-            Paint()..color = dotRingColor!);
+        canvas.drawCircle(
+            end, 4.5 + strokeWidth * 0.8, Paint()..color = dotRingColor!);
       }
       canvas.drawCircle(end, 4.5, Paint()..color = dotColor!);
     }

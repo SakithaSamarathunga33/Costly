@@ -5,14 +5,21 @@ import 'package:expense_tracker/widgets/inputs/active_filter_banner.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 void main() {
-  testWidgets('shows the label and clears on tap of the close control', (tester) async {
+  testWidgets('shows the label and clears on tap of the close control',
+      (tester) async {
     var cleared = false;
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
-      home: Scaffold(body: ActiveFilterBanner(label: '#groceries', onClear: () => cleared = true)),
+      home: Scaffold(
+          body: ActiveFilterBanner(
+              label: '#groceries', onClear: () => cleared = true)),
     ));
     expect(find.text('#groceries'), findsOneWidget);
-    final hit = tester.getSize(find.ancestor(of: find.byIcon(Symbols.close_rounded), matching: find.byType(GestureDetector)).first);
+    final hit = tester.getSize(find
+        .ancestor(
+            of: find.byIcon(Symbols.close_rounded),
+            matching: find.byType(GestureDetector))
+        .first);
     expect(hit.width, greaterThanOrEqualTo(44));
     expect(hit.height, greaterThanOrEqualTo(44));
     await tester.tap(find.byIcon(Symbols.close_rounded));

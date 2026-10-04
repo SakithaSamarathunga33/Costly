@@ -67,7 +67,12 @@ Future<(TransactionProvider, WalletProvider)> _providers(
   final w = WalletProvider(service: _FakeWallets());
   await w.fetch('u1'); // creates Main
   if (wallets > 1) {
-    await w.add(userId: 'u1', name: 'Cash', icon: 'payments', color: 1, openingBalance: 0);
+    await w.add(
+        userId: 'u1',
+        name: 'Cash',
+        icon: 'payments',
+        color: 1,
+        openingBalance: 0);
   }
   return (tx, w);
 }
@@ -84,8 +89,8 @@ Widget _app(TransactionProvider tx, WalletProvider w, Widget home) =>
 
 Future<void> _keys(WidgetTester tester, String value) async {
   for (final k in value.split('')) {
-    await tester.tap(find.descendant(
-        of: find.byType(AmountKeypad), matching: find.text(k)));
+    await tester.tap(
+        find.descendant(of: find.byType(AmountKeypad), matching: find.text(k)));
   }
   await tester.pump();
 }

@@ -3,7 +3,9 @@ import 'database_service.dart';
 import '../models/debt_model.dart';
 
 class DebtService {
-  final _col = FirebaseFirestore.instance.collection('debts');
+  // A getter, not a field, so a test fake can extend this without Firebase.
+  CollectionReference<Map<String, dynamic>> get _col =>
+      FirebaseFirestore.instance.collection('debts');
 
   Future<List<DebtModel>> getAll(String userId) async {
     final snap = await _col.where('userId', isEqualTo: userId).get();

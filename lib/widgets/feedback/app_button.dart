@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import 'tappable.dart';
 
 enum AppButtonVariant { primary, secondary, outline, text, destructive, google }
 
@@ -21,6 +22,7 @@ class AppButton extends StatelessWidget {
     this.onPressed,
     this.expand = true,
     this.muted = false,
+    this.autofocus = false,
   });
 
   final String label;
@@ -33,6 +35,10 @@ class AppButton extends StatelessWidget {
 
   /// Greyed-out look that still accepts taps (e.g. Save with an empty amount).
   final bool muted;
+
+  /// Takes keyboard focus on first build (the safe button of a destructive
+  /// confirm).
+  final bool autofocus;
 
   double get _height => size == AppButtonSize.large ? 56 : 48;
   double get _radius =>
@@ -109,6 +115,7 @@ class AppButton extends StatelessWidget {
       button: true,
       enabled: !disabled,
       label: loading ? '$label, loading' : label,
+      onTap: disabled ? null : onPressed,
       excludeSemantics: true,
       child: Opacity(
         opacity: onPressed == null && !loading && isPrimary ? 0.55 : 1,
@@ -128,6 +135,7 @@ class AppButton extends StatelessWidget {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
+                autofocus: autofocus,
                 borderRadius: radius,
                 onTap: disabled ? null : onPressed,
                 child: Padding(
@@ -218,52 +226,34 @@ class PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final ink = tone ?? colors.textPrimary;
-    return Semantics(
-      button: true,
-      enabled: onPressed != null,
+    return Tappable(
       label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onPressed,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-          child: Center(
-            widthFactor: 1,
-            child: Material(
-              color: colors.surfaceVariant,
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppRadius.full),
-                onTap: onPressed,
-                child: Container(
-                  padding: padding ??
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                    border: Border.all(color: colors.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (icon != null) ...[
-                        Icon(icon, size: fontSize + 3, color: ink),
-                        const SizedBox(width: 6),
-                      ],
-                      Text(
-                        label,
-                        style: AppTypography.labelMedium.copyWith(
-                          color: ink,
-                          fontSize: fontSize,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+      onTap: onPressed,
+      radius: AppRadius.full,
+      child: Container(
+        padding:
+            padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: colors.surfaceVariant,
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          border: Border.all(color: colors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: fontSize + 3, color: ink),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: AppTypography.labelMedium.copyWith(
+                color: ink,
+                fontSize: fontSize,
+                fontWeight: FontWeight.w500,
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

@@ -9,10 +9,12 @@ import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
+import '../utils/friendly_error.dart';
 import '../utils/top_toast.dart';
 import '../utils/wallet_balance.dart';
 import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/confirm_dialog.dart';
+import '../widgets/feedback/empty_state.dart';
 import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/category_editor_sheet.dart';
 import '../widgets/layout/app_card.dart';
@@ -73,8 +75,9 @@ class WalletsScreen extends StatelessWidget {
       showTopToast(context, 'Add another wallet first', isError: true);
       return;
     }
-    final rows = tx.rowCountForWallet(w.id, defaultId: wallets.defaultWallet.id) +
-        recurring.templateCountForWallet(w.id);
+    final rows =
+        tx.rowCountForWallet(w.id, defaultId: wallets.defaultWallet.id) +
+            recurring.templateCountForWallet(w.id);
     final ok = await showConfirmDialog(
       context,
       title: 'Delete "${w.name}"?',
@@ -85,11 +88,16 @@ class WalletsScreen extends StatelessWidget {
       destructive: true,
     );
     if (!ok || !context.mounted) return;
-    await tx.moveWalletRows(w.id, target.id);
-    if (!context.mounted) return;
-    await recurring.moveWalletTemplates(w.id, target.id);
-    if (!context.mounted) return;
-    final error = await wallets.delete(w.id);
+    // Rows and templates move first; the wallet goes only once both moves
+    // went through, so a failure never leaves rows pointing at a dead wallet.
+    String? error;
+    try {
+      await tx.moveWalletRows(w.id, target.id);
+      await recurring.moveWalletTemplates(w.id, target.id);
+      error = await wallets.delete(w.id);
+    } catch (e) {
+      error = friendlyError(e, "Couldn't delete the wallet");
+    }
     if (!context.mounted) return;
     showTopToast(context, error ?? '"${w.name}" deleted',
         isError: error != null);
@@ -114,67 +122,84 @@ class WalletsScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          ListView(
-            padding: const EdgeInsets.only(top: 6, bottom: kGlassNavClearance),
-            children: [
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      body: wallets.error != null && wallets.wallets.isEmpty
+          ? EmptyState(
+              icon: Symbols.error_rounded,
+              title: "Couldn't load wallets",
+              subtitle: wallets.error,
+              actionLabel: 'Retry',
+              onAction: () => context
+                  .read<WalletProvider>()
+                  .fetch(context.read<AuthProvider>().userId),
+            )
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                ListView(
+                  padding:
+                      const EdgeInsets.only(top: 6, bottom: kGlassNavClearance),
                   children: [
-                    Text('TOTAL',
-                        style: AppTypography.labelSmall.copyWith(
-                            letterSpacing: 1.2, color: colors.textSecondary)),
-                    const SizedBox(height: 4),
-                    Text(walletMoney(symbol, total),
-                        style: AppTypography.moneyStyle(MoneySize.headline)
-                            .copyWith(color: colors.textPrimary)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              AppCard(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-                child: Column(
-                  children: [
-                    for (final w in wallets.wallets)
-                      WalletRow(
-                        name: w.name,
-                        iconKey: w.icon,
-                        colorValue: w.color,
-                        isDefault: w.isDefault,
-                        balance: walletBalance(
-                          walletId: w.id,
-                          isDefault: w.isDefault,
-                          openingBalance: w.openingBalance,
-                          txs: tx.allTransactions,
-                        ),
-                        currencySymbol: symbol,
-                        onTap: () => _edit(context, w),
-                        onLongPress: () => _delete(context, w),
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('TOTAL',
+                              style: AppTypography.labelSmall.copyWith(
+                                  letterSpacing: 1.2,
+                                  color: colors.textSecondary)),
+                          const SizedBox(height: 4),
+                          Text(walletMoney(symbol, total),
+                              style:
+                                  AppTypography.moneyStyle(MoneySize.headline)
+                                      .copyWith(color: colors.textPrimary)),
+                        ],
                       ),
+                    ),
+                    const SizedBox(height: 14),
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 6),
+                      child: Column(
+                        children: [
+                          for (final w in wallets.wallets)
+                            WalletRow(
+                              name: w.name,
+                              iconKey: w.icon,
+                              colorValue: w.color,
+                              isDefault: w.isDefault,
+                              balance: walletBalance(
+                                walletId: w.id,
+                                isDefault: w.isDefault,
+                                openingBalance: w.openingBalance,
+                                txs: tx.allTransactions,
+                              ),
+                              currencySymbol: symbol,
+                              onTap: () => _edit(context, w),
+                              onLongPress: () => _delete(context, w),
+                              onDelete: wallets.wallets.length > 1
+                                  ? () => _delete(context, w)
+                                  : null,
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Tap a wallet to edit it. Delete moves its rows to another wallet.',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodySmall
+                          .copyWith(color: colors.textSecondary),
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Tap a wallet to edit it. Long-press to delete it; its rows move to another wallet.',
-                textAlign: TextAlign.center,
-                style: AppTypography.bodySmall
-                    .copyWith(color: colors.textSecondary),
-              ),
-            ],
-          ),
-          Positioned(
-            right: 0,
-            bottom: 28,
-            child: AppFab(label: 'Add wallet', onPressed: () => _add(context)),
-          ),
-        ],
-      ),
+                Positioned(
+                  right: 0,
+                  bottom: 28,
+                  child: AppFab(
+                      label: 'Add wallet', onPressed: () => _add(context)),
+                ),
+              ],
+            ),
     );
   }
 }

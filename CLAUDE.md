@@ -46,7 +46,7 @@ git push origin v1.3.0
 Uses `provider` with `ChangeNotifier` providers registered at app root (`main.dart`):
 - `AuthProvider` — authentication state, current user, `changePassword()`, `deleteAccount()`
 - `ThemeProvider` — light/dark/system theme mode (dark on fresh install), persisted in SharedPreferences (`theme_mode` key)
-- `TransactionProvider` — income/expense CRUD, filtering, date-range filter, rolling analytics
+- `TransactionProvider` — income/expense CRUD, filtering, date-range filter, rolling analytics. Derived getters are cached per `version`, which every `notifyListeners` bumps; mutate state only through the provider so the cache drops
 - `CategoryProvider` — user-defined categories
 - `BudgetProvider` — monthly budget limits (overall + per-category), Firestore `budgets` collection
 - `RecurringTransactionProvider` — recurring income/expense templates, auto-generates transactions on app open
@@ -135,6 +135,10 @@ progress line (1500), the status line (1800) and the sparkline's end dot
 the wait — `_ambient` (5.2s, orbit rotation plus the glow drift and particle
 travel) and `_dot` (1.6s, reversing, the travelling progress dot).
 
+The splash owns the cold-start transactions fetch (`TransactionProvider.fetchTransactions`
+runs during init); Home skips its own fetch when `hasLoaded`, so a cold start reads
+the collection once.
+
 The exit is triggered by initialization finishing, never by a timer: the logo
 pushes to 1.08 and the centre glow expands 5× before the screen hands off, and
 the incoming route rises from .97 over 700ms (`_handoffRoute`, built in the
@@ -151,8 +155,10 @@ scales; everything fades in and the progress dot stays centred.
 ### Fonts
 
 **Geist** is bundled in `assets/fonts/` (SIL OFL 1.1, four weights) and declared
-in `pubspec.yaml`; it carries headings and every money figure. **Inter** still
-comes from `google_fonts` at runtime for body text. Money always uses
+in `pubspec.yaml`; it carries headings and every money figure. **Inter**
+(SIL OFL 1.1; Regular / Medium / SemiBold, the only weights the type scale uses)
+is bundled the same way for body text, so there is no `google_fonts` dependency
+and no runtime font fetch. Money always uses
 `FontFeature.tabularFigures()` — `AppTypography.moneyStyle()` and
 `FinancialAmount` apply it for you.
 
@@ -215,6 +221,29 @@ other two segments exclude them, and `totalOwedByMe` includes them.
 
 `TransactionModel` has a `List<String> tags` field stored as a Firestore array. Tags are added via `TagInputField` (lib/widgets/tag_input_field.dart), reached from the Tags detail pill in the add/edit sheet. In `transactions_history.dart`, tapping a `#tag` chip on a transaction tile sets `_tagFilter`; an `ActiveFilterBanner` appears at the top.
 
+### Accessibility
+
+- **`Tappable`** (`lib/widgets/feedback/tappable.dart`) is the one tap target:
+  semantic `onTap` / `onLongPress` / `customActions`, a visible focus ring,
+  Enter / Space, pointer cursor and a hit area of at least `minSize` (48; use 44
+  or 32 only for dense controls). Do not write `Semantics(excludeSemantics) +
+  GestureDetector`: it hides activation from assistive tech. `InkWell` is fine
+  (it is focusable). Gestures with no visible alternative (swipe, long press)
+  need a screen-reader action or a visible button: `TransactionTile` takes
+  `onSelect` / `onDelete`, `WalletRow` has a delete button.
+- **Text scale** is clamped to 1.0-2.0 in `main.dart` (WCAG 1.4.4).
+  `test/widgets/text_scale_overflow_test.dart` and the 2x variants in
+  `test/screens/screen_layout_test.dart` fail on any RenderFlex overflow, so
+  fixed-height boxes must grow with `MediaQuery.textScalerOf`, and rows that can
+  run out of width should `Wrap` or shrink their amount (`FittedBox`).
+- Money is always signed or worded, never colour alone; every control has a label.
+- Login/register use `AutofillGroup` plus `TextInput.finishAutofillContext()` on
+  success, and cap their width at `kContentMaxWidth`.
+- Avatars and receipts go through `avatarImage()` / `receiptImage()`
+  (`lib/utils/image_url.dart`): Cloudinary URLs get a `w_160,h_160,c_fill` /
+  `w_1200` transform and the image is decoded with `ResizeImage`. The stored URL
+  is never rewritten.
+
 ### Icons
 
 All icons come from `material_symbols_icons` (`Symbols.*`), not Flutter's
@@ -259,7 +288,7 @@ erased rows.
 
 `GlassBottomNav` (`lib/widgets/glass_bottom_nav.dart`) is the app's nav: a
 floating 66px glass pill with four tabs — **Home · Activity · Analytics ·
-Profile**. Savings goals is reached from Profile and Home's quick actions. Scrollable screens leave `kGlassNavClearance` of bottom padding.
+Profile**. Savings goals, Debts and Wallets are reached from Profile and from Home's **More** quick action (a small sheet). Scrollable screens leave `kGlassNavClearance` of bottom padding.
 
 Switching tabs replays the transition from the design's `Home Animated`
 screen, compressed from the design's 560ms to 380ms so it answers the tap
@@ -291,7 +320,14 @@ transition styles:
 - `_fadeRoute` — auth screens.
 
 Adding a transaction is one tap from any main screen: the Activity FAB and
-Home's quick actions both open the add sheet.
+Home's quick actions both open the add sheet. Home's quick-action row is
+Income · Expense · Budget · Recurring · More; More opens a sheet with Savings
+goals, Debts and Wallets. Below the stat cards Home shows `FirstRunChecklist`
+(add a transaction, set a budget, pick a currency; `hasTransaction` from
+`allTransactions`, `hasBudget` from the overall limit, `hasCurrency` =
+`AuthProvider.currencyChosen`, the `currency_chosen` flag set only when the user
+picks one in Profile). It hides itself when done or dismissed
+(`first_run_checklist_dismissed`).
 
 There is no side drawer. Home's **avatar** opens `/edit_profile`; every
 other screen is reached from the nav, Profile or Home's quick actions.
@@ -307,7 +343,7 @@ Profile.
 | Route | Screen |
 |-------|--------|
 | `/splash_screen` | `CostlySplashScreen` — 2700ms brand build-up, then orbit / progress / status until init finishes; decides auth redirect |
-| `/home_dashboard` | `MainShell` tab 0. Greeting, balance hero card (sparkline + 1W/1M/3M/1Y), income & expense stat cards, four quick actions, budget card, recent activity |
+| `/home_dashboard` | `MainShell` tab 0. Greeting, balance hero card (sparkline + 1W/1M/3M/1Y), income & expense stat cards, first-run checklist, five quick actions (the last, More, opens Savings goals / Debts / Wallets), budget card, recent activity |
 | `/transactions_history` | `MainShell` tab 1. Day-grouped ledger with pinned headers, morphing search, filter sheet, tag filter, bulk delete, FAB |
 | `/analytics` | `MainShell` tab 2. 3-tab analytics: Expenses / Income / Trends; donut + legend, spending-trend card, per-category budget bars; date-range pill |
 | `/profile` | `MainShell` tab 3. Compact profile row, grouped settings lists, currency, appearance, account management |
@@ -341,11 +377,11 @@ Android manifest has the required `ScheduledNotificationReceiver` and `Scheduled
 
 ### Recurring Transactions
 
-`RecurringTransactionProvider.fetchAndProcess(userId)` is called from `HomeDashboard.initState()`. For each active template it books **every** missed due date (`RecurringTransactionModel.dueDatesUntil`), not just one, then advances `nextDueDate`; a template past `endDate` books what is left and deactivates. It returns how many rows it created and Home refetches transactions when that is non-zero. Monthly templates keep an `anchorDay` so the 31st goes 31 Jan → 28 Feb → 31 Mar; older docs without it fall back to `nextDueDate.day`.
+`RecurringTransactionProvider.fetchAndProcess(userId)` is called from `HomeDashboard.initState()`. For each active template it books **every** missed due date (`RecurringTransactionModel.dueDatesUntil`), not just one, then advances `nextDueDate`; a template past `endDate` books what is left and deactivates. Each template's rows and its advanced `nextDueDate` go in **one batch** with deterministic ids `{templateId}_{yyyymmdd}` (`set`, so a retry or a second device rewrites the same docs instead of duplicating). It returns how many rows it created and Home merges them (`TransactionProvider.mergeBooked`) rather than refetching. Monthly templates keep an `anchorDay` so the 31st goes 31 Jan → 28 Feb → 31 Mar; older docs without it fall back to `nextDueDate.day`.
 
 ### Offline Writes
 
-Firestore applies writes to its local cache at once but only completes the Future on server ack. Every service write (transactions, categories, budgets, recurring, goals, debts) goes through `committed()` in `database_service.dart`, which hands the write to the SDK and logs a server rejection instead of waiting, so saving works with no signal. Auth and profile writes in `AuthService` still wait on purpose.
+Firestore applies writes to its local cache at once but only completes the Future on server ack. Every service write (transactions, categories, budgets, recurring, goals, debts) goes through `committed()` in `database_service.dart`, which hands the write to the SDK instead of waiting, so saving works with no signal. A server rejection is published on `WriteFailures.notifier`; the root toaster in `main.dart` shows it and the UI reconciles, so a denied write is never silent. Auth and profile writes in `AuthService` still wait on purpose.
 
 ### App Lock
 
@@ -365,9 +401,10 @@ Profile photo uploads use `--dart-define` at build time. See `cloudinary.defines
 
 ## Security Notes
 
-- `firestore.rules` is the only thing protecting user data (owner-only per document). Writes are also shape-checked (`validTx`, `validDebt`, …: string sizes, numeric amounts within ±1e12, ≤20 tags); keep those limits above the app's input limits (`kMaxSingleLine` 100, `kMaxMultiLine` 500 in `AppTextField`, `kMaxTags` / `kMaxTagLength` in `TagInputField`) and extend the matching `valid*()` when a model gains a field.
+- `firestore.rules` is the only thing protecting user data (owner-only per document). Writes are also shape-checked (`validTx`, `validDebt`, …: string sizes, numeric amounts within ±1e12, ≤20 tags, each a string; `receiptUrl` / `profilePicUrl` must be `https://res.cloudinary.com/...`; transfers need two different wallets; dates, wallet/goal/debt flags and counts are type-checked); keep those limits above the app's input limits (`kMaxSingleLine` 100, `kMaxMultiLine` 500 in `AppTextField`, `kMaxTags` / `kMaxTagLength` in `TagInputField`) and extend the matching `valid*()` when a model gains a field.
 - Notifications with amounts use `NotificationVisibility.private`. Exported PDF statements are deleted on logout, erase and account deletion (`deleteStatements()` in `profile.dart`). Deploy with `firebase deploy --only firestore:rules`; add a `match` block for every new collection.
-- `android:allowBackup="false"` — app data is not included in adb/cloud backups.
+- `android:allowBackup="false"` plus `dataExtractionRules` (`res/xml/data_extraction_rules.xml`, excludes everything from cloud backup and device transfer on Android 12+) and `usesCleartextTraffic="false"`.
+- Release signing: Gradle `release` config, env-only credentials with no defaults (CI fails when `COSTLY_KEYSTORE` or a password secret is missing). Release builds set `isMinifyEnabled` / `isShrinkResources` with keeps in `android/app/proguard-rules.pro`. CI actions are pinned to commit SHAs, secrets are scoped per step, and the keystore is deleted in an `always()` step.
 - App Check is not enabled yet. Turn it on with Play Integrity once the Play build is the only one in use; sideloaded APKs would fail attestation.
 - No self-update: Play forbids apps installing APKs, so `REQUEST_INSTALL_PACKAGES` is gone and updates come from Play (sideload users install the release APK by hand).
 - Reminders use `AndroidScheduleMode.inexactAllowWhileIdle`; `USE_EXACT_ALARM` is reserved by Play for alarm and calendar apps.
@@ -376,11 +413,11 @@ Profile photo uploads use `--dart-define` at build time. See `cloudinary.defines
 ## CI Notes
 
 - GitHub Actions workflow in `.github/workflows/github_release_on_tag.yml` — fires only on version tags
-- Required GitHub secrets: `DEBUG_KEYSTORE_BASE64`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET`. Optional: `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD` (default to the stock debug keystore's `android` / `androiddebugkey`).
+- Required GitHub secrets: `DEBUG_KEYSTORE_BASE64`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET`. Also required (no defaults): `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD`.
 - The workflow only accepts tags shaped `vMAJOR[.MINOR[.PATCH]]`.
 - `versionCode` is set from Unix time (not `run_number`) to guarantee strictly increasing codes across re-tags
 - Package id is `com.sakithasamarathunga.costly` (Play refuses `com.example.*`; fixed after the first upload). The Play AAB is built with every ABI; the release APK is arm64-only (`--target-platform android-arm64 --split-debug-info=build/symbols`): ~22 MB instead of the old 63.5 MB fat APK. 32-bit-only phones and x86 emulators need a debug build (`flutter run`). The keystore is passed via `COSTLY_KEYSTORE` and the workflow verifies the APK's signer before publishing.
-- Original app icon lives in `assets/source/newicon.png` (not bundled); `assets/images/newicon.png` is a 336px runtime copy. Regenerate launcher icons from the source file.
+- The launcher-icon source is `assets/source/newicon.png` (not bundled); the old 336px runtime copy `assets/images/newicon.png` was deleted. Regenerate launcher icons from the source file.
 - `tool/preview_main.dart` is a dev-only web harness (widgets/login/history/download dialog in light+dark with real fonts, no Firebase login): `flutter build web --target tool/preview_main.dart`.
 
 ## All Features Implemented

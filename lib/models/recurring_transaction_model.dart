@@ -41,18 +41,18 @@ class RecurringTransactionModel {
       Map<String, dynamic> map, String id) {
     return RecurringTransactionModel(
       id: id,
-      userId: map['userId'] ?? '',
-      title: map['title'] ?? '',
-      amount: (map['amount'] ?? 0).toDouble(),
-      type: map['type'] ?? 'expense',
-      category: map['category'] ?? 'Other',
-      notes: map['notes'] ?? '',
-      frequency: map['frequency'] ?? 'monthly',
+      userId: (map['userId'] as String?) ?? '',
+      title: (map['title'] as String?) ?? '',
+      amount: ((map['amount'] ?? 0) as num).toDouble(),
+      type: (map['type'] as String?) ?? 'expense',
+      category: (map['category'] as String?) ?? 'Other',
+      notes: (map['notes'] as String?) ?? '',
+      frequency: (map['frequency'] as String?) ?? 'monthly',
       nextDueDate: map['nextDueDate'] is Timestamp
           ? (map['nextDueDate'] as Timestamp).toDate()
           : DateTime.tryParse(map['nextDueDate']?.toString() ?? '') ??
               DateTime.now(),
-      isActive: map['isActive'] ?? true,
+      isActive: (map['isActive'] as bool?) ?? true,
       endDate: map['endDate'] is Timestamp
           ? (map['endDate'] as Timestamp).toDate()
           : map['endDate'] != null
@@ -106,9 +106,8 @@ class RecurringTransactionModel {
         frequency: frequency ?? this.frequency,
         nextDueDate: nextDueDate ?? this.nextDueDate,
         isActive: isActive ?? this.isActive,
-        endDate: identical(endDate, _sentinel)
-            ? this.endDate
-            : endDate as DateTime?,
+        endDate:
+            identical(endDate, _sentinel) ? this.endDate : endDate as DateTime?,
         anchorDay: anchorDay ?? this.anchorDay,
         walletId: walletId ?? this.walletId,
       );
@@ -133,6 +132,14 @@ class RecurringTransactionModel {
             anchorDay < lastDay ? anchorDay : lastDay, from.hour, from.minute);
     }
   }
+
+  /// Id of the transaction a template books for [date]. Fixed per template and
+  /// day, so booking the same date twice (a crash before `nextDueDate` was
+  /// saved, two devices) overwrites one row instead of adding a duplicate.
+  static String rowId(String templateId, DateTime date) =>
+      '${templateId}_${date.year.toString().padLeft(4, '0')}'
+      '${date.month.toString().padLeft(2, '0')}'
+      '${date.day.toString().padLeft(2, '0')}';
 
   /// Every due date from [nextDueDate] up to and including today, stopping at
   /// [endDate]. Empty when nothing is due yet.

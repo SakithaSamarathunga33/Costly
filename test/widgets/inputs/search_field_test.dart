@@ -5,12 +5,17 @@ import 'package:expense_tracker/widgets/inputs/search_field.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 void main() {
-  testWidgets('typing reports changes; clear button empties the field', (tester) async {
+  testWidgets('typing reports changes; clear button empties the field',
+      (tester) async {
     final controller = TextEditingController();
     final changes = <String>[];
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
-      home: Scaffold(body: SearchField(controller: controller, hint: 'Search income', onChanged: changes.add)),
+      home: Scaffold(
+          body: SearchField(
+              controller: controller,
+              hint: 'Search income',
+              onChanged: changes.add)),
     ));
     expect(find.text('Search income'), findsOneWidget);
     expect(find.byIcon(Symbols.close_rounded), findsNothing);

@@ -76,7 +76,8 @@ void main() {
       expect(p.immediate, isTrue);
     });
 
-    test('waits while auth is still starting, instead of saying signed out', () {
+    test('waits while auth is still starting, instead of saying signed out',
+        () {
       expect(decide(loggedIn: false, authBusy: true), isNull);
     });
 

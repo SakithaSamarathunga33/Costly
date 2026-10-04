@@ -39,6 +39,19 @@ class AppLock {
     final prefs = await SharedPreferences.getInstance();
     enabled.value = prefs.getBool(_key) ?? false;
     grace.value = Duration(seconds: prefs.getInt(_graceKey) ?? 60);
+    // The phone's screen lock was removed since the lock was turned on: the
+    // prompt could never pass, so the app would be shut for good. Switch the
+    // lock off rather than trap the owner out of their own data.
+    if (enabled.value) {
+      try {
+        if (!await _auth.isDeviceSupported()) {
+          enabled.value = false;
+          await prefs.setBool(_key, false);
+        }
+      } catch (e) {
+        debugPrint('App lock support check: $e');
+      }
+    }
     await _syncSecure();
   }
 

@@ -1,3 +1,4 @@
+import '../feedback/tappable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -65,58 +66,52 @@ class AppFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Semantics(
-      button: true,
+    return Tappable(
       selected: selected,
       label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: SizedBox(
-          height: 44,
-          child: Center(
-            child: AnimatedScale(
-              scale: selected ? 1 : 0.98,
+      minSize: 44,
+      radius: AppRadius.sm,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: SizedBox(
+        height: 44,
+        child: Center(
+          child: AnimatedScale(
+            scale: selected ? 1 : 0.98,
+            duration: AppMotion.of(context, AppMotion.fast),
+            child: AnimatedContainer(
               duration: AppMotion.of(context, AppMotion.fast),
-              child: AnimatedContainer(
-                duration: AppMotion.of(context, AppMotion.fast),
-                height: 36,
-                padding: EdgeInsets.only(
-                    left: selected && showCheck ? 10 : 14, right: 14),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? colors.primary.withValues(alpha: 0.26)
-                      : colors.surfaceVariant,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: selected
-                      ? Border.all(
-                          color: colors.primary.withValues(alpha: 0.7))
-                      : null,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (selected && showCheck) ...[
-                      Icon(Symbols.check_rounded,
-                          size: 14, color: colors.lavender),
-                      const SizedBox(width: 6),
-                    ],
-                    Text(
-                      label,
-                      style: AppTypography.labelMedium.copyWith(
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w400,
-                        color: selected
-                            ? colors.textPrimary
-                            : colors.textSecondary,
-                      ),
-                    ),
+              height: 36,
+              padding: EdgeInsets.only(
+                  left: selected && showCheck ? 10 : 14, right: 14),
+              decoration: BoxDecoration(
+                color: selected
+                    ? colors.primary.withValues(alpha: 0.26)
+                    : colors.surfaceVariant,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: selected
+                    ? Border.all(color: colors.primary.withValues(alpha: 0.7))
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (selected && showCheck) ...[
+                    Icon(Symbols.check_rounded,
+                        size: 14, color: colors.lavender),
+                    const SizedBox(width: 6),
                   ],
-                ),
+                  Text(
+                    label,
+                    style: AppTypography.labelMedium.copyWith(
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      color:
+                          selected ? colors.textPrimary : colors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -144,49 +139,41 @@ class FilterDropdownChip extends StatelessWidget {
     final colors = context.colors;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: Semantics(
-        button: true,
+      child: Tappable(
         label: label,
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            height: 44,
-            child: Center(
-              child: Container(
-                height: 36,
-                padding: const EdgeInsets.only(left: 14, right: 10),
-                decoration: BoxDecoration(
-                  color: active
-                      ? colors.primary.withValues(alpha: 0.26)
-                      : colors.surfaceVariant,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: active
-                      ? Border.all(
-                          color: colors.primary.withValues(alpha: 0.7))
-                      : null,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      label,
-                      style: AppTypography.labelMedium.copyWith(
-                        fontWeight:
-                            active ? FontWeight.w600 : FontWeight.w400,
-                        color: active
-                            ? colors.textPrimary
-                            : colors.textSecondary,
-                      ),
+        minSize: 44,
+        radius: AppRadius.sm,
+        onTap: onTap,
+        child: SizedBox(
+          height: 44,
+          child: Center(
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.only(left: 14, right: 10),
+              decoration: BoxDecoration(
+                color: active
+                    ? colors.primary.withValues(alpha: 0.26)
+                    : colors.surfaceVariant,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: active
+                    ? Border.all(color: colors.primary.withValues(alpha: 0.7))
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: AppTypography.labelMedium.copyWith(
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                      color: active ? colors.textPrimary : colors.textSecondary,
                     ),
-                    const SizedBox(width: 4),
-                    Icon(Symbols.keyboard_arrow_down_rounded,
-                        size: 16,
-                        color:
-                            active ? colors.lavender : colors.textSecondary),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Symbols.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: active ? colors.lavender : colors.textSecondary),
+                ],
               ),
             ),
           ),

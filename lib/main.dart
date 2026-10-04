@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -28,6 +31,9 @@ import 'screens/edit_transaction.dart';
 import 'screens/edit_profile.dart';
 import 'screens/main_shell.dart';
 import 'services/app_lock_service.dart';
+import 'services/database_service.dart';
+import 'services/session_cleanup.dart';
+import 'utils/top_toast.dart';
 import 'widgets/app_lock_gate.dart';
 import 'widgets/home_widget_updater.dart';
 import 'screens/income_list_screen.dart';
@@ -35,6 +41,7 @@ import 'screens/expense_list_screen.dart';
 import 'screens/budget_settings.dart';
 import 'screens/transfer_sheet.dart';
 import 'screens/wallets_screen.dart';
+import 'screens/profile.dart' show wipeLocalSession;
 
 Route<dynamic>? generateRoute(RouteSettings settings) {
   switch (settings.name) {
@@ -213,8 +220,46 @@ PageRouteBuilder<T> _fadeRoute<T>(Widget page) {
   );
 }
 
+/// The one place every uncaught error ends up (framework, async, platform).
+/// Today it only logs; send it to Crashlytics or Sentry here later and every
+/// error source is covered at once.
+void reportError(Object error, StackTrace? stack, {String source = 'app'}) {
+  debugPrint('[$source] $error\n$stack');
+  // TODO(crashlytics): FirebaseCrashlytics.instance.recordError(error, stack);
+}
+
+/// Installs the global handlers. Release builds also swap the red error
+/// screen for a plain message.
+void installErrorHandling() {
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    reportError(details.exception, details.stack, source: 'flutter');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    reportError(error, stack, source: 'platform');
+    return true; // handled: do not crash the app
+  };
+  if (kReleaseMode) {
+    ErrorWidget.builder = (details) => const ColoredBox(
+          color: Color(0xFF14111C),
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Something went wrong here. Go back and try again.',
+                textAlign: TextAlign.center,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(color: Color(0xFFE9E4F5), fontSize: 15),
+              ),
+            ),
+          ),
+        );
+  }
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  installErrorHandling();
   // The package ships three ~10MB variable fonts and the build tools only
   // tree-shake a font that is referenced somewhere. Without this the two
   // styles the app never uses would be bundled whole.
@@ -227,7 +272,65 @@ void main() async {
     themeProvider.init(),
     AppLock.init(),
   ]);
+  // Before anything reads Firestore: clearPersistence() only works then.
+  await clearFirestoreCacheIfPending();
+  unawaited(deleteStatements());
   runApp(ExpenseTrackerApp(themeProvider: themeProvider));
+}
+
+final _navigatorKey = GlobalKey<NavigatorState>();
+
+/// Tells the user when the server rejected a write (the app saved it locally
+/// first), and refetches so the screen stops showing a row that never landed.
+/// Needs an [Overlay] above it for the toast.
+class _WriteFailureToaster extends StatefulWidget {
+  const _WriteFailureToaster({required this.child});
+  final Widget child;
+
+  @override
+  State<_WriteFailureToaster> createState() => _WriteFailureToasterState();
+}
+
+class _WriteFailureToasterState extends State<_WriteFailureToaster> {
+  DateTime? _lastToast;
+  Timer? _refetch;
+
+  @override
+  void initState() {
+    super.initState();
+    WriteFailures.notifier.addListener(_onFailure);
+  }
+
+  @override
+  void dispose() {
+    WriteFailures.notifier.removeListener(_onFailure);
+    _refetch?.cancel();
+    super.dispose();
+  }
+
+  void _onFailure() {
+    final failure = WriteFailures.notifier.value;
+    if (failure == null || !mounted) return;
+    // A burst of rejections (a batch, a retry loop) is one toast.
+    final now = DateTime.now();
+    if (_lastToast == null ||
+        now.difference(_lastToast!) > const Duration(seconds: 4)) {
+      _lastToast = now;
+      showTopToast(context, failure.message, isError: true);
+    }
+    _refetch?.cancel();
+    _refetch = Timer(const Duration(seconds: 1), () {
+      if (!mounted) return;
+      final auth = context.read<AuthProvider>();
+      if (auth.isLoggedIn) {
+        unawaited(
+            context.read<TransactionProvider>().fetchTransactions(auth.userId));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class ExpenseTrackerApp extends StatelessWidget {
@@ -260,22 +363,45 @@ class ExpenseTrackerApp extends StatelessWidget {
             onGenerateRoute: generateRoute,
             // Honour the system font size (accessibility) but cap it so fixed-height
             // rows, chips and the hero card cannot overflow at the extreme settings.
-            builder: (context, child) => ListenableBuilder(
-              listenable: Listenable.merge([AppLock.enabled, AppLock.grace]),
-              builder: (context, _) => AppLockGate(
-                enabled: AppLock.enabled.value,
-                authenticate: AppLock.authenticate,
-                grace: AppLock.grace.value,
-                child: MediaQuery.withClampedTextScaling(
-                  minScaleFactor: 1.0,
-                  maxScaleFactor: 1.3,
-                  child: child!,
+            navigatorKey: _navigatorKey,
+            // The Overlay gives the write-failure toast somewhere to live
+            // above the navigator.
+            builder: (context, child) => Overlay(
+              initialEntries: [
+                OverlayEntry(
+                  builder: (_) => _WriteFailureToaster(
+                    child: ListenableBuilder(
+                      listenable:
+                          Listenable.merge([AppLock.enabled, AppLock.grace]),
+                      builder: (_, __) => AppLockGate(
+                        enabled: AppLock.enabled.value,
+                        authenticate: AppLock.authenticate,
+                        onSignOut: () => _signOutFromLock(context),
+                        grace: AppLock.grace.value,
+                        child: MediaQuery.withClampedTextScaling(
+                          minScaleFactor: 1.0,
+                          maxScaleFactor: 2.0,
+                          child: child!,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The lock screen's way out when the device check cannot pass.
+Future<void> _signOutFromLock(BuildContext context) async {
+  final auth = context.read<AuthProvider>();
+  final wipe = wipeLocalSession(context);
+  await auth.logout();
+  await wipe;
+  _navigatorKey.currentState
+      ?.pushNamedAndRemoveUntil('/login_screen', (_) => false);
 }

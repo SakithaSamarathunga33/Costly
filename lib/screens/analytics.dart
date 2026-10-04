@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import '../widgets/feedback/tappable.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
@@ -210,59 +212,60 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   Widget _rangePill(TransactionProvider tx, String label, bool hasRange) {
     final colors = context.colors;
-    return Semantics(
-      button: true,
+    return Tappable(
       label: 'Date range: $label',
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _pickDateRange(tx),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Center(
-            widthFactor: 1,
-            child: Container(
-              padding: const EdgeInsets.only(left: 14, right: 8),
-              height: 38,
-              decoration: BoxDecoration(
-                color: colors.surfaceVariant,
-                borderRadius: BorderRadius.circular(AppRadius.full),
-                border: Border.all(color: colors.border),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(label,
-                      style: AppTypography.labelMedium
-                          .copyWith(color: colors.textPrimary)),
-                  const SizedBox(width: 4),
-                  hasRange
-                      ? Semantics(
-                          button: true,
-                          label: 'Clear date range',
-                          excludeSemantics: true,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: tx.clearCustomDateRange,
-                            child: Icon(Symbols.close_rounded,
-                                size: 16, color: colors.lavender),
-                          ),
-                        )
-                      : Icon(Symbols.keyboard_arrow_down_rounded,
-                          size: 16, color: colors.textSecondary),
-                ],
-              ),
-            ),
-          ),
+      radius: AppRadius.full,
+      onTap: () => _pickDateRange(tx),
+      customActions: {
+        if (hasRange)
+          const CustomSemanticsAction(label: 'Clear date range'):
+              tx.clearCustomDateRange,
+      },
+      child: Container(
+        padding: const EdgeInsets.only(left: 14, right: 8),
+        height: 38,
+        decoration: BoxDecoration(
+          color: colors.surfaceVariant,
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          border: Border.all(color: colors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label,
+                style: AppTypography.labelMedium
+                    .copyWith(color: colors.textPrimary)),
+            const SizedBox(width: 4),
+            hasRange
+                ? Tappable(
+                    label: 'Clear date range',
+                    minSize: 32,
+                    radius: AppRadius.full,
+                    onTap: tx.clearCustomDateRange,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(Symbols.close_rounded,
+                          size: 16, color: colors.lavender),
+                    ),
+                  )
+                : Icon(Symbols.keyboard_arrow_down_rounded,
+                    size: 16, color: colors.textSecondary),
+          ],
         ),
       ),
     );
   }
 
-  Widget _caption(BuildContext context, String text) => Text(
-        text.toUpperCase(),
-        style: AppTypography.labelSmall
-            .copyWith(letterSpacing: 1.2, color: context.colors.textSecondary),
+  // Sentence case for screen readers; the small-caps look is display only.
+  Widget _caption(BuildContext context, String text) => Semantics(
+        header: true,
+        label: text,
+        excludeSemantics: true,
+        child: Text(
+          text.toUpperCase(),
+          style: AppTypography.labelSmall.copyWith(
+              letterSpacing: 1.2, color: context.colors.textSecondary),
+        ),
       );
 
   // ── Expenses ────────────────────────────────────────────────────────────
@@ -290,7 +293,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         tx.rollingSixMonthExpenseTotals.every((v) => v == 0)) {
       return const EmptyState(
         icon: Symbols.pie_chart_rounded,
-        title: 'No expense data.',
+        title: 'No expense data',
         subtitle: 'Add an expense to see where\nyour money goes.',
       );
     }
@@ -598,7 +601,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     if (income == 0 && sources.isEmpty && inc6.every((v) => v == 0)) {
       return const EmptyState(
         icon: Symbols.savings_rounded,
-        title: 'No income data.',
+        title: 'No income data',
         subtitle: 'Record income to see where\nit comes from.',
       );
     }
@@ -764,7 +767,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     if (trends.isEmpty) {
       return const EmptyState(
         icon: Symbols.show_chart_rounded,
-        title: 'No spending data yet.',
+        title: 'No spending data yet',
         subtitle: 'Category history appears once\nyou add expenses.',
       );
     }

@@ -5,6 +5,7 @@ import '../../theme/app_typography.dart';
 import '../../utils/constants.dart';
 import '../category_icon_picker_grid.dart';
 import '../feedback/app_button.dart';
+import '../feedback/tappable.dart';
 import '../layout/app_bottom_sheet.dart';
 import '../money/category_icon.dart';
 import 'app_text_field.dart';
@@ -162,33 +163,29 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           children: [
-            for (final c in kColorPool)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+            for (final (i, c) in kColorPool.indexed)
+              Tappable(
+                label: 'Color ${i + 1}',
+                selected: c == _colorValue,
+                radius: 24,
                 onTap: () {
                   _colorValue = c;
                   _sync();
                 },
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: Color(c),
-                        shape: BoxShape.circle,
-                        border: c == _colorValue
-                            ? Border.all(color: colors.textPrimary, width: 2.5)
-                            : null,
-                      ),
-                      child: c == _colorValue
-                          ? Icon(Symbols.check_rounded,
-                              color: colors.surface, size: 16)
-                          : null,
-                    ),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: Color(c),
+                    shape: BoxShape.circle,
+                    border: c == _colorValue
+                        ? Border.all(color: colors.textPrimary, width: 2.5)
+                        : null,
                   ),
+                  child: c == _colorValue
+                      ? Icon(Symbols.check_rounded,
+                          color: colors.surface, size: 16)
+                      : null,
                 ),
               ),
           ],

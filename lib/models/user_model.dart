@@ -20,11 +20,11 @@ class UserModel {
   factory UserModel.fromMap(Map<String, dynamic> map, String id) {
     return UserModel(
       id: id,
-      name: map['name'] ?? '',
-      email: map['email'] ?? '',
-      profilePicUrl: map['profilePicUrl'],
-      phone: map['phone'],
-      currency: map['currency'] ?? 'USD',
+      name: (map['name'] as String?) ?? '',
+      email: (map['email'] as String?) ?? '',
+      profilePicUrl: map['profilePicUrl'] as String?,
+      phone: map['phone'] as String?,
+      currency: (map['currency'] as String?) ?? 'USD',
     );
   }
 

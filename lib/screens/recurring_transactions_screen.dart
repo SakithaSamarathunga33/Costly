@@ -74,106 +74,121 @@ class _RecurringTransactionsScreenState
         children: [
           provider.isLoading && all.isEmpty
               ? const Center(child: CircularProgressIndicator())
-              : all.isEmpty
+              : provider.error != null && all.isEmpty
                   ? Center(
-                      child: EmptyState(
-                        icon: Symbols.repeat_rounded,
-                        title: 'No recurring transactions.',
-                        subtitle: 'Add salary, subscriptions\nand bills once.',
-                        actionLabel: 'Add recurring',
-                        onAction: () => _showSheet(context, auth.userId),
+                      child: ErrorState(
+                        message: provider.error!,
+                        onRetry: () => provider.fetchAndProcess(auth.userId),
                       ),
                     )
-                  : ListView(
-                      padding: const EdgeInsets.only(top: 6, bottom: 110),
-                      children: [
-                        AppCard(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
+                  : all.isEmpty
+                      ? Center(
+                          child: ListView(
+                            shrinkWrap: true,
                             children: [
-                              Icon(Symbols.repeat_rounded,
-                                  size: 20, color: colors.lavender),
-                              const SizedBox(width: 10),
-                              Text('Monthly impact:',
-                                  style: AppTypography.labelMedium.copyWith(
-                                      fontSize: 12,
-                                      color: colors.textSecondary)),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: Text.rich(
-                                    TextSpan(
-                                      style: AppTypography.labelMedium.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures()
-                                        ],
-                                      ),
-                                      children: [
-                                        TextSpan(
-                                          text:
-                                              '+ ${AppMoneyFormat.currency(symbol, income, decimalDigits: 0)}',
-                                          style:
-                                              TextStyle(color: colors.income),
-                                        ),
-                                        const TextSpan(text: '   '),
-                                        TextSpan(
-                                          text:
-                                              '− ${AppMoneyFormat.currency(symbol, expense, decimalDigits: 0)}',
-                                          style: TextStyle(
-                                              color: colors.textPrimary),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              EmptyState(
+                                icon: Symbols.repeat_rounded,
+                                title: 'No recurring transactions',
+                                subtitle:
+                                    'Add salary, subscriptions\nand bills once.',
+                                actionLabel: 'Add recurring',
+                                onAction: () =>
+                                    _showSheet(context, auth.userId),
+                              )
                             ],
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                        SegmentedToggle<String>(
-                          options: const [
-                            SegmentOption('all', 'All'),
-                            SegmentOption('income', 'Income'),
-                            SegmentOption('expense', 'Expenses'),
-                          ],
-                          value: _tab,
-                          onChanged: (v) => setState(() => _tab = v),
-                        ),
-                        const SizedBox(height: 16),
-                        for (final item in list)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: _RecurringTile(
-                              item: item,
-                              symbol: symbol,
-                              customCats: customCats,
-                              onToggle: () => provider.toggleActive(item),
-                              onEdit: () => _showSheet(context, auth.userId,
-                                  existing: item),
-                              onDelete: () async {
-                                final ok = await showConfirmDialog(
-                                  context,
-                                  title: 'Delete "${item.title}"?',
-                                  message:
-                                      "Future transactions won't be created. Past ones stay.",
-                                  confirmLabel: 'Delete',
-                                  destructive: true,
-                                );
-                                if (!ok || !context.mounted) return;
-                                await provider.delete(item.id);
-                                if (context.mounted) {
-                                  showTopToast(
-                                      context, '${item.title} deleted');
-                                }
-                              },
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.only(top: 6, bottom: 110),
+                          children: [
+                            AppCard(
+                              padding: const EdgeInsets.all(16),
+                              child: Row(
+                                children: [
+                                  Icon(Symbols.repeat_rounded,
+                                      size: 20, color: colors.lavender),
+                                  const SizedBox(width: 10),
+                                  Text('Monthly impact:',
+                                      style: AppTypography.labelMedium.copyWith(
+                                          fontSize: 12,
+                                          color: colors.textSecondary)),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text.rich(
+                                        TextSpan(
+                                          style: AppTypography.labelMedium
+                                              .copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures()
+                                            ],
+                                          ),
+                                          children: [
+                                            TextSpan(
+                                              text:
+                                                  '+ ${AppMoneyFormat.currency(symbol, income, decimalDigits: 0)}',
+                                              style: TextStyle(
+                                                  color: colors.income),
+                                            ),
+                                            const TextSpan(text: '   '),
+                                            TextSpan(
+                                              text:
+                                                  '− ${AppMoneyFormat.currency(symbol, expense, decimalDigits: 0)}',
+                                              style: TextStyle(
+                                                  color: colors.textPrimary),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
+                            const SizedBox(height: 16),
+                            SegmentedToggle<String>(
+                              options: const [
+                                SegmentOption('all', 'All'),
+                                SegmentOption('income', 'Income'),
+                                SegmentOption('expense', 'Expenses'),
+                              ],
+                              value: _tab,
+                              onChanged: (v) => setState(() => _tab = v),
+                            ),
+                            const SizedBox(height: 16),
+                            for (final item in list)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: _RecurringTile(
+                                  item: item,
+                                  symbol: symbol,
+                                  customCats: customCats,
+                                  onToggle: () => provider.toggleActive(item),
+                                  onEdit: () => _showSheet(context, auth.userId,
+                                      existing: item),
+                                  onDelete: () async {
+                                    final ok = await showConfirmDialog(
+                                      context,
+                                      title: 'Delete "${item.title}"?',
+                                      message:
+                                          "Future transactions won't be created. Past ones stay.",
+                                      confirmLabel: 'Delete',
+                                      destructive: true,
+                                    );
+                                    if (!ok || !context.mounted) return;
+                                    await provider.delete(item.id);
+                                    if (context.mounted) {
+                                      showTopToast(
+                                          context, '${item.title} deleted');
+                                    }
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
           Positioned(
             right: 0,
             bottom: 24,

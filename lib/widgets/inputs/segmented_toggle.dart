@@ -1,3 +1,4 @@
+import '../feedback/tappable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../theme/app_colors.dart';
@@ -53,8 +54,9 @@ class SegmentedToggle<T> extends StatelessWidget {
           AnimatedAlign(
             duration: AppMotion.of(context, AppMotion.smooth),
             curve: AppMotion.morph,
-            alignment:
-                n == 1 ? Alignment.center : Alignment(-1 + 2 * index / (n - 1), 0),
+            alignment: n == 1
+                ? Alignment.center
+                : Alignment(-1 + 2 * index / (n - 1), 0),
             child: FractionallySizedBox(
               widthFactor: 1 / n,
               heightFactor: 1,
@@ -80,49 +82,45 @@ class SegmentedToggle<T> extends StatelessWidget {
             children: [
               for (final o in options)
                 Expanded(
-                  child: Semantics(
-                    button: true,
+                  child: Tappable(
                     selected: o.value == value,
                     label: o.label,
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        if (o.value == value) return;
-                        HapticFeedback.selectionClick();
-                        onChanged(o.value);
-                      },
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (o.icon != null) ...[
-                            Icon(
-                              o.icon,
-                              size: 16,
+                    radius: AppRadius.md,
+                    onTap: () {
+                      if (o.value == value) return;
+                      HapticFeedback.selectionClick();
+                      onChanged(o.value);
+                    },
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (o.icon != null) ...[
+                          Icon(
+                            o.icon,
+                            size: 16,
+                            color: o.value == value
+                                ? (o.iconColor ?? colors.textPrimary)
+                                : colors.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            o.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelMedium.copyWith(
+                              fontSize: 14,
+                              fontWeight: o.value == value
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
                               color: o.value == value
-                                  ? (o.iconColor ?? colors.textPrimary)
+                                  ? colors.textPrimary
                                   : colors.textSecondary,
                             ),
-                            const SizedBox(width: 6),
-                          ],
-                          Flexible(
-                            child: Text(
-                              o.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.labelMedium.copyWith(
-                                fontSize: 14,
-                                fontWeight: o.value == value
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: o.value == value
-                                    ? colors.textPrimary
-                                    : colors.textSecondary,
-                              ),
-                            ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

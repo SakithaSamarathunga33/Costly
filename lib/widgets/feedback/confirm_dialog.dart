@@ -119,6 +119,9 @@ class ConfirmSheetBody extends StatelessWidget {
                 child: AppButton(
                   label: cancelLabel,
                   variant: AppButtonVariant.secondary,
+                  // A destructive confirm opens on Cancel, so a stray Enter
+                  // keeps the data.
+                  autofocus: destructive,
                   onPressed: () => Navigator.of(context).pop(false),
                 ),
               ),

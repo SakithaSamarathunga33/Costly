@@ -28,7 +28,10 @@ void main() {
 
   double bal(String id, {bool isDefault = false, double opening = 0}) =>
       walletBalance(
-          walletId: id, isDefault: isDefault, openingBalance: opening, txs: txs);
+          walletId: id,
+          isDefault: isDefault,
+          openingBalance: opening,
+          txs: txs);
 
   test('opening plus income minus expenses, transfers move money across', () {
     expect(bal('cash', opening: 100), 100 + 1000 - 300 + 200);
@@ -42,7 +45,8 @@ void main() {
   });
 
   test('the wallet balances add up to the app total', () {
-    final total = bal('cash', isDefault: true, opening: 100) + bal('bank', opening: 10);
+    final total =
+        bal('cash', isDefault: true, opening: 100) + bal('bank', opening: 10);
     final lifetime = txs.fold(0.0, (s, t) => s + t.signedAmount);
     expect(total, lifetime + 110);
   });

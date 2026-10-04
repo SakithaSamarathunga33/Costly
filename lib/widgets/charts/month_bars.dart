@@ -124,8 +124,7 @@ class MonthBars extends StatelessWidget {
                                   end: Alignment.bottomCenter,
                                 )
                               : null,
-                          borderRadius:
-                              BorderRadius.circular(large ? 10 : 6),
+                          borderRadius: BorderRadius.circular(large ? 10 : 6),
                         ),
                       ),
                     ),
@@ -171,7 +170,10 @@ class MonthBars extends StatelessWidget {
         return Semantics(
           container: true,
           label: 'Six month chart: '
-              '${[for (var i = 0; i < values.length; i++) '${labels[i]} ${AppMoneyFormat.compact(values[i])}'].join(', ')}',
+              '${[
+            for (var i = 0; i < values.length; i++)
+              '${labels[i]} ${AppMoneyFormat.compact(values[i])}'
+          ].join(', ')}',
           excludeSemantics: true,
           child: chart,
         );

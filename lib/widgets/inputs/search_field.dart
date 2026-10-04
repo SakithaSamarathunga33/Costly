@@ -1,3 +1,4 @@
+import '../feedback/tappable.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
@@ -78,8 +79,8 @@ class _SearchFieldState extends State<SearchField> {
               autofocus: widget.autofocus,
               onChanged: widget.onChanged,
               cursorColor: colors.lavender,
-              style: AppTypography.bodyLarge
-                  .copyWith(fontWeight: FontWeight.w400, color: colors.textPrimary),
+              style: AppTypography.bodyLarge.copyWith(
+                  fontWeight: FontWeight.w400, color: colors.textPrimary),
               decoration: InputDecoration(
                 hintText: widget.hint,
                 hintStyle: AppTypography.bodyLarge.copyWith(
@@ -96,30 +97,27 @@ class _SearchFieldState extends State<SearchField> {
             listenable: widget.controller,
             builder: (context, _) => widget.controller.text.isEmpty
                 ? const SizedBox(width: 8)
-                : Semantics(
-                    button: true,
+                : Tappable(
                     label: 'Clear search',
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        widget.controller.clear();
-                        widget.onChanged?.call('');
-                      },
-                      child: SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Center(
-                          child: Container(
-                            width: 28,
-                            height: 28,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: colors.border,
-                            ),
-                            child: Icon(Symbols.close_rounded,
-                                size: 14, color: colors.textSecondary),
+                    minSize: 44,
+                    radius: AppRadius.full,
+                    onTap: () {
+                      widget.controller.clear();
+                      widget.onChanged?.call('');
+                    },
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: colors.border,
                           ),
+                          child: Icon(Symbols.close_rounded,
+                              size: 14, color: colors.textSecondary),
                         ),
                       ),
                     ),

@@ -27,8 +27,8 @@ String? monthlyReport(
   final money = NumberFormat('#,##0');
   String amount(double v) => '$currencySymbol ${money.format(v)}';
 
-  final out = StringBuffer(
-      '${DateFormat('MMMM').format(month)}: spent ${amount(now)}');
+  final out =
+      StringBuffer('${DateFormat('MMMM').format(month)}: spent ${amount(now)}');
   if (before > 0) {
     final change = ((now - before) / before * 100).round();
     final prevName = DateFormat('MMMM').format(previous);

@@ -40,8 +40,8 @@ void main() {
 
   test('the brand gradient runs deep -> primary -> light in both themes', () {
     for (final c in [AppColors.light(), AppColors.dark()]) {
-      expect(c.gradient.colors,
-          [c.primaryDeep, c.primary, c.primaryGradientEnd]);
+      expect(
+          c.gradient.colors, [c.primaryDeep, c.primary, c.primaryGradientEnd]);
     }
   });
 

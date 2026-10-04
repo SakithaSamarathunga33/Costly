@@ -43,12 +43,40 @@ service cloud.firestore {
     function optMoney(d, k) {
       return !(k in d) || d[k] == null || money(d, k);
     }
+    // Absent, null or an https Cloudinary delivery URL (what the app stores).
+    // '' is allowed for profilePicUrl clears.
+    function optCloudUrl(d, k) {
+      return !(k in d) || d[k] == null
+          || (d[k] is string && d[k].size() <= 500
+              && (d[k] == '' || d[k].matches('https://res\\.cloudinary\\.com/.*')));
+    }
+    function optBool(d, k) {
+      return !(k in d) || d[k] == null || d[k] is bool;
+    }
+    function optInt(d, k, max) {
+      return !(k in d) || d[k] == null || (d[k] is int && d[k] >= 0 && d[k] <= max);
+    }
+    function optTime(d, k) {
+      return !(k in d) || d[k] == null || d[k] is timestamp;
+    }
+    // At most 20 tags; join() errors (so the rule denies) on a non-string
+    // element, and the joined length caps each tag (app limit 30, allowed 60).
+    function validTags(d) {
+      return !('tags' in d)
+          || (d.tags is list && d.tags.size() <= 20 && d.tags.join('|').size() <= 1260);
+    }
+    // A transfer needs two different wallets.
+    function validTransfer(d) {
+      return d.type != 'transfer'
+          || (str(d, 'walletId', 200) && str(d, 'toWalletId', 200)
+              && d.walletId != d.toWalletId);
+    }
     function validTx(d) {
       return str(d, 'title', 200) && money(d, 'amount')
           && d.type in ['income', 'expense', 'transfer']
           && optStr(d, 'category', 100) && optStr(d, 'notes', 1000)
-          && (!('tags' in d) || (d.tags is list && d.tags.size() <= 20))
-          && optStr(d, 'receiptUrl', 500) && optStr(d, 'splitId', 100)
+          && validTags(d) && validTransfer(d) && optTime(d, 'date')
+          && optCloudUrl(d, 'receiptUrl') && optStr(d, 'splitId', 100)
           && optStr(d, 'walletId', 200) && optStr(d, 'toWalletId', 200);
     }
     function validRecurring(d) {
@@ -58,25 +86,32 @@ service cloud.firestore {
     }
     function validGoal(d) {
       return str(d, 'name', 200)
-          && money(d, 'targetAmount') && optMoney(d, 'savedAmount');
+          && money(d, 'targetAmount') && optMoney(d, 'savedAmount')
+          && optStr(d, 'icon', 100) && optInt(d, 'color', 4294967295)
+          && optTime(d, 'deadline') && optTime(d, 'createdAt');
     }
     function validDebt(d) {
       return str(d, 'name', 200) && optStr(d, 'person', 200)
           && money(d, 'totalAmount') && optMoney(d, 'paidAmount')
-          && optStr(d, 'notes', 1000) && optStr(d, 'category', 100);
+          && optStr(d, 'notes', 1000) && optStr(d, 'category', 100)
+          && optStr(d, 'debtType', 40) && optInt(d, 'installments', 1000)
+          && optTime(d, 'dueDate') && optTime(d, 'purchaseDate')
+          && optTime(d, 'createdAt');
     }
     function validWallet(d) {
       return str(d, 'name', 200) && optMoney(d, 'openingBalance')
-          && optStr(d, 'icon', 100);
+          && optStr(d, 'icon', 100) && optBool(d, 'isDefault')
+          && optInt(d, 'color', 4294967295) && optTime(d, 'createdAt');
     }
     function validBudget(d) {
       return optMoney(d, 'overall')
+          && optInt(d, 'year', 9999) && optInt(d, 'month', 12)
           && (!('categories' in d) || (d.categories is map && d.categories.size() <= 200));
     }
     function validUser(d) {
       return optStr(d, 'name', 200) && optStr(d, 'email', 320)
           && optStr(d, 'phone', 40) && optStr(d, 'currency', 10)
-          && optStr(d, 'profilePicUrl', 500);
+          && optCloudUrl(d, 'profilePicUrl');
     }
     function validCategory(d) {
       return str(d, 'name', 200) && optStr(d, 'icon', 100) && optStr(d, 'type', 20);

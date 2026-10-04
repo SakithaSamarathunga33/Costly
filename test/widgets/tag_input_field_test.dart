@@ -12,7 +12,8 @@ class _Host extends StatefulWidget {
 class _HostState extends State<_Host> {
   List<String> tags = [];
   @override
-  Widget build(BuildContext context) => TagInputField(tags: tags, onChanged: (t) => setState(() => tags = t));
+  Widget build(BuildContext context) =>
+      TagInputField(tags: tags, onChanged: (t) => setState(() => tags = t));
 }
 
 void main() {
@@ -21,7 +22,8 @@ void main() {
         home: const Scaffold(body: _Host()),
       ));
 
-  testWidgets('submit adds a lowercase tag, duplicates are ignored', (tester) async {
+  testWidgets('submit adds a lowercase tag, duplicates are ignored',
+      (tester) async {
     await pump(tester);
     await tester.enterText(find.byType(TextField), 'Food');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -33,7 +35,8 @@ void main() {
     expect(find.text('#food'), findsOneWidget);
   });
 
-  testWidgets('trailing comma adds a tag and tapping a chip removes it', (tester) async {
+  testWidgets('trailing comma adds a tag and tapping a chip removes it',
+      (tester) async {
     await pump(tester);
     await tester.enterText(find.byType(TextField), 'rent,');
     await tester.pump();

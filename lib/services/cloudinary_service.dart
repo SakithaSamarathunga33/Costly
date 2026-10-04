@@ -22,6 +22,8 @@ class CloudinaryService {
   static bool get isConfigured =>
       _cloudName.isNotEmpty && _uploadPreset.isNotEmpty;
 
+  static const Duration _timeout = Duration(seconds: 30);
+
   static final CloudinaryService _instance = CloudinaryService._internal();
   factory CloudinaryService() => _instance;
   CloudinaryService._internal();
@@ -76,16 +78,18 @@ class CloudinaryService {
       );
 
       // Send request
-      final streamedResponse = await request.send();
-      final response = await http.Response.fromStream(streamedResponse);
+      // A stalled connection must not leave the upload dialog up forever.
+      final streamedResponse = await request.send().timeout(_timeout);
+      final response =
+          await http.Response.fromStream(streamedResponse).timeout(_timeout);
 
       if (response.statusCode == 200) {
         final responseData = json.decode(response.body);
         return responseData['secure_url'] as String;
       } else {
         final errorData = json.decode(response.body);
-        final errorMsg =
-            errorData['error']?['message'] ?? 'Upload failed (${response.statusCode})';
+        final errorMsg = errorData['error']?['message'] ??
+            'Upload failed (${response.statusCode})';
         debugPrint('Cloudinary upload error: $errorMsg');
         throw Exception(errorMsg);
       }

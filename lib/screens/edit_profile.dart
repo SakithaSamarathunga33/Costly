@@ -1,3 +1,4 @@
+import '../utils/image_url.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -6,6 +7,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
+import '../widgets/feedback/tappable.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
@@ -24,6 +26,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   bool _isSaving = false;
+  final _nameFocus = FocusNode();
+  String? _nameError;
 
   @override
   void initState() {
@@ -39,6 +43,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
@@ -47,7 +52,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final phone = _phoneController.text.trim();
 
     if (name.isEmpty) {
-      showTopToast(context, 'Name cannot be empty', isError: true);
+      setState(() => _nameError = 'Enter your name');
+      _nameFocus.requestFocus();
       return;
     }
 
@@ -63,12 +69,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _isSaving = false);
 
     if (success) {
-      showTopToast(context, 'Profile updated successfully!');
-      await Future.delayed(const Duration(milliseconds: 800));
+      showTopToast(context, 'Profile updated');
+      await Future<void>.delayed(const Duration(milliseconds: 800));
       if (!mounted) return;
       Navigator.pop(context);
     } else {
-      showTopToast(context, authProvider.error ?? 'Failed to update profile', isError: true);
+      showTopToast(context, authProvider.error ?? 'Failed to update profile',
+          isError: true);
     }
   }
 
@@ -77,7 +84,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final colors = context.colors;
     final auth = Provider.of<AuthProvider>(context);
     final name = auth.userName.isNotEmpty ? auth.userName : 'User';
-    final initials = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2).map((p) => p[0].toUpperCase()).join();
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p[0].toUpperCase())
+        .join();
 
     return AppScaffold(
       topBar: const AppTopBar.standard(title: 'Edit profile'),
@@ -86,7 +99,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         child: Column(
           children: [
             Center(
-              child: GestureDetector(
+              child: Tappable(
+                label: 'Change profile photo',
+                radius: 60,
                 onTap: () => ProfileScreen.showPhotoOptions(context),
                 child: Stack(
                   clipBehavior: Clip.none,
@@ -100,7 +115,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         gradient: colors.pillGradient,
                         image: auth.userProfilePicUrl != null
                             ? DecorationImage(
-                                image: NetworkImage(auth.userProfilePicUrl!),
+                                image: avatarImage(auth.userProfilePicUrl!),
                                 fit: BoxFit.cover)
                             : null,
                         boxShadow: AppShadows.glow(
@@ -121,7 +136,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         decoration: BoxDecoration(
                           color: colors.surfaceVariant,
                           shape: BoxShape.circle,
-                          border: Border.all(color: colors.background, width: 3),
+                          border:
+                              Border.all(color: colors.background, width: 3),
                         ),
                         child: Icon(Symbols.photo_camera_rounded,
                             size: 16, color: colors.textPrimary),
@@ -135,6 +151,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             AppTextField(
                 label: 'Full name',
                 controller: _nameController,
+                focusNode: _nameFocus,
+                errorText: _nameError,
+                onChanged: (_) {
+                  if (_nameError != null) setState(() => _nameError = null);
+                },
+                autofillHints: const [AutofillHints.name],
                 hint: 'Enter your full name'),
             const SizedBox(height: 14),
             AppTextField(
@@ -143,17 +165,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               prefixIcon: Symbols.lock_rounded,
               enabled: false,
               readOnly: true,
-              helperText: "Email can't be changed.",
+              helperText: "Email can't be changed",
             ),
             const SizedBox(height: 14),
             AppTextField(
               label: 'Phone',
               controller: _phoneController,
               hint: '+1 234 567 890',
+              autofillHints: const [AutofillHints.telephoneNumber],
               keyboardType: TextInputType.phone,
             ),
             const SizedBox(height: 32),
-            AppButton(label: 'Save changes', loading: _isSaving, onPressed: _isSaving ? null : _saveChanges),
+            AppButton(
+                label: 'Save changes',
+                loading: _isSaving,
+                onPressed: _isSaving ? null : _saveChanges),
           ],
         ),
       ),

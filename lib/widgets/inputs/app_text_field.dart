@@ -33,6 +33,8 @@ class AppTextField extends StatefulWidget {
     this.autofocus = false,
     this.textInputAction,
     this.onSubmitted,
+    this.autofillHints,
+    this.focusNode,
   });
 
   final String label;
@@ -53,23 +55,32 @@ class AppTextField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
 
+  /// e.g. [AutofillHints.email]; lets password managers and browsers fill.
+  final Iterable<String>? autofillHints;
+
+  /// Supply to move focus here from outside (first invalid field).
+  final FocusNode? focusNode;
+
   @override
   State<AppTextField> createState() => _AppTextFieldState();
 }
 
 class _AppTextFieldState extends State<AppTextField> {
   late bool _obscured = widget.obscureText;
-  final _focus = FocusNode();
+  late final FocusNode _focus = widget.focusNode ?? FocusNode();
+
+  void _onFocus() => setState(() {});
 
   @override
   void initState() {
     super.initState();
-    _focus.addListener(() => setState(() {}));
+    _focus.addListener(_onFocus);
   }
 
   @override
   void dispose() {
-    _focus.dispose();
+    _focus.removeListener(_onFocus);
+    if (widget.focusNode == null) _focus.dispose();
     super.dispose();
   }
 
@@ -127,7 +138,10 @@ class _AppTextFieldState extends State<AppTextField> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AnimatedDefaultTextStyle(
+                    // The label is the field's accessible name (set on the
+                    // TextField below), so it is not read twice.
+                    ExcludeSemantics(
+                        child: AnimatedDefaultTextStyle(
                       duration: AppMotion.of(context, AppMotion.normal),
                       style: AppTypography.bodySmall.copyWith(
                         fontSize: 12,
@@ -139,42 +153,46 @@ class _AppTextFieldState extends State<AppTextField> {
                                 : colors.textSecondary,
                       ),
                       child: Text(widget.label),
-                    ),
+                    )),
                     const SizedBox(height: 3),
-                    TextField(
-                      controller: widget.controller,
-                      focusNode: _focus,
-                      obscureText: _obscured,
-                      enabled: widget.enabled,
-                      readOnly: widget.readOnly,
-                      keyboardType: widget.keyboardType,
-                      maxLines: widget.maxLines,
-                      inputFormatters: [
-                        LengthLimitingTextInputFormatter(
-                            multiline ? kMaxMultiLine : kMaxSingleLine),
-                      ],
-                      autofocus: widget.autofocus,
-                      onChanged: widget.onChanged,
-                      onTap: widget.onTap,
-                      textInputAction: widget.textInputAction,
-                      onSubmitted: widget.onSubmitted,
-                      cursorColor: colors.lavender,
-                      style: AppTypography.bodyLarge.copyWith(
-                          fontWeight: FontWeight.w400,
-                          color: colors.textPrimary),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: widget.hint,
-                        hintStyle: AppTypography.bodyLarge.copyWith(
-                            fontWeight: FontWeight.w400,
-                            color: colors.textDisabled),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
+                    Semantics(
+                        label: widget.label,
+                        hint: widget.errorText ?? widget.helperText,
+                        child: TextField(
+                          autofillHints: widget.autofillHints,
+                          controller: widget.controller,
+                          focusNode: _focus,
+                          obscureText: _obscured,
+                          enabled: widget.enabled,
+                          readOnly: widget.readOnly,
+                          keyboardType: widget.keyboardType,
+                          maxLines: widget.maxLines,
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(
+                                multiline ? kMaxMultiLine : kMaxSingleLine),
+                          ],
+                          autofocus: widget.autofocus,
+                          onChanged: widget.onChanged,
+                          onTap: widget.onTap,
+                          textInputAction: widget.textInputAction,
+                          onSubmitted: widget.onSubmitted,
+                          cursorColor: colors.lavender,
+                          style: AppTypography.bodyLarge.copyWith(
+                              fontWeight: FontWeight.w400,
+                              color: colors.textPrimary),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: widget.hint,
+                            hintStyle: AppTypography.bodyLarge.copyWith(
+                                fontWeight: FontWeight.w400,
+                                color: colors.placeholder),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        )),
                   ],
                 ),
               ),
@@ -197,10 +215,27 @@ class _AppTextFieldState extends State<AppTextField> {
           const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.only(left: 4),
-            child: Text(
-              widget.errorText ?? widget.helperText!,
-              style: AppTypography.bodySmall.copyWith(
-                  color: hasError ? colors.danger : colors.textSecondary),
+            // Announced when it appears; the icon means an error is never
+            // carried by colour alone.
+            child: Semantics(
+              liveRegion: hasError,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (hasError) ...[
+                    Icon(Symbols.error_rounded, size: 16, color: colors.danger),
+                    const SizedBox(width: 6),
+                  ],
+                  Expanded(
+                    child: Text(
+                      widget.errorText ?? widget.helperText!,
+                      style: AppTypography.bodySmall.copyWith(
+                          color:
+                              hasError ? colors.danger : colors.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

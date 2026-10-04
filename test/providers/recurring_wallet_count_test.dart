@@ -1,7 +1,6 @@
 import 'package:expense_tracker/models/recurring_transaction_model.dart';
 import 'package:expense_tracker/providers/recurring_transaction_provider.dart';
 import 'package:expense_tracker/services/recurring_transaction_service.dart';
-import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeRecurring extends RecurringTransactionService {
@@ -34,7 +33,6 @@ void main() {
         _template('b', 'cash'),
         _template('c', null),
       ]),
-      txService: TransactionService(),
     );
     await p.fetchAndProcess('u1');
     expect(p.templateCountForWallet('cash'), 2);

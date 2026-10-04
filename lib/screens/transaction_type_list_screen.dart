@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
@@ -27,7 +28,8 @@ class TransactionTypeListScreen extends StatefulWidget {
   final String type;
 
   @override
-  State<TransactionTypeListScreen> createState() => _TransactionTypeListScreenState();
+  State<TransactionTypeListScreen> createState() =>
+      _TransactionTypeListScreenState();
 }
 
 class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
@@ -36,18 +38,33 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
   bool get _isIncome => widget.type == 'income';
   bool get _selectionActive => _selectedIds.isNotEmpty;
 
+  // Sorted copy of the month's rows, rebuilt only when the provider changes.
+  int _listVersion = -1;
+  List<TransactionModel> _list = const [];
+
+  List<TransactionModel> _sorted(TransactionProvider p) {
+    if (_listVersion != p.version) {
+      _listVersion = p.version;
+      _list = List<TransactionModel>.from(_isIncome ? p.incomeList : p.expenses)
+        ..sort((a, b) => b.date.compareTo(a.date));
+    }
+    return _list;
+  }
+
   void _exitSelection() => setState(_selectedIds.clear);
 
   void _toggle(TransactionModel tx) => setState(() {
         if (!_selectedIds.add(tx.id)) _selectedIds.remove(tx.id);
       });
 
-  Future<void> _deleteSelected(TransactionProvider txProvider, List<TransactionModel> all) async {
+  Future<void> _deleteSelected(
+      TransactionProvider txProvider, List<TransactionModel> all) async {
     final n = _selectedIds.length;
     final ok = await showConfirmDialog(
       context,
       title: n == 1 ? 'Delete this transaction?' : 'Delete $n transactions?',
-      message: "This can't be undone, but we'll give you a chance to undo right after.",
+      message:
+          "This can't be undone, but we'll give you a chance to undo right after.",
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -71,14 +88,13 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final txProvider = Provider.of<TransactionProvider>(context);
-    final auth = Provider.of<AuthProvider>(context);
+    final symbol =
+        context.select<AuthProvider, String>((a) => a.currencySymbol);
     final customCats = Provider.of<CategoryProvider>(context).customCategories;
-    final list = List<TransactionModel>.from(_isIncome ? txProvider.incomeList : txProvider.expenses)
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final list = _sorted(txProvider);
     final total = _isIncome ? txProvider.totalIncome : txProvider.totalExpenses;
     final typeColor = _isIncome ? colors.income : colors.expense;
     final loading = txProvider.isLoading && txProvider.transactions.isEmpty;
-    final symbol = auth.currencySymbol;
     final title = _isIncome ? 'Income' : 'Expenses';
     final now = DateTime.now();
 
@@ -86,9 +102,23 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
       final d = DateTime(t.date.year, t.date.month, t.date.day);
       final today = DateTime(now.year, now.month, now.day);
       final recent = d == today || d == today.subtract(const Duration(days: 1));
-      final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      final months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec'
+      ];
       final h = t.date.hour % 12 == 0 ? 12 : t.date.hour % 12;
-      final time = '$h:${t.date.minute.toString().padLeft(2, '0')} ${t.date.hour < 12 ? 'AM' : 'PM'}';
+      final time =
+          '$h:${t.date.minute.toString().padLeft(2, '0')} ${t.date.hour < 12 ? 'AM' : 'PM'}';
       return '${t.category} · ${recent ? time : '${t.date.day} ${months[t.date.month - 1]}'}';
     }
 
@@ -103,75 +133,103 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
             ? AppTopBar.selection(
                 count: _selectedIds.length,
                 onClose: _exitSelection,
-                onSelectAll: () => setState(() => _selectedIds.addAll(list.map((t) => t.id))),
+                onSelectAll: () =>
+                    setState(() => _selectedIds.addAll(list.map((t) => t.id))),
                 onDelete: () => _deleteSelected(txProvider, list),
               )
             : AppTopBar.standard(title: title),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 6, AppSpacing.gutter, AppSpacing.huge),
-          children: staggered([
-            AppCard(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${title.toUpperCase()} THIS MONTH',
-                      style: AppTypography.labelSmall.copyWith(
-                          letterSpacing: 1.2, color: colors.textSecondary)),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${_isIncome ? '+ ' : '− '}${AppMoneyFormat.currency(symbol, total)}',
-                    style: AppTypography.moneyStyle(MoneySize.headline)
-                        .copyWith(color: _isIncome ? colors.income : colors.textPrimary),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 78,
-                    child: MonthBars(
-                      values: _isIncome
-                          ? txProvider.rollingSixMonthIncomeTotals
-                          : txProvider.rollingSixMonthExpenseTotals,
-                      labels: txProvider.rollingSixMonthLabels,
-                      color: typeColor,
+        body: Builder(builder: (context) {
+          // Header card + spacer, then either skeletons, the empty state or
+          // one tile per row, built lazily as they scroll in.
+          final rows = loading ? 5 : (list.isEmpty ? 1 : list.length);
+          Widget item(int i) {
+            if (i == 0) {
+              return AppCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${title.toUpperCase()} THIS MONTH',
+                        style: AppTypography.labelSmall.copyWith(
+                            letterSpacing: 1.2, color: colors.textSecondary)),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${_isIncome ? '+ ' : '− '}${AppMoneyFormat.currency(symbol, total)}',
+                      style: AppTypography.moneyStyle(MoneySize.headline)
+                          .copyWith(
+                              color: _isIncome
+                                  ? colors.income
+                                  : colors.textPrimary),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (loading)
-              for (var i = 0; i < 5; i++) const SkeletonListTile()
-            else if (list.isEmpty)
-              EmptyState(
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 78,
+                      child: MonthBars(
+                        values: _isIncome
+                            ? txProvider.rollingSixMonthIncomeTotals
+                            : txProvider.rollingSixMonthExpenseTotals,
+                        labels: txProvider.rollingSixMonthLabels,
+                        color: typeColor,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            if (i == 1) return const SizedBox(height: 16);
+            final r = i - 2;
+            if (loading) return const SkeletonListTile();
+            if (list.isEmpty) {
+              return EmptyState(
                 icon: Symbols.add_rounded,
-                title: _isIncome ? 'No income recorded.' : 'No expenses recorded.',
+                title:
+                    _isIncome ? 'No income recorded.' : 'No expenses recorded.',
                 subtitle: _isIncome
                     ? 'Add your first income\nto get started.'
                     : 'Add your first expense\nto get started.',
                 actionLabel: _isIncome ? 'Add income' : 'Add expense',
-                onAction: () => Navigator.pushNamed(context, _isIncome ? '/add_income' : '/add_expense'),
-              )
-            else
-              for (final tx in list)
-                TransactionTile(
-                  title: tx.title,
-                  subtitle: subtitle(tx),
-                  amount: tx.amount,
-                  type: _isIncome ? MoneyType.income : MoneyType.expense,
-                  icon: getCategoryIconByName(tx.category, customCats),
-                  iconColor: getCategoryColor(tx.category, customCats),
-                  currencySymbol: symbol,
-                  tags: tx.tags,
-                  selected: _selectedIds.contains(tx.id),
-                  selectionMode: _selectionActive,
-                  onTap: () => _selectionActive
-                      ? _toggle(tx)
-                      : Navigator.pushNamed(context, '/edit_transaction',
-                          arguments: tx),
-                  onLongPress: () => setState(() => _selectedIds.add(tx.id)),
-                ),
-          ]),
-        ),
+                onAction: () => Navigator.pushNamed(
+                    context, _isIncome ? '/add_income' : '/add_expense'),
+              );
+            }
+            final tx = list[r];
+            return TransactionTile(
+              title: tx.title,
+              subtitle: subtitle(tx),
+              amount: tx.amount,
+              type: _isIncome ? MoneyType.income : MoneyType.expense,
+              icon: getCategoryIconByName(tx.category, customCats),
+              iconColor: getCategoryColor(tx.category, customCats),
+              currencySymbol: symbol,
+              tags: tx.tags,
+              selected: _selectedIds.contains(tx.id),
+              selectionMode: _selectionActive,
+              onTap: () => _selectionActive
+                  ? _toggle(tx)
+                  : Navigator.pushNamed(context, '/edit_transaction',
+                      arguments: tx),
+              onLongPress: () => setState(() => _selectedIds.add(tx.id)),
+              // Screen-reader equivalents of long press / bulk delete.
+              onSelect: () => setState(() => _selectedIds.add(tx.id)),
+              onDelete: () {
+                setState(() => _selectedIds
+                  ..clear()
+                  ..add(tx.id));
+                unawaited(_deleteSelected(txProvider, list));
+              },
+            );
+          }
+
+          return ListView.builder(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.gutter, 6, AppSpacing.gutter, AppSpacing.huge),
+            itemCount: rows + 2,
+            itemBuilder: (_, i) => i < 6
+                ? FadeSlideIn(
+                    delay: Duration(milliseconds: i * 28), child: item(i))
+                : item(i),
+          );
+        }),
       ),
     );
   }

@@ -4,7 +4,8 @@ import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/layout/app_bottom_sheet.dart';
 
 void main() {
-  testWidgets('shows title, body and action; returns popped value', (tester) async {
+  testWidgets('shows title, body and action; returns popped value',
+      (tester) async {
     String? result;
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,

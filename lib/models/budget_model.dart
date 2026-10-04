@@ -31,10 +31,10 @@ class BudgetModel {
   factory BudgetModel.fromMap(Map<String, dynamic> map, String id) {
     return BudgetModel(
       id: id,
-      userId: map['userId'] ?? '',
-      year: map['year'] ?? DateTime.now().year,
-      month: map['month'] ?? DateTime.now().month,
-      overall: (map['overall'] ?? 0).toDouble(),
+      userId: (map['userId'] as String?) ?? '',
+      year: (map['year'] as int?) ?? DateTime.now().year,
+      month: (map['month'] as int?) ?? DateTime.now().month,
+      overall: ((map['overall'] ?? 0) as num).toDouble(),
       categories: Map<String, double>.from(
         (map['categories'] as Map<String, dynamic>? ?? {})
             .map((k, v) => MapEntry(k, (v as num).toDouble())),

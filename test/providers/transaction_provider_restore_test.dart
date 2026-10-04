@@ -52,6 +52,13 @@ class _FakeService extends TransactionService {
   }
 
   @override
+  Future<List<TransactionModel>> restoreMany(
+      List<TransactionModel> items) async {
+    if (items.any((t) => failing.contains(t.title))) throw Exception('offline');
+    return [for (final t in items) t.copyWith(id: 'new${_next++}')];
+  }
+
+  @override
   Future<void> deleteTransactions(List<String> transactionIds) async {}
 
   var splitCalls = 0;
@@ -100,19 +107,19 @@ void main() {
   test('restores every transaction with a new id', () async {
     final p = TransactionProvider(service: _FakeService({}));
     await p.restoreTransactions([_tx('a', 1), _tx('b', 2)]);
-    expect(p.transactions.map((t) => t.title), ['b', 'a']);
-    expect(p.transactions.every((t) => t.id.startsWith('new')), isTrue);
+    expect(p.allTransactions.map((t) => t.title), ['b', 'a']);
+    expect(p.allTransactions.every((t) => t.id.startsWith('new')), isTrue);
   });
 
-  test('keeps what it could restore and throws for the rest', () async {
+  test('a failed batch restores nothing and throws', () async {
     final p = TransactionProvider(service: _FakeService({'b'}));
     await expectLater(
       p.restoreTransactions([_tx('a', 1), _tx('b', 2), _tx('c', 3)]),
-      throwsA(isA<Exception>().having(
-          (e) => e.toString(), 'message', contains('1 of 3'))),
+      throwsA(isA<Exception>()
+          .having((e) => e.toString(), 'message', contains('3 transactions'))),
     );
-    expect(p.transactions.map((t) => t.title), ['c', 'a']);
-    expect(p.error, contains('1 of 3'));
+    expect(p.allTransactions, isEmpty);
+    expect(p.error, contains('3 transactions'));
   });
 
   test('undo of a split bill keeps its splitId and receipt', () async {
@@ -129,8 +136,8 @@ void main() {
       splitId: 's1',
     );
     await p.restoreTransactions([part]);
-    expect(p.transactions.single.splitId, 's1');
-    expect(p.transactions.single.receiptUrl, 'https://r');
+    expect(p.allTransactions.single.splitId, 's1');
+    expect(p.allTransactions.single.receiptUrl, 'https://r');
   });
 
   test('a split saves every part and splitParts finds them', () async {
@@ -143,7 +150,8 @@ void main() {
       date: DateTime(2026, 9, 20),
     );
     expect(ok, isTrue);
-    expect(p.splitParts('split1').map((t) => t.amount), unorderedEquals([3500, 1500]));
+    expect(p.splitParts('split1').map((t) => t.amount),
+        unorderedEquals([3500, 1500]));
   });
 
   test('an invalid split is refused before anything is written', () async {
@@ -210,7 +218,11 @@ void main() {
     test('a transfer into the same wallet is refused', () async {
       final p = TransactionProvider(service: _FakeService({}));
       final ok = await p.addTransfer(
-        userId: 'u1', fromWalletId: 'cash', toWalletId: 'cash', amount: 200, date: today);
+          userId: 'u1',
+          fromWalletId: 'cash',
+          toWalletId: 'cash',
+          amount: 200,
+          date: today);
       expect(ok, isFalse);
       expect(p.transactions, isEmpty);
       expect(p.error, contains('same wallet'));
@@ -219,7 +231,11 @@ void main() {
     test('expenses carry their wallet and undo keeps it', () async {
       final p = TransactionProvider(service: _FakeService({}));
       await p.addExpense(
-          userId: 'u1', title: 'Tea', amount: 50, category: 'Food', date: today,
+          userId: 'u1',
+          title: 'Tea',
+          amount: 50,
+          category: 'Food',
+          date: today,
           walletId: 'cash');
       expect(p.transactions.single.walletId, 'cash');
       final row = p.transactions.single;
@@ -228,11 +244,24 @@ void main() {
       expect(p.transactions.single.walletId, 'cash');
     });
 
-    test('rowCountForWallet counts rows, null rows going to the default', () async {
+    test('rowCountForWallet counts rows, null rows going to the default',
+        () async {
       final p = TransactionProvider(service: _FakeService({}));
-      await p.addExpense(userId: 'u1', title: 'a', amount: 1, category: 'x', date: today, walletId: 'cash');
-      await p.addExpense(userId: 'u1', title: 'b', amount: 1, category: 'x', date: today);
-      await p.addTransfer(userId: 'u1', fromWalletId: 'main', toWalletId: 'cash', amount: 1, date: today);
+      await p.addExpense(
+          userId: 'u1',
+          title: 'a',
+          amount: 1,
+          category: 'x',
+          date: today,
+          walletId: 'cash');
+      await p.addExpense(
+          userId: 'u1', title: 'b', amount: 1, category: 'x', date: today);
+      await p.addTransfer(
+          userId: 'u1',
+          fromWalletId: 'main',
+          toWalletId: 'cash',
+          amount: 1,
+          date: today);
       expect(p.rowCountForWallet('cash', defaultId: 'main'), 2);
       expect(p.rowCountForWallet('main', defaultId: 'main'), 2);
       expect(p.rowCountForWallet('bank', defaultId: 'main'), 0);
@@ -240,10 +269,18 @@ void main() {
 
     test('the balance series starts from the opening balances', () async {
       final p = TransactionProvider(service: _FakeService({}));
-      await p.addIncome(userId: 'u1', title: 'Pay', amount: 1000, category: 'Salary', date: today);
-      final series = p.balanceSeries(const Duration(days: 7), openingBalance: 500);
+      await p.addIncome(
+          userId: 'u1',
+          title: 'Pay',
+          amount: 1000,
+          category: 'Salary',
+          date: today);
+      final series =
+          p.balanceSeries(const Duration(days: 7), openingBalance: 500);
       expect(series.last, 1500);
-      expect(p.balanceChangePercent(const Duration(days: 7), openingBalance: 500), 200);
+      expect(
+          p.balanceChangePercent(const Duration(days: 7), openingBalance: 500),
+          200);
     });
   });
 }

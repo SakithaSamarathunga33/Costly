@@ -11,7 +11,9 @@ class AppTheme {
   static ThemeData get dark => _build(AppColors.dark(), Brightness.dark);
 
   static ThemeData _build(AppColors c, Brightness brightness) {
-    final scheme = ColorScheme.fromSeed(seedColor: c.primary, brightness: brightness).copyWith(
+    final scheme =
+        ColorScheme.fromSeed(seedColor: c.primary, brightness: brightness)
+            .copyWith(
       primary: c.primary,
       onPrimary: c.onPrimary,
       primaryContainer: c.primaryContainer,
@@ -54,13 +56,14 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        titleTextStyle: AppTypography.titleMedium.copyWith(color: c.textPrimary),
+        titleTextStyle:
+            AppTypography.titleMedium.copyWith(color: c.textPrimary),
         // AppBar resolves its own icon theme from the colour scheme and ignores
         // ThemeData.iconTheme, so the axes have to be repeated here.
-        iconTheme: IconThemeData(
-            color: c.textPrimary, weight: 500, opticalSize: 24),
-        actionsIconTheme: IconThemeData(
-            color: c.textPrimary, weight: 500, opticalSize: 24),
+        iconTheme:
+            IconThemeData(color: c.textPrimary, weight: 500, opticalSize: 24),
+        actionsIconTheme:
+            IconThemeData(color: c.textPrimary, weight: 500, opticalSize: 24),
       ),
       dividerTheme: DividerThemeData(
         color: c.border.withValues(alpha: 0.7),

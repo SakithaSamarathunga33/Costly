@@ -1,3 +1,5 @@
+import '../utils/image_url.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -30,6 +32,9 @@ import '../widgets/money/transaction_look.dart';
 import '../widgets/money/transaction_tile.dart';
 import '../widgets/money/wallets_card.dart';
 import 'main_shell.dart';
+import '../widgets/first_run_checklist.dart';
+import '../widgets/layout/app_bottom_sheet.dart';
+import '../widgets/feedback/tappable.dart';
 import '../widgets/progress/progress_bar_with_label.dart';
 
 class HomeDashboard extends StatefulWidget {
@@ -69,36 +74,87 @@ class _HomeDashboardState extends State<HomeDashboard> {
           txProvider.transactions.isNotEmpty;
       if (authProvider.isLoggedIn && !alreadyLoaded) {
         _bootFetchedUserId = authProvider.userId;
-        txProvider.fetchTransactions(authProvider.userId).then((_) {
-          NotificationService().showMonthlyReport(
+        // The splash (or login) already loaded the list; only fetch when it
+        // did not, so a cold start reads the collection once.
+        final load = txProvider.hasLoaded
+            ? Future<void>.value()
+            : txProvider.fetchTransactions(authProvider.userId);
+        load.then((_) {
+          return NotificationService().showMonthlyReport(
             transactions: txProvider.allTransactions,
             currencySymbol: authProvider.currencySymbol,
           );
-        });
-        Provider.of<CategoryProvider>(context, listen: false)
-            .fetchCustomCategories(authProvider.userId);
-        Provider.of<BudgetProvider>(context, listen: false)
-            .fetchBudget(authProvider.userId, DateTime.now());
-        // Runs alongside fetchTransactions, so anything it books would be
-        // missing from that fetch; refetch once it has created rows.
-        Provider.of<RecurringTransactionProvider>(context, listen: false)
-            .fetchAndProcess(authProvider.userId)
-            .then((created) {
-          if (created > 0) txProvider.fetchTransactions(authProvider.userId);
-        });
-        Provider.of<SavingsGoalProvider>(context, listen: false)
-            .fetchGoals(authProvider.userId);
-        Provider.of<DebtProvider>(context, listen: false).fetchDebts(
+        }).catchError((Object e) => debugPrint('Monthly report: $e'));
+        // The providers catch their own fetch errors into `error`.
+        unawaited(Provider.of<CategoryProvider>(context, listen: false)
+            .fetchCustomCategories(authProvider.userId));
+        unawaited(Provider.of<BudgetProvider>(context, listen: false)
+            .fetchBudget(authProvider.userId, DateTime.now()));
+        // Rows it books are merged into the list (by id, after any fetch in
+        // flight) rather than refetching the whole collection.
+        final recurring =
+            Provider.of<RecurringTransactionProvider>(context, listen: false);
+        recurring.fetchAndProcess(authProvider.userId).then((created) async {
+          if (created == 0) return;
+          await load;
+          txProvider.mergeBooked(recurring.lastBooked);
+        }).catchError((Object e) => debugPrint('Recurring: $e'));
+        unawaited(Provider.of<SavingsGoalProvider>(context, listen: false)
+            .fetchGoals(authProvider.userId));
+        unawaited(Provider.of<DebtProvider>(context, listen: false).fetchDebts(
             authProvider.userId,
-            currencySymbol: authProvider.currencySymbol);
+            currencySymbol: authProvider.currencySymbol));
       }
       // Outside the gate: logout clears the wallets but leaves the
       // transactions flag, so a re-login would otherwise never reload them.
       if (authProvider.isLoggedIn) {
-        Provider.of<WalletProvider>(context, listen: false)
-            .ensureLoaded(authProvider.userId);
+        unawaited(Provider.of<WalletProvider>(context, listen: false)
+            .ensureLoaded(authProvider.userId));
       }
     });
+  }
+
+  /// Savings goals, Debts and Wallets: too many for the quick-action row.
+  void _showMore(BuildContext context) {
+    final colors = context.colors;
+    const items = [
+      (Symbols.savings_rounded, 'Savings goals', '/savings_goals'),
+      (Symbols.handshake_rounded, 'Debts', '/debts'),
+      (Symbols.account_balance_wallet_rounded, 'Wallets', '/wallets'),
+    ];
+    showAppBottomSheet<void>(
+      context,
+      title: 'More',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (icon, label, route) in items)
+            Tappable(
+              label: label,
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.pushNamed(context, route);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 22, color: colors.lavender),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(label,
+                          style: AppTypography.labelLarge
+                              .copyWith(color: colors.textPrimary)),
+                    ),
+                    Icon(Symbols.chevron_right_rounded,
+                        size: 20, color: colors.textSecondary),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   String get _greeting {
@@ -127,18 +183,32 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final authProvider = Provider.of<AuthProvider>(context);
-    final currencySymbol = authProvider.currencySymbol;
+    // Narrow reads: a profile or wallet change no longer rebuilds all of Home.
+    final currencySymbol =
+        context.select<AuthProvider, String>((a) => a.currencySymbol);
+    final userName = context.select<AuthProvider, String>((a) => a.userName);
+    final picUrl =
+        context.select<AuthProvider, String?>((a) => a.userProfilePicUrl);
     final txProvider = Provider.of<TransactionProvider>(context);
-    final budgetProvider = Provider.of<BudgetProvider>(context);
-    final walletProvider = Provider.of<WalletProvider>(context);
-    final opening = walletProvider.totalOpeningBalance;
+    final overallBudget = context.select<BudgetProvider, double?>(
+        (b) => b.hasOverallBudget ? b.budget!.overall : null);
+    final opening =
+        context.select<WalletProvider, double>((w) => w.totalOpeningBalance);
+    final currencyChosen =
+        context.select<AuthProvider, bool>((a) => a.currencyChosen);
+    final hasManyWallets =
+        context.select<WalletProvider, bool>((w) => w.hasMany);
+    // Wallet names show on transfer rows, so a rename must repaint them.
+    context.select<WalletProvider, String>(
+        (w) => w.wallets.map((x) => x.name).join(','));
+    final walletProvider = context.read<WalletProvider>();
+    // Lists can mutate in place, so watch the provider rather than select.
     final customCats = Provider.of<CategoryProvider>(context).customCategories;
     final month = txProvider.selectedMonth;
     final prevMonth = DateTime(month.year, month.month - 1, 1);
     final prevLabel = DateFormat('MMM').format(prevMonth);
-    final firstName = authProvider.userName.trim().split(RegExp(r'\s+')).first;
-    final initials = authProvider.userName
+    final firstName = userName.trim().split(RegExp(r'\s+')).first;
+    final initials = userName
         .trim()
         .split(RegExp(r'\s+'))
         .where((p) => p.isNotEmpty)
@@ -164,7 +234,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     child: StaggeredColumn(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _header(context, authProvider, firstName, initials),
+                        _header(context, picUrl, firstName, initials),
                         Padding(
                           padding: const EdgeInsets.only(top: 18),
                           child: BalanceHeroCard(
@@ -235,12 +305,26 @@ class _HomeDashboardState extends State<HomeDashboard> {
                         // Fixed slot, like the budget card below: a
                         // constant child count keeps the stagger from
                         // replaying when the wallets load in.
-                        walletProvider.hasMany
+                        hasManyWallets
                             ? const Padding(
                                 padding: EdgeInsets.only(top: 18),
                                 child: WalletsCard(),
                               )
                             : const SizedBox.shrink(),
+                        FirstRunChecklist(
+                          hasTransaction: txProvider.allTransactions.isNotEmpty,
+                          hasBudget: overallBudget != null,
+                          hasCurrency: currencyChosen,
+                          onAddTransaction: () =>
+                              Navigator.pushNamed(context, '/add_expense'),
+                          onSetBudget: () =>
+                              Navigator.pushNamed(context, '/budget_settings'),
+                          onPickCurrency: () {
+                            final tabs = TabSwitcher.maybeOf(context);
+                            if (tabs != null) return tabs.select(3);
+                            Navigator.pushNamed(context, '/profile');
+                          },
+                        ),
                         Padding(
                           padding:
                               const EdgeInsets.only(top: 18, left: 6, right: 6),
@@ -281,18 +365,25 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                       context, '/recurring_transactions'),
                                 ),
                               ),
+                              Expanded(
+                                child: QuickActionButton(
+                                  icon: Symbols.more_horiz_rounded,
+                                  label: 'More',
+                                  onTap: () => _showMore(context),
+                                ),
+                              ),
                             ],
                           ),
                         ),
                         // Fixed slot: keeping the child count constant stops
                         // the stagger replaying when the budget loads in.
-                        budgetProvider.hasOverallBudget
+                        overallBudget != null
                             ? Padding(
                                 padding: const EdgeInsets.only(top: 18),
                                 child: _budgetCard(
                                     context,
                                     txProvider.totalExpenses,
-                                    budgetProvider.budget!.overall,
+                                    overallBudget,
                                     currencySymbol),
                               )
                             : const SizedBox.shrink(),
@@ -370,7 +461,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   Widget _header(
     BuildContext context,
-    AuthProvider auth,
+    String? picUrl,
     String firstName,
     String initials,
   ) {
@@ -410,35 +501,32 @@ class _HomeDashboardState extends State<HomeDashboard> {
           // *settings* live in Profile.
           const NotificationsBell(),
           const SizedBox(width: 10),
-          Semantics(
-            button: true,
+          Tappable(
             label: 'Edit profile',
-            excludeSemantics: true,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.pushNamed(context, '/edit_profile'),
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: colors.pillGradient,
-                  image: auth.userProfilePicUrl != null
-                      ? DecorationImage(
-                          image: NetworkImage(auth.userProfilePicUrl!),
-                          fit: BoxFit.cover,
-                        )
-                      : null,
-                ),
-                alignment: Alignment.center,
-                child: auth.userProfilePicUrl != null
-                    ? null
-                    : Text(
-                        initials.isEmpty ? 'U' : initials,
-                        style: AppTypography.titleMedium
-                            .copyWith(color: Colors.white),
-                      ),
+            minSize: 44,
+            radius: AppRadius.full,
+            onTap: () => Navigator.pushNamed(context, '/edit_profile'),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: colors.pillGradient,
+                image: picUrl != null
+                    ? DecorationImage(
+                        image: avatarImage(picUrl),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
               ),
+              alignment: Alignment.center,
+              child: picUrl != null
+                  ? null
+                  : Text(
+                      initials.isEmpty ? 'U' : initials,
+                      style: AppTypography.titleMedium
+                          .copyWith(color: Colors.white),
+                    ),
             ),
           ),
         ],

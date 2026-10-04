@@ -9,7 +9,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: const Scaffold(
-        body: CategoryIcon(icon: Symbols.fastfood_rounded, color: Colors.orange),
+        body:
+            CategoryIcon(icon: Symbols.fastfood_rounded, color: Colors.orange),
       ),
     ));
     expect(find.byIcon(Symbols.fastfood_rounded), findsOneWidget);

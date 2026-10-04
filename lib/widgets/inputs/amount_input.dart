@@ -20,6 +20,9 @@ class AmountInput extends StatefulWidget {
     this.type = MoneyType.expense,
     this.autofocus = false,
     this.onChanged,
+    this.onSubmit,
+    this.focusNode,
+    this.errorText,
   });
 
   final TextEditingController controller;
@@ -27,6 +30,15 @@ class AmountInput extends StatefulWidget {
   final MoneyType type;
   final bool autofocus;
   final ValueChanged<String>? onChanged;
+
+  /// Enter on a hardware keyboard (web / desktop).
+  final VoidCallback? onSubmit;
+
+  /// Lets the form move focus here when the amount is invalid.
+  final FocusNode? focusNode;
+
+  /// Inline validation message, shown under the figure with an icon.
+  final String? errorText;
 
   /// "1850.5" -> "1,850" + ".50"; "" -> "0" + ".00".
   static (String, String) split(String raw) {
@@ -58,6 +70,24 @@ class _AmountInputState extends State<AmountInput>
     upperBound: 1.04,
   );
   String _last = '';
+  bool _focused = false;
+
+  /// Digits, point and backspace from a hardware keyboard, so the figure can
+  /// be typed on web and desktop where there is no touch keypad in reach.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final k = event.logicalKey;
+    if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
+      if (widget.onSubmit == null) return KeyEventResult.ignored;
+      widget.onSubmit!();
+      return KeyEventResult.handled;
+    }
+    final key = AmountKeypad.keyFor(k);
+    if (key == null) return KeyEventResult.ignored;
+    AmountKeypad.apply(widget.controller, key);
+    widget.onChanged?.call(widget.controller.text);
+    return KeyEventResult.handled;
+  }
 
   @override
   void initState() {
@@ -101,54 +131,111 @@ class _AmountInputState extends State<AmountInput>
       listenable: widget.controller,
       builder: (context, _) {
         final (whole, cents) = AmountInput.split(widget.controller.text);
-        return Semantics(
-          label: 'Amount ${widget.currencySymbol} $whole$cents',
+        final kind = switch (widget.type) {
+          MoneyType.income => 'Income ',
+          MoneyType.expense => 'Expense ',
+          MoneyType.transfer => 'Transfer ',
+          MoneyType.neutral => '',
+        };
+        // Live so each key press is read back as the figure changes.
+        final figure = Semantics(
+          label: '${kind}amount',
+          value: '${widget.currencySymbol} $whole$cents',
+          liveRegion: true,
+          focusable: true,
           excludeSemantics: true,
-          child: ScaleTransition(
-            scale: _bump,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(widget.currencySymbol,
-                        style: g(18, FontWeight.w500, colors.textSecondary)),
-                    const SizedBox(width: 8),
-                    Text(
-                      whole,
-                      style: g(
-                        58,
-                        FontWeight.w600,
-                        empty
-                            ? colors.textPrimary.withValues(alpha: 0.35)
-                            : colors.textPrimary,
+          child: Focus(
+            focusNode: widget.focusNode,
+            autofocus: widget.autofocus,
+            onKeyEvent: _onKey,
+            onFocusChange: (f) => setState(() => _focused = f),
+            child: Builder(
+              builder: (focusContext) => GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Focus.of(focusContext).requestFocus(),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: _focused
+                        ? Border.all(color: colors.ring, width: 2)
+                        : null,
+                  ),
+                  child: ScaleTransition(
+                    scale: _bump,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(widget.currencySymbol,
+                                style: g(
+                                    18, FontWeight.w500, colors.textSecondary)),
+                            const SizedBox(width: 8),
+                            Text(
+                              whole,
+                              style: g(
+                                58,
+                                FontWeight.w600,
+                                empty
+                                    ? colors.textPrimary.withValues(alpha: 0.35)
+                                    : colors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            // Caret sits between the integer and the decimals, exactly
+                            // where the next digit lands. It does not blink: a looping
+                            // ticker for a painted bar costs frames all the time and
+                            // buys nothing over the keypad's own feedback.
+                            Container(
+                              width: 3,
+                              height: 46,
+                              margin: const EdgeInsets.symmetric(horizontal: 2),
+                              decoration: BoxDecoration(
+                                color: colors.lavender,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                            Text(cents,
+                                style: g(
+                                    26, FontWeight.w500, colors.textSecondary)),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    // Caret sits between the integer and the decimals, exactly
-                    // where the next digit lands. It does not blink: a looping
-                    // ticker for a painted bar costs frames all the time and
-                    // buys nothing over the keypad's own feedback.
-                    Container(
-                      width: 3,
-                      height: 46,
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      decoration: BoxDecoration(
-                        color: colors.lavender,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    Text(cents,
-                        style: g(26, FontWeight.w500, colors.textSecondary)),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
+        );
+        final error = widget.errorText;
+        if (error == null) return figure;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            figure,
+            // Icon + words, so the error is never colour alone.
+            Semantics(
+              liveRegion: true,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Symbols.error_rounded, size: 16, color: colors.danger),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(error,
+                        style: AppTypography.bodySmall
+                            .copyWith(color: colors.danger)),
+                  ),
+                ],
+              ),
+            ),
+          ],
         );
       },
     );
@@ -164,31 +251,57 @@ class AmountKeypad extends StatelessWidget {
     required this.controller,
     this.onChanged,
     this.maxDigits = 9,
+    this.keyHeight = 50,
   });
 
   final TextEditingController controller;
   final ValueChanged<String>? onChanged;
   final int maxDigits;
 
+  /// Height of each key row; the add sheet shrinks it (never below 44) on
+  /// short screens so all four rows stay visible.
+  final double keyHeight;
+
   void _set(String v) {
     controller.text = v;
     onChanged?.call(v);
   }
 
-  void _press(String key) {
-    HapticFeedback.selectionClick();
+  /// Applies a keypad key ('0'-'9', '.', 'back') to [controller].
+  static void apply(TextEditingController controller, String key,
+      {int maxDigits = 9}) {
     final t = controller.text;
     if (key == 'back') {
-      if (t.isNotEmpty) _set(t.substring(0, t.length - 1));
+      if (t.isNotEmpty) controller.text = t.substring(0, t.length - 1);
     } else if (key == '.') {
-      if (!t.contains('.')) _set(t.isEmpty ? '0.' : '$t.');
+      if (!t.contains('.')) controller.text = t.isEmpty ? '0.' : '$t.';
     } else {
       final digits = t.replaceAll('.', '');
       if (digits.length >= maxDigits) return;
       final dot = t.indexOf('.');
       if (dot != -1 && t.length - dot > 2) return; // two decimals max
-      _set(t == '0' ? key : '$t$key');
+      controller.text = t == '0' ? key : '$t$key';
     }
+  }
+
+  /// The keypad key a hardware key stands for, or null.
+  static String? keyFor(LogicalKeyboardKey k) {
+    if (k == LogicalKeyboardKey.backspace || k == LogicalKeyboardKey.delete) {
+      return 'back';
+    }
+    if (k == LogicalKeyboardKey.period ||
+        k == LogicalKeyboardKey.numpadDecimal) {
+      return '.';
+    }
+    final label = k.keyLabel;
+    if (label.length == 1 && '0123456789'.contains(label)) return label;
+    return null;
+  }
+
+  void _press(String key) {
+    HapticFeedback.selectionClick();
+    apply(controller, key, maxDigits: maxDigits);
+    onChanged?.call(controller.text);
   }
 
   @override
@@ -200,18 +313,16 @@ class AmountKeypad extends StatelessWidget {
       '7', '8', '9', //
       '.', '0', 'back',
     ];
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 4,
-      crossAxisSpacing: 4,
-      childAspectRatio: 2.3,
-      children: [
-        for (final k in keys)
-          Semantics(
+    Widget key(String k) => Expanded(
+          child: Semantics(
             button: true,
-            label: k == 'back' ? 'Delete last digit' : k,
+            label: switch (k) {
+              'back' => 'Delete last digit',
+              '.' => 'decimal point',
+              _ => k,
+            },
+            onTap: () => _press(k),
+            onLongPress: k == 'back' ? () => _set('') : null,
             excludeSemantics: true,
             child: Material(
               color: Colors.transparent,
@@ -220,23 +331,43 @@ class AmountKeypad extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
                 onTap: () => _press(k),
                 onLongPress: k == 'back' ? () => _set('') : null,
+                // Scales down rather than clipping at large text sizes.
                 child: Center(
-                  child: k == 'back'
-                      ? Icon(Symbols.backspace_rounded,
-                          size: 26, color: colors.textSecondary)
-                      : Text(
-                          k,
-                          style: TextStyle(
-                            fontFamily: AppTypography.headingFamily,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w500,
-                            color: colors.textPrimary,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: k == 'back'
+                        ? Icon(Symbols.backspace_rounded,
+                            size: 26, color: colors.textSecondary)
+                        : Text(
+                            k,
+                            style: TextStyle(
+                              fontFamily: AppTypography.headingFamily,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w500,
+                              color: colors.textPrimary,
+                            ),
                           ),
-                        ),
+                  ),
                 ),
               ),
             ),
           ),
+        );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var r = 0; r < 4; r++) ...[
+          if (r > 0) const SizedBox(height: 4),
+          SizedBox(
+            height: keyHeight,
+            child: Row(children: [
+              for (var c = 0; c < 3; c++) ...[
+                if (c > 0) const SizedBox(width: 4),
+                key(keys[r * 3 + c]),
+              ],
+            ]),
+          ),
+        ],
       ],
     );
   }

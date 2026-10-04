@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../widgets/feedback/empty_state.dart';
+import '../widgets/feedback/tappable.dart';
+import '../widgets/layout/section_header.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -115,6 +118,10 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     final symbol = context.watch<AuthProvider>().currencySymbol;
     final tx = context.watch<TransactionProvider>();
     final cats = context.watch<CategoryProvider>().allExpenseCategories;
+    final budgetState = context.watch<BudgetProvider>();
+    // A failed load must not show blank limits that Save would write over
+    // the real budget.
+    final loadFailed = budgetState.error != null && budgetState.budget == null;
     final spentByCat = tx.expensesByCategoryForMonth(_month);
     final spent = tx.totalForMonth(_month, 'expense');
     final now = DateTime.now();
@@ -131,7 +138,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
           child: AppButton(
               label: 'Save budget',
               loading: _saving,
-              onPressed: _saving ? null : _save),
+              onPressed: _saving || loadFailed ? null : _save),
         ),
       ),
       body: ListenableBuilder(
@@ -168,171 +175,183 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                 ],
               ),
               const SizedBox(height: 18),
-              AppCard(
-                radius: AppRadius.xl,
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  children: [
-                    ProgressRing(
-                      value: ratio,
-                      size: 124,
-                      gradient: [
-                        colors.primaryGradientEnd,
-                        colors.budgetTone(ratio)
-                      ],
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            overall > 0
-                                ? '${(ratio * 100).toStringAsFixed(1)}%'
-                                : '—',
-                            style: AppTypography.titleLarge.copyWith(
-                                fontSize: 24, color: colors.textPrimary),
-                          ),
-                          Text('used',
-                              style: AppTypography.bodySmall.copyWith(
-                                  fontSize: 11, color: colors.textSecondary)),
+              if (loadFailed)
+                ErrorState(
+                  message: budgetState.error!,
+                  onRetry: _loadMonth,
+                )
+              else ...[
+                AppCard(
+                  radius: AppRadius.xl,
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
+                    children: [
+                      ProgressRing(
+                        value: ratio,
+                        size: 124,
+                        gradient: [
+                          colors.primaryGradientEnd,
+                          colors.budgetTone(ratio)
                         ],
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              overall > 0
+                                  ? '${(ratio * 100).toStringAsFixed(1)}%'
+                                  : '—',
+                              style: AppTypography.titleLarge.copyWith(
+                                  fontSize: 24, color: colors.textPrimary),
+                            ),
+                            Text('used',
+                                style: AppTypography.bodySmall.copyWith(
+                                    fontSize: 11, color: colors.textSecondary)),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 20),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('MONTHLY BUDGET',
-                              style: AppTypography.overline
-                                  .copyWith(color: colors.textSecondary)),
-                          const SizedBox(height: 6),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Text(symbol,
-                                  style:
-                                      AppTypography.moneyStyle(MoneySize.body)
-                                          .copyWith(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500,
-                                              color: colors.textSecondary)),
-                              const SizedBox(width: 5),
-                              Expanded(
-                                child: TextField(
-                                  controller: _overallCtrl,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                          decimal: true),
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.allow(
-                                        RegExp(r'[0-9.]'))
-                                  ],
-                                  cursorColor: colors.lavender,
-                                  style: AppTypography.moneyStyle(
-                                          MoneySize.headline)
-                                      .copyWith(
-                                          fontSize: 28,
-                                          color: colors.textPrimary),
-                                  decoration: InputDecoration(
-                                    hintText: 'No limit',
-                                    hintStyle: AppTypography.moneyStyle(
+                      const SizedBox(width: 20),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            OverlineText('Monthly budget',
+                                style: AppTypography.overline
+                                    .copyWith(color: colors.textSecondary)),
+                            const SizedBox(height: 6),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Text(symbol,
+                                    style:
+                                        AppTypography.moneyStyle(MoneySize.body)
+                                            .copyWith(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w500,
+                                                color: colors.textSecondary)),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _overallCtrl,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                            decimal: true),
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(
+                                          RegExp(r'[0-9.]'))
+                                    ],
+                                    cursorColor: colors.lavender,
+                                    style: AppTypography.moneyStyle(
                                             MoneySize.headline)
                                         .copyWith(
                                             fontSize: 28,
-                                            color: colors.textDisabled),
-                                    isCollapsed: true,
-                                    border: InputBorder.none,
-                                    enabledBorder: InputBorder.none,
-                                    focusedBorder: InputBorder.none,
-                                    filled: false,
+                                            color: colors.textPrimary),
+                                    decoration: InputDecoration(
+                                      hintText: 'No limit',
+                                      hintStyle: AppTypography.moneyStyle(
+                                              MoneySize.headline)
+                                          .copyWith(
+                                              fontSize: 28,
+                                              color: colors.textDisabled),
+                                      isCollapsed: true,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          RichText(
-                            text: TextSpan(
-                              style: AppTypography.bodySmall
-                                  .copyWith(color: colors.textSecondary),
-                              children: [
-                                TextSpan(
-                                  text: AppMoneyFormat.currency(symbol, spent,
-                                      decimalDigits: 0),
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.textPrimary),
-                                ),
-                                const TextSpan(text: ' spent'),
                               ],
                             ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            overall <= 0
-                                ? 'Set a limit to track this month'
-                                : ratio >= 1
-                                    ? 'Over by ${AppMoneyFormat.currency(symbol, spent - overall, decimalDigits: 0)}'
-                                    : '${AppMoneyFormat.currency(symbol, overall - spent, decimalDigits: 0)} left \u00b7 $daysLeft days to go',
-                            style: AppTypography.bodySmall.copyWith(
-                                color: ratio >= 1
-                                    ? colors.danger
-                                    : colors.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('BY CATEGORY',
-                      style: AppTypography.labelSmall.copyWith(
-                          letterSpacing: 1.2, color: colors.textSecondary)),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Text('Leave empty for no limit',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: AppTypography.bodySmall.copyWith(
-                            fontSize: 12, color: colors.textSecondary)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              for (var i = 0; i < cats.length; i++)
-                _categoryRow(context, cats[i],
-                    spentByCat[cats[i]['name'] as String] ?? 0, symbol,
-                    last: i == cats.length - 1),
-              if (overall > 0 && catSum > overall) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: colors.gold.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Symbols.warning_rounded,
-                          size: 18, color: colors.gold),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Category limits add up to ${AppMoneyFormat.currency(symbol, catSum, decimalDigits: 0)}, which is more than your monthly limit.',
-                          style: AppTypography.bodySmall
-                              .copyWith(color: colors.gold),
+                            const SizedBox(height: 6),
+                            RichText(
+                              text: TextSpan(
+                                style: AppTypography.bodySmall
+                                    .copyWith(color: colors.textSecondary),
+                                children: [
+                                  TextSpan(
+                                    text: AppMoneyFormat.currency(symbol, spent,
+                                        decimalDigits: 0),
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.textPrimary),
+                                  ),
+                                  const TextSpan(text: ' spent'),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              overall <= 0
+                                  ? 'Set a limit to track this month'
+                                  : ratio >= 1
+                                      ? 'Over by ${AppMoneyFormat.currency(symbol, spent - overall, decimalDigits: 0)}'
+                                      : '${AppMoneyFormat.currency(symbol, overall - spent, decimalDigits: 0)} left \u00b7 $daysLeft days to go',
+                              style: AppTypography.bodySmall.copyWith(
+                                  color: ratio >= 1
+                                      ? colors.danger
+                                      : colors.textSecondary),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(height: 20),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Semantics(
+                      header: true,
+                      label: 'By category',
+                      excludeSemantics: true,
+                      child: Text('BY CATEGORY',
+                          style: AppTypography.labelSmall.copyWith(
+                              letterSpacing: 1.2, color: colors.textSecondary)),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text('Leave empty for no limit',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: AppTypography.bodySmall.copyWith(
+                              fontSize: 12, color: colors.textSecondary)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                for (var i = 0; i < cats.length; i++)
+                  _categoryRow(context, cats[i],
+                      spentByCat[cats[i]['name'] as String] ?? 0, symbol,
+                      last: i == cats.length - 1),
+                if (overall > 0 && catSum > overall) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: colors.gold.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Symbols.warning_rounded,
+                            size: 18, color: colors.gold),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Category limits add up to ${AppMoneyFormat.currency(symbol, catSum, decimalDigits: 0)}, which is more than your monthly limit.',
+                            style: AppTypography.bodySmall
+                                .copyWith(color: colors.gold),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ],
           );
@@ -344,7 +363,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
   Widget _monthPill(BuildContext context, bool canNext) {
     final colors = context.colors;
     return Container(
-      height: 38,
+      // No fixed height: the 48dp arrows set it.
       padding: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(
         color: colors.surfaceVariant,
@@ -373,23 +392,13 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
   Widget _arrow(
       BuildContext context, IconData icon, String label, VoidCallback? onTap) {
     final colors = context.colors;
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
+    return Tappable(
       label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox(
-          width: 34,
-          height: 38,
-          child: Icon(icon,
-              size: 18,
-              color:
-                  onTap == null ? colors.textDisabled : colors.textSecondary),
-        ),
-      ),
+      onTap: onTap,
+      radius: 24,
+      child: Icon(icon,
+          size: 18,
+          color: onTap == null ? colors.textDisabled : colors.textSecondary),
     );
   }
 

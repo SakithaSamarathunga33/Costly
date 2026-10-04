@@ -114,15 +114,13 @@ class AuthService {
     );
   }
 
-  /// Get user by ID (for session restoration)
+  /// Get user by ID (for session restoration). Null only when the profile
+  /// doc really does not exist; a network or permission failure throws, so
+  /// the caller cannot mistake "offline" for "signed out".
   Future<UserModel?> getUserById(String userId) async {
-    try {
-      final doc = await _firestore.collection('users').doc(userId).get();
-      if (!doc.exists) return null;
-      return UserModel.fromMap(doc.data()!, doc.id);
-    } catch (e) {
-      return null;
-    }
+    final doc = await _firestore.collection('users').doc(userId).get();
+    if (!doc.exists) return null;
+    return UserModel.fromMap(doc.data()!, doc.id);
   }
 
   /// Android / iOS: obtain a Firebase session via Google ID token.
@@ -134,7 +132,9 @@ class AuthService {
     final GoogleSignIn googleSignIn = _googleSignIn();
 
     // Always start from a clean Google session so stale tokens don't accumulate.
-    try { await googleSignIn.signOut(); } catch (_) {}
+    try {
+      await googleSignIn.signOut();
+    } catch (_) {}
 
     GoogleSignInAccount? googleUser;
     try {
@@ -250,6 +250,9 @@ class AuthService {
     required String currentPassword,
     required String newPassword,
   }) async {
+    if (newPassword.length < 8) {
+      throw Exception('Password must be at least 8 characters');
+    }
     final user = _auth.currentUser;
     if (user == null || user.email == null) throw Exception('Not signed in');
     final cred = EmailAuthProvider.credential(
@@ -273,8 +276,10 @@ class AuthService {
     final userDoc = _firestore.collection('users').doc(uid);
     final refs = <DocumentReference>[];
     for (final name in _userOwnedCollections) {
-      final snap =
-          await _firestore.collection(name).where('userId', isEqualTo: uid).get();
+      final snap = await _firestore
+          .collection(name)
+          .where('userId', isEqualTo: uid)
+          .get();
       refs.addAll(snap.docs.map((d) => d.reference));
     }
     final categories = await userDoc.collection('custom_categories').get();

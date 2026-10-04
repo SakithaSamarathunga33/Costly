@@ -20,6 +20,7 @@ class ProgressRing extends StatelessWidget {
     this.gradient,
     this.child,
     this.particles = false,
+    this.semanticLabel,
   });
 
   /// 0..1. Values above 1 are clamped — the ring never wraps.
@@ -33,6 +34,9 @@ class ProgressRing extends StatelessWidget {
   final Widget? child;
   final bool particles;
 
+  /// Spoken value. Defaults to the percentage, so a ring is never silent.
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -40,24 +44,29 @@ class ProgressRing extends StatelessWidget {
     final stroke = strokeWidth ?? (size <= 60 ? 4.0 : size * 0.085);
     final reduced = MediaQuery.disableAnimationsOf(context);
 
-    return RepaintBoundary(
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: reduced ? value : 0, end: value.clamp(0, 1)),
-          duration: AppMotion.of(context, AppMotion.premium),
-          curve: AppMotion.standard,
-          builder: (context, v, _) => CustomPaint(
-            painter: _RingPainter(
-              value: v,
-              strokeWidth: stroke,
-              track: trackColor ?? colors.surfaceVariant,
-              gradient:
-                  gradient ?? [colors.primaryGradientEnd, colors.primary],
-              particleColor: particles && !reduced ? colors.gold : null,
+    return Semantics(
+      label: semanticLabel ?? '${(value.clamp(0, 1) * 100).round()} percent',
+      excludeSemantics: child == null,
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(
+                begin: reduced ? value : 0, end: value.clamp(0, 1)),
+            duration: AppMotion.of(context, AppMotion.premium),
+            curve: AppMotion.standard,
+            builder: (context, v, _) => CustomPaint(
+              painter: _RingPainter(
+                value: v,
+                strokeWidth: stroke,
+                track: trackColor ?? colors.surfaceVariant,
+                gradient:
+                    gradient ?? [colors.primaryGradientEnd, colors.primary],
+                particleColor: particles && !reduced ? colors.gold : null,
+              ),
+              child: child == null ? null : Center(child: child),
             ),
-            child: child == null ? null : Center(child: child),
           ),
         ),
       ),
@@ -117,8 +126,8 @@ class _RingPainter extends CustomPainter {
     // A handful of dots around the end cap, sized down as they move away.
     final angle = -math.pi / 2 + 2 * math.pi * value;
     final cap = center + Offset(math.cos(angle), math.sin(angle)) * radius;
-    canvas.drawCircle(
-        cap, strokeWidth * 0.85, Paint()..color = particleColor!.withValues(alpha: 0.22));
+    canvas.drawCircle(cap, strokeWidth * 0.85,
+        Paint()..color = particleColor!.withValues(alpha: 0.22));
     const spread = [
       (-18.0, -16.0, 2.0, 0.8),
       (-8.0, 22.0, 1.6, 0.8),

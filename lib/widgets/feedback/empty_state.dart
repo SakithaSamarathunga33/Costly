@@ -31,8 +31,7 @@ class EmptyState extends StatefulWidget {
   State<EmptyState> createState() => _EmptyStateState();
 }
 
-class _EmptyStateState extends State<EmptyState>
-    with TickerProviderStateMixin {
+class _EmptyStateState extends State<EmptyState> with TickerProviderStateMixin {
   late final AnimationController _enter = AnimationController(
     vsync: this,
     duration: AppMotion.premium,
@@ -202,8 +201,8 @@ class _Illustration extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: colors.pillGradient,
-                  boxShadow: AppShadows.glow(
-                      colors.primary.withValues(alpha: 0.9)),
+                  boxShadow:
+                      AppShadows.glow(colors.primary.withValues(alpha: 0.9)),
                 ),
                 child: Icon(icon, size: 20, color: Colors.white),
               ),
@@ -219,7 +218,9 @@ class _Illustration extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.button),
           border: Border.all(
-              color: colors.border, width: 1.5, strokeAlign: BorderSide.strokeAlignInside),
+              color: colors.border,
+              width: 1.5,
+              strokeAlign: BorderSide.strokeAlignInside),
         ),
       );
 

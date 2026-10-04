@@ -10,9 +10,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Env var, or [fallback] when unset/empty (GitHub Actions sets missing secrets to "").
-fun env(name: String, fallback: String) =
-    System.getenv(name)?.takeIf { it.isNotEmpty() } ?: fallback
+// Required env var: fails the build when unset or empty (GitHub Actions sets missing
+// secrets to ""), so a release is never signed with a default password.
+fun env(name: String): String =
+    System.getenv(name)?.takeIf { it.isNotEmpty() }
+        ?: throw GradleException("$name is not set (needed to sign the release build)")
 
 android {
     namespace = "com.sakithasamarathunga.costly"
@@ -39,24 +41,32 @@ android {
     }
 
     signingConfigs {
-        getByName("debug") {
-            // CI restores the shared keystore and points COSTLY_KEYSTORE at it so every
-            // release is signed with the same key (Google Sign-In SHA-1; Play upload key).
-            // Locally the default ~/.android/debug.keystore is used.
-            // The "android" defaults only fit the stock debug keystore: for a real release
-            // key set COSTLY_STORE_PASSWORD / COSTLY_KEY_ALIAS / COSTLY_KEY_PASSWORD.
-            System.getenv("COSTLY_KEYSTORE")?.let {
-                storeFile = file(it)
-                storePassword = env("COSTLY_STORE_PASSWORD", "android")
-                keyAlias = env("COSTLY_KEY_ALIAS", "androiddebugkey")
-                keyPassword = env("COSTLY_KEY_PASSWORD", "android")
+        // CI (CI=true) restores the keystore and points COSTLY_KEYSTORE at it; all three
+        // passwords/alias come from secrets and there are NO defaults, so a missing
+        // secret fails the build instead of signing with a guessable key.
+        // Locally, with COSTLY_KEYSTORE unset, release builds fall back to the debug
+        // key (fine for testing, never publish that build).
+        create("release") {
+            val ks = System.getenv("COSTLY_KEYSTORE")
+            if (ks != null) {
+                storeFile = file(ks)
+                storePassword = env("COSTLY_STORE_PASSWORD")
+                keyAlias = env("COSTLY_KEY_ALIAS")
+                keyPassword = env("COSTLY_KEY_PASSWORD")
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            val ci = System.getenv("CI") == "true"
+            if (System.getenv("COSTLY_KEYSTORE") == null && ci) {
+                throw GradleException("COSTLY_KEYSTORE is not set: refusing a CI release build signed with the debug key")
+            }
+            signingConfig = if (System.getenv("COSTLY_KEYSTORE") != null)
+                signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

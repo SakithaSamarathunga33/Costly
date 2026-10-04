@@ -7,7 +7,8 @@ void main() {
   testWidgets('older dates show weekday label and signed net', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
-      home: Scaffold(body: DateGroupHeader(date: DateTime(2026, 3, 14), net: -5)),
+      home:
+          Scaffold(body: DateGroupHeader(date: DateTime(2026, 3, 14), net: -5)),
     ));
     expect(find.text('14 MARCH'), findsOneWidget);
     expect(find.text('− \$ 5'), findsOneWidget);
@@ -24,7 +25,9 @@ void main() {
   testWidgets('relative labels can be disabled', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
-      home: Scaffold(body: DateGroupHeader(date: DateTime.now(), net: 10, useRelativeLabels: false)),
+      home: Scaffold(
+          body: DateGroupHeader(
+              date: DateTime.now(), net: 10, useRelativeLabels: false)),
     ));
     expect(find.text('TODAY'), findsNothing);
   });
@@ -32,7 +35,8 @@ void main() {
   testWidgets('a balanced day shows no plus sign', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
-      home: Scaffold(body: DateGroupHeader(date: DateTime(2026, 3, 14), net: 0)),
+      home:
+          Scaffold(body: DateGroupHeader(date: DateTime(2026, 3, 14), net: 0)),
     ));
     expect(find.text('\$ 0'), findsOneWidget);
     expect(find.textContaining('+'), findsNothing);

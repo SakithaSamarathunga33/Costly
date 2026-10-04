@@ -58,16 +58,16 @@ class TransactionModel {
   factory TransactionModel.fromMap(Map<String, dynamic> map, String id) {
     return TransactionModel(
       id: id,
-      userId: map['userId'] ?? '',
-      title: map['title'] ?? '',
-      amount: (map['amount'] ?? 0).toDouble(),
-      type: map['type'] ?? 'expense',
-      category: map['category'] ?? 'Other',
+      userId: (map['userId'] as String?) ?? '',
+      title: (map['title'] as String?) ?? '',
+      amount: ((map['amount'] ?? 0) as num).toDouble(),
+      type: (map['type'] as String?) ?? 'expense',
+      category: (map['category'] as String?) ?? 'Other',
       date: map['date'] is Timestamp
           ? (map['date'] as Timestamp).toDate()
           : DateTime.tryParse(map['date']?.toString() ?? '') ?? DateTime.now(),
-      notes: map['notes'] ?? '',
-      tags: List<String>.from(map['tags'] ?? []),
+      notes: (map['notes'] as String?) ?? '',
+      tags: List<String>.from((map['tags'] as Iterable<dynamic>?) ?? []),
       receiptUrl: map['receiptUrl'] as String?,
       splitId: map['splitId'] as String?,
       walletId: map['walletId'] as String?,

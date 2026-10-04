@@ -1,3 +1,5 @@
+import 'feedback/tappable.dart';
+import '../theme/app_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
@@ -57,11 +59,15 @@ class _TagInputFieldState extends State<TagInputField> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final tag in widget.tags)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => widget.onChanged(widget.tags.where((t) => t != tag).toList()),
+            Tappable(
+              label: 'Remove tag #$tag',
+              minSize: 32,
+              radius: AppRadius.full,
+              onTap: () =>
+                  widget.onChanged(widget.tags.where((t) => t != tag).toList()),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: colors.primary.withValues(alpha: 0.22),
                   borderRadius: BorderRadius.circular(999),
@@ -71,10 +77,14 @@ class _TagInputFieldState extends State<TagInputField> {
                   children: [
                     Text(
                       '#$tag',
-                      style: AppTypography.labelMedium.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: colors.lavender),
+                      style: AppTypography.labelMedium.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: colors.lavender),
                     ),
                     const SizedBox(width: 5),
-                    Icon(Symbols.close_rounded, size: 15, color: colors.lavender),
+                    Icon(Symbols.close_rounded,
+                        size: 15, color: colors.lavender),
                   ],
                 ),
               ),
@@ -88,14 +98,16 @@ class _TagInputFieldState extends State<TagInputField> {
                   LengthLimitingTextInputFormatter(kMaxTagLength),
                 ],
                 textInputAction: TextInputAction.done,
-                style: AppTypography.bodyLarge.copyWith(fontSize: 13, color: colors.textPrimary),
+                style: AppTypography.bodyLarge
+                    .copyWith(fontSize: 13, color: colors.textPrimary),
                 onChanged: (v) {
                   if (v.endsWith(',')) _add(v);
                 },
                 onSubmitted: _add,
                 decoration: InputDecoration(
                   hintText: 'Add a tag…',
-                  hintStyle: AppTypography.bodyLarge.copyWith(fontSize: 13, color: colors.textSecondary),
+                  hintStyle: AppTypography.bodyLarge
+                      .copyWith(fontSize: 13, color: colors.textSecondary),
                   isDense: true,
                   filled: false,
                   contentPadding: const EdgeInsets.symmetric(vertical: 10),

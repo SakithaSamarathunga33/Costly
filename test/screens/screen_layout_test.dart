@@ -103,12 +103,13 @@ void main() {
   for (final entry in screens.entries) {
     // The ThemeData is built inside the test body: AppTypography pulls Inter
     // through google_fonts, which must not be touched outside a test zone.
-    // 1.3 is the ceiling main.dart clamps system text scaling to, so it is the
-    // worst case any real device can produce.
+    // 2.0 is the ceiling main.dart clamps system text scaling to (WCAG 1.4.4),
+    // so it is the worst case any real device can produce.
     for (final variant in const [
       ('light', 1.0),
       ('dark', 1.0),
-      ('light at 1.3x text', 1.3),
+      ('light at 2x text', 2.0),
+      ('dark at 2x text', 2.0),
     ]) {
       testWidgets('${entry.key} lays out on ${variant.$1} without exceptions',
           (tester) async {
@@ -123,10 +124,10 @@ void main() {
         // Entrance animations and the ambient orb never settle, so pump a few
         // frames rather than pumpAndSettle.
         await tester.pump(const Duration(milliseconds: 600));
-        final e = tester.takeException();
-        if (e is FlutterError) {
-          // ignore: avoid_print
-          print(e.diagnostics.map((d) => d.toStringDeep()).join('\n'));
+        final Object? e = tester.takeException();
+        if (e != null) {
+          FlutterError.dumpErrorToConsole(FlutterErrorDetails(exception: e),
+              forceReport: true);
         }
         expect(e, isNull);
       });
@@ -247,7 +248,7 @@ void main() {
 
   test('a logged-in splash hands off to the tab shell, not a bare Home', () {
     expect(CostlySplashScreen.handoffTarget(loggedIn: true), isA<MainShell>());
-    expect(CostlySplashScreen.handoffTarget(loggedIn: false),
-        isA<LoginScreen>());
+    expect(
+        CostlySplashScreen.handoffTarget(loggedIn: false), isA<LoginScreen>());
   });
 }

@@ -33,12 +33,12 @@ class WalletModel {
   factory WalletModel.fromMap(Map<String, dynamic> map, String id) =>
       WalletModel(
         id: id,
-        userId: map['userId'] ?? '',
-        name: map['name'] ?? '',
-        icon: map['icon'] ?? 'account_balance',
+        userId: (map['userId'] as String?) ?? '',
+        name: (map['name'] as String?) ?? '',
+        icon: (map['icon'] as String?) ?? 'account_balance',
         color: (map['color'] as num?)?.toInt() ?? 0xFF9B6BD6,
-        openingBalance: (map['openingBalance'] ?? 0).toDouble(),
-        isDefault: map['isDefault'] ?? false,
+        openingBalance: ((map['openingBalance'] ?? 0) as num).toDouble(),
+        isDefault: (map['isDefault'] as bool?) ?? false,
         createdAt: map['createdAt'] is Timestamp
             ? (map['createdAt'] as Timestamp).toDate()
             : DateTime.now(),

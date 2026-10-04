@@ -13,8 +13,7 @@ void main() {
     });
 
     test('does not lock after a short trip away', () {
-      expect(
-          shouldLock(pausedAt: t0, now: t0.add(const Duration(seconds: 59))),
+      expect(shouldLock(pausedAt: t0, now: t0.add(const Duration(seconds: 59))),
           isFalse);
     });
 
@@ -83,8 +82,7 @@ void main() {
       expect(find.text('secret balance'), findsOneWidget);
     });
 
-    testWidgets('locks again after a minute in the background',
-        (tester) async {
+    testWidgets('locks again after a minute in the background', (tester) async {
       answers = [true, true];
       await tester.pumpWidget(app(enabled: true));
       await tester.pumpAndSettle();

@@ -1,3 +1,6 @@
+import '../widgets/feedback/tappable.dart';
+import '../utils/image_url.dart';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
@@ -23,6 +26,8 @@ import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../services/app_lock_service.dart';
 import '../services/cloudinary_service.dart';
+import '../services/notification_service.dart';
+import '../services/session_cleanup.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -37,22 +42,33 @@ import '../widgets/inputs/app_text_field.dart';
 import '../widgets/inputs/search_field.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 
-/// Removes exported statements from the documents folder, so a logout,
-/// erase or account deletion leaves no transaction list on the phone.
-Future<void> deleteStatements() async {
-  try {
-    final dir = await getApplicationDocumentsDirectory();
-    await for (final f in dir.list()) {
-      final name = f.uri.pathSegments.last;
-      if (f is File &&
-          name.startsWith('costly-statement-') &&
-          name.endsWith('.pdf')) {
-        await f.delete();
-      }
-    }
-  } catch (e) {
-    debugPrint('Statement cleanup: $e');
+/// Everything an ended session leaves on the phone: every provider's data,
+/// exported statements, scheduled reminders (installment texts name debts) and
+/// Firestore's on-device cache (wiped on the next start). Reads the providers
+/// before the first await, so it is safe to call and then navigate.
+Future<void> wipeLocalSession(BuildContext context,
+    {bool keepDailyReminder = true}) async {
+  for (final clear in <VoidCallback>[
+    context.read<TransactionProvider>().clear,
+    context.read<CategoryProvider>().clear,
+    context.read<BudgetProvider>().clear,
+    context.read<DebtProvider>().clear,
+    context.read<SavingsGoalProvider>().clear,
+    context.read<RecurringTransactionProvider>().clear,
+    context.read<WalletProvider>().clear,
+  ]) {
+    clear();
   }
+  await deleteStatements();
+  try {
+    final notifications = NotificationService();
+    await notifications.cancelAll();
+    // The daily "log your expenses" nudge is not account data.
+    if (keepDailyReminder) await notifications.restoreDailyReminder();
+  } catch (e) {
+    debugPrint('Reminder cleanup: $e');
+  }
+  await markFirestoreCacheForClearing();
 }
 
 class _Item {
@@ -121,7 +137,7 @@ class ProfileScreen extends StatelessWidget {
       if (imageFile == null) return;
       if (!context.mounted) return;
 
-      showDialog(
+      unawaited(showDialog<void>(
         context: context,
         barrierDismissible: false,
         barrierColor: context.colors.scrim,
@@ -148,7 +164,7 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
         ),
-      );
+      ));
 
       final success = await authProvider.updateProfilePicture(imageFile);
       if (!context.mounted) return;
@@ -217,16 +233,20 @@ class ProfileScreen extends StatelessWidget {
           isError: true);
       return;
     }
-    context.read<TransactionProvider>().clear();
-    context.read<CategoryProvider>().clear();
-    context.read<BudgetProvider>().fetchBudget(userId, DateTime.now());
-    context.read<RecurringTransactionProvider>().fetchAndProcess(userId);
-    context.read<SavingsGoalProvider>().fetchGoals(userId);
-    context.read<DebtProvider>().fetchDebts(userId);
+    final budgets = context.read<BudgetProvider>();
+    final recurring = context.read<RecurringTransactionProvider>();
+    final goals = context.read<SavingsGoalProvider>();
+    final debts = context.read<DebtProvider>();
+    final wallets = context.read<WalletProvider>();
+    await wipeLocalSession(context);
+    // The providers catch their own fetch errors into `error`.
+    unawaited(budgets.fetchBudget(userId, DateTime.now()));
+    unawaited(recurring.fetchAndProcess(userId));
+    unawaited(goals.fetchGoals(userId));
+    unawaited(debts.fetchDebts(userId));
     // Erase-all removed the wallets; fetch recreates the default.
-    context.read<WalletProvider>().fetch(userId);
-    deleteStatements();
-    showTopToast(context, 'All data erased');
+    unawaited(wallets.fetch(userId));
+    if (context.mounted) showTopToast(context, 'All data erased');
   }
 
   Future<void> _showDeleteAccountDialog(
@@ -258,8 +278,10 @@ class ProfileScreen extends StatelessWidget {
         await authProvider.deleteAccount(password: google ? null : password);
     if (!context.mounted) return;
     if (deleted) {
-      deleteStatements();
+      // Navigate first; the sweep reads the providers before its first await.
+      final wipe = wipeLocalSession(context, keepDailyReminder: false);
       Navigator.pushNamedAndRemoveUntil(context, '/login_screen', (_) => false);
+      await wipe;
     } else {
       showTopToast(context, authProvider.error ?? 'Failed to delete account',
           isError: true);
@@ -278,7 +300,7 @@ class ProfileScreen extends StatelessWidget {
 
   // ── Preferences ────────────────────────────────────────────────────────
 
-  /// Pick a period, write the statement to the app's documents folder and
+  /// Pick a period, write the statement to the app's temp folder and
   /// open it; the viewer's own share button sends it on.
   Future<void> _exportPdf(BuildContext context, AuthProvider auth,
       TransactionProvider txProvider) async {
@@ -303,8 +325,11 @@ class ProfileScreen extends StatelessWidget {
         regular: await rootBundle.load('assets/fonts/Geist-Regular.ttf'),
         bold: await rootBundle.load('assets/fonts/Geist-Bold.ttf'),
       );
-      final dir = await getApplicationDocumentsDirectory();
-      final stamp = DateFormat('yyyy-MM-dd').format(range.start);
+      // The temp folder, not documents: the OS may clear it, and
+      // deleteStatements() sweeps it on every start and sign-out.
+      final dir = await getTemporaryDirectory();
+      final fmt = DateFormat('yyyy-MM-dd');
+      final stamp = '${fmt.format(range.start)}_${fmt.format(range.end)}';
       final file = File('${dir.path}/costly-statement-$stamp.pdf');
       await file.writeAsBytes(bytes);
       final result = await OpenFile.open(file.path);
@@ -329,7 +354,10 @@ class ProfileScreen extends StatelessWidget {
         Widget option(ThemeMode mode, String label, Widget preview) {
           final on = themeProvider.mode == mode;
           return Expanded(
-            child: GestureDetector(
+            child: Tappable(
+              label: label,
+              selected: on,
+              radius: AppRadius.md,
               onTap: () {
                 themeProvider.setMode(mode);
                 Navigator.pop(ctx);
@@ -410,13 +438,13 @@ class ProfileScreen extends StatelessWidget {
                 ThemeMode.light,
                 'Light',
                 mini(lightBg, lightLine,
-                    const [Color(0xFF3B2360), Color(0xFF9B6BD6)])),
+                    [const Color(0xFF3B2360), colors.primaryGradientEnd])),
             const SizedBox(width: 10),
             option(
                 ThemeMode.dark,
                 'Dark',
                 mini(darkBg, darkLine,
-                    const [Color(0xFF3B2360), Color(0xFF9B6BD6)])),
+                    [const Color(0xFF3B2360), colors.primaryGradientEnd])),
             const SizedBox(width: 10),
             option(
               ThemeMode.system,
@@ -446,9 +474,8 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  static String _graceLabel(Duration d) => d == Duration.zero
-      ? 'Immediately'
-      : '${d.inMinutes} min';
+  static String _graceLabel(Duration d) =>
+      d == Duration.zero ? 'Immediately' : '${d.inMinutes} min';
 
   void _showGracePicker(BuildContext context) {
     showAppBottomSheet<void>(
@@ -533,8 +560,11 @@ class ProfileScreen extends StatelessWidget {
               () => Navigator.pushNamed(context, '/savings_goals')),
           _Item(Symbols.handshake_rounded, 'Debts & loans',
               () => Navigator.pushNamed(context, '/debts')),
-          _Item(Symbols.credit_card_rounded, 'Pay later · Koko, Mintpay, Payzy',
-              () => Navigator.pushNamed(context, '/debts', arguments: 'paylater')),
+          _Item(
+              Symbols.credit_card_rounded,
+              'Pay later · Koko, Mintpay, Payzy',
+              () => Navigator.pushNamed(context, '/debts',
+                  arguments: 'paylater')),
           _Item(Symbols.account_balance_wallet_rounded, 'Wallets',
               () => Navigator.pushNamed(context, '/wallets')),
           _Item(Symbols.picture_as_pdf_rounded, 'Export PDF statement',
@@ -587,10 +617,14 @@ class ProfileScreen extends StatelessWidget {
       (
         'About',
         [
-          _Item(Symbols.privacy_tip_rounded, 'Privacy policy',
+          _Item(
+              Symbols.privacy_tip_rounded,
+              'Privacy policy',
               () => launchUrl(Uri.parse(kPrivacyPolicyUrl),
                   mode: LaunchMode.externalApplication)),
-          _Item(Symbols.person_remove_rounded, 'Data deletion request page',
+          _Item(
+              Symbols.person_remove_rounded,
+              'Data deletion request page',
               () => launchUrl(Uri.parse(kDeleteAccountUrl),
                   mode: LaunchMode.externalApplication)),
         ],
@@ -632,58 +666,55 @@ class ProfileScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Row(
                     children: [
-                      Semantics(
-                        button: true,
+                      Tappable(
                         label: 'Change profile photo',
-                        excludeSemantics: true,
-                        child: GestureDetector(
-                          onTap: () => showPhotoOptions(context),
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Container(
-                                width: 60,
-                                height: 60,
-                                alignment: Alignment.center,
+                        radius: AppRadius.full,
+                        onTap: () => showPhotoOptions(context),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: 60,
+                              height: 60,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: colors.pillGradient,
+                                image: authProvider.userProfilePicUrl != null
+                                    ? DecorationImage(
+                                        image: avatarImage(
+                                            authProvider.userProfilePicUrl!),
+                                        fit: BoxFit.cover,
+                                      )
+                                    : null,
+                                boxShadow: AppShadows.glow(
+                                    colors.primary.withValues(alpha: 0.8)),
+                              ),
+                              child: authProvider.userProfilePicUrl != null
+                                  ? null
+                                  : Text(
+                                      initials.isEmpty ? 'U' : initials,
+                                      style: AppTypography.titleLarge
+                                          .copyWith(color: Colors.white),
+                                    ),
+                            ),
+                            Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: Container(
+                                width: 24,
+                                height: 24,
                                 decoration: BoxDecoration(
+                                  color: colors.surfaceVariant,
                                   shape: BoxShape.circle,
-                                  gradient: colors.pillGradient,
-                                  image: authProvider.userProfilePicUrl != null
-                                      ? DecorationImage(
-                                          image: NetworkImage(
-                                              authProvider.userProfilePicUrl!),
-                                          fit: BoxFit.cover,
-                                        )
-                                      : null,
-                                  boxShadow: AppShadows.glow(
-                                      colors.primary.withValues(alpha: 0.8)),
+                                  border: Border.all(
+                                      color: colors.background, width: 2),
                                 ),
-                                child: authProvider.userProfilePicUrl != null
-                                    ? null
-                                    : Text(
-                                        initials.isEmpty ? 'U' : initials,
-                                        style: AppTypography.titleLarge
-                                            .copyWith(color: Colors.white),
-                                      ),
+                                child: Icon(Symbols.photo_camera_rounded,
+                                    size: 13, color: colors.textPrimary),
                               ),
-                              Positioned(
-                                right: -2,
-                                bottom: -2,
-                                child: Container(
-                                  width: 24,
-                                  height: 24,
-                                  decoration: BoxDecoration(
-                                    color: colors.surfaceVariant,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                        color: colors.background, width: 2),
-                                  ),
-                                  child: Icon(Symbols.photo_camera_rounded,
-                                      size: 13, color: colors.textPrimary),
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -760,15 +791,10 @@ class ProfileScreen extends StatelessWidget {
                   onPressed: authProvider.isLoading
                       ? null
                       : () async {
-                          final catProvider = Provider.of<CategoryProvider>(
-                              context,
-                              listen: false);
-                          final walletProvider = context.read<WalletProvider>();
+                          // Providers are read before the first await.
+                          final wipe = wipeLocalSession(context);
                           await authProvider.logout();
-                          deleteStatements();
-                          txProvider.clear();
-                          catProvider.clear();
-                          walletProvider.clear();
+                          await wipe;
                           if (context.mounted) {
                             Navigator.pushNamedAndRemoveUntil(
                                 context, '/login_screen', (route) => false);

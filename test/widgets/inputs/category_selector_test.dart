@@ -4,10 +4,13 @@ import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/inputs/category_selector.dart';
 
 void main() {
-  const food = CategoryOption(name: 'Food', iconKey: 'restaurant', colorValue: 0xFFFF9800);
-  const gym = CategoryOption(name: 'Gym', iconKey: 'fitness_center', colorValue: 0xFF4CAF50, id: 'c1');
+  const food = CategoryOption(
+      name: 'Food', iconKey: 'restaurant', colorValue: 0xFFFF9800);
+  const gym = CategoryOption(
+      name: 'Gym', iconKey: 'fitness_center', colorValue: 0xFF4CAF50, id: 'c1');
 
-  testWidgets('tap selects, + New adds, long-press only fires for custom', (tester) async {
+  testWidgets('tap selects, + New adds, long-press only fires for custom',
+      (tester) async {
     String? selected;
     var added = false;
     CategoryOption? longPressed;
@@ -34,7 +37,12 @@ void main() {
   });
 
   test('fromMap reads stored category maps', () {
-    final o = CategoryOption.fromMap({'name': 'Gym', 'icon': 'fitness_center', 'color': 0xFF4CAF50, 'id': 'c1'});
+    final o = CategoryOption.fromMap({
+      'name': 'Gym',
+      'icon': 'fitness_center',
+      'color': 0xFF4CAF50,
+      'id': 'c1'
+    });
     expect(o.isCustom, isTrue);
     expect(o.name, 'Gym');
   });

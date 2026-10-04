@@ -90,9 +90,10 @@ class _SplitEditorState extends State<SplitEditor> {
                 Expanded(
                   child: DropdownButton<String>(
                     isExpanded: true,
-                    value: widget.options.any((o) => o.name == _rows[i].category)
-                        ? _rows[i].category
-                        : null,
+                    value:
+                        widget.options.any((o) => o.name == _rows[i].category)
+                            ? _rows[i].category
+                            : null,
                     hint: const Text('Category'),
                     items: [
                       for (final o in widget.options)

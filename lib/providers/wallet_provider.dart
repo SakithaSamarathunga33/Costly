@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/wallet_model.dart';
 import '../services/wallet_service.dart';
+import '../utils/friendly_error.dart';
 
 /// The account's wallets. Every account has at least one: the default,
 /// created on first fetch, which owns every row with no `walletId`.
@@ -21,9 +22,20 @@ class WalletProvider extends ChangeNotifier {
   /// More than the default: the wallet pill, filter and Home card appear.
   bool get hasMany => _wallets.length > 1;
 
-  /// Only valid after [fetch]; the default is created there when missing.
-  WalletModel get defaultWallet =>
-      _wallets.firstWhere((w) => w.isDefault, orElse: () => _wallets.first);
+  /// The default wallet, created by [fetch] when missing. Before that (or
+  /// after a failed fetch) a placeholder with an empty id stands in, so a
+  /// screen that builds early shows "Main" instead of throwing; check
+  /// [hasDefault] where the difference matters.
+  WalletModel get defaultWallet => _wallets.isEmpty
+      ? WalletModel(
+          id: '',
+          userId: '',
+          name: 'Main',
+          isDefault: true,
+          createdAt: DateTime.fromMillisecondsSinceEpoch(0))
+      : _wallets.firstWhere((w) => w.isDefault, orElse: () => _wallets.first);
+
+  bool get hasDefault => _wallets.isNotEmpty;
 
   WalletModel? byId(String? id) {
     if (id == null) return _wallets.isEmpty ? null : defaultWallet;
@@ -77,7 +89,7 @@ class WalletProvider extends ChangeNotifier {
       }
       _wallets = loaded;
     } catch (e) {
-      _error = 'Failed to load wallets: $e';
+      _error = friendlyError(e, "Couldn't load wallets");
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -129,15 +141,22 @@ class WalletProvider extends ChangeNotifier {
     if (wallet == null) return null;
     final target = deleteTarget(id);
     if (target == null) return 'Add another wallet first';
-    if (wallet.isDefault) {
-      final promoted = target.copyWith(isDefault: true);
-      await _service.update(promoted);
-      _wallets[_wallets.indexWhere((w) => w.id == target.id)] = promoted;
+    try {
+      final promoted =
+          wallet.isDefault ? target.copyWith(isDefault: true) : null;
+      if (promoted != null) await _service.update(promoted);
+      await _service.delete(id);
+      // Local state follows the writes, never leads them.
+      if (promoted != null) {
+        _wallets[_wallets.indexWhere((w) => w.id == target.id)] = promoted;
+      }
+      _wallets.removeWhere((w) => w.id == id);
+      return null;
+    } catch (e) {
+      return friendlyError(e, "Couldn't delete the wallet");
+    } finally {
+      notifyListeners();
     }
-    await _service.delete(id);
-    _wallets.removeWhere((w) => w.id == id);
-    notifyListeners();
-    return null;
   }
 
   static String defaultWalletId(String userId) => '${userId}_main';

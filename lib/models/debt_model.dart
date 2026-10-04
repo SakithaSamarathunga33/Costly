@@ -69,7 +69,8 @@ class DebtModel {
     this.category = 'Shopping',
   });
 
-  double get remainingAmount => (totalAmount - paidAmount).clamp(0, double.infinity);
+  double get remainingAmount =>
+      (totalAmount - paidAmount).clamp(0, double.infinity);
   double get progressPercent =>
       totalAmount > 0 ? (paidAmount / totalAmount * 100).clamp(0, 100) : 0;
   bool get isSettled => paidAmount >= totalAmount;
@@ -91,8 +92,9 @@ class DebtModel {
 
   /// What the next "Mark paid" books: the equal part, or the remainder on the
   /// final installment.
-  double get nextInstallmentAmount =>
-      paidInstallments >= installments - 1 ? remainingAmount : installmentAmount;
+  double get nextInstallmentAmount => paidInstallments >= installments - 1
+      ? remainingAmount
+      : installmentAmount;
 
   /// Due date of installment [i] (0 = paid at checkout): [purchaseDate] plus
   /// [i] months, clamped to the month's length so the 31st stays month-end.
@@ -113,16 +115,16 @@ class DebtModel {
   factory DebtModel.fromMap(Map<String, dynamic> map, String id) {
     return DebtModel(
       id: id,
-      userId: map['userId'] ?? '',
-      name: map['name'] ?? '',
-      person: map['person'] ?? '',
-      totalAmount: (map['totalAmount'] ?? 0).toDouble(),
-      paidAmount: (map['paidAmount'] ?? 0).toDouble(),
-      debtType: map['debtType'] ?? 'owed_by_me',
+      userId: (map['userId'] as String?) ?? '',
+      name: (map['name'] as String?) ?? '',
+      person: (map['person'] as String?) ?? '',
+      totalAmount: ((map['totalAmount'] ?? 0) as num).toDouble(),
+      paidAmount: ((map['paidAmount'] ?? 0) as num).toDouble(),
+      debtType: (map['debtType'] as String?) ?? 'owed_by_me',
       dueDate: map['dueDate'] != null
           ? (map['dueDate'] as Timestamp).toDate()
           : null,
-      notes: map['notes'] ?? '',
+      notes: (map['notes'] as String?) ?? '',
       createdAt: map['createdAt'] is Timestamp
           ? (map['createdAt'] as Timestamp).toDate()
           : DateTime.now(),
@@ -130,7 +132,7 @@ class DebtModel {
       purchaseDate: map['purchaseDate'] is Timestamp
           ? (map['purchaseDate'] as Timestamp).toDate()
           : null,
-      category: map['category'] ?? 'Shopping',
+      category: (map['category'] as String?) ?? 'Shopping',
     );
   }
 

@@ -1,3 +1,5 @@
+import '../feedback/tappable.dart';
+import '../../theme/app_spacing.dart';
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
@@ -29,21 +31,27 @@ class ActiveFilterBanner extends StatelessWidget {
         decoration: BoxDecoration(
           color: (color ?? colors.primary).withValues(alpha: 0.22),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: (color ?? colors.primary).withValues(alpha: 0.5)),
+          border: Border.all(
+              color: (color ?? colors.primary).withValues(alpha: 0.5)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 17, color: fg),
             const SizedBox(width: 8),
-            Text(label, style: AppTypography.labelMedium.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            Text(label,
+                style: AppTypography.labelMedium.copyWith(
+                    fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+            Tappable(
+              label: 'Clear filter',
+              minSize: 44,
+              radius: AppRadius.full,
               onTap: onClear,
               child: SizedBox(
                 width: 44,
                 height: 44,
-                child: Center(child: Icon(Symbols.close_rounded, size: 17, color: fg)),
+                child: Center(
+                    child: Icon(Symbols.close_rounded, size: 17, color: fg)),
               ),
             ),
           ],

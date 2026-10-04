@@ -13,11 +13,25 @@ void main() {
     expect(splitRemaining(100, [33.33, 33.33, 33.34]), 0);
   });
 
-  test('valid only with two or more positive, categorised parts summing exactly', () {
-    expect(splitIsValid(5000, const [SplitPart('Food', 3500), SplitPart('Home', 1500)]), isTrue);
+  test(
+      'valid only with two or more positive, categorised parts summing exactly',
+      () {
+    expect(
+        splitIsValid(
+            5000, const [SplitPart('Food', 3500), SplitPart('Home', 1500)]),
+        isTrue);
     expect(splitIsValid(5000, const [SplitPart('Food', 5000)]), isFalse);
-    expect(splitIsValid(5000, const [SplitPart('Food', 3500), SplitPart('Home', 1000)]), isFalse);
-    expect(splitIsValid(5000, const [SplitPart('Food', 5000), SplitPart('Home', 0)]), isFalse);
-    expect(splitIsValid(5000, const [SplitPart('', 2500), SplitPart('Home', 2500)]), isFalse);
+    expect(
+        splitIsValid(
+            5000, const [SplitPart('Food', 3500), SplitPart('Home', 1000)]),
+        isFalse);
+    expect(
+        splitIsValid(
+            5000, const [SplitPart('Food', 5000), SplitPart('Home', 0)]),
+        isFalse);
+    expect(
+        splitIsValid(
+            5000, const [SplitPart('', 2500), SplitPart('Home', 2500)]),
+        isFalse);
   });
 }

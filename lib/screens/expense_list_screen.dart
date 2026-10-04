@@ -5,5 +5,6 @@ class ExpenseListScreen extends StatelessWidget {
   const ExpenseListScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const TransactionTypeListScreen(type: 'expense');
+  Widget build(BuildContext context) =>
+      const TransactionTypeListScreen(type: 'expense');
 }

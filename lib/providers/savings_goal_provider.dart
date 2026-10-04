@@ -1,21 +1,29 @@
 import 'package:flutter/material.dart';
 import '../models/savings_goal_model.dart';
 import '../services/savings_goal_service.dart';
+import '../utils/friendly_error.dart';
 
 class SavingsGoalProvider extends ChangeNotifier {
   final SavingsGoalService _service = SavingsGoalService();
 
   List<SavingsGoalModel> _goals = [];
   bool _isLoading = false;
+  String? _error;
+
+  /// Why the last fetch failed; null when it went fine.
+  String? get error => _error;
 
   List<SavingsGoalModel> get goals => List.unmodifiable(_goals);
   bool get isLoading => _isLoading;
 
   Future<void> fetchGoals(String userId) async {
     _isLoading = true;
+    _error = null;
     notifyListeners();
     try {
       _goals = await _service.getAll(userId);
+    } catch (e) {
+      _error = friendlyError(e, "Couldn't load savings goals");
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -59,6 +67,13 @@ class SavingsGoalProvider extends ChangeNotifier {
   Future<void> deleteGoal(String goalId) async {
     await _service.delete(goalId);
     _goals.removeWhere((g) => g.id == goalId);
+    notifyListeners();
+  }
+
+  /// Logout: the next account starts from its own fetch.
+  void clear() {
+    _goals = [];
+    _error = null;
     notifyListeners();
   }
 }

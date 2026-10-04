@@ -48,8 +48,7 @@ List<AppAlert> buildAlerts({
         icon: Symbols.error_rounded,
         tone: AlertTone.danger,
         title: 'Budget exceeded',
-        message:
-            'You have spent ${used.round()}% of this month\'s budget.',
+        message: 'You have spent ${used.round()}% of this month\'s budget.',
         route: '/budget_settings',
       ));
     } else if (used >= 80) {
@@ -83,8 +82,8 @@ List<AppAlert> buildAlerts({
 
   for (final r in recurring) {
     if (!r.isActive) continue;
-    final due = DateTime(
-        r.nextDueDate.year, r.nextDueDate.month, r.nextDueDate.day);
+    final due =
+        DateTime(r.nextDueDate.year, r.nextDueDate.month, r.nextDueDate.day);
     final days = due.difference(today).inDays;
     if (days < 0 || days > 3) continue;
     alerts.add(AppAlert(
@@ -109,10 +108,9 @@ List<AppAlert> buildAlerts({
     }
     final deadline = goal.deadline;
     if (deadline == null) continue;
-    final days =
-        DateTime(deadline.year, deadline.month, deadline.day)
-            .difference(today)
-            .inDays;
+    final days = DateTime(deadline.year, deadline.month, deadline.day)
+        .difference(today)
+        .inDays;
     if (days < 0) {
       alerts.add(AppAlert(
         icon: Symbols.savings_rounded,

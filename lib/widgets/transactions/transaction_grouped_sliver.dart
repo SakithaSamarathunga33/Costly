@@ -105,7 +105,9 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final time = DateFormat('h:mm a').format(tx.date);
+    final time = DateFormat(
+            MediaQuery.alwaysUse24HourFormatOf(context) ? 'HH:mm' : 'h:mm a')
+        .format(tx.date);
     String wallet(String? id) => walletNames[id ?? defaultWalletId] ?? 'Wallet';
     final subtitle = tx.isTransfer
         ? '${transferLabel(tx, wallet)} · $time'
@@ -130,6 +132,11 @@ class _Row extends StatelessWidget {
       onTap: () => onTap(tx),
       onLongPress: () => onLongPress(tx),
       onTagTap: onTagTap,
+      onSelect: () => onLongPress(tx),
+      onDelete: () async {
+        final ok = confirmSwipeDelete == null || await confirmSwipeDelete!(tx);
+        if (ok) onSwipeDelete(tx);
+      },
     );
     if (selectionMode) return tile;
     return Dismissible(

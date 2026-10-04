@@ -8,6 +8,7 @@ import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/wallet_provider.dart';
 import '../../services/cloudinary_service.dart';
+import '../../utils/category_order.dart';
 import '../../utils/top_toast.dart';
 import '../inputs/category_selector.dart';
 import '../inputs/wallet_picker.dart';
@@ -93,6 +94,7 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
       receiptsEnabled: CloudinaryService.isConfigured,
       wallets: wallets,
       initialWalletId: initialWalletId,
+      recentCategories: usageOrder(txProvider.allTransactions),
       // Big enough to read the small print on a receipt, small enough to
       // upload quickly on mobile data.
       pickReceipt: (source) => ImagePicker()
@@ -102,6 +104,9 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
               : cats.allIncomeCategories)
           .map(CategoryOption.fromMap)
           .toList(),
+      usageCount: (type, option) => txProvider.allTransactions
+          .where((t) => t.type == type && t.category == option.name)
+          .length,
       onCreateCategory: (type, r) => cats.addCustomCategory(
         userId: auth.userId,
         name: r.name,

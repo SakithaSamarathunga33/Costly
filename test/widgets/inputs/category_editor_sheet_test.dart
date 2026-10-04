@@ -5,14 +5,16 @@ import 'package:expense_tracker/utils/constants.dart';
 import 'package:expense_tracker/widgets/inputs/category_editor_sheet.dart';
 
 void main() {
-  Future<void> openSheet(WidgetTester tester, void Function(CategoryEditorResult?) onDone,
+  Future<void> openSheet(
+      WidgetTester tester, void Function(CategoryEditorResult?) onDone,
       {String initialName = ''}) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: Builder(
         builder: (context) => Scaffold(
           body: TextButton(
-            onPressed: () async => onDone(await showCategoryEditorSheet(context, initialName: initialName)),
+            onPressed: () async => onDone(await showCategoryEditorSheet(context,
+                initialName: initialName)),
             child: const Text('open'),
           ),
         ),
@@ -22,7 +24,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('submit is disabled until a name is entered, then returns the result', (tester) async {
+  testWidgets(
+      'submit is disabled until a name is entered, then returns the result',
+      (tester) async {
     CategoryEditorResult? result;
     await openSheet(tester, (r) => result = r);
     expect(find.text('New category'), findsOneWidget);

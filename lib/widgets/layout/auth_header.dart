@@ -106,8 +106,7 @@ class AuthOrb extends StatelessWidget {
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  colors.primary
-                      .withValues(alpha: colors.isDark ? 0.35 : 0.14),
+                  colors.primary.withValues(alpha: colors.isDark ? 0.35 : 0.14),
                   colors.primary.withValues(alpha: 0),
                 ],
                 stops: const [0, 0.65],

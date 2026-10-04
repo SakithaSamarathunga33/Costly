@@ -1,6 +1,24 @@
+import '../feedback/tappable.dart';
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
+
+/// Small-caps label. The text stays sentence case ("Total balance") for
+/// screen readers and translation; only the drawn glyphs are capitals.
+class OverlineText extends StatelessWidget {
+  const OverlineText(this.text, {super.key, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        label: text,
+        excludeSemantics: true,
+        child: Text(text.toUpperCase(), style: style),
+      );
+}
 
 /// Section label: 12/600 uppercase with wide tracking, muted, plus an optional
 /// lavender text action on the right ("See all", "Edit", "Manage").
@@ -29,32 +47,28 @@ class SectionHeader extends StatelessWidget {
               label.toUpperCase(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style:
-                  AppTypography.labelSmall.copyWith(color: colors.textSecondary),
+              style: AppTypography.labelSmall
+                  .copyWith(color: colors.textSecondary),
             ),
           ),
         ),
         if (trailingText != null)
           // The detector wraps the whole 44dp box so the small label is easy
           // to hit without making it look like a button.
-          Semantics(
-            button: true,
+          Tappable(
             label: trailingText,
-            excludeSemantics: true,
-            child: GestureDetector(
-              onTap: onTrailingTap,
-              behavior: HitTestBehavior.opaque,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-                child: Center(
-                  widthFactor: 1,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 12),
-                    child: Text(
-                      trailingText!,
-                      style: AppTypography.labelMedium
-                          .copyWith(color: colors.lavender),
-                    ),
+            onTap: onTrailingTap,
+            minSize: 44,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+              child: Center(
+                widthFactor: 1,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Text(
+                    trailingText!,
+                    style: AppTypography.labelMedium
+                        .copyWith(color: colors.lavender),
                   ),
                 ),
               ),

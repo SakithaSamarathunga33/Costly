@@ -8,6 +8,13 @@
 # The following line activates a set of recommended lints for Flutter apps,
 # packages, and plugins designed to encourage good coding practices.
 analyzer:
+  language:
+    # Off for now (violations live in files owned elsewhere): strict-casts (43, the
+    # models fromMap), strict-inference (2), lint unawaited_futures (10, profile.dart).
+    # Enable each once its files are fixed.
+    strict-raw-types: true
+    strict-casts: true
+    strict-inference: true
   exclude:
     - build/**
     - android/**
@@ -30,7 +37,8 @@ linter:
   # `// ignore_for_file: name_of_lint` syntax on the line or in the file
   # producing the lint.
   rules:
-    # avoid_print: false  # Uncomment to disable the `avoid_print` rule
+    avoid_print: true
+    unawaited_futures: true
     # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
 
 # Additional information about this file can be found at

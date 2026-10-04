@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 enum MoneySize { display, headline, title, body }
 
@@ -7,18 +6,22 @@ class AppTypography {
   AppTypography._();
 
   /// Geist (bundled, `assets/fonts/`) carries headings and every money figure;
-  /// Inter (google_fonts) carries body copy and labels. Both come from lumen-ui.
+  /// Inter (bundled) carries body copy and labels. Both come from lumen-ui.
   static const String headingFamily = 'Geist';
 
   static const TextStyle _heading = TextStyle(fontFamily: headingFamily);
-  static TextStyle get _base => GoogleFonts.inter();
+  static const String bodyFamily = 'Inter';
+  static const TextStyle _base = TextStyle(fontFamily: bodyFamily);
 
   /// Amounts are always tabular so columns of numbers line up.
   static const List<FontFeature> tabular = [FontFeature.tabularFigures()];
 
   // ── Headings (Geist 600) ──────────────────────────────────────────────────
   static TextStyle get displayLarge => _heading.copyWith(
-      fontSize: 42, fontWeight: FontWeight.w600, height: 1.02, letterSpacing: -1.47);
+      fontSize: 42,
+      fontWeight: FontWeight.w600,
+      height: 1.02,
+      letterSpacing: -1.47);
   static TextStyle get displayMoney => _heading.copyWith(
       fontSize: 46,
       fontWeight: FontWeight.w600,
@@ -32,7 +35,10 @@ class AppTypography {
       letterSpacing: -0.84,
       fontFeatures: tabular);
   static TextStyle get screenTitle => _heading.copyWith(
-      fontSize: 32, fontWeight: FontWeight.w600, height: 1.05, letterSpacing: -0.96);
+      fontSize: 32,
+      fontWeight: FontWeight.w600,
+      height: 1.05,
+      letterSpacing: -0.96);
   static TextStyle get titleLarge => _heading.copyWith(
       fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -0.44);
   static TextStyle get titleMedium => _heading.copyWith(
@@ -82,7 +88,9 @@ class AppTypography {
     final color = brightness == Brightness.dark
         ? const Color(0xFFF5F3FF)
         : const Color(0xFF1B1922);
-    return GoogleFonts.interTextTheme()
+    return ThemeData.light()
+        .textTheme
+        .apply(fontFamily: bodyFamily)
         .copyWith(
           displayLarge: displayLarge,
           displayMedium: displayLarge.copyWith(fontSize: 36),

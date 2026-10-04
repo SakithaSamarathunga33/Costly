@@ -3,7 +3,12 @@ import '../../theme/app_colors.dart';
 
 /// Design toggle: primary track when on, border-coloured when off, white knob.
 class AppSwitch extends StatelessWidget {
-  const AppSwitch({super.key, required this.value, required this.onChanged, this.width = 46, this.height = 27});
+  const AppSwitch(
+      {super.key,
+      required this.value,
+      required this.onChanged,
+      this.width = 46,
+      this.height = 27});
 
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -16,6 +21,7 @@ class AppSwitch extends StatelessWidget {
     final knob = height - 6;
     return Semantics(
       toggled: value,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onChanged == null ? null : () => onChanged!(!value),
@@ -39,7 +45,12 @@ class AppSwitch extends StatelessWidget {
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1))],
+                  boxShadow: [
+                    BoxShadow(
+                        color: Color(0x40000000),
+                        blurRadius: 3,
+                        offset: Offset(0, 1))
+                  ],
                 ),
               ),
             ),

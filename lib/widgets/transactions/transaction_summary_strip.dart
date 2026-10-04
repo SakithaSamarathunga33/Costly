@@ -52,15 +52,15 @@ class TransactionSummaryStrip extends StatelessWidget {
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Row(
+        // Wraps to a second line at large text sizes instead of overflowing.
+        child: Wrap(
+          spacing: 18,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (periodLabel != null) ...[
-              Text(periodLabel!, style: muted),
-              const SizedBox(width: 18),
-            ],
-            Flexible(child: figure('In', '+', income, colors.income)),
-            const SizedBox(width: 18),
-            Flexible(child: figure('Out', '−', expense, colors.textPrimary)),
+            if (periodLabel != null) Text(periodLabel!, style: muted),
+            figure('In', '+', income, colors.income),
+            figure('Out', '−', expense, colors.textPrimary),
           ],
         ),
       ),

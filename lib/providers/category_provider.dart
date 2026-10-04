@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/category_service.dart';
 import '../utils/constants.dart';
+import '../utils/friendly_error.dart';
 
 /// Provider for managing custom user categories.
 class CategoryProvider extends ChangeNotifier {
@@ -8,6 +9,10 @@ class CategoryProvider extends ChangeNotifier {
 
   List<Map<String, dynamic>> _customCategories = [];
   bool _isLoading = false;
+  String? _error;
+
+  /// Why the last fetch or write failed; null when it went fine.
+  String? get error => _error;
 
   List<Map<String, dynamic>> get customCategories => _customCategories;
   bool get isLoading => _isLoading;
@@ -35,12 +40,14 @@ class CategoryProvider extends ChangeNotifier {
   /// Fetch custom categories from Firestore
   Future<void> fetchCustomCategories(String userId) async {
     _isLoading = true;
+    _error = null;
     notifyListeners();
 
     try {
       _customCategories = await _categoryService.getCustomCategories(userId);
     } catch (e) {
       debugPrint('Error fetching custom categories: $e');
+      _error = friendlyError(e, "Couldn't load your categories");
     }
 
     _isLoading = false;
@@ -68,6 +75,8 @@ class CategoryProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('Error adding custom category: $e');
+      _error = friendlyError(e, "Couldn't save the category");
+      notifyListeners();
       return false;
     }
   }
@@ -84,6 +93,8 @@ class CategoryProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('Error deleting custom category: $e');
+      _error = friendlyError(e, "Couldn't save the category");
+      notifyListeners();
       return false;
     }
   }
@@ -122,6 +133,8 @@ class CategoryProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('Error updating custom category: $e');
+      _error = friendlyError(e, "Couldn't save the category");
+      notifyListeners();
       return false;
     }
   }
@@ -129,6 +142,7 @@ class CategoryProvider extends ChangeNotifier {
   /// Clear data (on logout)
   void clear() {
     _customCategories = [];
+    _error = null;
     notifyListeners();
   }
 }

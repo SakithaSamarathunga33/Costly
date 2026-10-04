@@ -4,12 +4,14 @@ import 'package:expense_tracker/utils/budget_alert.dart';
 void main() {
   test('crossing 80% warns once', () {
     expect(crossedBudgetThreshold(70, 85), 80);
-    expect(crossedBudgetThreshold(85, 92), isNull); // already past 80, not yet 100
+    expect(
+        crossedBudgetThreshold(85, 92), isNull); // already past 80, not yet 100
   });
 
   test('crossing 100% reports the limit', () {
     expect(crossedBudgetThreshold(95, 104), 100);
-    expect(crossedBudgetThreshold(60, 130), 100); // jumped straight past both: the limit wins
+    expect(crossedBudgetThreshold(60, 130),
+        100); // jumped straight past both: the limit wins
   });
 
   test('staying under 80% or already over 100% stays quiet', () {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:expense_tracker/widgets/feedback/tappable.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/layout/app_top_bar.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -10,7 +11,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: Scaffold(
-        appBar: AppTopBar.standard(title: 'Edit Profile', onBack: () => backed = true),
+        appBar: AppTopBar.standard(
+            title: 'Edit Profile', onBack: () => backed = true),
       ),
     ));
     expect(find.text('Edit Profile'), findsOneWidget);
@@ -18,13 +20,18 @@ void main() {
     expect(backed, isTrue);
   });
 
-  testWidgets('back button is at least 44dp and announces itself', (tester) async {
+  testWidgets('back button is at least 44dp and announces itself',
+      (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: const Scaffold(appBar: AppTopBar.standard(title: 'Budget')),
     ));
-    final target = tester.getSize(find.ancestor(of: find.byIcon(Symbols.arrow_back_rounded), matching: find.byType(SizedBox)).first);
+    final target = tester.getSize(find
+        .ancestor(
+            of: find.byIcon(Symbols.arrow_back_rounded),
+            matching: find.byType(Tappable))
+        .first);
     expect(target.width, greaterThanOrEqualTo(44));
     expect(target.height, greaterThanOrEqualTo(44));
     expect(find.bySemanticsLabel(RegExp('Back')), findsOneWidget);

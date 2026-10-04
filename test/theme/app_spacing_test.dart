@@ -9,7 +9,8 @@ void main() {
     expect(AppRadius.sheet, 32);
   });
 
-  test('dark cards carry a border instead of a shadow; light cards get one', () {
+  test('dark cards carry a border instead of a shadow; light cards get one',
+      () {
     expect(AppShadows.card(AppColors.dark()), isEmpty);
     expect(AppShadows.card(AppColors.light()), isNotEmpty);
   });

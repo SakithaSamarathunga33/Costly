@@ -1,8 +1,7 @@
 import 'package:expense_tracker/models/debt_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-DebtModel plan({double paid = 0, int parts = 3, DateTime? bought}) =>
-    DebtModel(
+DebtModel plan({double paid = 0, int parts = 3, DateTime? bought}) => DebtModel(
       id: 'p',
       userId: 'u',
       name: 'Shoes',

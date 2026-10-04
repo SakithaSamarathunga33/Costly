@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
+import '../utils/friendly_error.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/app_fab.dart';
@@ -193,8 +194,10 @@ class _DebtsScreenState extends State<DebtsScreen> {
       confirmLabel: 'Mark paid',
     );
     if (!ok || !context.mounted) return;
-    await bookInstallment(context, debt, userId);
-    if (context.mounted) showTopToast(context, 'Installment $n paid');
+    final booked = await bookInstallment(context, debt, userId);
+    if (booked && context.mounted) {
+      showTopToast(context, 'Installment $n paid');
+    }
   }
 
   void _showPaymentSheet(BuildContext context, DebtModel debt, String symbol) {
@@ -637,21 +640,27 @@ class _PaymentFormState extends State<_PaymentForm> {
   }
 }
 
-/// Books one installment: an expense in the plan's category dated today, then
-/// the matching payment on the plan. Shared by the card and the add form.
-Future<void> bookInstallment(
+/// Books one installment (see [DebtProvider.bookInstallment]). Shared by the
+/// card and the add form. False, after an error toast, when nothing was booked.
+Future<bool> bookInstallment(
     BuildContext context, DebtModel debt, String userId) async {
-  final amount = debt.nextInstallmentAmount;
-  final n = debt.paidInstallments + 1;
-  await context.read<TransactionProvider>().addExpense(
-        userId: userId,
-        title: '${debt.person} · ${debt.name} ($n/${debt.installments})',
-        amount: amount,
-        category: debt.category,
-        date: DateTime.now(),
-      );
-  if (!context.mounted) return;
-  await context.read<DebtProvider>().recordPayment(debt.id, amount);
+  // Read before the first await: the context may be gone afterwards.
+  final debts = context.read<DebtProvider>();
+  final transactions = context.read<TransactionProvider>();
+  try {
+    if (await debts.bookInstallment(debt, userId, transactions)) return true;
+    if (context.mounted) {
+      showTopToast(
+          context, transactions.error ?? 'Could not add the installment',
+          isError: true);
+    }
+  } catch (e) {
+    if (context.mounted) {
+      showTopToast(context, friendlyError(e, 'Could not record the payment'),
+          isError: true);
+    }
+  }
+  return false;
 }
 
 class _AddPayLaterForm extends StatefulWidget {
@@ -704,12 +713,15 @@ class _AddPayLaterFormState extends State<_AddPayLaterForm> {
             purchaseDate: _purchaseDate,
             category: _category,
           );
+      var booked = true;
       if (_paidFirst && mounted) {
-        await bookInstallment(context, plan, widget.userId);
+        booked = await bookInstallment(context, plan, widget.userId);
       }
       if (!mounted) return;
+      // The plan is saved either way; a failed first installment already
+      // showed its own error, so only a clean save gets the success toast.
       Navigator.pop(context);
-      showTopToast(context, 'Plan added');
+      if (booked) showTopToast(context, 'Plan added');
     } catch (e) {
       if (!mounted) return;
       showTopToast(context, 'Failed to save', isError: true);

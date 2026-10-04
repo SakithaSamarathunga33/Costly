@@ -52,7 +52,8 @@ class DefaultFirebaseOptions {
     messagingSenderId: '212715503122',
     projectId: 'costly-fe754',
     authDomain: 'costly-fe754.firebaseapp.com',
-    databaseURL: 'https://costly-fe754-default-rtdb.asia-southeast1.firebasedatabase.app',
+    databaseURL:
+        'https://costly-fe754-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'costly-fe754.firebasestorage.app',
     measurementId: 'G-F6Y3DE4G8D',
   );
@@ -62,7 +63,8 @@ class DefaultFirebaseOptions {
     appId: '1:212715503122:android:506ad263ad16a873cfe2cb',
     messagingSenderId: '212715503122',
     projectId: 'costly-fe754',
-    databaseURL: 'https://costly-fe754-default-rtdb.asia-southeast1.firebasedatabase.app',
+    databaseURL:
+        'https://costly-fe754-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'costly-fe754.firebasestorage.app',
   );
 
@@ -71,7 +73,8 @@ class DefaultFirebaseOptions {
     appId: '1:212715503122:ios:cd8f9d46e27237e6cfe2cb',
     messagingSenderId: '212715503122',
     projectId: 'costly-fe754',
-    databaseURL: 'https://costly-fe754-default-rtdb.asia-southeast1.firebasedatabase.app',
+    databaseURL:
+        'https://costly-fe754-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'costly-fe754.firebasestorage.app',
     iosBundleId: 'com.example.expenseTracker',
   );

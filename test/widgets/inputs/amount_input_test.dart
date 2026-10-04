@@ -6,22 +6,25 @@ import 'package:expense_tracker/widgets/money/money_text.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 void main() {
-  testWidgets('keypad builds the amount and the card shows it grouped', (tester) async {
+  testWidgets('keypad builds the amount and the card shows it grouped',
+      (tester) async {
     final controller = TextEditingController();
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: Scaffold(
         body: SingleChildScrollView(
           child: Column(children: [
-            AmountInput(controller: controller, currencySymbol: 'Rs', type: MoneyType.income),
+            AmountInput(
+                controller: controller,
+                currencySymbol: 'Rs',
+                type: MoneyType.income),
             AmountKeypad(controller: controller),
           ]),
         ),
       ),
     ));
     expect(
-        find.descendant(
-            of: find.byType(AmountInput), matching: find.text('0')),
+        find.descendant(of: find.byType(AmountInput), matching: find.text('0')),
         findsOneWidget);
     expect(find.text('.00'), findsOneWidget);
     for (final k in ['1', '2', '3', '4', '.', '5']) {

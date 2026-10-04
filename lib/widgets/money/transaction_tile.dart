@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -32,6 +33,8 @@ class TransactionTile extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.onTagTap,
+    this.onDelete,
+    this.onSelect,
     this.animationDelay,
     this.radius = AppRadius.sm,
   });
@@ -61,6 +64,11 @@ class TransactionTile extends StatefulWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final ValueChanged<String>? onTagTap;
+
+  /// Delete / Select as screen-reader actions. Swipe and long press are the
+  /// visual gestures for these and cannot be discovered without sight.
+  final VoidCallback? onDelete;
+  final VoidCallback? onSelect;
 
   /// Plays a short fade + 20px slide in. Home preview list only — long lists
   /// must not re-animate on every scroll-in.
@@ -99,9 +107,8 @@ class _TransactionTileState extends State<TransactionTile>
     );
     _opacity = curve;
     // x 20 -> 0, expressed as a fraction of the row width at build time.
-    _offset =
-        Tween<Offset>(begin: const Offset(0.06, 0), end: Offset.zero)
-            .animate(curve);
+    _offset = Tween<Offset>(begin: const Offset(0.06, 0), end: Offset.zero)
+        .animate(curve);
   }
 
   @override
@@ -113,9 +120,8 @@ class _TransactionTileState extends State<TransactionTile>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final amountColor = widget.type == MoneyType.income
-        ? colors.income
-        : colors.textPrimary;
+    final amountColor =
+        widget.type == MoneyType.income ? colors.income : colors.textPrimary;
 
     final row = Semantics(
       container: true,
@@ -126,6 +132,14 @@ class _TransactionTileState extends State<TransactionTile>
           '${widget.recurring ? ', recurring' : ''}'
           '${widget.split ? ', split' : ''}'
           '${widget.hasReceipt ? ', has receipt' : ''}',
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      customSemanticsActions: {
+        if (widget.onSelect != null && !widget.selectionMode)
+          const CustomSemanticsAction(label: 'Select'): widget.onSelect!,
+        if (widget.onDelete != null && !widget.selectionMode)
+          const CustomSemanticsAction(label: 'Delete'): widget.onDelete!,
+      },
       excludeSemantics: true,
       child: InkWell(
         onTap: widget.onTap,
@@ -141,119 +155,133 @@ class _TransactionTileState extends State<TransactionTile>
             borderRadius: BorderRadius.circular(widget.radius),
             border: widget.showDivider && !widget.selected
                 ? Border(
-                    bottom: BorderSide(
-                        color: colors.border.withValues(alpha: 0.7)))
+                    bottom:
+                        BorderSide(color: colors.border.withValues(alpha: 0.7)))
                 : null,
           ),
-          child: Row(
-            children: [
-              if (widget.selectionMode) ...[
-                Icon(
-                  widget.selected
-                      ? Symbols.check_circle_rounded
-                      : Symbols.radio_button_unchecked_rounded,
-                  fill: widget.selected ? 1 : 0,
-                  size: 22,
-                  color:
-                      widget.selected ? colors.primary : colors.textDisabled,
-                ),
-                const SizedBox(width: 12),
-              ],
-              CategoryIcon(icon: widget.icon, color: widget.iconColor),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            widget.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.labelLarge
-                                .copyWith(color: colors.textPrimary),
-                          ),
+          child: LayoutBuilder(
+              builder: (context, box) => Row(
+                    children: [
+                      if (widget.selectionMode) ...[
+                        Icon(
+                          widget.selected
+                              ? Symbols.check_circle_rounded
+                              : Symbols.radio_button_unchecked_rounded,
+                          fill: widget.selected ? 1 : 0,
+                          size: 22,
+                          color: widget.selected
+                              ? colors.primary
+                              : colors.unselectedGlyph,
                         ),
-                        if (widget.recurring) ...[
-                          const SizedBox(width: 6),
-                          Icon(Symbols.repeat_rounded,
-                              size: 13, color: colors.textSecondary),
-                        ],
-                        if (widget.hasReceipt) ...[
-                          const SizedBox(width: 6),
-                          Icon(Symbols.receipt_long_rounded,
-                              size: 14, color: colors.textSecondary),
-                        ],
-                        if (widget.split) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: colors.surfaceVariant,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text('Split',
-                                style: AppTypography.labelSmall
-                                    .copyWith(color: colors.lavender)),
-                          ),
-                        ],
+                        const SizedBox(width: 12),
                       ],
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            widget.subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.bodySmall
-                                .copyWith(color: colors.textSecondary),
-                          ),
-                        ),
-                        for (final t in widget.tags.take(2))
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => widget.onTagTap?.call(t),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: colors.primary
-                                      .withValues(alpha: 0.22),
-                                  borderRadius: BorderRadius.circular(8),
+                      CategoryIcon(icon: widget.icon, color: widget.iconColor),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              runSpacing: 3,
+                              children: [
+                                Text(
+                                  widget.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.labelLarge
+                                      .copyWith(color: colors.textPrimary),
                                 ),
-                                child: Text(
-                                  '#$t',
-                                  style: AppTypography.bodySmall.copyWith(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: colors.lavender,
+                                if (widget.recurring) ...[
+                                  const SizedBox(width: 6),
+                                  Icon(Symbols.repeat_rounded,
+                                      size: 13, color: colors.textSecondary),
+                                ],
+                                if (widget.hasReceipt) ...[
+                                  const SizedBox(width: 6),
+                                  Icon(Symbols.receipt_long_rounded,
+                                      size: 14, color: colors.textSecondary),
+                                ],
+                                if (widget.split) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: colors.surfaceVariant,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text('Split',
+                                        style: AppTypography.labelSmall
+                                            .copyWith(color: colors.lavender)),
                                   ),
-                                ),
-                              ),
+                                ],
+                              ],
                             ),
+                            const SizedBox(height: 3),
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  widget.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.bodySmall
+                                      .copyWith(color: colors.textSecondary),
+                                ),
+                                for (final t in widget.tags.take(2))
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 6),
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => widget.onTagTap?.call(t),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 7, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: colors.primary
+                                              .withValues(alpha: 0.22),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          '#$t',
+                                          style:
+                                              AppTypography.bodySmall.copyWith(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: colors.lavender,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      // Large text or a huge amount shrinks the figure instead of
+                      // squeezing the title column to nothing.
+                      ConstrainedBox(
+                        constraints:
+                            BoxConstraints(maxWidth: box.maxWidth * 0.42),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: MoneyText(
+                            amount: widget.amount,
+                            type: widget.type,
+                            size: MoneySize.body,
+                            currencySymbol: widget.currencySymbol,
+                            colorOverride: amountColor,
                           ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              MoneyText(
-                amount: widget.amount,
-                type: widget.type,
-                size: MoneySize.body,
-                currencySymbol: widget.currencySymbol,
-                colorOverride: amountColor,
-              ),
-            ],
-          ),
+                        ),
+                      ),
+                    ],
+                  )),
         ),
       ),
     );

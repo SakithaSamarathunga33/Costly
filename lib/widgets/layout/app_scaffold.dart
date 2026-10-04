@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../app_animations.dart';
 
+/// Widest the page content gets before it centres (tablet, desktop, web).
+const double kContentMaxWidth = 720;
+
 class AppScaffold extends StatelessWidget {
   const AppScaffold({
     super.key,
@@ -29,10 +32,17 @@ class AppScaffold extends StatelessWidget {
         child: ScreenEntrance(
           beginOffset: const Offset(0, 0.05),
           duration: const Duration(milliseconds: 420),
-          child: padHorizontal
-              ? Padding(
-                  padding: EdgeInsets.symmetric(horizontal: side), child: body)
-              : body,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
+              child: padHorizontal
+                  ? Padding(
+                      padding: EdgeInsets.symmetric(horizontal: side),
+                      child: body)
+                  : body,
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: bottomNav,

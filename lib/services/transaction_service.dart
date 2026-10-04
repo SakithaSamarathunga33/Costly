@@ -104,19 +104,6 @@ class TransactionService {
     return list;
   }
 
-  /// Get recent transactions (last 5)
-  Future<List<TransactionModel>> getRecentTransactions(String userId) async {
-    final snapshot =
-        await _transactions.where('userId', isEqualTo: userId).get();
-
-    final list = snapshot.docs
-        .map((doc) => TransactionModel.fromMap(doc.data(), doc.id))
-        .toList();
-    // Sort in Dart and take latest 5
-    list.sort((a, b) => b.date.compareTo(a.date));
-    return list.take(5).toList();
-  }
-
   /// Delete a transaction
   Future<void> deleteTransaction(String transactionId) async {
     await committed(_transactions.doc(transactionId).delete());
@@ -177,11 +164,33 @@ class TransactionService {
         .where('category', isEqualTo: category);
     if (type != null) query = query.where('type', isEqualTo: type);
     final snapshot = await query.get();
-    final batch = _firestore.batch();
-    for (var doc in snapshot.docs) {
-      batch.delete(doc.reference);
+    // Firestore batches hold at most 500 writes.
+    for (var i = 0; i < snapshot.docs.length; i += 450) {
+      final batch = _firestore.batch();
+      for (final doc in snapshot.docs.skip(i).take(450)) {
+        batch.delete(doc.reference);
+      }
+      await committed(batch.commit());
     }
-    await committed(batch.commit());
+  }
+
+  /// Re-creates [items] under new ids, each chunk of 450 in one batch (backs
+  /// the "Undo" after a delete, so a partial restore cannot happen within a
+  /// chunk).
+  Future<List<TransactionModel>> restoreMany(
+      List<TransactionModel> items) async {
+    final rows = <TransactionModel>[];
+    for (var i = 0; i < items.length; i += 450) {
+      final batch = _firestore.batch();
+      for (final t in items.skip(i).take(450)) {
+        final ref = _transactions.doc();
+        final row = t.copyWith(id: ref.id);
+        batch.set(ref, row.toMap());
+        rows.add(row);
+      }
+      await committed(batch.commit());
+    }
+    return rows;
   }
 
   /// Rename category value in all matching transactions for a user
@@ -205,33 +214,5 @@ class TransactionService {
       }
       await committed(batch.commit());
     }
-  }
-
-  /// Get total income for a user
-  Future<double> getTotalIncome(String userId) async {
-    final snapshot = await _transactions
-        .where('userId', isEqualTo: userId)
-        .where('type', isEqualTo: 'income')
-        .get();
-
-    double total = 0;
-    for (var doc in snapshot.docs) {
-      total += (doc.data()['amount'] as num).toDouble();
-    }
-    return total;
-  }
-
-  /// Get total expenses for a user
-  Future<double> getTotalExpenses(String userId) async {
-    final snapshot = await _transactions
-        .where('userId', isEqualTo: userId)
-        .where('type', isEqualTo: 'expense')
-        .get();
-
-    double total = 0;
-    for (var doc in snapshot.docs) {
-      total += (doc.data()['amount'] as num).toDouble();
-    }
-    return total;
   }
 }

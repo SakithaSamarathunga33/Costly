@@ -4,7 +4,9 @@ import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/inputs/date_field.dart';
 
 void main() {
-  testWidgets('Yesterday and Today chips report dates; hidden when out of range', (tester) async {
+  testWidgets(
+      'Yesterday and Today chips report dates; hidden when out of range',
+      (tester) async {
     DateTime? picked;
     final now = DateTime.now();
     await tester.pumpWidget(MaterialApp(

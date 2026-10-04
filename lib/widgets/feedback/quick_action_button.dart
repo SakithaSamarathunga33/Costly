@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import 'tappable.dart';
 
 /// Home quick action: a 60px r20 card with a lavender glyph and a 12pt label.
 /// Presses 1 → .94 → 1 with a light impact.
@@ -46,49 +47,45 @@ class _QuickActionButtonState extends State<QuickActionButton>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Semantics(
-      button: true,
+    return Tappable(
       label: widget.label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _press(true),
-        onTapUp: (_) => _press(false),
-        onTapCancel: () => _press(false),
-        onTap: () {
-          HapticFeedback.lightImpact();
-          widget.onTap();
-        },
-        child: ScaleTransition(
-          scale: _ctrl,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: colors.border),
-                  boxShadow: AppShadows.card(colors),
-                ),
-                child: Icon(widget.icon, size: 22, color: colors.lavender),
+      radius: 20,
+      onTapDown: (_) => _press(true),
+      onTapUp: (_) => _press(false),
+      onTapCancel: () => _press(false),
+      onTap: () {
+        HapticFeedback.lightImpact();
+        widget.onTap();
+      },
+      child: ScaleTransition(
+        scale: _ctrl,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: colors.border),
+                boxShadow: AppShadows.card(colors),
               ),
-              const SizedBox(height: 8),
-              // The label must never widen the cell: at a large text scale a
-              // word like "Recurring" is wider than the 60px tile and would
-              // push the row past the screen.
-              Text(
-                widget.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: AppTypography.labelMedium
-                    .copyWith(fontSize: 12, color: colors.textPrimary),
-              ),
-            ],
-          ),
+              child: Icon(widget.icon, size: 22, color: colors.lavender),
+            ),
+            const SizedBox(height: 8),
+            // The label must never widen the cell: at a large text scale a
+            // word like "Recurring" is wider than the 60px tile and would
+            // push the row past the screen.
+            Text(
+              widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTypography.labelMedium
+                  .copyWith(fontSize: 12, color: colors.textPrimary),
+            ),
+          ],
         ),
       ),
     );

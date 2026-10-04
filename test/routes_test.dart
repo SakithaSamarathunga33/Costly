@@ -96,6 +96,7 @@ void main() {
       ctx = c;
       return const SizedBox();
     })));
-    expect(_pageOf(ctx, const RouteSettings(name: '/wallets')), isA<WalletsScreen>());
+    expect(_pageOf(ctx, const RouteSettings(name: '/wallets')),
+        isA<WalletsScreen>());
   });
 }

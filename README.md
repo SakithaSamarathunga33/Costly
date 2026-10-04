@@ -332,7 +332,7 @@ base64 -w0 debug.keystore
 
 After adding the fingerprints, download the new `google-services.json` and commit it. Copy the keystore to `~/.android/debug.keystore` so local builds use the same key. Back the keystore up somewhere private; if you lose it, existing installs can no longer be updated in place.
 
-`android/app/build.gradle.kts` reads the keystore path from the `COSTLY_KEYSTORE` environment variable when it is set (CI does this) and otherwise uses the default debug keystore.
+`android/app/build.gradle.kts` defines a `release` signing config from `COSTLY_KEYSTORE`, `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS` and `COSTLY_KEY_PASSWORD` (all required, no defaults; a CI build without `COSTLY_KEYSTORE` fails). A local release build with no `COSTLY_KEYSTORE` falls back to the debug key, which is fine for testing and must never be published. Release builds are minified and resource-shrunk (`proguard-rules.pro`).
 
 ### Releasing with GitHub Actions
 
@@ -354,7 +354,7 @@ What the workflow does:
 | Secret | Required | Purpose |
 |---|---|---|
 | `DEBUG_KEYSTORE_BASE64` | Yes | Permanent signing keystore (base64) |
-| `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD` | Optional | Keystore credentials. Default to the stock debug keystore (`android` / `androiddebugkey`); set them when you move to a real release key |
+| `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD` | Yes | Keystore credentials. No defaults: the workflow and Gradle fail when one is missing |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET` | Optional | Profile photo uploads in the built APK |
 
 If pushing a tag does not start a run, enable Actions under *Settings → Actions → General*.

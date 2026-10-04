@@ -42,6 +42,7 @@ class NotificationsBell extends StatelessWidget {
     return Semantics(
       button: true,
       label: count == 0 ? 'Notifications' : 'Notifications, $count new',
+      onTap: () => _showSheet(context),
       excludeSemantics: true,
       child: Stack(
         clipBehavior: Clip.none,
@@ -72,7 +73,8 @@ class NotificationsBell extends StatelessWidget {
                           fontSize: 10,
                           height: 1,
                           fontWeight: FontWeight.w600,
-                          color: colors.isDark ? colors.background : Colors.white),
+                          color:
+                              colors.isDark ? colors.background : Colors.white),
                     ),
                   ),
                 ),
@@ -94,7 +96,7 @@ class NotificationsBell extends StatelessWidget {
       child: alerts.isEmpty
           ? const EmptyState(
               icon: Symbols.notifications_off_rounded,
-              title: 'All clear.',
+              title: 'All clear',
               subtitle:
                   'Budget alerts, due payments and\ngoal deadlines show up here.',
             )
@@ -102,7 +104,8 @@ class NotificationsBell extends StatelessWidget {
               shrinkWrap: true,
               padding: EdgeInsets.zero,
               itemCount: alerts.length,
-              separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+              separatorBuilder: (_, __) =>
+                  const SizedBox(height: AppSpacing.sm),
               itemBuilder: (ctx, i) => _AlertRow(alert: alerts[i]),
             ),
     );
@@ -161,8 +164,8 @@ class _AlertRow extends StatelessWidget {
                       alert.message,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodySmall.copyWith(
-                          fontSize: 12, color: colors.textSecondary),
+                      style: AppTypography.bodySmall
+                          .copyWith(fontSize: 12, color: colors.textSecondary),
                     ),
                   ],
                 ),

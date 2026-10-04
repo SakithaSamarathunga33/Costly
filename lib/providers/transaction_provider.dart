@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/transaction_model.dart';
+import '../utils/friendly_error.dart';
 import '../utils/split.dart';
 import '../services/transaction_service.dart';
 
@@ -56,9 +57,56 @@ class TransactionProvider extends ChangeNotifier {
       t.date.year == _selectedMonth.year &&
       t.date.month == _selectedMonth.month;
 
-  /// Transactions in the globally selected month (used across dashboard, history, analytics).
+  // -- Derived-data cache ---------------------------------------------------
+  // Every mutation, month switch, range change and fetch ends in
+  // [notifyListeners], which bumps [version] and drops what was derived from the
+  // old state. Getters rebuild lazily, once per version.
+  int _version = 0;
+
+  /// Bumps on every change a listener is told about; screens memoise on it.
+  int get version => _version;
+
+  List<TransactionModel>? _monthList;
+  _Stats? _monthStats;
+  List<TransactionModel>? _filteredList;
+  _Stats? _filteredStats;
+  List<TransactionModel>? _recent;
+  Map<int, _MonthTotals>? _monthly;
+  Map<String, List<double>>? _trends;
+  double? _lifetime;
+
+  @override
+  void notifyListeners() {
+    _version++;
+    _monthList = _monthStats = _filteredList = _filteredStats = null;
+    _recent = _monthly = _trends = _lifetime = null;
+    super.notifyListeners();
+  }
+
+  static int _monthKey(DateTime d) => d.year * 12 + d.month;
+
+  _Stats get _month => _monthStats ??= _Stats(transactions);
+
+  _Stats get _filtered => _filteredStats ??= _Stats(filteredTransactions);
+
+  /// Income / expense / net per calendar month, built in one pass.
+  Map<int, _MonthTotals> get _monthlyTotals {
+    final cached = _monthly;
+    if (cached != null) return cached;
+    final out = <int, _MonthTotals>{};
+    for (final t in _transactions) {
+      final m = out.putIfAbsent(_monthKey(t.date), _MonthTotals.new);
+      if (t.type == 'income') m.income += t.amount;
+      if (t.type == 'expense') m.expense += t.amount;
+      m.net += t.signedAmount;
+    }
+    return _monthly = out;
+  }
+
+  /// Transactions in the globally selected month (used across dashboard,
+  /// history, analytics). Cached and read-only; copy before sorting.
   List<TransactionModel> get transactions =>
-      _transactions.where(_inSelectedMonth).toList();
+      _monthList ??= List.unmodifiable(_transactions.where(_inSelectedMonth));
 
   /// Every transaction, ignoring the month filter. The balance sparkline walks
   /// these to build a running balance over 1W / 1M / 3M / 1Y.
@@ -67,8 +115,8 @@ class TransactionProvider extends ChangeNotifier {
 
   /// Lifetime income minus expenses — the "total balance" on the hero card.
   /// Callers with wallets add `WalletProvider.totalOpeningBalance`.
-  double get lifetimeBalance =>
-      _transactions.fold(0.0, (s, t) => s + t.signedAmount);
+  double get lifetimeBalance => _lifetime ??=
+      _transactions.fold<double>(0.0, (s, t) => s + t.signedAmount);
 
   /// Running balance at the end of each of the last [buckets] slices of
   /// [window], oldest first. Lifetime income minus expenses, so the curve shows
@@ -78,14 +126,18 @@ class TransactionProvider extends ChangeNotifier {
     final now = DateTime.now();
     final start = now.subtract(window);
     final step = window.inMilliseconds / buckets;
-    // Opening balance: everything that happened before the window.
-    var running = _transactions
-        .where((t) => t.date.isBefore(start))
-        .fold(openingBalance, (s, t) => s + t.signedAmount);
-    final inWindow = _transactions
-        .where((t) => !t.date.isBefore(start) && !t.date.isAfter(now))
-        .toList()
-      ..sort((a, b) => a.date.compareTo(b.date));
+    // One pass: everything before the window is the opening balance, the rest
+    // inside it is walked in date order.
+    var running = openingBalance;
+    final inWindow = <TransactionModel>[];
+    for (final t in _transactions) {
+      if (t.date.isBefore(start)) {
+        running += t.signedAmount;
+      } else if (!t.date.isAfter(now)) {
+        inWindow.add(t);
+      }
+    }
+    inWindow.sort((a, b) => a.date.compareTo(b.date));
 
     final series = <double>[];
     var i = 0;
@@ -104,9 +156,10 @@ class TransactionProvider extends ChangeNotifier {
   /// zero, since a percentage of nothing says nothing.
   double? balanceChangePercent(Duration window, {double openingBalance = 0}) {
     final start = DateTime.now().subtract(window);
-    final opening = _transactions
-        .where((t) => t.date.isBefore(start))
-        .fold(openingBalance, (s, t) => s + t.signedAmount);
+    var opening = openingBalance;
+    for (final t in _transactions) {
+      if (t.date.isBefore(start)) opening += t.signedAmount;
+    }
     if (opening.abs() < 0.01) return null;
     final now = lifetimeBalance + openingBalance;
     return (now - opening) / opening.abs() * 100;
@@ -122,31 +175,21 @@ class TransactionProvider extends ChangeNotifier {
   String? get error => _error;
 
   // Calculated values from transactions in [selectedMonth]
-  double get totalIncome => transactions
-      .where((t) => t.type == 'income')
-      .fold(0.0, (sum, t) => sum + t.amount);
+  double get totalIncome => _month.income;
 
-  double get totalExpenses => transactions
-      .where((t) => t.type == 'expense')
-      .fold(0.0, (sum, t) => sum + t.amount);
-
-  /// Income minus expenses for the selected month.
-  double get currentBalance => totalIncome - totalExpenses;
+  double get totalExpenses => _month.expense;
 
   /// Get recent transactions (latest 5) within the selected month
-  List<TransactionModel> get recentTransactions {
-    final sorted = List<TransactionModel>.from(transactions)
-      ..sort((a, b) => b.date.compareTo(a.date));
-    return sorted.take(5).toList();
-  }
+  List<TransactionModel> get recentTransactions =>
+      _recent ??= List.unmodifiable((List<TransactionModel>.from(transactions)
+            ..sort((a, b) => b.date.compareTo(a.date)))
+          .take(5));
 
   /// Get only expenses in selected month
-  List<TransactionModel> get expenses =>
-      transactions.where((t) => t.type == 'expense').toList();
+  List<TransactionModel> get expenses => _month.expenseList;
 
   /// Get only income in selected month
-  List<TransactionModel> get incomeList =>
-      transactions.where((t) => t.type == 'income').toList();
+  List<TransactionModel> get incomeList => _month.incomeList;
 
   List<TransactionModel> get transfers =>
       transactions.where((t) => t.isTransfer).toList();
@@ -165,28 +208,34 @@ class TransactionProvider extends ChangeNotifier {
   /// A transfer whose two ends land on the same wallet is deleted instead.
   Future<void> moveWalletRows(String from, String to) async {
     final updates = <String, Map<String, dynamic>>{};
+    final moved = <int, TransactionModel>{};
     final gone = <String>[];
     for (var i = 0; i < _transactions.length; i++) {
       final t = _transactions[i];
       if (t.walletId != from && t.toWalletId != from) continue;
-      final moved = t.copyWith(
+      final m = t.copyWith(
         walletId: t.walletId == from ? to : t.walletId,
         toWalletId: t.toWalletId == from ? to : t.toWalletId,
       );
-      if (moved.isTransfer && moved.walletId == moved.toWalletId) {
+      if (m.isTransfer && m.walletId == m.toWalletId) {
         gone.add(t.id);
       } else {
         updates[t.id] = {
           if (t.walletId == from) 'walletId': to,
           if (t.toWalletId == from) 'toWalletId': to,
         };
-        _transactions[i] = moved;
+        moved[i] = m;
       }
     }
-    _transactions.removeWhere((t) => gone.contains(t.id));
-    if (updates.isNotEmpty) await _transactionService.updateMany(updates);
-    if (gone.isNotEmpty) await _transactionService.deleteTransactions(gone);
-    notifyListeners();
+    try {
+      if (updates.isNotEmpty) await _transactionService.updateMany(updates);
+      if (gone.isNotEmpty) await _transactionService.deleteTransactions(gone);
+      // Local state follows the writes, never leads them.
+      moved.forEach((i, m) => _transactions[i] = m);
+      _transactions.removeWhere((t) => gone.contains(t.id));
+    } finally {
+      notifyListeners();
+    }
   }
 
   /// Move money between two wallets: one row of type 'transfer' that no
@@ -223,52 +272,28 @@ class TransactionProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
+      _error = friendlyError(e);
       notifyListeners();
       return false;
     }
   }
 
   /// Get expenses grouped by category with totals (selected month)
-  Map<String, double> get expensesByCategory {
-    final map = <String, double>{};
-    for (var t in expenses) {
-      map[t.category] = (map[t.category] ?? 0) + t.amount;
-    }
-    return map;
-  }
+  Map<String, double> get expensesByCategory => _month.expenseByCategory;
 
-  /// Monthly expense totals for Jan–Dec of [selectedMonth]'s year (legacy / unused in UI).
-  Map<int, double> get monthlyExpenses {
-    final y = _selectedMonth.year;
-    final map = <int, double>{};
-    for (int i = 1; i <= 12; i++) {
-      map[i] = 0;
-    }
-    for (var t in _transactions) {
-      if (t.type == 'expense' && t.date.year == y) {
-        map[t.date.month] = (map[t.date.month] ?? 0) + t.amount;
-      }
-    }
-    return map;
-  }
+  /// Last 6 months ending at [selectedMonth]: expense totals (oldest -> newest).
+  List<double> get rollingSixMonthExpenseTotals => _rollingSix(true);
 
-  /// Last 6 months ending at [selectedMonth]: expense totals (oldest → newest).
-  List<double> get rollingSixMonthExpenseTotals {
-    final out = <double>[];
-    for (int i = 5; i >= 0; i--) {
-      final m = DateTime(_selectedMonth.year, _selectedMonth.month - i, 1);
-      double sum = 0;
-      for (final t in _transactions) {
-        if (t.type == 'expense' &&
-            t.date.year == m.year &&
-            t.date.month == m.month) {
-          sum += t.amount;
-        }
-      }
-      out.add(sum);
-    }
-    return out;
+  List<double> _rollingSix(bool expense) {
+    final totals = _monthlyTotals;
+    return [
+      for (int i = 5; i >= 0; i--)
+        switch (totals[_monthKey(
+            DateTime(_selectedMonth.year, _selectedMonth.month - i))]) {
+          null => 0.0,
+          final m => expense ? m.expense : m.income,
+        },
+    ];
   }
 
   /// Short labels for [rollingSixMonthExpenseTotals] (same order).
@@ -295,71 +320,29 @@ class TransactionProvider extends ChangeNotifier {
     return out;
   }
 
-  /// Get monthly income totals for the current year
-  Map<int, double> get monthlyIncome {
-    final now = DateTime.now();
-    final map = <int, double>{};
-    for (int i = 1; i <= 12; i++) {
-      map[i] = 0;
-    }
-    for (var t in _transactions) {
-      if (t.type == 'income' && t.date.year == now.year) {
-        map[t.date.month] = (map[t.date.month] ?? 0) + t.amount;
-      }
-    }
-    return map;
-  }
-
   /// Income grouped by category in the selected month.
-  Map<String, double> get incomeByCategory {
-    final map = <String, double>{};
-    for (final t in incomeList) {
-      map[t.category] = (map[t.category] ?? 0) + t.amount;
-    }
-    return map;
-  }
+  Map<String, double> get incomeByCategory => _month.incomeByCategory;
 
-  /// Rolling 6-month INCOME totals (oldest → newest).
-  List<double> get rollingSixMonthIncomeTotals {
-    final out = <double>[];
-    for (int i = 5; i >= 0; i--) {
-      final m = DateTime(_selectedMonth.year, _selectedMonth.month - i, 1);
-      double sum = 0;
-      for (final t in _transactions) {
-        if (t.type == 'income' &&
-            t.date.year == m.year &&
-            t.date.month == m.month) {
-          sum += t.amount;
-        }
-      }
-      out.add(sum);
-    }
-    return out;
-  }
+  /// Rolling 6-month INCOME totals (oldest -> newest).
+  List<double> get rollingSixMonthIncomeTotals => _rollingSix(false);
 
   /// Per-category expense totals for each of the last 6 months.
-  /// Returns `Map<categoryName, List<double>>` oldest→newest.
+  /// Returns `Map<categoryName, List<double>>` oldest->newest. Read-only.
   Map<String, List<double>> get categoryTrends {
-    final categories = expensesByCategory.keys.toList();
-    final result = <String, List<double>>{};
-    for (final cat in categories) {
-      final totals = <double>[];
-      for (int i = 5; i >= 0; i--) {
-        final m = DateTime(_selectedMonth.year, _selectedMonth.month - i, 1);
-        double sum = 0;
-        for (final t in _transactions) {
-          if (t.type == 'expense' &&
-              t.category == cat &&
-              t.date.year == m.year &&
-              t.date.month == m.month) {
-            sum += t.amount;
-          }
-        }
-        totals.add(sum);
-      }
-      result[cat] = totals;
+    final cached = _trends;
+    if (cached != null) return cached;
+    final result = <String, List<double>>{
+      for (final cat in expensesByCategory.keys) cat: List.filled(6, 0.0),
+    };
+    final end = _monthKey(_selectedMonth);
+    for (final t in _transactions) {
+      if (t.type != 'expense') continue;
+      final slot = 5 - (end - _monthKey(t.date));
+      if (slot < 0 || slot > 5) continue;
+      final row = result[t.category];
+      if (row != null) row[slot] += t.amount;
     }
-    return result;
+    return _trends = Map.unmodifiable(result);
   }
 
   // ── Date-range filter ──────────────────────────────────────────────────────
@@ -380,36 +363,22 @@ class TransactionProvider extends ChangeNotifier {
 
   /// Transactions filtered by [customDateRange] when set, otherwise [selectedMonth].
   List<TransactionModel> get filteredTransactions {
-    if (_customDateRange == null) return transactions;
-    return _transactions.where((t) {
-      return !t.date.isBefore(_customDateRange!.start) &&
-          t.date.isBefore(_customDateRange!.end.add(const Duration(days: 1)));
-    }).toList();
+    final range = _customDateRange;
+    if (range == null) return transactions;
+    return _filteredList ??= List.unmodifiable(_transactions.where((t) =>
+        !t.date.isBefore(range.start) &&
+        t.date.isBefore(range.end.add(const Duration(days: 1)))));
   }
 
-  double get filteredTotalExpenses => filteredTransactions
-      .where((t) => t.type == 'expense')
-      .fold(0.0, (s, t) => s + t.amount);
+  double get filteredTotalExpenses => _filtered.expense;
 
-  double get filteredTotalIncome => filteredTransactions
-      .where((t) => t.type == 'income')
-      .fold(0.0, (s, t) => s + t.amount);
+  double get filteredTotalIncome => _filtered.income;
 
-  Map<String, double> get filteredExpensesByCategory {
-    final map = <String, double>{};
-    for (final t in filteredTransactions.where((t) => t.type == 'expense')) {
-      map[t.category] = (map[t.category] ?? 0) + t.amount;
-    }
-    return map;
-  }
+  Map<String, double> get filteredExpensesByCategory =>
+      _filtered.expenseByCategory;
 
-  Map<String, double> get filteredIncomeByCategory {
-    final map = <String, double>{};
-    for (final t in filteredTransactions.where((t) => t.type == 'income')) {
-      map[t.category] = (map[t.category] ?? 0) + t.amount;
-    }
-    return map;
-  }
+  Map<String, double> get filteredIncomeByCategory =>
+      _filtered.incomeByCategory;
 
   /// Fetch all transactions for the logged-in user
   Future<void> fetchTransactions(String userId) async {
@@ -423,10 +392,22 @@ class TransactionProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     } catch (e) {
-      _error = 'Failed to load transactions: ${e.toString()}';
+      _error = friendlyError(e, "Couldn't load transactions");
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Adds rows another provider already wrote (recurring bookings) without a
+  /// refetch. Ids already present are skipped, so it is safe to call twice or
+  /// after a fetch that already saw them.
+  void mergeBooked(List<TransactionModel> rows) {
+    final have = {for (final t in _transactions) t.id};
+    final fresh = rows.where((r) => !have.contains(r.id)).toList();
+    if (fresh.isEmpty) return;
+    _transactions.addAll(fresh);
+    _transactions.sort((a, b) => b.date.compareTo(a.date));
+    notifyListeners();
   }
 
   /// Add a new expense
@@ -461,7 +442,7 @@ class TransactionProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
+      _error = friendlyError(e);
       notifyListeners();
       return false;
     }
@@ -498,7 +479,7 @@ class TransactionProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
+      _error = friendlyError(e);
       notifyListeners();
       return false;
     }
@@ -536,7 +517,7 @@ class TransactionProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
+      _error = friendlyError(e);
       notifyListeners();
       return false;
     }
@@ -606,7 +587,7 @@ class TransactionProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = e.toString().replaceFirst('Exception: ', '');
+      _error = friendlyError(e);
       notifyListeners();
       return false;
     }
@@ -659,55 +640,31 @@ class TransactionProvider extends ChangeNotifier {
 
   /// Re-create just-deleted transactions (backs the "Undo" toast). New ids are issued.
   ///
-  /// Keeps whatever it could restore, then throws if anything failed so the
-  /// toast can say so instead of looking like the undo worked.
+  /// Written in batches; throws if a write failed so the toast can say so
+  /// instead of looking like the undo worked.
   Future<void> restoreTransactions(List<TransactionModel> items) async {
-    var failed = 0;
-    for (final t in items) {
-      try {
-        _transactions.add(await _transactionService.addTransaction(
-          userId: t.userId,
-          title: t.title,
-          amount: t.amount,
-          type: t.type,
-          category: t.category,
-          date: t.date,
-          notes: t.notes,
-          tags: t.tags,
-          receiptUrl: t.receiptUrl,
-          splitId: t.splitId,
-          walletId: t.walletId,
-          toWalletId: t.toWalletId,
-        ));
-      } catch (_) {
-        failed++;
-      }
-    }
-    _transactions.sort((a, b) => b.date.compareTo(a.date));
-    if (failed > 0) {
-      _error = "Couldn't restore $failed of ${items.length} "
+    try {
+      _transactions.addAll(await _transactionService.restoreMany(items));
+      _transactions.sort((a, b) => b.date.compareTo(a.date));
+    } catch (e) {
+      _error = "Couldn't restore ${items.length} "
           'transaction${items.length == 1 ? '' : 's'}';
+      notifyListeners();
+      throw Exception(_error);
     }
     notifyListeners();
-    if (failed > 0) throw Exception(_error);
   }
 
   /// Total of [type] ('income' | 'expense') in the calendar month containing [month].
-  double totalForMonth(DateTime month, String type) => _transactions
-      .where((t) =>
-          t.type == type &&
-          t.date.year == month.year &&
-          t.date.month == month.month)
-      .fold<double>(0, (sum, t) => sum + t.amount);
+  double totalForMonth(DateTime month, String type) {
+    final m = _monthlyTotals[_monthKey(month)];
+    if (m == null) return 0;
+    return type == 'income' ? m.income : (type == 'expense' ? m.expense : 0);
+  }
 
   /// Net cash flow for a calendar month (income adds, expenses subtract).
-  double netCashFlowForMonth(DateTime monthStart) {
-    final y = monthStart.year;
-    final m = monthStart.month;
-    return _transactions
-        .where((t) => t.date.year == y && t.date.month == m)
-        .fold<double>(0, (sum, tx) => sum + tx.signedAmount);
-  }
+  double netCashFlowForMonth(DateTime monthStart) =>
+      _monthlyTotals[_monthKey(monthStart)]?.net ?? 0;
 
   /// Clear all data (used on logout)
   void clear() {
@@ -717,4 +674,36 @@ class TransactionProvider extends ChangeNotifier {
     _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
     notifyListeners();
   }
+}
+
+class _MonthTotals {
+  double income = 0;
+  double expense = 0;
+  double net = 0;
+}
+
+/// Totals and category splits of one list, built in a single pass.
+class _Stats {
+  _Stats(List<TransactionModel> list) {
+    for (final t in list) {
+      if (t.type == 'income') {
+        income += t.amount;
+        incomeList.add(t);
+        incomeByCategory[t.category] =
+            (incomeByCategory[t.category] ?? 0) + t.amount;
+      } else if (t.type == 'expense') {
+        expense += t.amount;
+        expenseList.add(t);
+        expenseByCategory[t.category] =
+            (expenseByCategory[t.category] ?? 0) + t.amount;
+      }
+    }
+  }
+
+  double income = 0;
+  double expense = 0;
+  final incomeList = <TransactionModel>[];
+  final expenseList = <TransactionModel>[];
+  final Map<String, double> incomeByCategory = {};
+  final Map<String, double> expenseByCategory = {};
 }

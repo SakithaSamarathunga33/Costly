@@ -72,7 +72,8 @@ class _MarkPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // Geometry is authored on the design's 64x64 grid and scaled from there.
     final k = size.width / 64;
-    final rect = Rect.fromCircle(center: Offset(32 * k, 32 * k), radius: 22 * k);
+    final rect =
+        Rect.fromCircle(center: Offset(32 * k, 32 * k), radius: 22 * k);
 
     canvas.drawArc(
       rect,

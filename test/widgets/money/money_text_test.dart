@@ -18,7 +18,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: const Scaffold(
-        body: MoneyText(amount: 10, type: MoneyType.income, currencySymbol: 'Rs'),
+        body:
+            MoneyText(amount: 10, type: MoneyType.income, currencySymbol: 'Rs'),
       ),
     ));
     expect(find.text('+ Rs 10'), findsOneWidget);
@@ -28,7 +29,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: const Scaffold(
-        body: MoneyText(amount: 1234567, type: MoneyType.neutral, currencySymbol: 'Rs'),
+        body: MoneyText(
+            amount: 1234567, type: MoneyType.neutral, currencySymbol: 'Rs'),
       ),
     ));
     expect(find.text('Rs 1,234,567'), findsOneWidget);
@@ -38,7 +40,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: const Scaffold(
-        body: MoneyText(amount: 42.5, type: MoneyType.expense, colorOverride: Colors.white),
+        body: MoneyText(
+            amount: 42.5, type: MoneyType.expense, colorOverride: Colors.white),
       ),
     ));
     final text = tester.widget<Text>(find.text('− \$ 42.50'));
@@ -60,7 +63,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
       home: const Scaffold(
-        body: MoneyText(amount: 200, type: MoneyType.transfer, currencySymbol: 'Rs'),
+        body: MoneyText(
+            amount: 200, type: MoneyType.transfer, currencySymbol: 'Rs'),
       ),
     ));
     expect(find.text('Rs 200'), findsOneWidget);

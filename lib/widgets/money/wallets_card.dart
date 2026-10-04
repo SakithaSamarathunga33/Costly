@@ -7,10 +7,13 @@ import '../../providers/transaction_provider.dart';
 import '../../providers/wallet_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
+import '../layout/section_header.dart';
 import '../../utils/constants.dart';
 import '../../utils/wallet_balance.dart';
 import '../layout/app_card.dart';
 import 'category_icon.dart';
+import '../feedback/tappable.dart';
+import '../../theme/app_spacing.dart';
 import 'money_text.dart';
 
 /// Balance as the wallet rows show it: signed with "−", no "+".
@@ -38,7 +41,7 @@ class WalletsCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('WALLETS',
+                child: OverlineText('Wallets',
                     style: AppTypography.labelSmall.copyWith(
                         letterSpacing: 1.2, color: colors.textSecondary)),
               ),
@@ -80,6 +83,7 @@ class WalletRow extends StatelessWidget {
     required this.currencySymbol,
     this.onTap,
     this.onLongPress,
+    this.onDelete,
   });
 
   final String name;
@@ -90,6 +94,10 @@ class WalletRow extends StatelessWidget {
   final String currencySymbol;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+
+  /// Shows a visible delete button (and a screen-reader action); long press
+  /// alone is not discoverable.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -108,17 +116,17 @@ class WalletRow extends StatelessWidget {
                 size: 34),
             const SizedBox(width: 12),
             Expanded(
-              child: Row(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Flexible(
-                    child: Text(name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.labelLarge
-                            .copyWith(color: colors.textPrimary)),
-                  ),
+                  Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.labelLarge
+                          .copyWith(color: colors.textPrimary)),
                   if (isDefault) ...[
-                    const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 2),
@@ -140,6 +148,14 @@ class WalletRow extends StatelessWidget {
               style: AppTypography.moneyStyle(MoneySize.body)
                   .copyWith(color: colors.textPrimary),
             ),
+            if (onDelete != null)
+              Tappable(
+                label: 'Delete $name',
+                radius: AppRadius.full,
+                onTap: onDelete,
+                child: Icon(Symbols.delete_rounded,
+                    size: 20, color: colors.textSecondary),
+              ),
           ],
         ),
       ),

@@ -4,6 +4,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../feedback/tappable.dart';
+import '../layout/section_header.dart';
 import '../charts/sparkline.dart';
 import 'financial_amount.dart';
 import 'money_text.dart';
@@ -32,7 +34,7 @@ class BalanceHeroCard extends StatelessWidget {
     required this.series,
     required this.period,
     required this.onPeriodChanged,
-    this.title = 'TOTAL BALANCE',
+    this.title = 'Total balance',
     this.changePercent,
     this.changeCaption = 'this month',
     this.currencySymbol = '\$',
@@ -101,7 +103,7 @@ class BalanceHeroCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    OverlineText(
                       title,
                       style: AppTypography.overline
                           .copyWith(color: Colors.white.withValues(alpha: 0.8)),
@@ -138,6 +140,11 @@ class BalanceHeroCard extends StatelessWidget {
                       fillColor: Colors.white.withValues(alpha: 0.28),
                       dotColor: const Color(0xFFFBBF24),
                       dotRingColor: Colors.white,
+                      semanticLabel: series.length >= 2
+                          ? 'Balance over ${period.label}: from '
+                              '${AppMoneyFormat.currency(currencySymbol, series.first, decimalDigits: 0)} to '
+                              '${AppMoneyFormat.currency(currencySymbol, series.last, decimalDigits: 0)}'
+                          : 'Balance history, not enough data yet',
                     ),
                     const SizedBox(height: 10),
                     _PeriodSelector(value: period, onChanged: onPeriodChanged),
@@ -161,7 +168,11 @@ class _TrendChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final up = percent >= 0;
-    return Row(
+    // Wraps rather than overflows when large text puts the caption on its own line.
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -191,7 +202,6 @@ class _TrendChip extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 8),
         Text(
           caption,
           style: AppTypography.bodySmall
@@ -210,40 +220,35 @@ class _PeriodSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
       children: [
         for (final p in BalancePeriod.values)
-          Semantics(
-            button: true,
+          Tappable(
             selected: p == value,
             label: '${p.label} balance history',
-            excludeSemantics: true,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                if (p == value) return;
-                HapticFeedback.selectionClick();
-                onChanged(p);
-              },
-              child: AnimatedContainer(
-                duration: AppMotion.of(context, AppMotion.smooth),
-                curve: AppMotion.standard,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(
-                  color: p == value
-                      ? Colors.white.withValues(alpha: 0.20)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-                child: Text(
-                  p.label,
-                  style: AppTypography.bodySmall.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white.withValues(alpha: p == value ? 1 : 0.7),
-                  ),
+            radius: AppRadius.full,
+            onTap: () {
+              if (p == value) return;
+              HapticFeedback.selectionClick();
+              onChanged(p);
+            },
+            child: AnimatedContainer(
+              duration: AppMotion.of(context, AppMotion.smooth),
+              curve: AppMotion.standard,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: p == value
+                    ? Colors.white.withValues(alpha: 0.20)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadius.full),
+              ),
+              child: Text(
+                p.label,
+                style: AppTypography.bodySmall.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: p == value ? 1 : 0.85),
                 ),
               ),
             ),
