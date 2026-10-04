@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="assets/source/newicon.png" alt="Costly" width="120"/>
-
-# Costly
+<img src="docs/readme_images/costly-banner.png" alt="Costly: Your Money. A Better Tomorrow. Track, plan, save, grow." width="100%"/>
 
 **Personal finance that stays out of your way — know where your money goes.**
 

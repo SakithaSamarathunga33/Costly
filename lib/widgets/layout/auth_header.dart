@@ -63,7 +63,7 @@ class _AuthHeaderState extends State<AuthHeader>
           child: ScaleTransition(
             scale: _scale,
             alignment: Alignment.centerLeft,
-            child: const BrandMark(size: 56),
+            child: const BrandMark(size: 64),
           ),
         ),
         const SizedBox(height: 36),

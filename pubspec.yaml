@@ -80,10 +80,19 @@ flutter_launcher_icons:
   android: true
   ios: true
   image_path: "assets/source/newicon.png"
-  adaptive_icon_background: "#0F0D14"
+  adaptive_icon_background: "#0B0820"
   adaptive_icon_foreground: "assets/source/newicon.png"
+  image_path_ios: "assets/source/newicon_ios.png"
+  remove_alpha_ios: true
   web:
     generate: true
     image_path: "assets/source/newicon.png"
-    background_color: "#0F0D14"
+    background_color: "#0B0820"
     theme_color: "#5D3891"
+  windows:
+    generate: true
+    image_path: "assets/source/newicon.png"
+    icon_size: 256
+  macos:
+    generate: true
+    image_path: "assets/source/newicon_ios.png"

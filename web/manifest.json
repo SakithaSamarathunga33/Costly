@@ -3,7 +3,7 @@
     "short_name": "Costly",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#5D3891",
+    "background_color": "#0B0820",
     "theme_color": "#5D3891",
     "description": "Costly - Expense Tracker App",
     "orientation": "portrait-primary",

@@ -429,7 +429,7 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
   }
 }
 
-/// The 92px glass tile with the brand mark and the light sweep across it.
+/// The 92px app icon with the light sweep across it.
 class _LogoTile extends StatelessWidget {
   const _LogoTile({required this.colors, required this.sweep});
 
@@ -440,62 +440,50 @@ class _LogoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: 92,
       height: 92,
-      clipBehavior: Clip.antiAlias,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: colors.surface.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: colors.textPrimary.withValues(alpha: 0.10)),
-        boxShadow: [
-          BoxShadow(
-            color: colors.primary.withValues(alpha: 0.75),
-            blurRadius: 60,
-            spreadRadius: -20,
-            offset: const Offset(0, 30),
-          ),
-        ],
-      ),
       child: Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: [
-          const SizedBox(
-            width: 56,
-            height: 56,
-            child: BrandMark(size: 56, tile: false),
-          ),
+          const BrandMark(size: 92, glow: true),
           if (sweep > 0 && sweep < 1)
-            Positioned(
-              top: -20,
-              bottom: -20,
-              left: -60 + 180 * sweep,
-              width: 46,
-              child: Opacity(
-                // Fades in over the first fifth and out over the last quarter.
-                opacity: sweep < 0.2
-                    ? sweep / 0.2
-                    : (sweep > 0.75 ? (1 - sweep) / 0.25 : 1),
-                child: Transform(
-                  transform: Matrix4.skewX(-0.3142), // -18°
-                  alignment: Alignment.center,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          colors.primary.withValues(alpha: 0),
-                          colors.primary.withValues(alpha: 0.5),
-                          colors.lavender.withValues(alpha: 0.55),
-                          colors.gold.withValues(alpha: 0.5),
-                          colors.primary.withValues(alpha: 0.4),
-                          colors.primary.withValues(alpha: 0),
-                        ],
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(92 * 0.22),
+                child: Stack(children: [
+                  Positioned(
+                    top: -20,
+                    bottom: -20,
+                    left: -60 + 180 * sweep,
+                    width: 46,
+                    child: Opacity(
+                      // Fades in over the first fifth and out over the last quarter.
+                      opacity: sweep < 0.2
+                          ? sweep / 0.2
+                          : (sweep > 0.75 ? (1 - sweep) / 0.25 : 1),
+                      child: Transform(
+                        transform: Matrix4.skewX(-0.3142), // -18°
+                        alignment: Alignment.center,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                colors.primary.withValues(alpha: 0),
+                                colors.primary.withValues(alpha: 0.5),
+                                colors.lavender.withValues(alpha: 0.55),
+                                colors.gold.withValues(alpha: 0.5),
+                                colors.primary.withValues(alpha: 0.4),
+                                colors.primary.withValues(alpha: 0),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ]),
               ),
             ),
         ],
