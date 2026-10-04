@@ -12,13 +12,11 @@ class CategoryIconPickerGrid extends StatelessWidget {
     super.key,
     required this.selectedIcon,
     required this.selectedColor,
-    required this.primary,
     required this.onIconSelected,
   });
 
   final String selectedIcon;
   final int selectedColor;
-  final Color primary;
   final ValueChanged<String> onIconSelected;
 
   static const int _crossAxisCount = 6;
@@ -74,24 +72,31 @@ class CategoryIconPickerGrid extends StatelessWidget {
             final entry = entries[index];
             final isActive = entry.key == selectedIcon;
             final colors = context.colors;
+            // Same tile as the add sheet's category grid, in the colour being
+            // picked: a wash with the glyph in that tone; the selection
+            // doubles the wash and adds a ring.
+            final tone = colors.categoryTone(Color(selectedColor));
             return Tappable(
               label: entry.key.replaceAll('_', ' '),
               selected: isActive,
               onTap: () => onIconSelected(entry.key),
               child: AnimatedContainer(
+                width: double.infinity,
+                height: double.infinity,
                 duration: AppMotion.of(context, AppMotion.fast),
+                curve: AppMotion.standard,
                 decoration: BoxDecoration(
-                  color: isActive ? null : colors.surfaceVariant,
-                  gradient: isActive ? colors.pillGradient : null,
-                  borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+                  color: tone.withValues(
+                      alpha: isActive
+                          ? (colors.isDark ? 0.26 : 0.18)
+                          : (colors.isDark ? 0.14 : 0.09)),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: isActive
+                      ? Border.all(
+                          color: tone.withValues(alpha: 0.7), width: 1.5)
+                      : null,
                 ),
-                child: Icon(
-                  entry.value,
-                  size: 22,
-                  color: isActive
-                      ? Colors.white
-                      : colors.categoryTone(Color(selectedColor)),
-                ),
+                child: Icon(entry.value, size: 24, fill: 1, color: tone),
               ),
             );
           },

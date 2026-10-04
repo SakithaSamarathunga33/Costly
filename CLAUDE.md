@@ -108,9 +108,27 @@ Rules worth knowing before touching colour:
 - Dark cards use a 1px border and no shadow; light cards get a lavender-tinted
   `0 10 30 -18`.
 - Category tones are stored at their **Midnight** value (`kExpenseCategories`,
-  `kColorPool`). `AppColors.categoryTone()` darkens them 38% in light mode, and
-  `CategoryIcon`, the donut and the legend rows all route through it — never
-  paint a stored category colour directly.
+  `kColorPool`): ten vivid Tailwind-400 hues, one per category (purple, blue,
+  orange, amber, emerald, indigo, rose, sky, pink, slate). Green stays on
+  income categories and Health is rose, not red, so neither reads as money or
+  a broken budget. `AppColors.categoryTone()` lowers HSL lightness by 0.22 in
+  light mode (keeping saturation; mixing in black turned them grey-brown) and
+  maps the pre-October-2026 pastel pool to its vivid twin (`_vividOf`), so
+  saved custom categories, wallets and goals upgrade with no data migration.
+  Any other colour gets a readability guard there: lightness steps away from
+  the card until the glyph reaches 3:1 on its own 12% tint (built-in tones
+  already pass and never move). `CategoryIcon` (filled glyph), the grid, the
+  donut and the legend rows all route through it — never paint a stored category colour directly. The one
+  exception is the colour swatches in `CategoryEditorSheet`: a swatch is a
+  fill, so it shows the stored vivid value (with a dark check mark). An 11th
+  rainbow bubble opens `showCustomColourSheet` (`custom_colour_sheet.dart`):
+  an HSV saturation/brightness box and a hue bar, each claiming the pointer
+  with an `EagerGestureRecognizer` so a drag never moves the sheet, with
+  slider semantics and arrow keys; any ARGB value can be saved. Its icon
+  picker (`CategoryIconPickerGrid`) uses the grid-tile style in the chosen
+  tone: square tiles filling the cell, filled glyphs, a ring on the selection.
+  `test/theme/contrast_test.dart` holds every pool glyph, and a sweep of
+  picked hues, greys, near-white and near-black, at 3:1 on its 12% tint.
 
 Motion tokens: `AppMotion.fast/normal/smooth/premium/cinematic` with
 `standard` (easeOutCubic), `morph` (easeInOutCubic) and `entrance`
@@ -168,8 +186,8 @@ and no runtime font fetch. Money always uses
 
 `TransactionModel` has two optional fields, left out of `toMap` when null: `receiptUrl` and `splitId`.
 
-- **Receipts:** the Receipt pill (hidden without Cloudinary defines) picks a photo at 1600px / quality 70. The add and edit screens upload it on **Save** to Cloudinary folder `costly/receipts` through `uploadReceiptOrNull`, which never throws; a failed upload still saves, with a warning toast. Links are public, and removing a receipt only clears the field (`TransactionService.updateMap` writes `FieldValue.delete()`). The image stays on Cloudinary because the app has no API secret.
-- **Split bills (new expenses only):** the Split pill swaps the category strip for `SplitEditor`. `splitIsValid` needs 2+ parts summing to the total to the cent. `addSplitExpense` writes N linked expense rows in one batch that share `splitId`, title, date, notes, tags and receipt, so budgets, analytics, search and the PDF need nothing special. Tiles show a "Split" chip. Deleting a part from the edit sheet or by swipe asks **This part** or **Whole bill** (`showSplitDeleteChoice`); the swipe asks in `confirmDismiss`, so a cancel keeps the row. Undo restores `splitId` and receipt.
+- **Receipts:** the Receipt row in the Details sheet (hidden without Cloudinary defines) picks a photo at 1600px / quality 70. The add and edit screens upload it on **Save** to Cloudinary folder `costly/receipts` through `uploadReceiptOrNull`, which never throws; a failed upload still saves, with a warning toast. Links are public, and removing a receipt only clears the field (`TransactionService.updateMap` writes `FieldValue.delete()`). The image stays on Cloudinary because the app has no API secret.
+- **Split bills (new expenses only):** **Split this bill** in the Details sheet swaps step 2's category grid for `SplitEditor`. `splitIsValid` needs 2+ parts summing to the total to the cent. `addSplitExpense` writes N linked expense rows in one batch that share `splitId`, title, date, notes, tags and receipt, so budgets, analytics, search and the PDF need nothing special. Tiles show a "Split" chip. Deleting a part from the edit sheet or by swipe asks **This part** or **Whole bill** (`showSplitDeleteChoice`); the swipe asks in `confirmDismiss`, so a cancel keeps the row. Undo restores `splitId` and receipt.
 - Both add sheets save through `AddExpenseScreen.submitNew`.
 
 ### Home-screen Widget (Android)
@@ -191,7 +209,7 @@ Every account has at least one wallet. `WalletProvider.fetch` creates a default 
 - **Model:** `wallets` collection (`WalletModel`: name, `icon` = a `kIconPool` key, `color`, `openingBalance`, `isDefault`). `TransactionModel.walletId`, `toWalletId`; `RecurringTransactionModel.walletId`. `firestore.rules` and `AuthService._userOwnedCollections` include `wallets`.
 - **Transfers:** one row, `type 'transfer'`, `walletId` = from, `toWalletId` = to, `category 'Transfer'`. Every income/expense total filters on type and ignores them; running balances use `TransactionModel.signedAmount` (income +, expense −, transfer 0). Shown with `MoneyType.transfer` (no sign). `/transfer` (`TransferSheet`) creates and edits them; `EditTransactionScreen` hands transfer rows to it.
 - **Balances:** `walletBalance()` (`lib/utils/wallet_balance.dart`) = opening + income − expenses − transfers out + transfers in. The app total is `lifetimeBalance + WalletProvider.totalOpeningBalance`; Home's hero, `balanceSeries`, `balanceChangePercent` and the home widget take `openingBalance`.
-- **UI:** the add/edit sheet's Wallet pill and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) lists balances, adds and edits through the category editor sheet's optional amount field. Any wallet but the last can be deleted: its rows and recurring templates move to `WalletProvider.deleteTarget` (the default, or the oldest other wallet when the default itself goes, which is then promoted) via `TransactionProvider.moveWalletRows` and `RecurringTransactionProvider.moveWalletTemplates`; a transfer that folds onto one wallet is deleted. The default lives at the fixed doc id `{uid}_main`, and `fetch` demotes any extra default left by older data. Home shows `WalletsCard` when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
+- **UI:** the add/edit sheet's Wallet pill (step 2, under the category grid) and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) lists balances, adds and edits through the category editor sheet's optional amount field. Any wallet but the last can be deleted: its rows and recurring templates move to `WalletProvider.deleteTarget` (the default, or the oldest other wallet when the default itself goes, which is then promoted) via `TransactionProvider.moveWalletRows` and `RecurringTransactionProvider.moveWalletTemplates`; a transfer that folds onto one wallet is deleted. The default lives at the fixed doc id `{uid}_main`, and `fetch` demotes any extra default left by older data. Home shows `WalletsCard` when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
 - **Out of scope:** per-wallet currencies, recurring transfers, wallets on goals or debts.
 
 ### Pay-Later Plans (Koko / Mintpay / Payzy)
@@ -348,13 +366,13 @@ Profile.
 | `/home_dashboard` | `MainShell` tab 0. Logo row (`assets/images/logo_light.png` / `logo_dark.png` by theme) with search (opens Activity search via `TransactionsHistoryScreen.searchRequested`), bell and avatar; greeting + daily tip card (opens Analytics); balance hero card (eye toggle persisted as `hide_balance`, This Week/Month/3 Months/Year dropdown, area chart with day/month axis); tinted income & expense stat cards with 5-month mini bars; first-run checklist; five tinted quick actions in a card (More opens Savings goals / Debts / Wallets); budget card; recent activity card |
 | `/transactions_history` | `MainShell` tab 1. Title + subtitle, purple-filled All/Income/Expenses toggle (`SegmentedToggle.filled`), summary card (month picker for the last 12 months + This/Last Month shortcut, both setting `TransactionProvider.selectedMonth`; Total Income / Total Expenses), day-grouped list with pinned headers (net green when positive) and each row its own card with a chevron (`TransactionTile.card`), morphing search, filter sheet, tag filter, bulk delete, FAB |
 | `/analytics` | `MainShell` tab 2. 3-tab analytics (purple-filled toggle with icons): Expenses / Income / Trends; calendar date-range pill |
-| `/profile` | `MainShell` tab 3. Title + subtitle; tinted profile card (72px avatar, Edit pill, tappable Transactions / Budgets / Goals counts); grouped rows with tinted 44px icon tiles and a subtitle each; currency, appearance, account management |
+| `/profile` | `MainShell` tab 3. Title + subtitle; profile card on a lavender wash that deepens to the bottom right, with a corner glow and flowing lines painted behind it (`_CardWaves`, one `CustomPainter` in a `RepaintBoundary`) (72px avatar, Edit pill, tappable Transactions / Budgets / Goals counts with no dividers; labels shrink to fit rather than truncate); grouped rows with tinted 44px icon tiles and a subtitle each; currency, appearance, account management |
 | `/budget_settings` | Title + subtitle; tinted overall card (ring, editable limit, status pill with icon + word, Spent / Left columns); one card per category with its limit field and a threshold bar |
 | `/recurring_transactions` | Monthly-impact summary card, filled All/Income/Expenses toggle, one card per template (Active/Paused pill with icon + word); add/edit form with tinted type toggle and a frequency toggle |
 | `/savings_goals` | "Savings goals" + subtitle; tinted summary card (saved / target / goals + overall bar); featured goal card with the 184px ring and milestone chip; other goals as card rows with tinted icon tiles and progress bars |
 | `/debts` | Summary card (I owe / Owed to me), filled three-way toggle (Owed by me / Owed to me / Pay later), debt cards whose due line always carries an icon + word (Overdue, Due soon, Due, Paid off), record payments |
 | `/notification_settings` | Two grouped cards (Daily reminder, Alerts) of Profile-style rows: daily reminder + time, budget alerts, monthly report |
-| `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens: left-aligned title + subtitle, header **Scan** (camera receipt via `TransactionForm.scanRequested`; add sheets only, needs Cloudinary), tinted Expense/Income toggle, boxed amount card, Date menu / Details / Wallet pills, five-column tinted category grid, inline "Add a note" field (the title, 100 chars), boxed keypad, Save with arrow |
+| `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens: left-aligned title + subtitle, header **Scan** (camera receipt via `TransactionForm.scanRequested`; add sheets only, needs Cloudinary), two steps in one `TransactionForm` state. **Step 1:** tinted Expense/Income toggle, boxed amount card, Date menu and Details pills as two equal halves of one row (one line each; at large text the label shrinks to fit rather than truncate, and both share a height that grows with text size), inline "Add a note" field (the title, 100 chars), boxed keypad, Next. **Step 2:** summary chip (amount + note; tap goes back), five-column tinted category grid (or the split editor), the Wallet pill below it (2+ wallets only), Save with arrow. Back on step 2 returns to step 1; add and edit both open on step 1. Next preselects the category last used with the same note (`categoryForTitle`) unless the user already picked one |
 
 ### Analytics Screen (3 tabs)
 

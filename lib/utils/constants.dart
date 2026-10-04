@@ -10,39 +10,40 @@ const String kAppDisplayName = 'Costly';
 
 /// Use [PackageInfo.version] / [PackageInfo.buildNumber] in UI — do not hardcode a version string.
 
-// Category tones are authored at their Midnight (dark) value; light mode
-// darkens them at render time via `AppColors.categoryTone`, exactly as the
-// design's light screens do.
+// Category tones are authored at their Midnight (dark) value: one vivid hue
+// per category so the grid reads at a glance. Light mode lowers their
+// lightness at render time via `AppColors.categoryTone`. Green and red stay
+// reserved for money and budgets, so Health is rose and only Salary is green.
 const List<Map<String, dynamic>> kExpenseCategories = [
-  {'name': 'Food', 'icon': 'restaurant', 'color': 0xFFC4B5FD}, // violet-300
+  {'name': 'Food', 'icon': 'restaurant', 'color': 0xFFC084FC}, // purple-400
   {
     'name': 'Transport',
     'icon': 'directions_car',
-    'color': 0xFFA5B4FC
-  }, // indigo-300
+    'color': 0xFF60A5FA
+  }, // blue-400
   {
     'name': 'Shopping',
-    'icon': 'shopping_bag',
-    'color': 0xFFA78BFA
-  }, // violet-400
+    'icon': 'shopping_cart',
+    'color': 0xFFFB923C
+  }, // orange-400
   {'name': 'Bills', 'icon': 'receipt_long', 'color': 0xFFFBBF24}, // amber-400
   {
     'name': 'Entertainment',
-    'icon': 'movie',
-    'color': 0xFFF0ABFC
-  }, // fuchsia-300
-  {'name': 'Health', 'icon': 'local_hospital', 'color': 0xFFFDA4AF}, // rose-300
-  {'name': 'Education', 'icon': 'school', 'color': 0xFF7DD3FC}, // sky-300
-  {'name': 'Travel', 'icon': 'flight', 'color': 0xFF5EEAD4}, // teal-300
-  {'name': 'Other', 'icon': 'more_horiz', 'color': 0xFF9893B3}, // neutral
+    'icon': 'sports_esports',
+    'color': 0xFFF472B6
+  }, // pink-400
+  {'name': 'Health', 'icon': 'local_hospital', 'color': 0xFFFB7185}, // rose-400
+  {'name': 'Education', 'icon': 'school', 'color': 0xFF818CF8}, // indigo-400
+  {'name': 'Travel', 'icon': 'flight', 'color': 0xFF38BDF8}, // sky-400
+  {'name': 'Other', 'icon': 'more_horiz', 'color': 0xFF94A3B8}, // slate-400
 ];
 
 const List<Map<String, dynamic>> kIncomeCategories = [
   {'name': 'Salary', 'icon': 'payments', 'color': 0xFF34D399}, // emerald-400
-  {'name': 'Freelance', 'icon': 'work', 'color': 0xFFC4B5FD},
-  {'name': 'Investment', 'icon': 'trending_up', 'color': 0xFF7DD3FC},
-  {'name': 'Gift', 'icon': 'card_giftcard', 'color': 0xFFF0ABFC},
-  {'name': 'Other', 'icon': 'more_horiz', 'color': 0xFF9893B3},
+  {'name': 'Freelance', 'icon': 'work', 'color': 0xFFC084FC}, // purple-400
+  {'name': 'Investment', 'icon': 'trending_up', 'color': 0xFF2DD4BF}, // teal
+  {'name': 'Gift', 'icon': 'card_giftcard', 'color': 0xFFF472B6}, // pink-400
+  {'name': 'Other', 'icon': 'more_horiz', 'color': 0xFF94A3B8}, // slate-400
 ];
 
 // Icon pool for custom categories — users pick from these
@@ -50,6 +51,7 @@ const Map<String, IconData> kIconPool = {
   'restaurant': Symbols.restaurant_rounded,
   'directions_car': Symbols.directions_car_rounded,
   'shopping_bag': Symbols.shopping_bag_rounded,
+  'shopping_cart': Symbols.shopping_cart_rounded,
   'receipt_long': Symbols.receipt_long_rounded,
   'movie': Symbols.movie_rounded,
   'local_hospital': Symbols.local_hospital_rounded,
@@ -93,16 +95,16 @@ const Map<String, IconData> kIconPool = {
 
 // Color pool for custom categories and goals, in the design's fixed order.
 const List<int> kColorPool = [
-  0xFFC4B5FD, // violet-300
-  0xFFA5B4FC, // indigo-300
-  0xFFA78BFA, // violet-400
+  0xFFC084FC, // purple-400
+  0xFF60A5FA, // blue-400
+  0xFFFB923C, // orange-400
   0xFFFBBF24, // amber-400
   0xFF34D399, // emerald-400
-  0xFF7DD3FC, // sky-300
-  0xFFFDA4AF, // rose-300
-  0xFF5EEAD4, // teal-300
-  0xFFF0ABFC, // fuchsia-300
-  0xFF9893B3, // neutral
+  0xFF818CF8, // indigo-400
+  0xFFFB7185, // rose-400
+  0xFF38BDF8, // sky-400
+  0xFFF472B6, // pink-400
+  0xFF94A3B8, // slate-400 (neutral)
 ];
 
 // Currency options

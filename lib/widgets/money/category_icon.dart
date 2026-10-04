@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 
-/// 44px squircle holding a category glyph, filled with the category tone at
-/// 15%. No border — the tint alone separates it from the card.
+/// 44px squircle holding a filled category glyph, washed in the category
+/// tone at 15%. No border — the tint alone separates it from the card.
 ///
 /// The tone is stored at its Midnight value, so the light theme darkens it
 /// here rather than every call site doing it.
@@ -42,7 +42,7 @@ class CategoryIcon extends StatelessWidget {
         color: tone.withValues(alpha: colors.isDark ? 0.15 : 0.16),
         borderRadius: BorderRadius.circular(radius),
       ),
-      child: Icon(icon, color: tone, size: size * 0.455),
+      child: Icon(icon, fill: 1, color: tone, size: size * 0.455),
     );
   }
 }

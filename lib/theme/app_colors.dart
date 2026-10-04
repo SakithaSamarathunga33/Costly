@@ -34,7 +34,6 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.textPrimary,
     required this.textSecondary,
     required this.textDisabled,
-    required this.categoryPalette,
   });
 
   /// Brand purple. Identical in both themes — only the surfaces around it move.
@@ -82,9 +81,6 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color textPrimary;
   final Color textSecondary;
   final Color textDisabled;
-
-  /// Category / chart tones. Purple shades, gold for bills, a neutral for Other.
-  final List<Color> categoryPalette;
 
   bool get isDark => background.computeLuminance() < 0.5;
 
@@ -142,10 +138,48 @@ class AppColors extends ThemeExtension<AppColors> {
         end: Alignment.bottomRight,
       );
 
-  /// Category tones are stored at their Midnight value. Warm Minimal darkens
-  /// them 38% so an icon or a chart segment still reads on white paper.
-  Color categoryTone(Color stored) =>
-      isDark ? stored : Color.lerp(stored, const Color(0xFF000000), 0.38)!;
+  /// Category tones are stored at their Midnight value (`kColorPool`). The
+  /// light theme lowers their HSL lightness so a glyph or chart segment still
+  /// reads on white, keeping the saturation that mixing in black used to
+  /// grey out. Pastels saved by older builds render as their vivid twin.
+  Color categoryTone(Color stored) {
+    final vivid = _vividOf[stored.toARGB32()] ?? stored;
+    var hsl = HSLColor.fromColor(vivid);
+    var tone = vivid;
+    if (!isDark) {
+      hsl = hsl.withLightness((hsl.lightness - 0.22).clamp(0.0, 1.0));
+      tone = hsl.toColor();
+    }
+    // A custom pick can be grey, near-white or near-black: walk lightness
+    // away from the card until the glyph reads at 3:1 on its own tint. The
+    // pool already passes, so built-in tones never move.
+    final step = isDark ? 0.04 : -0.04;
+    for (var i = 0; i < 25 && _onOwnTint(tone) < 3; i++) {
+      hsl = hsl.withLightness((hsl.lightness + step).clamp(0.0, 1.0));
+      tone = hsl.toColor();
+    }
+    return tone;
+  }
+
+  /// Contrast of [tone] against its 12% wash over the card surface.
+  double _onOwnTint(Color tone) {
+    final a = tone.computeLuminance();
+    final b = Color.alphaBlend(tone.withValues(alpha: 0.12), surface)
+        .computeLuminance();
+    return (a > b ? a + 0.05 : b + 0.05) / (a > b ? b + 0.05 : a + 0.05);
+  }
+
+  /// The pre-2026.10 pastel pool, mapped by slot to today's `kColorPool`.
+  static const Map<int, Color> _vividOf = {
+    0xFFC4B5FD: Color(0xFFC084FC), // violet-300 -> purple-400
+    0xFFA5B4FC: Color(0xFF60A5FA), // indigo-300 -> blue-400
+    0xFFA78BFA: Color(0xFFFB923C), // violet-400 -> orange-400
+    0xFF7DD3FC: Color(0xFF818CF8), // sky-300 -> indigo-400
+    0xFFFDA4AF: Color(0xFFFB7185), // rose-300 -> rose-400
+    0xFF5EEAD4: Color(0xFF38BDF8), // teal-300 -> sky-400
+    0xFFF0ABFC: Color(0xFFF472B6), // fuchsia-300 -> pink-400
+    0xFF9893B3: Color(0xFF94A3B8), // neutral -> slate-400
+  };
 
   /// Budget threshold colour: purple under 80%, gold from 80%, red at 100%.
   Color budgetTone(double ratio) {
@@ -153,35 +187,6 @@ class AppColors extends ThemeExtension<AppColors> {
     if (ratio >= 0.8) return gold;
     return primary;
   }
-
-  // Dark tones: violet / indigo shades, gold for bills, a neutral for "Other".
-  static const List<Color> _categoryDark = [
-    Color(0xFFC4B5FD), // violet-300
-    Color(0xFFA5B4FC), // indigo-300
-    Color(0xFFA78BFA), // violet-400
-    Color(0xFFFBBF24), // amber-400
-    Color(0xFF34D399), // emerald-400
-    Color(0xFF7DD3FC), // sky-300
-    Color(0xFFFDA4AF), // rose-300
-    Color(0xFF5EEAD4), // teal-300
-    Color(0xFFF0ABFC), // fuchsia-300
-    Color(0xFF9893B3), // neutral
-  ];
-
-  // The same hues mixed 38% with black — what [categoryTone] computes at
-  // runtime, precomputed for the light palette.
-  static const List<Color> _categoryLight = [
-    Color(0xFF665D85),
-    Color(0xFF545D84),
-    Color(0xFF564683),
-    Color(0xFF84630D),
-    Color(0xFF166E4E),
-    Color(0xFF3E6E84),
-    Color(0xFF85545A),
-    Color(0xFF2D7A6E),
-    Color(0xFF7E5884),
-    Color(0xFF5B5771),
-  ];
 
   factory AppColors.light() => const AppColors(
         primary: Color(0xFF6C43A8),
@@ -208,7 +213,6 @@ class AppColors extends ThemeExtension<AppColors> {
         textPrimary: Color(0xFF1B1922),
         textSecondary: Color(0xFF6B6777),
         textDisabled: Color(0xFFA9A5B5),
-        categoryPalette: _categoryLight,
       );
 
   factory AppColors.dark() => const AppColors(
@@ -236,7 +240,6 @@ class AppColors extends ThemeExtension<AppColors> {
         textPrimary: Color(0xFFF5F3FF),
         textSecondary: Color(0xFF9893B3),
         textDisabled: Color(0xFF5E5A78),
-        categoryPalette: _categoryDark,
       );
 
   @override
@@ -265,7 +268,6 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? textPrimary,
     Color? textSecondary,
     Color? textDisabled,
-    List<Color>? categoryPalette,
   }) {
     return AppColors(
       primary: primary ?? this.primary,
@@ -292,7 +294,6 @@ class AppColors extends ThemeExtension<AppColors> {
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
       textDisabled: textDisabled ?? this.textDisabled,
-      categoryPalette: categoryPalette ?? this.categoryPalette,
     );
   }
 
@@ -325,7 +326,6 @@ class AppColors extends ThemeExtension<AppColors> {
       textPrimary: c(textPrimary, other.textPrimary),
       textSecondary: c(textSecondary, other.textSecondary),
       textDisabled: c(textDisabled, other.textDisabled),
-      categoryPalette: t < 0.5 ? categoryPalette : other.categoryPalette,
     );
   }
 }

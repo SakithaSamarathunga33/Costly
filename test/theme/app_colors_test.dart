@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_colors.dart';
+import 'package:expense_tracker/utils/constants.dart';
 
 void main() {
   test('light tokens are the cool neutrals, not the warm-paper set', () {
@@ -13,7 +14,6 @@ void main() {
     expect(c.textPrimary, const Color(0xFF1B1922));
     // The brand purple reads as ink on a light surface.
     expect(c.lavender, c.primary);
-    expect(c.categoryPalette.length, 10);
   });
 
   test('light neutrals lean cool, never warm', () {
@@ -58,5 +58,33 @@ void main() {
     final d = AppColors.dark();
     final mid = l.lerp(d, 0.5);
     expect(mid.background, Color.lerp(l.background, d.background, 0.5));
+  });
+
+  test('light category tones darken but keep their saturation', () {
+    final c = AppColors.light();
+    for (final v in kColorPool) {
+      final stored = HSLColor.fromColor(Color(v));
+      final tone = HSLColor.fromColor(c.categoryTone(Color(v)));
+      expect(tone.lightness, lessThan(stored.lightness));
+      // Black mixing greyed orange into brown; only lightness may move.
+      expect(tone.saturation, closeTo(stored.saturation, 0.02),
+          reason: Color(v).toString());
+    }
+  });
+
+  test('the old pastel tones of saved custom categories render vivid', () {
+    final c = AppColors.dark();
+    expect(c.categoryTone(const Color(0xFFC4B5FD)), const Color(0xFFC084FC));
+    expect(c.categoryTone(const Color(0xFFA78BFA)), const Color(0xFFFB923C));
+    expect(c.categoryTone(const Color(0xFF9893B3)), const Color(0xFF94A3B8));
+    // Tones that were already vivid are kept.
+    expect(c.categoryTone(const Color(0xFFFBBF24)), const Color(0xFFFBBF24));
+  });
+
+  test('the colour pool is nine distinct vivid hues plus one neutral', () {
+    final hsl = [for (final v in kColorPool) HSLColor.fromColor(Color(v))];
+    final vivid = hsl.where((h) => h.saturation > 0.6).toList();
+    expect(vivid, hasLength(9));
+    expect({for (final h in vivid) h.hue.round() ~/ 10}, hasLength(9));
   });
 }

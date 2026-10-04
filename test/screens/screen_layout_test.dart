@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
@@ -140,6 +141,22 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
+
+  testWidgets('the profile card paints its waves and shows whole stat labels',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_host(const ProfileScreen(), AppTheme.light, 1.0));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.byKey(const ValueKey('profile-card-waves')), findsOneWidget);
+    // .first: the card comes before the settings rows of the same name.
+    for (final label in ['Transactions', 'Budgets', 'Goals']) {
+      final p = tester.renderObject<RenderParagraph>(find.text(label).first);
+      expect(p.didExceedMaxLines, isFalse, reason: label);
+    }
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('the avatar opens Edit profile', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));

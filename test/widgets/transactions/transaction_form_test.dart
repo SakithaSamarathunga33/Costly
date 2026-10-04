@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:expense_tracker/widgets/transactions/split_editor.dart';
 import 'package:expense_tracker/widgets/inputs/wallet_picker.dart';
@@ -35,6 +36,7 @@ Widget _host({
   double scale = 1,
   List<String> recent = const [],
   String? initialWalletId,
+  String? Function(String type, String title)? guessCategory,
 }) {
   return MaterialApp(
     theme: AppTheme.light,
@@ -59,6 +61,7 @@ Widget _host({
         wallets: wallets,
         initialWalletId: initialWalletId,
         recentCategories: recent,
+        guessCategory: guessCategory,
       ),
     ),
   );
@@ -77,6 +80,18 @@ Future<void> _keys(WidgetTester tester, String value) async {
         find.descendant(of: find.byType(AmountKeypad), matching: find.text(k)));
   }
   await tester.pump();
+}
+
+/// Amount step to category step.
+Future<void> _next(WidgetTester tester) async {
+  await tester.tap(find.text('Next'));
+  await tester.pumpAndSettle();
+}
+
+/// The category step's summary chip goes back to the amount.
+Future<void> _back(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel(RegExp('^Change amount')));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _openDetails(WidgetTester tester) async {
@@ -120,13 +135,14 @@ void main() {
       got = r;
       return true;
     }));
-    await tester.tap(find.text('Save Expense'));
+    await tester.tap(find.text('Next'));
     await tester.pump();
     expect(find.text('Enter an amount above 0'), findsOneWidget);
-    expect(got, isNull);
+    expect(find.text('Food'), findsNothing);
 
     await _keys(tester, '7');
     expect(find.text('Enter an amount above 0'), findsNothing);
+    await _next(tester);
     await tester.tap(find.text('Save Expense'));
     await tester.pump();
     // No title typed: the category name stands in.
@@ -143,6 +159,7 @@ void main() {
     }));
     await _title(tester, '  Lunch ');
     await _keys(tester, '12.5');
+    await _next(tester);
     await tester.tap(find.text('Save Expense'));
     await tester.pump();
     expect(got!.title, 'Lunch');
@@ -166,6 +183,7 @@ void main() {
     await tester.pumpAndSettle();
     await _title(tester, 'Pay');
     await _keys(tester, '100');
+    await _next(tester);
     // With the type toggle on, the button names the type it will save.
     await tester.tap(find.text('Save Income'));
     await tester.pump();
@@ -187,14 +205,20 @@ void main() {
       tags: const ['home'],
     );
     await tester.pumpWidget(_host(initial: tx, onSubmit: (r) async => true));
+    // Editing opens on step 1: amount, note, date and details.
     expect(find.text('500'), findsOneWidget);
-    // The title sits in the inline note field.
     expect(find.text('Rent'), findsOneWidget);
+    expect(find.text('1 Mar 2026'), findsOneWidget);
     // Notes and tags count on the Details button and show in its sheet.
     expect(find.bySemanticsLabel('Details, 2 added'), findsOneWidget);
     await _openDetails(tester);
     expect(find.text('March'), findsOneWidget);
     expect(find.text('#home'), findsOneWidget);
+    await _done(tester);
+    // The category is one step on.
+    expect(find.text('Bills'), findsNothing);
+    await _next(tester);
+    expect(find.text('Bills'), findsOneWidget);
   });
 
   testWidgets('back with unsaved changes asks to discard', (tester) async {
@@ -265,6 +289,8 @@ void main() {
         ),
       ),
     ));
+    await _keys(tester, '5');
+    await _next(tester);
     await tester.longPress(find.text('Gym'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
@@ -303,6 +329,8 @@ void main() {
         ),
       ),
     ));
+    await _keys(tester, '5');
+    await _next(tester);
     await tester.tap(find.text('Manage'));
     await tester.pumpAndSettle();
     expect(find.text('Manage categories'), findsOneWidget);
@@ -315,6 +343,7 @@ void main() {
   Future<void> fill(WidgetTester tester) async {
     await _title(tester, 'Lunch');
     await _keys(tester, '12.5');
+    await _next(tester);
   }
 
   testWidgets('onSubmit returning false re-enables the button', (tester) async {
@@ -395,6 +424,7 @@ void main() {
           got = r;
           return true;
         }));
+    await _next(tester);
     await tester.tap(find.text('Save Expense'));
     await tester.pump();
     expect(got!.category, 'Gym');
@@ -410,6 +440,7 @@ void main() {
           got = r;
           return true;
         }));
+    await _next(tester);
     await tester.tap(find.text('Bills'));
     await tester.pump();
     await tester.tap(find.text('Save Expense'));
@@ -457,6 +488,7 @@ void main() {
       expect(source, ImageSource.camera);
       expect(TransactionForm.scanRequested.value, isFalse);
       await _keys(tester, '5');
+      await _next(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.receiptFile?.name, 'r.jpg');
@@ -483,6 +515,7 @@ void main() {
       await tester.tap(find.text('Choose from gallery'));
       await tester.pumpAndSettle();
       await _done(tester);
+      await _next(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.receiptFile!.name, 'r.jpg');
@@ -499,6 +532,7 @@ void main() {
           return true;
         },
       ));
+      await _next(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.receiptUrl, 'https://r');
@@ -522,6 +556,7 @@ void main() {
       await tester.tap(find.text('Remove'));
       await tester.pumpAndSettle();
       await _done(tester);
+      await _next(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.receiptUrl, isNull);
@@ -541,6 +576,9 @@ void main() {
       await _openDetails(tester);
       await tester.tap(find.text('Split this bill'));
       await tester.pumpAndSettle();
+      // The split editor takes the category grid's place on step 2.
+      expect(find.byType(SplitEditor), findsNothing);
+      await _next(tester);
       expect(find.byType(SplitEditor), findsOneWidget);
 
       await tester.enterText(
@@ -575,20 +613,23 @@ void main() {
           return true;
         },
       ));
+      await _keys(tester, '100');
       await _openDetails(tester);
       await tester.tap(find.text('Split this bill'));
       await tester.pumpAndSettle();
+      await _next(tester);
       expect(find.byType(SplitEditor), findsOneWidget);
 
+      await _back(tester);
       await tester.tap(find.text('Income'));
       await tester.pumpAndSettle();
-      expect(find.byType(SplitEditor), findsNothing);
       await _openDetails(tester);
       expect(find.text('Split this bill'), findsNothing);
       await _done(tester);
-
       await _title(tester, 'Pay');
-      await _keys(tester, '100');
+      await _next(tester);
+      expect(find.byType(SplitEditor), findsNothing);
+
       await tester.tap(find.text('Save Income'));
       await tester.pump();
       expect(got!.split, isNull);
@@ -633,6 +674,8 @@ void main() {
       expect(find.byIcon(Symbols.account_balance_wallet_rounded), findsNothing);
       await _title(tester, 'Tea');
       await _keys(tester, '50');
+      await _next(tester);
+      expect(find.byIcon(Symbols.account_balance_wallet_rounded), findsNothing);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.walletId, 'main');
@@ -649,6 +692,9 @@ void main() {
           return true;
         },
       ));
+      await _title(tester, 'Tea');
+      await _keys(tester, '50');
+      await _next(tester);
       expect(find.text('Main'), findsOneWidget);
       await tester.tap(find.text('Main'));
       await tester.pumpAndSettle();
@@ -656,8 +702,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Cash'), findsOneWidget);
 
-      await _title(tester, 'Tea');
-      await _keys(tester, '50');
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.walletId, 'cash');
@@ -684,6 +728,7 @@ void main() {
         },
       ));
       expect(find.byIcon(Symbols.account_balance_wallet_rounded), findsNothing);
+      await _next(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.walletId, 'cash');
@@ -699,6 +744,7 @@ void main() {
         got = r;
         return true;
       }));
+      await _keys(tester, '9');
       expect(find.bySemanticsLabel('Add details'), findsOneWidget);
       await _openDetails(tester);
       await tester.enterText(
@@ -716,7 +762,7 @@ void main() {
       expect(find.bySemanticsLabel('Details, 2 added'), findsOneWidget);
       expect(find.text('Done'), findsNothing);
 
-      await _keys(tester, '9');
+      await _next(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.notes, 'for work');
@@ -727,17 +773,21 @@ void main() {
         (tester) async {
       await _tall(tester);
       await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      await _keys(tester, '5');
       await _openDetails(tester);
       await tester.tap(find.text('Split this bill'));
       await tester.pumpAndSettle();
       expect(find.text('Done'), findsNothing);
-      expect(find.byType(SplitEditor), findsOneWidget);
       expect(find.bySemanticsLabel('Details, 1 added'), findsOneWidget);
+      await _next(tester);
+      expect(find.byType(SplitEditor), findsOneWidget);
+      await _back(tester);
       await _openDetails(tester);
       expect(find.text('Split bill · edit'), findsOneWidget);
       await tester.tap(find.text('Turn off split'));
       await tester.pumpAndSettle();
       await _done(tester);
+      await _next(tester);
       expect(find.byType(SplitEditor), findsNothing);
     });
 
@@ -788,7 +838,7 @@ void main() {
         }
         expect(find.byIcon(Symbols.backspace_rounded).hitTestable(),
             findsOneWidget);
-        expect(find.text('Save Expense').hitTestable(), findsOneWidget);
+        expect(find.text('Next').hitTestable(), findsOneWidget);
         // Rows never drop under 44dp.
         final row = tester.getSize(find
             .descendant(of: find.byType(AmountKeypad), matching: find.text('7'))
@@ -810,6 +860,7 @@ void main() {
       }));
       await _keys(tester, '5');
       await _pickDateItem(tester, 'Yesterday');
+      await _next(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       final y = DateTime.now().subtract(const Duration(days: 1));
@@ -832,6 +883,7 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(find.text('Pick date'), findsNothing);
+      await _next(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.date.day, 1);
@@ -865,13 +917,142 @@ void main() {
           return true;
         },
       ));
+      await _keys(tester, '5');
+      await _next(tester);
       // Bills leads the grid, so it is the default.
       expect(tester.getCenter(find.text('Bills')).dx,
           lessThan(tester.getCenter(find.text('Food')).dx));
-      await _keys(tester, '5');
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.category, 'Bills');
+    });
+  });
+
+  group('steps', () {
+    testWidgets('amount first: no category, no Save until Next',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      expect(find.text('Food'), findsNothing);
+      expect(find.text('Save Expense'), findsNothing);
+      expect(find.byType(AmountKeypad), findsOneWidget);
+
+      await _keys(tester, '7');
+      await _next(tester);
+      expect(find.text('Food'), findsOneWidget);
+      expect(find.text('Save Expense'), findsOneWidget);
+      // The keypad belongs to the amount step only.
+      expect(find.byType(AmountKeypad), findsNothing);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+          'date and details pills split the row evenly and never truncate '
+          'at ${scale}x', (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(_host(
+            scale: scale,
+            wallets: const [
+              WalletOption(id: 'main', name: 'Main'),
+              WalletOption(id: 'cash', name: 'Cash'),
+            ],
+            initialWalletId: 'main',
+            onSubmit: (_) async => true));
+        Rect pill(String label) => tester.getRect(find
+            .ancestor(of: find.text(label), matching: find.byType(Container))
+            .first);
+        final date = pill('Today'), details = pill('Details');
+        expect(date.width, closeTo(details.width, 1));
+        expect(date.height, closeTo(details.height, 1));
+        // Together they span the row (360 less the 10px gap).
+        expect(date.width + details.width, greaterThan(345));
+        for (final label in ['Today', 'Details']) {
+          final p = tester.renderObject<RenderParagraph>(find.text(label));
+          expect(p.didExceedMaxLines, isFalse, reason: label);
+        }
+        expect(tester.takeException(), isNull);
+        // The wallet is chosen on step 2, next to the category.
+        expect(find.text('Main'), findsNothing);
+      });
+    }
+
+    testWidgets('the summary chip keeps its pencil at the right edge',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      await _keys(tester, '5');
+      await _next(tester);
+      final chip =
+          tester.getRect(find.bySemanticsLabel(RegExp('^Change amount')).first);
+      final pencil = tester.getRect(find.byIcon(Symbols.edit_rounded));
+      expect(chip.right - pencil.right, lessThan(24));
+    });
+
+    testWidgets('step 2 is the category only', (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.byKey(const ValueKey('details-button')), findsOneWidget);
+      await _keys(tester, '5');
+      await _next(tester);
+      expect(find.text('Today'), findsNothing);
+      expect(find.byKey(const ValueKey('details-button')), findsNothing);
+      expect(find.text('Food'), findsOneWidget);
+    });
+
+    testWidgets('back on the category step returns to the amount, kept',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      await _keys(tester, '42');
+      await _next(tester);
+      await Navigator.of(tester.element(find.byType(TransactionForm)))
+          .maybePop();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.text('Next'), findsOneWidget);
+      expect(find.text('42'), findsOneWidget);
+    });
+
+    testWidgets('a known note preselects its category', (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(
+        guessCategory: (type, title) => title == 'Uber' ? 'Bills' : null,
+        onSubmit: (r) async {
+          got = r;
+          return true;
+        },
+      ));
+      await _title(tester, 'Uber');
+      await _keys(tester, '5');
+      await _next(tester);
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.category, 'Bills');
+    });
+
+    testWidgets('a picked category is not overridden by the guess',
+        (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(
+        guessCategory: (type, title) => 'Bills',
+        onSubmit: (r) async {
+          got = r;
+          return true;
+        },
+      ));
+      await _title(tester, 'Uber');
+      await _keys(tester, '5');
+      await _next(tester);
+      await tester.tap(find.text('Food'));
+      await _back(tester);
+      await _next(tester);
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.category, 'Food');
     });
   });
 }

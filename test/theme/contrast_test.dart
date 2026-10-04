@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_colors.dart';
+import 'package:expense_tracker/utils/constants.dart';
 
 double _ratio(Color a, Color b) {
   final la = a.computeLuminance(), lb = b.computeLuminance();
@@ -13,6 +14,39 @@ void main() {
       in {'light': AppColors.light(), 'dark': AppColors.dark()}.entries) {
     final c = entry.value;
     final name = entry.key;
+    test('$name: every category glyph reaches 3:1 on its own tint', () {
+      // WCAG 1.4.11 non-text contrast: the glyph on its 12% wash, laid over
+      // the card surface.
+      for (final v in kColorPool) {
+        final tone = c.categoryTone(Color(v));
+        final tile = Color.alphaBlend(tone.withValues(alpha: 0.12), c.surface);
+        expect(_ratio(tone, tile), greaterThanOrEqualTo(3),
+            reason: Color(v).toString());
+      }
+    });
+
+    test('$name: any picked colour still gives a readable glyph', () {
+      // The custom picker allows greys, near-white and near-black; the glyph
+      // shifts until it reads on its own tint over the card.
+      for (var h = 0.0; h < 360; h += 15) {
+        for (final (s, v) in [
+          (1.0, 1.0),
+          (0.0, 0.55),
+          (0.0, 0.97),
+          (0.6, 0.12),
+          (1.0, 0.3),
+          (0.2, 0.9)
+        ]) {
+          final picked = HSVColor.fromAHSV(1, h, s, v).toColor();
+          final tone = c.categoryTone(picked);
+          final tile =
+              Color.alphaBlend(tone.withValues(alpha: 0.12), c.surface);
+          expect(_ratio(tone, tile), greaterThanOrEqualTo(3),
+              reason: '$picked');
+        }
+      }
+    });
+
     test('$name: text and money tokens reach WCAG AA on their surfaces', () {
       for (final bg in [c.background, c.surface]) {
         expect(_ratio(c.textPrimary, bg), greaterThanOrEqualTo(4.5),

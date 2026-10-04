@@ -95,6 +95,8 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
       wallets: wallets,
       initialWalletId: initialWalletId,
       recentCategories: usageOrder(txProvider.allTransactions),
+      guessCategory: (type, title) =>
+          categoryForTitle(txProvider.allTransactions, type, title),
       // Big enough to read the small print on a receipt, small enough to
       // upload quickly on mobile data.
       pickReceipt: (source) => ImagePicker()

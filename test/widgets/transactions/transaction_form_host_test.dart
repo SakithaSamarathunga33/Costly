@@ -6,6 +6,7 @@ import 'package:expense_tracker/providers/transaction_provider.dart';
 import 'package:expense_tracker/providers/wallet_provider.dart';
 import 'package:expense_tracker/services/wallet_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/inputs/amount_input.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_form.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_form_host.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -85,6 +86,8 @@ void main() {
     )));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
     expect(find.text('Main'), findsOneWidget);
     expect(find.text('Cash'), findsNothing);
     await tester.tap(find.text('Save changes'));
@@ -103,7 +106,6 @@ void main() {
     )));
     await tester.pumpAndSettle();
 
-    expect(find.text('Cash'), findsOneWidget);
     // Nothing was typed, so back must not ask to discard.
     final popped =
         await Navigator.of(tester.element(find.byType(TransactionForm)))
@@ -111,5 +113,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(popped, isFalse); // a `home:` route cannot pop, and no dialog
     expect(find.text('Discard changes?'), findsNothing);
+
+    // The wallet pill sits on step 2, beside the category.
+    await tester.tap(find.descendant(
+        of: find.byType(AmountKeypad), matching: find.text('5')));
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cash'), findsOneWidget);
   });
 }

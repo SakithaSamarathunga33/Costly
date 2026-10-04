@@ -9,6 +9,7 @@ import '../feedback/tappable.dart';
 import '../layout/app_bottom_sheet.dart';
 import '../money/category_icon.dart';
 import 'app_text_field.dart';
+import 'custom_colour_sheet.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class CategoryEditorResult {
@@ -115,6 +116,63 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
     );
   }
 
+  /// Eleventh bubble: a rainbow ring that opens the custom colour picker.
+  /// Once a colour outside the pool is chosen, its centre shows that colour.
+  Widget _customBubble(AppColors colors) {
+    final isCustom = !kColorPool.contains(_colorValue);
+    final picked = Color(_colorValue);
+    return Tappable(
+      label: 'Custom colour',
+      selected: isCustom,
+      radius: 24,
+      onTap: () async {
+        final value = await showCustomColourSheet(context,
+            initial: _colorValue, icon: getCategoryIcon(_iconKey));
+        if (value == null || !mounted) return;
+        _colorValue = value;
+        _sync();
+      },
+      child: Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const SweepGradient(colors: [
+            Color(0xFFFF0000),
+            Color(0xFFFFFF00),
+            Color(0xFF00FF00),
+            Color(0xFF00FFFF),
+            Color(0xFF0000FF),
+            Color(0xFFFF00FF),
+            Color(0xFFFF0000),
+          ]),
+          border: isCustom
+              ? Border.all(color: colors.textPrimary, width: 2.5)
+              : null,
+        ),
+        child: Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            color: isCustom ? picked : colors.surface,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            isCustom ? Symbols.check_rounded : Symbols.palette_rounded,
+            size: 14,
+            // A custom pick can be dark, so the check follows its luminance.
+            color: !isCustom
+                ? colors.textPrimary
+                : picked.computeLuminance() > 0.4
+                    ? const Color(0xFF1B1922)
+                    : Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -189,22 +247,26 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
                   _colorValue = c;
                   _sync();
                 },
+                // A swatch is a fill, not an ink, so it shows the stored
+                // vivid tone; glyphs painted in it go through categoryTone.
                 child: Container(
-                  width: 32,
-                  height: 32,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
-                    color: colors.categoryTone(Color(c)),
+                    color: Color(c),
                     shape: BoxShape.circle,
                     border: c == _colorValue
                         ? Border.all(color: colors.textPrimary, width: 2.5)
                         : null,
                   ),
                   child: c == _colorValue
-                      ? Icon(Symbols.check_rounded,
-                          color: colors.surface, size: 16)
+                      // Dark ink: white vanishes on amber and sky.
+                      ? const Icon(Symbols.check_rounded,
+                          color: Color(0xFF1B1922), size: 18)
                       : null,
                 ),
               ),
+            _customBubble(colors),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -216,7 +278,6 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
         CategoryIconPickerGrid(
           selectedIcon: _iconKey,
           selectedColor: _colorValue,
-          primary: colors.primary,
           onIconSelected: (key) {
             _iconKey = key;
             _sync();

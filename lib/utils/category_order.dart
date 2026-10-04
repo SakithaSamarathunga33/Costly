@@ -32,3 +32,17 @@ List<T> orderByUsage<T>(
     ..sort((a, b) => rank[nameOf(a)]!.compareTo(rank[nameOf(b)]!));
   return [...used, ...items.where((i) => !rank.containsKey(nameOf(i)))];
 }
+
+/// The category of the latest [type] row titled [title] (trimmed, any case),
+/// so "Uber" again lands on wherever Uber went last time. Null when unknown.
+String? categoryForTitle(
+    Iterable<TransactionModel> txs, String type, String title) {
+  final key = title.trim().toLowerCase();
+  if (key.isEmpty) return null;
+  TransactionModel? best;
+  for (final t in txs) {
+    if (t.type != type || t.title.trim().toLowerCase() != key) continue;
+    if (best == null || t.date.isAfter(best.date)) best = t;
+  }
+  return best?.category;
+}

@@ -602,13 +602,6 @@ class ProfileScreen extends StatelessWidget {
         : (budget.overall > 0 ? 1 : 0) +
             budget.categories.values.where((v) => v > 0).length;
     final goalCount = Provider.of<SavingsGoalProvider>(context).goals.length;
-    // Fixed height: the stats are Tappables (LayoutBuilders), which
-    // IntrinsicHeight cannot measure.
-    final divider = Container(
-        width: 1,
-        height: 32,
-        margin: const EdgeInsets.symmetric(horizontal: 8),
-        color: colors.border);
 
     final groups = <(String, List<_Item>)>[
       (
@@ -755,163 +748,200 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: Color.alphaBlend(
-                        colors.primary
-                            .withValues(alpha: colors.isDark ? 0.12 : 0.06),
-                        colors.surface),
+                    // A lavender wash deepening toward the bottom right,
+                    // where the waves gather.
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color.alphaBlend(
+                            colors.primary
+                                .withValues(alpha: colors.isDark ? 0.08 : 0.03),
+                            colors.surface),
+                        Color.alphaBlend(
+                            colors.primary
+                                .withValues(alpha: colors.isDark ? 0.24 : 0.13),
+                            colors.surface),
+                      ],
+                    ),
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                     border: Border.all(color: colors.border),
                     boxShadow: AppShadows.card(colors),
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Tappable(
-                        label: 'Change profile photo',
-                        radius: AppRadius.full,
-                        onTap: () => showPhotoOptions(context),
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Container(
-                              width: 72,
-                              height: 72,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: colors.pillGradient,
-                                image: authProvider.userProfilePicUrl != null
-                                    ? DecorationImage(
-                                        image: avatarImage(
-                                            authProvider.userProfilePicUrl!),
-                                        fit: BoxFit.cover,
-                                      )
-                                    : null,
-                              ),
-                              child: authProvider.userProfilePicUrl != null
-                                  ? null
-                                  : Text(
-                                      initials.isEmpty ? 'U' : initials,
-                                      style: AppTypography.titleLarge
-                                          .copyWith(color: Colors.white),
-                                    ),
-                            ),
-                            Positioned(
-                              right: -2,
-                              bottom: -2,
-                              child: Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  color: colors.surface,
-                                  shape: BoxShape.circle,
-                                  boxShadow: AppShadows.card(colors),
-                                ),
-                                child: Icon(Symbols.photo_camera_rounded,
-                                    size: 15, color: colors.textPrimary),
-                              ),
-                            ),
-                          ],
+                  child: Stack(children: [
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          key: const ValueKey('profile-card-waves'),
+                          painter: _CardWaves(
+                            line: colors.lavender
+                                .withValues(alpha: colors.isDark ? 0.16 : 0.18),
+                            glow: colors.primary
+                                .withValues(alpha: colors.isDark ? 0.22 : 0.10),
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Tappable(
+                            label: 'Change profile photo',
+                            radius: AppRadius.full,
+                            onTap: () => showPhotoOptions(context),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  width: 72,
+                                  height: 72,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: colors.pillGradient,
+                                    image:
+                                        authProvider.userProfilePicUrl != null
+                                            ? DecorationImage(
+                                                image: avatarImage(authProvider
+                                                    .userProfilePicUrl!),
+                                                fit: BoxFit.cover,
+                                              )
+                                            : null,
+                                  ),
+                                  child: authProvider.userProfilePicUrl != null
+                                      ? null
+                                      : Text(
+                                          initials.isEmpty ? 'U' : initials,
+                                          style: AppTypography.titleLarge
+                                              .copyWith(color: Colors.white),
+                                        ),
+                                ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      color: colors.surface,
+                                      shape: BoxShape.circle,
+                                      boxShadow: AppShadows.card(colors),
+                                    ),
+                                    child: Icon(Symbols.photo_camera_rounded,
+                                        size: 15, color: colors.textPrimary),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTypography.titleMedium
-                                            .copyWith(
-                                                fontSize: 18,
-                                                color: colors.textPrimary),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        [
-                                          if (authProvider.userEmail.isNotEmpty)
-                                            authProvider.userEmail,
-                                          if (_isGoogleUser()) 'Google',
-                                        ].join(' · '),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTypography.bodySmall.copyWith(
-                                            color: colors.textSecondary),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Tappable(
-                                  label: 'Edit profile',
-                                  radius: AppRadius.full,
-                                  onTap: () => Navigator.pushNamed(
-                                      context, '/edit_profile'),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: colors.isDark
-                                          ? colors.surfaceVariant
-                                          : colors.surface,
-                                      borderRadius:
-                                          BorderRadius.circular(AppRadius.full),
-                                    ),
-                                    child: Row(
-                                        mainAxisSize: MainAxisSize.min,
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          Icon(Symbols.edit_rounded,
-                                              size: 16, color: colors.lavender),
-                                          const SizedBox(width: 6),
-                                          Text('Edit',
-                                              style: AppTypography.labelLarge
-                                                  .copyWith(
-                                                      color: colors.lavender)),
-                                        ]),
-                                  ),
+                                          Text(
+                                            name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTypography.titleMedium
+                                                .copyWith(
+                                                    fontSize: 18,
+                                                    color: colors.textPrimary),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            [
+                                              if (authProvider
+                                                  .userEmail.isNotEmpty)
+                                                authProvider.userEmail,
+                                              if (_isGoogleUser()) 'Google',
+                                            ].join(' · '),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTypography.bodySmall
+                                                .copyWith(
+                                                    color:
+                                                        colors.textSecondary),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Tappable(
+                                      label: 'Edit profile',
+                                      radius: AppRadius.full,
+                                      onTap: () => Navigator.pushNamed(
+                                          context, '/edit_profile'),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 12, vertical: 8),
+                                        decoration: BoxDecoration(
+                                          color: colors.isDark
+                                              ? colors.surfaceVariant
+                                              : colors.surface,
+                                          borderRadius: BorderRadius.circular(
+                                              AppRadius.full),
+                                        ),
+                                        child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(Symbols.edit_rounded,
+                                                  size: 16,
+                                                  color: colors.lavender),
+                                              const SizedBox(width: 6),
+                                              Text('Edit',
+                                                  style: AppTypography
+                                                      .labelLarge
+                                                      .copyWith(
+                                                          color:
+                                                              colors.lavender)),
+                                            ]),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    _stat(
+                                        context,
+                                        '${txProvider.allTransactions.length}',
+                                        'Transactions',
+                                        highlight: true, onTap: () {
+                                      final tabs = TabSwitcher.maybeOf(context);
+                                      if (tabs != null) return tabs.select(1);
+                                      Navigator.pushNamed(
+                                          context, '/transactions_history');
+                                    }),
+                                    const SizedBox(width: 8),
+                                    _stat(context, '$budgetCount', 'Budgets',
+                                        onTap: () => Navigator.pushNamed(
+                                            context, '/budget_settings')),
+                                    const SizedBox(width: 8),
+                                    _stat(context, '$goalCount', 'Goals',
+                                        onTap: () => Navigator.pushNamed(
+                                            context, '/savings_goals')),
+                                  ],
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                _stat(
-                                    context,
-                                    '${txProvider.allTransactions.length}',
-                                    'Transactions',
-                                    highlight: true, onTap: () {
-                                  final tabs = TabSwitcher.maybeOf(context);
-                                  if (tabs != null) return tabs.select(1);
-                                  Navigator.pushNamed(
-                                      context, '/transactions_history');
-                                }),
-                                divider,
-                                _stat(context, '$budgetCount', 'Budgets',
-                                    onTap: () => Navigator.pushNamed(
-                                        context, '/budget_settings')),
-                                divider,
-                                _stat(context, '$goalCount', 'Goals',
-                                    onTap: () => Navigator.pushNamed(
-                                        context, '/savings_goals')),
-                              ],
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ]),
                 ),
                 for (final g in groups) ...[
                   const SizedBox(height: 20),
@@ -1002,11 +1032,16 @@ class ProfileScreen extends StatelessWidget {
                   style: AppTypography.moneyStyle(MoneySize.title).copyWith(
                       color: highlight ? colors.lavender : colors.textPrimary)),
             ),
-            Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodySmall
-                    .copyWith(color: colors.textSecondary)),
+            // Shrinks rather than truncates: "Transactions" in a third of
+            // the space beside the avatar.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(label,
+                  maxLines: 1,
+                  style: AppTypography.bodySmall
+                      .copyWith(color: colors.textSecondary)),
+            ),
           ],
         ),
       ),
@@ -1260,4 +1295,43 @@ class _CurrencyListState extends State<_CurrencyList> {
       ],
     );
   }
+}
+
+/// The profile card's backdrop: a soft glow in the top-right corner and
+/// five flowing lines sweeping up from the bottom edge to the right side.
+class _CardWaves extends CustomPainter {
+  const _CardWaves({required this.line, required this.glow});
+
+  final Color line;
+  final Color glow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final centre = Offset(w * 0.9, h * 0.05);
+    final radius = h * 0.95;
+    canvas.drawCircle(
+      centre,
+      radius,
+      Paint()
+        ..shader = RadialGradient(colors: [glow, glow.withValues(alpha: 0)])
+            .createShader(Rect.fromCircle(center: centre, radius: radius)),
+    );
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..isAntiAlias = true;
+    for (var i = 0; i < 5; i++) {
+      final t = i * 0.08;
+      final path = Path()
+        ..moveTo(w * (0.42 + t), h + 2)
+        ..cubicTo(w * (0.66 + t), h * 0.72, w * (0.6 + t * 0.6), h * 0.22,
+            w + 2, h * (0.04 + t * 1.1));
+      stroke.color = line.withValues(alpha: line.a * (1 - i * 0.14));
+      canvas.drawPath(path, stroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CardWaves old) => old.line != line || old.glow != glow;
 }

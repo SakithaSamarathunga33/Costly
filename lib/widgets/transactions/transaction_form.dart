@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../../utils/image_url.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +22,7 @@ import '../inputs/wallet_picker.dart';
 import '../inputs/segmented_toggle.dart';
 import '../layout/app_bottom_sheet.dart';
 import '../money/money_text.dart';
+import '../app_animations.dart';
 import '../tag_input_field.dart';
 import 'split_editor.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -83,7 +85,12 @@ class TransactionForm extends StatefulWidget {
     this.initialWalletId,
     this.usageCount,
     this.recentCategories = const [],
+    this.guessCategory,
   });
+
+  /// Category last used with this title, or null; preselected when a new
+  /// entry moves on to the category step and the user has not picked one.
+  final String? Function(String type, String title)? guessCategory;
 
   /// Category names, most used / most recent first. The grid lists these
   /// first; with no history it keeps the stored order.
@@ -138,7 +145,21 @@ class _TransactionFormState extends State<TransactionForm> {
   late List<String> _tags;
   late String _snapshot;
   bool _saving = false;
-  final _categoryKey = GlobalKey();
+
+  /// 0 = type, amount, date, details and note; 1 = category, wallet and
+  /// Save. Add and edit both open on 0.
+  int _stepIndex = 0;
+  int get _step => _stepIndex;
+  set _step(int v) {
+    if (v == _stepIndex) return;
+    _stepIndex = v;
+    _stepped = true;
+  }
+
+  /// False until the first step change: the sheet's own entrance covers
+  /// the first step, so it does not animate twice.
+  bool _stepped = false;
+  bool _categoryTouched = false;
   XFile? _receiptFile;
   String? _receiptUrl;
   bool _splitting = false;
@@ -234,14 +255,35 @@ class _TransactionFormState extends State<TransactionForm> {
     return options.isNotEmpty ? options.first.name : '';
   }
 
-  Future<void> _submit() async {
+  /// The amount, or null after showing the inline error and moving focus
+  /// back to the figure (on the amount step).
+  double? _validAmount() {
     final amount = double.tryParse(_amount.text.trim());
-    if (amount == null || amount <= 0) {
-      // Inline, beside the figure, and focus moves there.
-      setState(() => _amountError = 'Enter an amount above 0');
-      _amountFocus.requestFocus();
-      return;
-    }
+    if (amount != null && amount > 0) return amount;
+    setState(() {
+      _amountError = 'Enter an amount above 0';
+      _step = 0;
+    });
+    _amountFocus.requestFocus();
+    return null;
+  }
+
+  void _next() {
+    if (_validAmount() == null) return;
+    final guess = _categoryTouched || widget.initial != null
+        ? null
+        : widget.guessCategory?.call(_type, _title.text.trim());
+    setState(() {
+      if (guess != null && _options(_type).any((o) => o.name == guess)) {
+        _category = guess;
+      }
+      _step = 1;
+    });
+  }
+
+  Future<void> _submit() async {
+    final amount = _validAmount();
+    if (amount == null) return;
     if (_splitting && !splitIsValid(amount, _parts)) {
       showTopToast(context, 'Split parts must add up to the total',
           isError: true);
@@ -371,7 +413,10 @@ class _TransactionFormState extends State<TransactionForm> {
     if (result == null) return;
     final ok = await widget.onCreateCategory(_type, result);
     if (!mounted || !ok) return;
-    setState(() => _category = result.name);
+    setState(() {
+      _category = result.name;
+      _categoryTouched = true;
+    });
   }
 
   /// Lists the custom categories with Edit and Delete, so managing them is
@@ -567,14 +612,6 @@ class _TransactionFormState extends State<TransactionForm> {
     if (picked != null && mounted) setState(() => _date = picked);
   }
 
-  void _scrollTo(GlobalKey key) {
-    final ctx = key.currentContext;
-    if (ctx == null) return;
-    Scrollable.ensureVisible(ctx,
-        duration: AppMotion.of(context, AppMotion.smooth),
-        curve: AppMotion.standard);
-  }
-
   /// How many optional details are filled in; shown on the Details button.
   /// The note (title) has its own field on the sheet, so it is not counted.
   int get _detailCount =>
@@ -687,10 +724,6 @@ class _TransactionFormState extends State<TransactionForm> {
     );
     if (!mounted) return;
     if (action == 'split') setState(() => _splitting = true);
-    if (action != null) {
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _scrollTo(_categoryKey));
-    }
     _detailsFocus.requestFocus();
   }
 
@@ -700,9 +733,20 @@ class _TransactionFormState extends State<TransactionForm> {
     required IconData icon,
     required String text,
     Widget? badge,
+    bool shrinkToFit = false,
   }) {
     final colors = context.colors;
+    final label = Text(text,
+        maxLines: 1,
+        overflow: shrinkToFit ? null : TextOverflow.ellipsis,
+        style: AppTypography.labelLarge
+            .copyWith(fontWeight: FontWeight.w500, color: colors.textPrimary));
     return Container(
+      // Shrinking labels differ in height, so paired pills take one fixed
+      // height that still grows with the text size.
+      height: shrinkToFit
+          ? math.max(46.0, 16 + MediaQuery.textScalerOf(context).scale(22))
+          : null,
       constraints: const BoxConstraints(minHeight: 46),
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: BoxDecoration(
@@ -715,11 +759,15 @@ class _TransactionFormState extends State<TransactionForm> {
         Icon(icon, size: 20, color: colors.textSecondary),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.labelLarge.copyWith(
-                  fontWeight: FontWeight.w500, color: colors.textPrimary)),
+          child: shrinkToFit
+              // Short labels in a half-width pill: at large text sizes they
+              // shrink just enough to fit rather than truncate.
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: label,
+                )
+              : label,
         ),
         if (badge != null) ...[badge, const SizedBox(width: 4)],
         Icon(Symbols.expand_more_rounded,
@@ -750,7 +798,9 @@ class _TransactionFormState extends State<TransactionForm> {
         PopupMenuItem(value: 2, child: Text('Pick date')),
       ],
       child: _dropPill(context,
-          icon: Symbols.calendar_today_rounded, text: dateLabel),
+          icon: Symbols.calendar_today_rounded,
+          text: dateLabel,
+          shrinkToFit: true),
     );
   }
 
@@ -768,6 +818,7 @@ class _TransactionFormState extends State<TransactionForm> {
         context,
         icon: Symbols.sell_rounded,
         text: 'Details',
+        shrinkToFit: true,
         badge: n == 0
             ? null
             : Container(
@@ -855,7 +906,7 @@ class _TransactionFormState extends State<TransactionForm> {
             ? 'Yesterday'
             : DateFormat('d MMM yyyy').format(_date);
 
-    final top = <Widget>[
+    final amountStep = <Widget>[
       if (widget.allowTypeSwitch) ...[
         SegmentedToggle<String>(
           options: [
@@ -869,6 +920,7 @@ class _TransactionFormState extends State<TransactionForm> {
           onChanged: (v) => setState(() {
             _type = v;
             _category = _firstCategory(v);
+            _categoryTouched = false;
             // Only expenses split.
             _splitting = false;
           }),
@@ -881,33 +933,25 @@ class _TransactionFormState extends State<TransactionForm> {
         type: isIncome ? MoneyType.income : MoneyType.expense,
         focusNode: _amountFocus,
         errorText: _amountError,
-        onSubmit: _saving ? null : _submit,
+        onSubmit: _next,
         boxed: true,
       ),
       const SizedBox(height: 10),
+      // Two equal halves of the row, one line each, so both pills share a
+      // width and a height.
       Row(children: [
         Expanded(child: _datePill(context, dateLabel)),
         const SizedBox(width: 10),
         Expanded(child: _detailsPill(context)),
-        if (_showWallet) ...[
-          const SizedBox(width: 10),
-          Expanded(
-            child: Tappable(
-              label: 'Wallet: $_walletName',
-              radius: AppRadius.md,
-              onTap: _pickWallet,
-              child: _dropPill(context,
-                  icon: Symbols.account_balance_wallet_rounded,
-                  text: _walletName),
-            ),
-          ),
-        ],
       ]),
+      const SizedBox(height: 12),
+      _noteField(context),
     ];
 
-    final body = <Widget>[
+    final categoryStep = <Widget>[
+      _summaryChip(context, isIncome),
+      const SizedBox(height: 16),
       Row(
-        key: _categoryKey,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
@@ -949,20 +993,38 @@ class _TransactionFormState extends State<TransactionForm> {
               wrap: true,
               options: options,
               selected: _category,
-              onSelected: (n) => setState(() => _category = n),
+              onSelected: (n) => setState(() {
+                _category = n;
+                _categoryTouched = true;
+              }),
               onAddNew: _addCategory,
               onLongPressCustom: _customCategoryActions,
               onEditCustom: _editCategory,
               onDeleteCustom: _deleteCategory,
             ),
-      const SizedBox(height: 14),
-      _noteField(context),
+      // Which wallet pays sits with what it pays for; only shown with two or
+      // more wallets.
+      if (_showWallet) ...[
+        const SizedBox(height: 14),
+        Tappable(
+          label: 'Wallet: $_walletName',
+          radius: AppRadius.md,
+          onTap: _pickWallet,
+          child: _dropPill(context,
+              icon: Symbols.account_balance_wallet_rounded, text: _walletName),
+        ),
+      ],
     ];
 
     return PopScope(
-      canPop: !_dirty,
+      canPop: !_dirty && _step == 0,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
+        // Back walks the steps before it offers to close the sheet.
+        if (_step != 0) {
+          setState(() => _step = 0);
+          return;
+        }
         final discard = await showConfirmDialog(
           context,
           title: 'Discard changes?',
@@ -973,20 +1035,14 @@ class _TransactionFormState extends State<TransactionForm> {
         if (discard && context.mounted) Navigator.of(context).pop();
       },
       child: LayoutBuilder(builder: (context, c) {
-        final scale = MediaQuery.textScalerOf(context).scale(1);
-        // Tall, normal-text screens keep the amount pinned; elsewhere it
-        // scrolls so the keypad and Save button always fit below.
-        final pinTop = c.maxHeight >= 700 && scale <= 1.3;
         // Keys shrink (never under 44) before anything is allowed to scroll.
         final keyHeight = c.maxHeight >= 700 ? 48.0 : 44.0;
-        final topBlock = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch, children: top);
+        final steps = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _step == 0 ? amountStep : categoryStep,
+        );
         return Column(
           children: [
-            if (pinTop)
-              Padding(
-                  padding: const EdgeInsets.only(top: 12, bottom: 12),
-                  child: topBlock),
             Expanded(
               child: Semantics(
                 container: true,
@@ -1000,18 +1056,17 @@ class _TransactionFormState extends State<TransactionForm> {
                         controller: _scroll,
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding:
-                            EdgeInsets.only(top: pinTop ? 0 : 10, bottom: 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (!pinTop) ...[
-                              topBlock,
-                              const SizedBox(height: 14)
-                            ],
-                            ...body,
-                          ],
-                        ),
+                        padding: const EdgeInsets.only(top: 12, bottom: 12),
+                        // Keyed by step, so only the incoming step animates
+                        // and the shared focus node never mounts twice.
+                        child: _stepped
+                            ? ScreenEntrance(
+                                key: ValueKey(_step),
+                                duration: AppMotion.normal,
+                                beginOffset: const Offset(0.04, 0),
+                                child: steps,
+                              )
+                            : steps,
                       ),
                     ),
                     Positioned(
@@ -1024,22 +1079,88 @@ class _TransactionFormState extends State<TransactionForm> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            AmountKeypad(controller: _amount, keyHeight: keyHeight),
+            if (_step == 0) ...[
+              const SizedBox(height: 10),
+              AmountKeypad(controller: _amount, keyHeight: keyHeight),
+            ],
             Padding(
               padding: const EdgeInsets.only(top: 12, bottom: 16),
-              child: AppButton(
-                label: widget.allowTypeSwitch && widget.initial == null
-                    ? (isIncome ? 'Save Income' : 'Save Expense')
-                    : widget.submitLabel,
-                loading: _saving,
-                trailingArrow: true,
-                onPressed: _saving ? null : _submit,
-              ),
+              child: _step == 0
+                  ? AppButton(
+                      label: 'Next',
+                      trailingArrow: true,
+                      onPressed: _next,
+                    )
+                  : AppButton(
+                      label: widget.allowTypeSwitch && widget.initial == null
+                          ? (isIncome ? 'Save Income' : 'Save Expense')
+                          : widget.submitLabel,
+                      loading: _saving,
+                      trailingArrow: true,
+                      onPressed: _saving ? null : _submit,
+                    ),
             ),
           ],
         );
       }),
+    );
+  }
+
+  /// Top of the category step: the amount and note from step one. Tapping
+  /// it goes back to change them.
+  Widget _summaryChip(BuildContext context, bool isIncome) {
+    final colors = context.colors;
+    final amount = double.tryParse(_amount.text.trim()) ?? 0;
+    final type = isIncome ? MoneyType.income : MoneyType.expense;
+    final note = _title.text.trim();
+    return Tappable(
+      label: 'Change amount, '
+          '${MoneyText.spoken(type, amount, widget.currencySymbol)}'
+          '${note.isEmpty ? '' : ', $note'}',
+      radius: AppRadius.md,
+      onTap: () => setState(() => _step = 0),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: colors.isDark ? colors.surfaceVariant : colors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: colors.border),
+          boxShadow: AppShadows.card(colors),
+        ),
+        child: Row(children: [
+          // One Expanded for amount and note, so the pencil always ends the
+          // row; a loose Flexible next to a Spacer left it mid-chip.
+          Expanded(
+            child: Row(children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: MoneyText(
+                    amount: amount,
+                    type: type,
+                    size: MoneySize.title,
+                    currencySymbol: widget.currencySymbol,
+                  ),
+                ),
+              ),
+              if (note.isNotEmpty) ...[
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(note,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodyLarge
+                          .copyWith(color: colors.textSecondary)),
+                ),
+              ],
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Icon(Symbols.edit_rounded, size: 20, color: colors.textSecondary),
+        ]),
+      ),
     );
   }
 }
@@ -1111,8 +1232,7 @@ class ScanReceiptButton extends StatelessWidget {
               size: 20, color: colors.lavender),
           const SizedBox(width: 8),
           Text('Scan',
-              style:
-                  AppTypography.labelLarge.copyWith(color: colors.lavender)),
+              style: AppTypography.labelLarge.copyWith(color: colors.lavender)),
         ]),
       ),
     );
