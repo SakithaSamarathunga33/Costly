@@ -122,10 +122,26 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Private-repo runners have about 7 GB of RAM. The project's -Xmx8G, plus a
+      # Kotlin daemon and a Gradle daemon kept alive from the APK build into the
+      # bundle build, ran the VM out of memory and GitHub killed the runner
+      # mid-bundleRelease (v3.6.0, three times). ~/.gradle/gradle.properties
+      # overrides the project file, so local builds keep their 8G.
+      - name: Cap Gradle memory for the runner
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=256m
+          org.gradle.daemon=false
+          kotlin.compiler.execution.strategy=in-process
+          EOF
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Pinned: an unpinned `stable` changes under a re-run. Bump on purpose.
+          flutter-version: 3.47.5
           cache: true
 
       - name: Set version in pubspec
@@ -155,6 +171,9 @@ jobs:
             --dart-define=CLOUDINARY_UPLOAD_PRESET="${CLOUDINARY_UPLOAD_PRESET}"
 
       - name: Build Play bundle
+        # Non-blocking: if the bundle fails, the APK release still ships and the
+        # release just lacks the .aab (action-gh-release skips missing files).
+        continue-on-error: true
         env:
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_UPLOAD_PRESET: ${{ secrets.CLOUDINARY_UPLOAD_PRESET }}
