@@ -14,6 +14,7 @@ import '../providers/savings_goal_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../services/notification_service.dart';
+import '../utils/insights.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -89,6 +90,13 @@ class _HomeDashboardState extends State<HomeDashboard> {
   void _openTab(int index, String route) {
     final tabs = TabSwitcher.maybeOf(context);
     if (tabs != null) return tabs.select(index);
+    Navigator.pushNamed(context, route);
+  }
+
+  /// Analytics and Activity are tabs; anything else is a pushed screen.
+  void _openInsight(String route) {
+    if (route == '/analytics') return _openTab(2, route);
+    if (route == '/transactions_history') return _openTab(1, route);
     Navigator.pushNamed(context, route);
   }
 
@@ -231,6 +239,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final txProvider = Provider.of<TransactionProvider>(context);
     final overallBudget = context.select<BudgetProvider, double?>(
         (b) => b.hasOverallBudget ? b.budget!.overall : null);
+    // What the money means, from data already held; tips fill in when the
+    // history is too short (see lib/utils/insights.dart).
+    final insights = buildInsights(
+      transactions: txProvider.allTransactions,
+      recurring: context.watch<RecurringTransactionProvider>().items,
+      debts: context.watch<DebtProvider>().debts,
+      budgetOverall: overallBudget ?? 0,
+      currencySymbol: currencySymbol,
+      now: DateTime.now(),
+    );
     final opening =
         context.select<WalletProvider, double>((w) => w.totalOpeningBalance);
     final currencyChosen =
@@ -272,7 +290,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     child: StaggeredColumn(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _header(context, picUrl, firstName, initials),
+                        _header(context, picUrl, firstName, initials, insights),
                         Padding(
                           padding: const EdgeInsets.only(top: 18),
                           child: BalanceHeroCard(
@@ -530,6 +548,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     String? picUrl,
     String firstName,
     String initials,
+    List<Insight> insights,
   ) {
     final colors = context.colors;
     final now = DateTime.now();
@@ -638,7 +657,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
               ),
               const SizedBox(width: 12),
               Flexible(
-                child: RotatingTip(onTap: () => _openTab(2, '/analytics')),
+                child: RotatingTip(insights: insights, onOpen: _openInsight),
               ),
             ],
           ),
