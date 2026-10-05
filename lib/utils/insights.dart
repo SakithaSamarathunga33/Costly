@@ -170,6 +170,7 @@ Insight? _categoryChange(
   for (final cat in before.keys) {
     final n = now[cat] ?? 0;
     final b = before[cat]!;
+    if (b <= 0) continue;
     final pct = (n - b) / b * 100;
     if (pct.abs() < 15 || (n - b).abs() < lastTotal * 0.05) continue;
     if (pct > 0 && (up == null || n - b > up.$2 - up.$3)) up = (cat, n, b);
@@ -285,6 +286,7 @@ Insight? _upcoming(List<RecurringTransactionModel> recurring,
   }
   if (due.isEmpty) return null;
   final total = due.fold(0.0, (s, e) => s + e.$2);
+  if (total <= 0) return null;
   final names = due.map((e) => e.$1).toSet().toList();
   final who = switch (names.length) {
     1 => names[0],

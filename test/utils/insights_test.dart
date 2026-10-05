@@ -285,4 +285,39 @@ void main() {
     expect(all.map((i) => i.category).whereType<String>().toSet().length,
         all.where((i) => i.category != null).length);
   });
+
+  test('a zero baseline category never throws or reports a change', () {
+    final all = run([
+      tx('Gifts', 0, DateTime(2026, 9, 2)),
+      tx('Food', 1000, DateTime(2026, 9, 3)),
+      tx('Gifts', 500, DateTime(2026, 10, 2)),
+    ], now);
+    expect(
+        all.where(
+            (i) => i.kind == InsightKind.categoryChange && i.category == 'Gifts'),
+        isEmpty);
+  });
+
+  test('a zero-amount upcoming template does not fire', () {
+    final all = buildInsights(
+      transactions: const [],
+      recurring: [
+        RecurringTransactionModel(
+          id: 'z',
+          userId: 'u',
+          title: 'Free',
+          amount: 0,
+          type: 'expense',
+          category: 'Bills',
+          frequency: 'monthly',
+          nextDueDate: DateTime(2026, 10, 12),
+        ),
+      ],
+      debts: const [],
+      budgetOverall: 0,
+      currencySymbol: 'Rs',
+      now: now,
+    );
+    expect(kind(all, InsightKind.upcoming), isNull);
+  });
 }
