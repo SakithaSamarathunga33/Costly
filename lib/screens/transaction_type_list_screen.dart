@@ -200,7 +200,7 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
                                       .copyWith(
                                           color: _isIncome
                                               ? colors.income
-                                              : colors.textPrimary),
+                                              : colors.expense),
                                 ),
                               ),
                             ],

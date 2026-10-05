@@ -12,7 +12,7 @@ const double kGlassNavClearance = 112;
 
 /// Floating glass nav: four tabs in a 66px pill, blurred card at 72%.
 ///
-/// The active tab expands into a gradient pill carrying icon + label. Switching
+/// The active tab expands into a brand-tint pill carrying icon + label. Switching
 /// tabs replays the design's transition: the pill's leading edge runs ahead of
 /// its trailing edge so it stretches and settles, a light sweep crosses it, a
 /// ring ripples out of the new tab and its glyph pops.
@@ -192,8 +192,8 @@ class _GlassBottomNavState extends State<GlassBottomNav>
                                 borderRadius: BorderRadius.circular(23),
                                 boxShadow: [
                                   BoxShadow(
-                                    color:
-                                        colors.primary.withValues(alpha: 0.55),
+                                    color: colors.primary.withValues(
+                                        alpha: colors.isDark ? 0.18 : 0.10),
                                     blurRadius: 36,
                                   ),
                                 ],
@@ -294,7 +294,7 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The sweep runs over the middle of the transition and is done before it
-    // ends, so a settled pill is plain gradient.
+    // ends, so a settled pill is the plain tint.
     const window = Interval(0.35, 0.95, curve: Cubic(0.4, 0, 0.2, 1));
     final sweep = window.transform(progress.clamp(0.0, 1.0));
 
@@ -308,16 +308,8 @@ class _Pill extends StatelessWidget {
           borderRadius: BorderRadius.circular(23),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              gradient: colors.pillGradient,
+              color: colors.primaryContainer,
               borderRadius: BorderRadius.circular(23),
-              boxShadow: [
-                BoxShadow(
-                  color: colors.primary.withValues(alpha: 0.8),
-                  blurRadius: 24,
-                  spreadRadius: -6,
-                  offset: const Offset(0, 8),
-                ),
-              ],
             ),
             child: sweep <= 0 || sweep >= 1
                 ? null
@@ -332,7 +324,7 @@ class _Pill extends StatelessWidget {
                           end: Alignment.bottomRight,
                           colors: [
                             Colors.white.withValues(alpha: 0),
-                            Colors.white.withValues(alpha: 0.40),
+                            colors.lavender.withValues(alpha: 0.18),
                             Colors.white.withValues(alpha: 0),
                           ],
                         ),
@@ -417,7 +409,7 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext context) {
     final tab = GlassBottomNav.tabs[index];
     final reveal = Curves.easeOut.transform(progress.clamp(0.0, 1.0));
-    final ink = Color.lerp(colors.textSecondary, Colors.white, reveal)!;
+    final ink = Color.lerp(colors.textSecondary, colors.lavender, reveal)!;
 
     return Tappable(
       selected: active,
@@ -466,7 +458,7 @@ class _Tab extends StatelessWidget {
                         softWrap: false,
                         style: AppTypography.labelMedium.copyWith(
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: colors.lavender,
                         ),
                       ),
                     ),

@@ -9,7 +9,7 @@ enum AppButtonVariant { primary, secondary, outline, text, destructive, google }
 
 enum AppButtonSize { large, medium }
 
-/// Buttons from the design: gradient primary (h56, r16, purple glow), tonal
+/// Buttons from the design: solid brand-purple primary (h56, r16), tonal
 /// secondary, hairline outline, and a muted-red destructive that never uses a
 /// solid alarm fill. `medium` is h48 / r14.
 class AppButton extends StatelessWidget {
@@ -129,13 +129,11 @@ class AppButton extends StatelessWidget {
           height: _height,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: isPrimary ? (off ? colors.surfaceVariant : null) : bg,
-              gradient: isPrimary && !off ? colors.pillGradient : null,
+              color: isPrimary
+                  ? (off ? colors.surfaceVariant : colors.primary)
+                  : bg,
               borderRadius: radius,
               border: border,
-              boxShadow: isPrimary && !off
-                  ? AppShadows.glow(colors.primary.withValues(alpha: 0.85))
-                  : null,
             ),
             child: Material(
               color: Colors.transparent,

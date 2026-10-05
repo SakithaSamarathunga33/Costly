@@ -15,12 +15,17 @@ class QuickActionButton extends StatefulWidget {
     required this.label,
     required this.onTap,
     this.tone,
+    this.filled = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
   final Color? tone;
+
+  /// The one primary action in a row (Add Expense): solid brand purple with
+  /// a white glyph. Everything else is a soft tint of its tone.
+  final bool filled;
 
   @override
   State<QuickActionButton> createState() => _QuickActionButtonState();
@@ -50,7 +55,7 @@ class _QuickActionButtonState extends State<QuickActionButton>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final tone = widget.tone ?? colors.lavender;
+    final tone = widget.tone ?? colors.textPrimary;
     return Tappable(
       label: widget.label,
       radius: 20,
@@ -70,10 +75,15 @@ class _QuickActionButtonState extends State<QuickActionButton>
               height: 42,
               margin: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
-                color: tone.withValues(alpha: colors.isDark ? 0.13 : 0.11),
+                color: widget.filled
+                    ? colors.primary
+                    : tone.withValues(alpha: colors.isDark ? 0.13 : 0.11),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Center(child: Icon(widget.icon, size: 22, color: tone)),
+              child: Center(
+                  child: Icon(widget.icon,
+                      size: 22,
+                      color: widget.filled ? colors.onPrimary : tone)),
             ),
             const SizedBox(height: 6),
             // The label must never widen the cell: at a large text scale a

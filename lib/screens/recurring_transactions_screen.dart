@@ -296,7 +296,7 @@ class _MonthlySummary extends StatelessWidget {
                 ),
                 Expanded(
                   child: figure('Expenses', expenseText, colors.expense,
-                      Symbols.north_east_rounded, colors.textPrimary),
+                      Symbols.north_east_rounded, colors.expense),
                 ),
               ],
             ),
@@ -382,8 +382,7 @@ class _RecurringTile extends StatelessWidget {
                       type: isIncome ? MoneyType.income : MoneyType.expense,
                       size: MoneySize.body,
                       currencySymbol: symbol,
-                      colorOverride:
-                          isIncome ? colors.income : colors.textPrimary,
+                      colorOverride: isIncome ? colors.income : colors.expense,
                     ),
                   ),
                 ),

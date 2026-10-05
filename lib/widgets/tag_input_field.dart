@@ -69,7 +69,7 @@ class _TagInputFieldState extends State<TagInputField> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.22),
+                  color: colors.surfaceVariant,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Row(
@@ -80,11 +80,11 @@ class _TagInputFieldState extends State<TagInputField> {
                       style: AppTypography.labelMedium.copyWith(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: colors.lavender),
+                          color: colors.textSecondary),
                     ),
                     const SizedBox(width: 5),
                     Icon(Symbols.close_rounded,
-                        size: 15, color: colors.lavender),
+                        size: 15, color: colors.textSecondary),
                   ],
                 ),
               ),

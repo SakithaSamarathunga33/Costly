@@ -34,8 +34,8 @@ enum BalancePeriod {
       ];
 }
 
-/// The one gradient element on Home: r28 brand card with a sheen, the balance
-/// counting up, a trend chip, the period dropdown and an area chart with a
+/// Costly's signature card: r28, the lavender wash (`washGradient`) with a
+/// soft brand glow and dark ink, the balance counting up, a trend chip, the period dropdown and an area chart with a
 /// day/month axis.
 ///
 /// Income and expense live in their own stat cards below — the hero stays a
@@ -74,11 +74,9 @@ class BalanceHeroCard extends StatelessWidget {
   /// Shows the eye toggle when set.
   final VoidCallback? onToggleHidden;
 
-  static const _up = Color(0xFF6EE7B7);
-  static const _down = Color(0xFFFDA4AF);
-
   @override
   Widget build(BuildContext context) {
+    final ink = context.colors.textPrimary;
     final colors = context.colors;
     final negative = balance < 0;
     final formatted = AppMoneyFormat.currency(currencySymbol, balance.abs());
@@ -95,9 +93,10 @@ class BalanceHeroCard extends StatelessWidget {
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          gradient: colors.heroGradient,
+          gradient: colors.washGradient,
           borderRadius: BorderRadius.circular(AppRadius.xl),
-          boxShadow: AppShadows.hero(colors),
+          border: Border.all(color: colors.border),
+          boxShadow: AppShadows.card(colors),
         ),
         // The sheen bleeds past the padding, so the clip sits on the card edge.
         child: ClipRRect(
@@ -116,8 +115,9 @@ class BalanceHeroCard extends StatelessWidget {
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
                         colors: [
-                          Colors.white.withValues(alpha: 0.18),
-                          Colors.white.withValues(alpha: 0),
+                          colors.primary
+                              .withValues(alpha: colors.isDark ? 0.18 : 0.08),
+                          colors.primary.withValues(alpha: 0),
                         ],
                         stops: const [0, 0.7],
                       ),
@@ -139,8 +139,7 @@ class BalanceHeroCard extends StatelessWidget {
                                 child: OverlineText(
                                   title,
                                   style: AppTypography.overline.copyWith(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.8)),
+                                      color: ink.withValues(alpha: 0.8)),
                                 ),
                               ),
                               if (onToggleHidden != null)
@@ -155,15 +154,14 @@ class BalanceHeroCard extends StatelessWidget {
                                     height: 28,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color:
-                                          Colors.white.withValues(alpha: 0.14),
+                                      color: ink.withValues(alpha: 0.14),
                                     ),
                                     child: Icon(
                                       hidden
                                           ? Symbols.visibility_off_rounded
                                           : Symbols.visibility_rounded,
                                       size: 16,
-                                      color: Colors.white,
+                                      color: ink,
                                     ),
                                   ),
                                 ),
@@ -187,7 +185,7 @@ class BalanceHeroCard extends StatelessWidget {
                       Text(
                         '$currencySymbol ••••••',
                         style: AppTypography.moneyStyle(MoneySize.headline)
-                            .copyWith(fontSize: 40, color: Colors.white),
+                            .copyWith(fontSize: 40, color: ink),
                       )
                     else
                       // Counts up on first paint and rolls when the total changes.
@@ -199,8 +197,8 @@ class BalanceHeroCard extends StatelessWidget {
                           amount: value,
                           currency: currencySymbol,
                           size: FinancialAmountSize.hero,
-                          color: Colors.white,
-                          mutedColor: Colors.white.withValues(alpha: 0.72),
+                          color: ink,
+                          mutedColor: ink.withValues(alpha: 0.72),
                           sign: negative ? '−' : null,
                         ),
                       ),
@@ -247,12 +245,12 @@ class BalanceHeroCard extends StatelessWidget {
                       values: series.length >= 2
                           ? series
                           : [balance.abs(), balance.abs()],
-                      lineGradient: const [Color(0xFFC4B5FD), Colors.white],
-                      fillColor: const Color(0xFFC4B5FD).withValues(alpha: 0.4),
-                      dotColor: Colors.white,
-                      dotRingColor: Colors.white.withValues(alpha: 0.35),
+                      lineGradient: [colors.primary, colors.lavender],
+                      fillColor: colors.lavender.withValues(alpha: 0.28),
+                      dotColor: colors.lavender,
+                      dotRingColor: colors.lavender.withValues(alpha: 0.3),
                       gridLines: ticks.length,
-                      gridColor: Colors.white.withValues(alpha: 0.12),
+                      gridColor: ink.withValues(alpha: 0.08),
                       semanticLabel: hidden
                           ? 'Balance chart, figures hidden'
                           : series.length >= 2
@@ -282,8 +280,10 @@ class _TrendChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = context.colors.textPrimary;
+    final colors = context.colors;
     final up = percent >= 0;
-    final tone = up ? BalanceHeroCard._up : BalanceHeroCard._down;
+    final tone = up ? colors.income : colors.expense;
     // Wraps rather than overflows when large text puts the caption on its own line.
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -293,7 +293,9 @@ class _TrendChip extends StatelessWidget {
         Container(
           padding: const EdgeInsets.fromLTRB(3, 3, 8, 3),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.10),
+            // Card surface, not a wash: money ink on the lavender end of the
+            // gradient falls under AA (3.8:1); on the surface it is 5.5:1.
+            color: colors.surface,
             borderRadius: BorderRadius.circular(AppRadius.full),
           ),
           child: Row(
@@ -327,7 +329,7 @@ class _TrendChip extends StatelessWidget {
         Text(
           caption,
           style: AppTypography.bodySmall
-              .copyWith(color: Colors.white.withValues(alpha: 0.85)),
+              .copyWith(color: ink.withValues(alpha: 0.85)),
         ),
       ],
     );
@@ -343,13 +345,14 @@ class _EndTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = context.colors.textPrimary;
     return ExcludeSemantics(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.10),
+          color: ink.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          border: Border.all(color: ink.withValues(alpha: 0.18)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -357,12 +360,12 @@ class _EndTag extends StatelessWidget {
             Text(
               '${negative ? '−' : ''}$amount',
               style: AppTypography.moneyStyle(MoneySize.title)
-                  .copyWith(fontSize: 12, color: Colors.white),
+                  .copyWith(fontSize: 12, color: ink),
             ),
             Text(
               'Today',
-              style: AppTypography.bodySmall.copyWith(
-                  fontSize: 10, color: Colors.white.withValues(alpha: 0.75)),
+              style: AppTypography.bodySmall
+                  .copyWith(fontSize: 10, color: ink.withValues(alpha: 0.75)),
             ),
           ],
         ),
@@ -379,6 +382,7 @@ class _Axis extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = context.colors.textPrimary;
     return ExcludeSemantics(
       child: Row(
         children: [
@@ -392,8 +396,8 @@ class _Axis extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                     decoration: i == labels.length - 1
                         ? BoxDecoration(
-                            // violet-600: white text on it passes AA.
-                            color: const Color(0xFF7C3AED),
+                            // Brand purple: white text on it is 6.45:1.
+                            color: context.colors.primary,
                             borderRadius: BorderRadius.circular(AppRadius.full),
                           )
                         : null,
@@ -405,8 +409,9 @@ class _Axis extends StatelessWidget {
                         fontWeight: i == labels.length - 1
                             ? FontWeight.w600
                             : FontWeight.w500,
-                        color: Colors.white.withValues(
-                            alpha: i == labels.length - 1 ? 1 : 0.75),
+                        color: i == labels.length - 1
+                            ? Colors.white
+                            : ink.withValues(alpha: 0.75),
                       ),
                     ),
                   ),
@@ -427,6 +432,7 @@ class _PeriodDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = context.colors.textPrimary;
     return PopupMenuButton<BalancePeriod>(
       initialValue: value,
       tooltip: 'Balance period',
@@ -443,9 +449,9 @@ class _PeriodDropdown extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.10),
+          color: ink.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(AppRadius.full),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+          border: Border.all(color: ink.withValues(alpha: 0.22)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -456,14 +462,11 @@ class _PeriodDropdown extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.bodySmall.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white),
+                    fontSize: 12, fontWeight: FontWeight.w500, color: ink),
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Symbols.expand_more_rounded,
-                size: 16, color: Colors.white),
+            Icon(Symbols.expand_more_rounded, size: 16, color: ink),
           ],
         ),
       ),

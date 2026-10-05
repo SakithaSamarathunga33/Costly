@@ -29,7 +29,9 @@ class ActiveFilterBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.only(left: 14),
         decoration: BoxDecoration(
-          color: (color ?? colors.primary).withValues(alpha: 0.22),
+          // Untinted: the brand container, where lavender text is 5.35:1
+          // (a 22% primary wash over the background was 4.3:1).
+          color: color?.withValues(alpha: 0.22) ?? colors.primaryContainer,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
               color: (color ?? colors.primary).withValues(alpha: 0.5)),

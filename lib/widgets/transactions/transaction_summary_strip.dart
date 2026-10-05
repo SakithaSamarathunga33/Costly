@@ -99,7 +99,7 @@ class TransactionSummaryStrip extends StatelessWidget {
                       width: 20, thickness: 1, color: colors.border),
                   Expanded(
                     child: figure('Total Expenses', expense, colors.expense,
-                        Symbols.arrow_downward_rounded, colors.textPrimary),
+                        Symbols.arrow_downward_rounded, colors.expense),
                   ),
                 ],
               ),

@@ -139,9 +139,9 @@ class _Illustration extends StatelessWidget {
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      colors.primary
-                          .withValues(alpha: colors.isDark ? 0.30 : 0.12),
-                      colors.primary.withValues(alpha: 0),
+                      colors.textPrimary
+                          .withValues(alpha: colors.isDark ? 0.10 : 0.05),
+                      colors.textPrimary.withValues(alpha: 0),
                     ],
                     stops: const [0, 0.62],
                   ),
@@ -200,11 +200,9 @@ class _Illustration extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: colors.pillGradient,
-                  boxShadow:
-                      AppShadows.glow(colors.primary.withValues(alpha: 0.9)),
+                  color: colors.primaryContainer,
                 ),
-                child: Icon(icon, size: 20, color: Colors.white),
+                child: Icon(icon, size: 20, color: colors.lavender),
               ),
             ),
           ),

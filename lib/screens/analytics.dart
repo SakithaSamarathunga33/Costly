@@ -352,7 +352,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   .currencySymbol,
                           size: FinancialAmountSize.hero,
                           showDecimals: false,
-                          mutedColor: colors.textPrimary,
+                          color: colors.expense,
+                          mutedColor: colors.expense,
                         ),
                         if (trend != null) ...[
                           const SizedBox(height: 8),
@@ -701,7 +702,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     .currencySymbol,
                 size: FinancialAmountSize.hero,
                 showDecimals: false,
-                mutedColor: colors.textPrimary,
+                color: colors.income,
+                mutedColor: colors.income,
               ),
               if (trend != null) ...[const SizedBox(height: 8), trend],
               if (sources.isNotEmpty) ...[
@@ -779,7 +781,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   const SizedBox(width: 4),
                                   Expanded(
                                       child: _bar(context, exp6[i], max6,
-                                          colors.primary)),
+                                          colors.expense)),
                                 ],
                               ),
                             ),
@@ -801,7 +803,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 children: [
                   _legend(context, colors.income, 'Income'),
                   const SizedBox(width: 16),
-                  _legend(context, colors.primary, 'Expenses'),
+                  _legend(context, colors.expense, 'Expenses'),
                 ],
               ),
             ],

@@ -6,7 +6,7 @@ import 'package:expense_tracker/utils/constants.dart';
 void main() {
   test('light tokens are the cool neutrals, not the warm-paper set', () {
     final c = AppColors.light();
-    expect(c.primary, const Color(0xFF6C43A8));
+    expect(c.primary, const Color(0xFF7046B8));
     expect(c.background, const Color(0xFFF7F6FA));
     expect(c.surface, const Color(0xFFFFFFFF));
     expect(c.surfaceVariant, const Color(0xFFF1EFF6));
@@ -26,7 +26,7 @@ void main() {
 
   test('dark tokens match the lumen-ui Midnight spec', () {
     final c = AppColors.dark();
-    expect(c.primary, const Color(0xFF6C43A8));
+    expect(c.primary, const Color(0xFF7046B8));
     expect(c.background, const Color(0xFF0B0B14));
     expect(c.surface, const Color(0xFF14141F));
     expect(c.surfaceVariant, const Color(0xFF1C1C2B));
@@ -86,5 +86,22 @@ void main() {
     final vivid = hsl.where((h) => h.saturation > 0.6).toList();
     expect(vivid, hasLength(9));
     expect({for (final h in vivid) h.hue.round() ~/ 10}, hasLength(9));
+  });
+
+  test('expenses are a soft red, separate from the over-budget red', () {
+    final l = AppColors.light(), d = AppColors.dark();
+    expect(l.expense, const Color(0xFFB93A43));
+    expect(d.expense, const Color(0xFFFF8A8F));
+    expect(l.income, const Color(0xFF13775C));
+    expect(l.primaryContainer, const Color(0xFFEEE7F8));
+    expect(l.expense, isNot(l.danger));
+    expect(d.expense, isNot(d.danger));
+  });
+
+  test('the wash gradient runs from the card to the brand tint', () {
+    expect(AppColors.light().washGradient.colors,
+        const [Color(0xFFFFFFFF), Color(0xFFEEE7F8)]);
+    final d = AppColors.dark();
+    expect(d.washGradient.colors, [d.surface, const Color(0xFF2A2140)]);
   });
 }

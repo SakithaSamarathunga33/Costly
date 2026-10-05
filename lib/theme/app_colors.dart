@@ -36,7 +36,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.textDisabled,
   });
 
-  /// Brand purple. Identical in both themes — only the surfaces around it move.
+  /// Brand purple (#7046B8). Identical in both themes — only the surfaces around it move.
   final Color primary;
 
   /// `primary` mixed 45% with black; the dark end of the brand gradient.
@@ -138,6 +138,16 @@ class AppColors extends ThemeExtension<AppColors> {
         end: Alignment.bottomRight,
       );
 
+  /// The balance card's signature wash: the card surface easing into the
+  /// brand tint. Purple stays an accent; the figure on it uses dark ink.
+  LinearGradient get washGradient => LinearGradient(
+        colors: isDark
+            ? [surface, const Color(0xFF2A2140)]
+            : const [Color(0xFFFFFFFF), Color(0xFFEEE7F8)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      );
+
   /// Category tones are stored at their Midnight value (`kColorPool`). The
   /// light theme lowers their HSL lightness so a glyph or chart segment still
   /// reads on white, keeping the saturation that mixing in black used to
@@ -189,22 +199,22 @@ class AppColors extends ThemeExtension<AppColors> {
   }
 
   factory AppColors.light() => const AppColors(
-        primary: Color(0xFF6C43A8),
+        primary: Color(0xFF7046B8),
         primaryDeep: Color(0xFF3B2360),
         primaryGradientEnd: Color(0xFF8557C7),
-        primaryContainer: Color(0xFFEFE9F9),
+        primaryContainer: Color(0xFFEEE7F8),
         onPrimary: Color(0xFFFFFFFF),
         ring: Color(0xFF8557C7),
-        lavender: Color(0xFF6C43A8),
+        lavender: Color(0xFF7046B8),
         gold: Color(0xFF84630D),
         accent: Color(0xFF84630D),
         accentContainer: Color(0xFFF4EEDE),
-        income: Color(0xFF166E4E),
-        expense: Color(0xFFD40008),
+        income: Color(0xFF13775C),
+        expense: Color(0xFFB93A43),
         warning: Color(0xFF84630D),
         danger: Color(0xFFD40008),
         info: Color(0xFF3E6E84),
-        success: Color(0xFF166E4E),
+        success: Color(0xFF13775C),
         background: Color(0xFFF7F6FA),
         surface: Color(0xFFFFFFFF),
         surfaceVariant: Color(0xFFF1EFF6),
@@ -216,7 +226,7 @@ class AppColors extends ThemeExtension<AppColors> {
       );
 
   factory AppColors.dark() => const AppColors(
-        primary: Color(0xFF6C43A8),
+        primary: Color(0xFF7046B8),
         primaryDeep: Color(0xFF3B2360),
         primaryGradientEnd: Color(0xFF8557C7),
         primaryContainer: Color(0xFF2A2140),
@@ -227,7 +237,7 @@ class AppColors extends ThemeExtension<AppColors> {
         accent: Color(0xFFFBBF24),
         accentContainer: Color(0xFF332611),
         income: Color(0xFF34D399),
-        expense: Color(0xFFFF6467),
+        expense: Color(0xFFFF8A8F),
         warning: Color(0xFFFBBF24),
         danger: Color(0xFFFF6467),
         info: Color(0xFF7DD3FC),

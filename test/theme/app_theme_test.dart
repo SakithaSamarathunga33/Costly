@@ -15,8 +15,8 @@ void main() {
   testWidgets('AppTheme registers AppColors extension', (tester) async {
     final light = AppTheme.light.extension<AppColors>();
     final dark = AppTheme.dark.extension<AppColors>();
-    expect(light!.primary, const Color(0xFF6C43A8));
-    expect(dark!.primary, const Color(0xFF6C43A8));
+    expect(light!.primary, const Color(0xFF7046B8));
+    expect(dark!.primary, const Color(0xFF7046B8));
     expect(light.background, const Color(0xFFF7F6FA));
     expect(dark.background, const Color(0xFF0B0B14));
   });

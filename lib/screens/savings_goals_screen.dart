@@ -656,17 +656,22 @@ class _AddGoalFormState extends State<_AddGoalForm> {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
+                    // Selected: the brand tint and a lavender ring, no
+                    // gradient (controls never carry the brand gradient).
                     color: _icon == ic
-                        ? null
-                        : colors.lavender
-                            .withValues(alpha: colors.isDark ? 0.16 : 0.10),
-                    gradient: _icon == ic ? colors.pillGradient : null,
+                        ? colors.primaryContainer
+                        : colors.surfaceVariant,
+                    border: _icon == ic
+                        ? Border.all(color: colors.lavender, width: 2)
+                        : null,
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Center(
                     child: categoryArt(context, getCategoryIcon(ic), 26) ??
                         Icon(getCategoryIcon(ic),
-                            color: _icon == ic ? Colors.white : colors.lavender,
+                            color: _icon == ic
+                                ? colors.lavender
+                                : colors.textSecondary,
                             size: 22),
                   ),
                 ),

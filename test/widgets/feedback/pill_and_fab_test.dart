@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:expense_tracker/theme/app_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/feedback/app_button.dart';
@@ -33,5 +34,20 @@ void main() {
     await tester.tap(find.byType(AppFab));
     expect(taps, 1);
     semantics.dispose();
+  });
+
+  testWidgets('AppFab is a solid brand-purple circle', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(body: AppFab(label: 'Add', onPressed: () {})),
+    ));
+    final box = tester
+        .widgetList<Container>(find.descendant(
+            of: find.byType(AppFab), matching: find.byType(Container)))
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>()
+        .firstWhere((d) => d.shape == BoxShape.circle);
+    expect(box.gradient, isNull);
+    expect(box.color, AppColors.light().primary);
   });
 }

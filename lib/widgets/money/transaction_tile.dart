@@ -125,8 +125,13 @@ class _TransactionTileState extends State<TransactionTile>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final amountColor =
-        widget.type == MoneyType.income ? colors.income : colors.textPrimary;
+    // Soft red with "−" for expenses, green with "+" for income; transfers
+    // move money between wallets, so they stay neutral.
+    final amountColor = switch (widget.type) {
+      MoneyType.income => colors.income,
+      MoneyType.expense => colors.expense,
+      _ => colors.textPrimary,
+    };
 
     final row = Semantics(
       container: true,

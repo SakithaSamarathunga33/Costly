@@ -37,7 +37,7 @@ class CategoryOption {
 }
 
 /// Horizontal strip of 52px squircles with a label under each. The selected
-/// one fills with the brand gradient and lifts on a purple glow; the rest stay
+/// one takes the brand tint and a lavender ring; the rest stay
 /// on the secondary surface. Last item opens the category editor.
 ///
 /// [wrap] lays the same cells out as the add sheet's five-column grid of
@@ -224,7 +224,7 @@ class _Cell extends StatelessWidget {
             if (expand && logoAsset == null)
               _gridTile(context)
             else
-              // Scales .9 -> 1 into the gradient as it becomes the selection.
+              // Scales .94 -> 1 into the tint as it becomes the selection.
               AnimatedScale(
                 scale: active ? 1 : 0.94,
                 duration: AppMotion.of(context, AppMotion.smooth),
@@ -236,23 +236,16 @@ class _Cell extends StatelessWidget {
                   height: 52,
                   decoration: BoxDecoration(
                     color: active && logoAsset == null
-                        ? null
+                        ? colors.primaryContainer
                         : colors.surfaceVariant,
-                    gradient: active && logoAsset == null
-                        ? colors.pillGradient
-                        : null,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     // A logo keeps its own colours, so selection shows as a
                     // ring around it instead of the gradient fill.
                     border: dashed
                         ? Border.all(color: colors.border, width: 1.5)
-                        : logoAsset != null && active
+                        : active
                             ? Border.all(color: colors.lavender, width: 2)
                             : null,
-                    boxShadow: active
-                        ? AppShadows.glow(
-                            colors.primary.withValues(alpha: 0.85))
-                        : null,
                   ),
                   child: logoAsset != null
                       ? Padding(
@@ -269,7 +262,7 @@ class _Cell extends StatelessWidget {
                                 icon,
                                 size: 22,
                                 color: active
-                                    ? Colors.white
+                                    ? colors.lavender
                                     : colors.textSecondary,
                               ),
                         ),

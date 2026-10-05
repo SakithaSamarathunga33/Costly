@@ -80,7 +80,7 @@ Tokens live in `lib/theme/`:
 
 | File | Holds |
 |---|---|
-| `app_colors.dart` | `AppColors` ThemeExtension — surfaces, inks, brand, gradients, `budgetTone()`, `categoryTone()` |
+| `app_colors.dart` | `AppColors` ThemeExtension — surfaces, inks, brand, `expense` (soft red) vs `danger`, `washGradient` (balance card) and `pillGradient`, `budgetTone()`, `categoryTone()` |
 | `app_typography.dart` | Geist (headings + every money figure) and Inter (body); `moneyStyle()` |
 | `app_spacing.dart` | `AppSpacing`, `AppRadius`, `AppMotion`, `AppShadows` |
 | `app_theme.dart` | `ThemeData` for both themes |
@@ -93,16 +93,32 @@ Rules worth knowing before touching colour:
   Warm Minimal paper, which read as brown next to the purple.
   `test/theme/app_colors_test.dart` pins the blue channel at or above the red
   one so they cannot drift warm again.
-- `primary` (#6C43A8) is a **fill**: gradients, bars, pills, rings, the FAB.
-  `lavender` is the **ink** — violet-300 on Midnight, the brand purple itself on
-  Warm Minimal. `primary` as text on dark fails WCAG AA, and
+- Purple is the accent, not the language: about 90% of the interface is
+  neutral (spec: `docs/superpowers/specs/2026-10-05-colour-system-design.md`).
+  `primary` (#7046B8) is a **fill**, solid on the primary button, the FAB and
+  the Add Expense quick action (`QuickActionButton(filled: true)`).
+  `primaryContainer` + `lavender` is the active/selected treatment: the nav
+  pill, the filled `SegmentedToggle`, the category strip, the goal icon
+  picker, the untinted `ActiveFilterBanner`, the empty-state badge. Focused
+  inputs keep a `primary` glow at ~28% with a lavender cursor and icon.
+  `lavender` is the **ink**: violet-300 on Midnight, the brand purple itself
+  on Warm Minimal. `primary` as text on dark fails WCAG AA, and
   `test/theme/contrast_test.dart` enforces that.
-- One brand gradient per screen (`colors.gradient` / `heroGradient` /
-  `pillGradient`). The balance card, the active nav pill, the selected category,
-  goal rings, the FAB and primary buttons — nowhere else.
-- Green and red only mean money moved or a budget was broken, and every
-  financial state also carries a sign, an arrow or a word. Expense amounts are
-  foreground-coloured with a "−", not red.
+- No brand gradient on controls. The balance card uses `washGradient`
+  (surface → lavender tint) with dark ink and a purple area chart: Costly's
+  signature; its trend chip sits on `surface` so the money ink stays AA on
+  the lavender end. Goal rings, budget bars under 80% and avatar initials
+  keep `pillGradient`; the splash and the profile aurora are brand moments.
+  Untoned rows, quick actions, tag chips and the empty-state halo are neutral
+  (`textPrimary` tone on `surfaceVariant`).
+- Green and red only mean money. Expenses are soft red (`expense`, #B93A43 /
+  #FF8A8F) with "−", income green (#13775C / #34D399) with "+", transfers
+  neutral: in rows, summary totals (`StatCard`, the Activity / Recurring
+  summaries, Analytics totals and the expense-list headline) and the
+  income-vs-expenses bars. Small currency codes stay `textSecondary`. Over budget is `danger` (#D40008 / #FF6467) plus an icon and a
+  word, so a red expense never dilutes the warning. A money colour is never
+  decoration: Profile rows that need a warm or cool tone use rose / teal from
+  the category pool through `categoryTone`.
 - Budget thresholds: purple under 80%, gold from 80%, red at 100%
   (`AppColors.budgetTone`), with a matching icon and status line.
 - Dark cards use a 1px border and no shadow; light cards get a lavender-tinted
@@ -378,9 +394,9 @@ Profile.
 | Route | Screen |
 |-------|--------|
 | `/splash_screen` | `CostlySplashScreen` — 2700ms brand build-up, then orbit / progress / status until init finishes; decides auth redirect |
-| `/home_dashboard` | `MainShell` tab 0. Logo row (`assets/images/logo_light.png` / `logo_dark.png` by theme, decoded at display size via `cacheHeight`) with search (opens Activity search via `TransactionsHistoryScreen.searchRequested`), bell and avatar; greeting + `RotatingTip` card (`lib/widgets/rotating_tip.dart`: a random `kTips` entry every 7s, old tip fades up and out, new one rises in, bulb pops; holds still while the tab is hidden, under reduced motion or a screen reader, which gets a "Next tip" action; tap opens Analytics); balance hero card (eye toggle persisted as `hide_balance`, This Week/Month/3 Months/Year dropdown, area chart with day/month axis); tinted income & expense stat cards with 5-month mini bars; first-run checklist; five tinted quick actions in a card (More opens Savings goals / Debts / Wallets); budget card; recent activity card |
-| `/transactions_history` | `MainShell` tab 1. Title + subtitle, purple-filled All/Income/Expenses toggle (`SegmentedToggle.filled`), summary card (month picker for the last 12 months + This/Last Month shortcut, both setting `TransactionProvider.selectedMonth`; Total Income / Total Expenses), day-grouped list with pinned headers (net green when positive) and each row its own card with a chevron (`TransactionTile.card`), morphing search, filter sheet, tag filter, bulk delete, FAB |
-| `/analytics` | `MainShell` tab 2. 3-tab analytics (purple-filled toggle with icons): Expenses / Income / Trends; calendar date-range pill right of the headline (title 3 : pill 2 flex, headline scales down to stay on one line) |
+| `/home_dashboard` | `MainShell` tab 0. Logo row (`assets/images/logo_light.png` / `logo_dark.png` by theme, decoded at display size via `cacheHeight`) with search (opens Activity search via `TransactionsHistoryScreen.searchRequested`), bell and avatar; greeting + `RotatingTip` card (`lib/widgets/rotating_tip.dart`: a random `kTips` entry every 7s, old tip fades up and out, new one rises in, bulb pops; holds still while the tab is hidden, under reduced motion or a screen reader, which gets a "Next tip" action; tap opens Analytics); balance hero card on the lavender wash (eye toggle persisted as `hide_balance`, This Week/Month/3 Months/Year dropdown, area chart with day/month axis); tinted income & expense stat cards with 5-month mini bars; first-run checklist; five quick actions in a card (Expense filled purple, Income green tint, Budget / Recurring / More neutral; More opens Savings goals / Debts / Wallets); budget card; recent activity card |
+| `/transactions_history` | `MainShell` tab 1. Title + subtitle, brand-tint All/Income/Expenses toggle (`SegmentedToggle.filled`: `primaryContainer` thumb, lavender label), summary card (month picker for the last 12 months + This/Last Month shortcut, both setting `TransactionProvider.selectedMonth`; Total Income / Total Expenses), day-grouped list with pinned headers (net green when positive) and each row its own card with a chevron (`TransactionTile.card`), morphing search, filter sheet, tag filter, bulk delete, FAB |
+| `/analytics` | `MainShell` tab 2. 3-tab analytics (brand-tint toggle with icons): Expenses / Income / Trends; calendar date-range pill right of the headline (title 3 : pill 2 flex, headline scales down to stay on one line) |
 | `/profile` | `MainShell` tab 3. Title + subtitle; profile card on a lavender wash with an animated aurora painted behind it (`_CardWaves`, one `CustomPainter` in a `RepaintBoundary`, looped every 12s by `_AnimatedCardWaves`: three drifting blobs in purple / indigo-400 / pink-400, seven swaying lines with a pulse of light running along each (glow = a wide faint stroke under a crisp one; no `MaskFilter.blur`, which cost a blur pass per line per frame), twelve seeded particles rising and twinkling; repaints from the controller, not a rebuild; paused while the tab is hidden, a still frame under reduced motion). The card's email and stat labels use `_cardInk` (foreground at 75%), not `textSecondary`: the aurora drops `textSecondary` below AA, 75% foreground holds ≥5.2:1 across the loop (72px avatar, Edit pill, tappable Transactions / Budgets / Goals counts with no dividers; labels shrink to fit rather than truncate); grouped rows with tinted 44px icon tiles and a subtitle each, any value (On/Off, Light, Rs (LKR)) right-aligned against the chevron; Money tools includes Categories; currency, appearance, account management |
 | `/budget_settings` | Title + subtitle; tinted overall card (ring, editable limit, status pill with icon + word, Spent / Left columns); one card per category with its limit field and a threshold bar |
 | `/recurring_transactions` | Monthly-impact summary card, filled All/Income/Expenses toggle, one card per template (Active/Paused pill with icon + word); add/edit form with tinted type toggle and a frequency toggle |

@@ -604,6 +604,11 @@ class ProfileScreen extends StatelessWidget {
             budget.categories.values.where((v) => v > 0).length;
     final goalCount = Provider.of<SavingsGoalProvider>(context).goals.length;
 
+    // Red and green only mean money, so rows that used them as decoration
+    // take category-pool tones instead.
+    final rose = colors.categoryTone(const Color(0xFFFB7185));
+    final teal = colors.categoryTone(const Color(0xFF2DD4BF));
+
     final groups = <(String, List<_Item>)>[
       (
         'Money tools',
@@ -617,10 +622,10 @@ class ProfileScreen extends StatelessWidget {
               tone: colors.info),
           _Item(Symbols.savings_rounded, 'Savings goals',
               () => Navigator.pushNamed(context, '/savings_goals'),
-              subtitle: 'Plan and achieve your goals', tone: colors.expense),
+              subtitle: 'Plan and achieve your goals', tone: rose),
           _Item(Symbols.handshake_rounded, 'Debts & loans',
               () => Navigator.pushNamed(context, '/debts'),
-              subtitle: 'Track your debts and repayments', tone: colors.income),
+              subtitle: 'Track your debts and repayments', tone: teal),
           _Item(
               Symbols.credit_card_rounded,
               'Pay later · Koko, Mintpay, Payzy',
@@ -657,14 +662,14 @@ class ProfileScreen extends StatelessWidget {
             },
             value: AppLock.enabled.value ? 'On' : 'Off',
             subtitle: 'Protect your data',
-            tone: colors.expense,
+            tone: rose,
           ),
           if (AppLock.enabled.value)
             _Item(Symbols.timer_rounded, 'Lock after',
                 () => _showGracePicker(context),
                 value: _graceLabel(AppLock.grace.value),
                 subtitle: 'Lock again after leaving the app',
-                tone: colors.expense),
+                tone: rose),
           _Item(Symbols.notifications_rounded, 'Notifications',
               () => Navigator.pushNamed(context, '/notification_settings'),
               subtitle: 'Transaction alerts and updates'),
@@ -685,7 +690,7 @@ class ProfileScreen extends StatelessWidget {
             'Currency',
             () => _showCurrencyPicker(context, authProvider),
             subtitle: 'Used for every amount in the app',
-            tone: colors.income,
+            tone: teal,
             value:
                 '${getCurrencySymbol(authProvider.userCurrency)} (${authProvider.userCurrency})',
           ),
@@ -1055,7 +1060,7 @@ class ProfileScreen extends StatelessWidget {
     final colors = context.colors;
     final ink = item.destructive ? colors.danger : colors.textPrimary;
     final tone =
-        item.destructive ? colors.danger : (item.tone ?? colors.lavender);
+        item.destructive ? colors.danger : (item.tone ?? colors.textPrimary);
     return InkWell(
       onTap: item.onTap,
       child: ConstrainedBox(

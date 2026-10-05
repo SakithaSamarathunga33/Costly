@@ -379,42 +379,53 @@ class _HomeDashboardState extends State<HomeDashboard> {
                             // sized by their longest label.
                             child: Row(
                               children: [
-                                for (final (icon, label, tone, onTap) in [
+                                // Add Expense is the one filled action; Income
+                                // takes the money green; the rest are neutral.
+                                for (final (icon, label, tone, filled, onTap)
+                                    in <(
+                                  IconData,
+                                  String,
+                                  Color?,
+                                  bool,
+                                  VoidCallback
+                                )>[
                                   (
                                     Symbols.add_rounded,
                                     'Income',
-                                    colors.lavender,
+                                    colors.income,
+                                    false,
                                     () => Navigator.pushNamed(
                                         context, '/add_income'),
                                   ),
                                   (
                                     Symbols.remove_rounded,
                                     'Expense',
-                                    colors.expense,
+                                    null,
+                                    true,
                                     () => Navigator.pushNamed(
                                         context, '/add_expense'),
                                   ),
                                   (
                                     Symbols.adjust_rounded,
                                     'Budget',
-                                    colors.info,
+                                    null,
+                                    false,
                                     () => Navigator.pushNamed(
                                         context, '/budget_settings'),
                                   ),
                                   (
                                     Symbols.sync_alt_rounded,
                                     'Recurring',
-                                    // amber-600 on paper: 3:1 for a glyph.
-                                    colors.isDark
-                                        ? colors.gold
-                                        : const Color(0xFFD97706),
+                                    null,
+                                    false,
                                     () => Navigator.pushNamed(
                                         context, '/recurring_transactions'),
                                   ),
                                   (
                                     Symbols.more_horiz_rounded,
                                     'More',
-                                    colors.lavender,
+                                    null,
+                                    false,
                                     () => _showMore(context),
                                   ),
                                 ])
@@ -423,6 +434,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                       icon: icon,
                                       label: label,
                                       tone: tone,
+                                      filled: filled,
                                       onTap: onTap,
                                     ),
                                   ),

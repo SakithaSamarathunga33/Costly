@@ -31,8 +31,8 @@ class SegmentedToggle<T> extends StatelessWidget {
     this.filled = false,
   });
 
-  /// Brand-gradient thumb with white text (Activity's All / Income /
-  /// Expenses).
+  /// Brand-tint thumb (`primaryContainer`) with lavender text (Activity's
+  /// All / Income / Expenses).
   final bool filled;
 
   final List<SegmentOption<T>> options;
@@ -72,9 +72,8 @@ class SegmentedToggle<T> extends StatelessWidget {
               child: AnimatedContainer(
                 duration: AppMotion.of(context, AppMotion.smooth),
                 decoration: BoxDecoration(
-                  gradient: filled ? colors.pillGradient : null,
                   color: filled
-                      ? null
+                      ? colors.primaryContainer
                       : tint == null
                           ? thumb
                           : Color.alphaBlend(
@@ -142,7 +141,7 @@ class SegmentedToggle<T> extends StatelessWidget {
                                   : FontWeight.w500,
                               color: o.value == value
                                   ? (filled
-                                      ? Colors.white
+                                      ? colors.lavender
                                       : (o.iconColor ?? colors.textPrimary))
                                   : colors.textSecondary,
                             ),

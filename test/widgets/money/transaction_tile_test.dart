@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:expense_tracker/theme/app_colors.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/money/money_text.dart';
 import 'package:expense_tracker/widgets/money/transaction_tile.dart';
@@ -79,5 +80,31 @@ void main() {
     await tester.pumpWidget(tile());
     expect(find.text('Split'), findsNothing);
     expect(find.byIcon(Symbols.receipt_long_rounded), findsNothing);
+  });
+
+  Color amountColour(WidgetTester tester, String text) =>
+      tester.widget<Text>(find.text(text)).style!.color!;
+
+  testWidgets('an expense amount is soft red, a transfer stays neutral',
+      (tester) async {
+    Future<void> pump(MoneyType type) => tester.pumpWidget(MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: TransactionTile(
+              title: 'Groceries',
+              subtitle: 'Food · Today',
+              amount: 24.5,
+              type: type,
+              icon: Symbols.fastfood_rounded,
+              iconColor: Colors.orange,
+            ),
+          ),
+        ));
+    await pump(MoneyType.expense);
+    final colors = AppColors.light();
+    expect(amountColour(tester, '− \$ 24.50'), colors.expense);
+    await pump(MoneyType.transfer);
+    expect(tester.widgetList<Text>(find.byType(Text)).map((t) => t.style?.color),
+        isNot(contains(colors.expense)));
   });
 }

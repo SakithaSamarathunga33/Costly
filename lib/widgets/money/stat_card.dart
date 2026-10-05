@@ -114,6 +114,10 @@ class StatCard extends StatelessWidget {
                   currency: currencySymbol,
                   size: FinancialAmountSize.card,
                   showDecimals: false,
+                  // The money tone (income green / expense soft red).
+                  color: tone,
+                  // The small code stays on secondary ink: the tone at 72%
+                  // drops to ~3:1 on the tinted card.
                   mutedColor: colors.textSecondary,
                 ),
               ),

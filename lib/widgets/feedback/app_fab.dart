@@ -5,7 +5,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import 'tappable.dart';
 
-/// Round gradient "add" button used by list screens (activity, goals, debts,
+/// Round brand-purple "add" button used by list screens (activity, goals, debts,
 /// recurring). 60dp with a purple glow and an inset top highlight; presses to
 /// .92 with a light impact.
 class AppFab extends StatefulWidget {
@@ -69,10 +69,10 @@ class _AppFabState extends State<AppFab> with SingleTickerProviderStateMixin {
           height: widget.size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: colors.pillGradient,
+            color: colors.primary,
             boxShadow: [
               BoxShadow(
-                color: colors.primary.withValues(alpha: 0.9),
+                color: colors.primary.withValues(alpha: 0.45),
                 blurRadius: 32,
                 spreadRadius: -8,
                 offset: const Offset(0, 14),
