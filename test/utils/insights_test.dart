@@ -128,4 +128,47 @@ void main() {
       expect(all[i - 1].score, greaterThanOrEqualTo(all[i].score));
     }
   });
+
+  test('savingsPace projects this month from the spend so far', () {
+    final rows = [
+      tx('Salary', 50000, DateTime(2026, 10, 1), type: 'income'),
+      tx('Food', 10000, DateTime(2026, 10, 5)),
+    ];
+    final good = kind(run(rows, now), InsightKind.savingsPace)!;
+    // 10,000 over 10 days -> 31,000 projected; 50,000 - 31,000 = 19,000.
+    expect(good.tone, InsightTone.good);
+    expect(good.message, 'On track to save Rs 19,000 this month.');
+    expect(kind(run(rows, DateTime(2026, 10, 6)), InsightKind.savingsPace),
+        isNull);
+    final over = kind(
+        run([
+          tx('Salary', 20000, DateTime(2026, 10, 1), type: 'income'),
+          tx('Food', 10000, DateTime(2026, 10, 5)),
+        ], now),
+        InsightKind.savingsPace)!;
+    expect(over.tone, InsightTone.watch);
+    expect(over.message,
+        "Spending is on pace to pass this month's income by Rs 11,000.");
+  });
+
+  test('budgetPace warns early and stays silent once the bell takes over',
+      () {
+    final rows = [tx('Food', 12000, DateTime(2026, 10, 4))];
+    final watch = kind(run(rows, now, budget: 30000), InsightKind.budgetPace)!;
+    // 1,200 a day reaches 30,000 on day 25.
+    expect(watch.tone, InsightTone.watch);
+    expect(watch.message,
+        "At this pace you'll pass your budget around the 25th.");
+    expect(watch.route, '/budget_settings');
+    final under = kind(
+        run([tx('Food', 10000, DateTime(2026, 10, 4))], now, budget: 40000),
+        InsightKind.budgetPace)!;
+    expect(under.tone, InsightTone.good);
+    expect(under.message, 'On pace to finish Rs 9,000 under budget.');
+    expect(
+        kind(run([tx('Food', 10000, DateTime(2026, 10, 4))], now,
+                budget: 12000),
+            InsightKind.budgetPace),
+        isNull);
+  });
 }

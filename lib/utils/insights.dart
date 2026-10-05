@@ -69,10 +69,13 @@ List<Insight> buildInsights({
   String money(double v) =>
       AppMoneyFormat.currency(currencySymbol, v, decimalDigits: 0);
   final expenses = transactions.where((t) => t.type == 'expense').toList();
+  final income = transactions.where((t) => t.type == 'income').toList();
 
   final rules = <Insight?>[
     _monthTrend(expenses, today, money),
     _categoryChange(expenses, today, money),
+    _savingsPace(expenses, income, today, money),
+    _budgetPace(expenses, budgetOverall, today, money),
   ];
 
   final ranked = rules.whereType<Insight>().toList()
@@ -188,4 +191,71 @@ Insight? _categoryChange(
     score: _score(tone, pct.abs() / 10),
     category: cat,
   );
+}
+
+Insight? _savingsPace(List<TransactionModel> expenses,
+    List<TransactionModel> income, DateTime today, _Money money) {
+  final d = today.day;
+  if (d < 7) return null;
+  final days = _daysIn(today);
+  final earned = _sum(income.where((t) => _inWindow(t.date, today, days)));
+  if (earned <= 0) return null;
+  final spent = _sum(expenses.where((t) => _inWindow(t.date, today, d)));
+  final left = earned - spent / d * days;
+  final good = left > 0;
+  final tone = good ? InsightTone.good : InsightTone.watch;
+  return Insight(
+    kind: InsightKind.savingsPace,
+    tone: tone,
+    icon: good ? Symbols.savings_rounded : Symbols.warning_rounded,
+    title: good ? 'On track to save' : 'Spending is ahead of income',
+    message: good
+        ? 'On track to save ${money(left)} this month.'
+        : "Spending is on pace to pass this month's income by "
+            '${money(-left)}.',
+    route: '/analytics',
+    score: _score(tone, left.abs() / earned * 10),
+  );
+}
+
+Insight? _budgetPace(List<TransactionModel> expenses, double budget,
+    DateTime today, _Money money) {
+  final d = today.day;
+  if (budget <= 0 || d < 5) return null;
+  final spent = _sum(expenses.where((t) => _inWindow(t.date, today, d)));
+  // 80% and over is the bell's job.
+  if (spent >= budget * 0.8) return null;
+  final days = _daysIn(today);
+  final rate = spent / d;
+  final projected = rate * days;
+  if (projected > budget) {
+    final day = min(days, (budget / rate).ceil());
+    return Insight(
+      kind: InsightKind.budgetPace,
+      tone: InsightTone.watch,
+      icon: Symbols.speed_rounded,
+      title: 'Budget pace',
+      message: "At this pace you'll pass your budget around the "
+          '${_ordinal(day)}.',
+      route: '/budget_settings',
+      score: _score(InsightTone.watch, (projected - budget) / budget * 10),
+    );
+  }
+  if (projected <= budget * 0.8) {
+    return Insight(
+      kind: InsightKind.budgetPace,
+      tone: InsightTone.good,
+      icon: Symbols.verified_rounded,
+      title: 'Under budget',
+      message: 'On pace to finish ${money(budget - projected)} under budget.',
+      route: '/budget_settings',
+      score: _score(InsightTone.good, (budget - projected) / budget * 10),
+    );
+  }
+  return null;
+}
+
+String _ordinal(int n) {
+  if (n % 100 >= 11 && n % 100 <= 13) return '${n}th';
+  return '$n${const {1: 'st', 2: 'nd', 3: 'rd'}[n % 10] ?? 'th'}';
 }
