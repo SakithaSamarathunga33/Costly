@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import '../../utils/image_url.dart';
 import 'package:flutter/material.dart';
+import '../money/category_icon.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../models/transaction_model.dart';
@@ -444,16 +445,7 @@ class _TransactionFormState extends State<TransactionForm> {
               for (final o in custom)
                 Row(
                   children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: colors.surfaceVariant,
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(o.icon,
-                          size: 17, color: colors.categoryTone(o.color)),
-                    ),
+                    CategoryIcon(icon: o.icon, color: o.color, size: 34),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Text(o.name,

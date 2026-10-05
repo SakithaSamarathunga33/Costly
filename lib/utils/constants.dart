@@ -130,18 +130,67 @@ String getCurrencySymbol(String code) {
   return '\$';
 }
 
+/// Colour artwork for every [kIconPool] glyph: Flaticon "Special / Flat"
+/// icons by Magnific (free licence, credited under Profile → About), 256px.
+/// Keyed by glyph so every widget handed a pool icon finds its art without
+/// the call site knowing; a glyph with no art keeps drawing as a glyph.
+/// First key wins: Material Symbols draws `local_grocery_store` with the
+/// `shopping_cart` glyph, and Shopping must keep the cart.
+final Map<IconData, String> kIconArt = () {
+  final art = <IconData, String>{};
+  for (final e in kIconPool.entries) {
+    art.putIfAbsent(e.value, () => 'assets/icons/${e.key}.png');
+  }
+  return art;
+}();
+
+/// The artwork for [icon] at [size] logical px, decoded at display size.
+/// Null when [icon] is not a pool glyph (app chrome, wallets' own icons).
+Widget? categoryArt(BuildContext context, IconData icon, double size) {
+  final path = kIconArt[icon];
+  if (path == null) return null;
+  final px = (size * MediaQuery.devicePixelRatioOf(context)).round();
+  return Image(
+    image: ResizeImage(AssetImage(path), width: px, height: px),
+    width: size,
+    height: size,
+    excludeFromSemantics: true,
+  );
+}
+
 // Helper to get icon data from string name
 IconData getCategoryIcon(String iconName) {
   return kIconPool[iconName] ?? Symbols.more_horiz_rounded;
 }
 
-// Helper to get category color (checks built-in + optional custom list)
+/// [builtIns] with the user's saved style (`builtIn: true` docs of [type])
+/// laid over each one. The id is dropped so a restyled built-in still reads
+/// as built-in: it can never be renamed or deleted.
+List<Map<String, dynamic>> withOverrides(List<Map<String, dynamic>> builtIns,
+    List<Map<String, dynamic>> userDocs, String type) {
+  return [
+    for (final b in builtIns)
+      {
+        ...b,
+        for (final o in userDocs)
+          if (o['builtIn'] == true &&
+              o['type'] == type &&
+              o['name'] == b['name']) ...{
+            'icon': o['icon'],
+            'color': o['color'],
+          },
+      },
+  ];
+}
+
+// Helper to get category color. The user's docs come first so a restyled
+// built-in (a `builtIn: true` doc of the same name) wins over the constant.
 Color getCategoryColor(String category,
     [List<Map<String, dynamic>> customCategories = const []]) {
   for (var cat in [
+    ...customCategories,
     ...kExpenseCategories,
     ...kIncomeCategories,
-    ...customCategories
   ]) {
     if (cat['name'] == category) {
       return Color(cat['color'] as int);
@@ -154,9 +203,9 @@ Color getCategoryColor(String category,
 IconData getCategoryIconByName(String category,
     [List<Map<String, dynamic>> customCategories = const []]) {
   for (var cat in [
+    ...customCategories,
     ...kExpenseCategories,
     ...kIncomeCategories,
-    ...customCategories
   ]) {
     if (cat['name'] == category) {
       return getCategoryIcon(cat['icon'] as String);

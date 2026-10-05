@@ -41,6 +41,7 @@ import 'screens/expense_list_screen.dart';
 import 'screens/budget_settings.dart';
 import 'screens/transfer_sheet.dart';
 import 'screens/wallets_screen.dart';
+import 'screens/categories_screen.dart';
 import 'screens/profile.dart' show wipeLocalSession;
 
 Route<dynamic>? generateRoute(RouteSettings settings) {
@@ -91,6 +92,8 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
           initialTab: settings.arguments as String? ?? 'owed_by_me'));
     case '/wallets':
       return _slideUpRoute(const WalletsScreen());
+    case '/categories':
+      return _slideUpRoute(const CategoriesScreen());
     case '/notification_settings':
       return _slideUpRoute(const NotificationSettingsScreen());
     default:

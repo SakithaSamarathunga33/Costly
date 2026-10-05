@@ -117,7 +117,7 @@ Rules worth knowing before touching colour:
   saved custom categories, wallets and goals upgrade with no data migration.
   Any other colour gets a readability guard there: lightness steps away from
   the card until the glyph reaches 3:1 on its own 12% tint (built-in tones
-  already pass and never move). `CategoryIcon` (filled glyph), the grid, the
+  already pass and never move). `CategoryIcon` (colour art on the tone wash, see Icons), the grid, the
   donut and the legend rows all route through it — never paint a stored category colour directly. The one
   exception is the colour swatches in `CategoryEditorSheet`: a swatch is a
   fill, so it shows the stored vivid value (with a dark check mark). An 11th
@@ -126,8 +126,8 @@ Rules worth knowing before touching colour:
   with an `EagerGestureRecognizer` so a drag never moves the sheet, with
   slider semantics and arrow keys; any ARGB value can be saved. Its icon
   picker (`CategoryIconPickerGrid`) uses the grid-tile style in the chosen
-  tone: square tiles filling the cell, filled glyphs, a ring on the selection.
-  `test/theme/contrast_test.dart` holds every pool glyph, and a sweep of
+  tone: square tiles filling the cell, each key's colour art (glyph fallback), a ring on the selection.
+  `test/theme/contrast_test.dart` holds every pool glyph (still drawn as the fallback and wherever art is missing), and a sweep of
   picked hues, greys, near-white and near-black, at 3:1 on its 12% tint.
 
 Motion tokens: `AppMotion.fast/normal/smooth/premium/cinematic` with
@@ -278,6 +278,21 @@ ships three ~10 MB variable fonts and the build tools only tree-shake a font
 that is referenced somewhere, so without it the two unused styles ship whole.
 Release build output should show all three fonts reduced by ~98-100%.
 
+**Category icons are colour art, not glyphs.** `assets/icons/<key>.png`
+(42 files, 256px) are Flaticon "Special / Flat" icons by Magnific under the
+free licence, credited by Profile → About → **Icon credits** (keep that row
+while the free licence is used). `kIconArt` (`constants.dart`) maps each
+`kIconPool` glyph to its PNG, first key winning (`local_grocery_store` shares
+`shopping_cart`'s glyph, so it has no file), and `categoryArt()` draws it
+decoded at display size. `CategoryIcon`, the add sheet's category grid and
+strip, and `CategoryIconPickerGrid` call it and fall back to the glyph, so any
+widget handed a pool icon shows the art with no call-site change; app chrome
+and wallet tiles stay Material Symbols. The art keeps its own colours: the
+category colour still washes the tile and drives the donut, bars and legend.
+Never draw a pool icon with a bare `Icon(...)`: use `CategoryIcon`, or
+`categoryArt(...) ?? Icon(...)` where the tile is custom (Manage categories
+sheet, savings goal tiles and picker), or the art silently never shows. To add an icon: add the `kIconPool` key, then the 256px PNG named after it.
+
 Custom-category icons are stored in Firestore as the **string keys** of
 `kIconPool` (`lib/utils/constants.dart`), not as codepoints — changing icon
 library means editing only the right-hand side of that map, no data migration.
@@ -332,7 +347,7 @@ Named route navigation lives in `main.dart`'s `generateRoute()`, with four
 transition styles:
 
 - `_sheetRoute` — add / edit transaction. **Non-opaque** so the screen behind
-  stays mounted and `SheetScreen` can blur it; slides up + fades over 350ms.
+  stays mounted and `SheetScreen` can blur it; slides up + fades over 350ms. The scrim blur (here and in `showAppBottomSheet`) is sigma 6: Home's orb and Profile's aurora keep animating behind it, so it re-runs every frame.
 - `_fadeThroughRoute` — into the shell: `/home_dashboard`,
   `/transactions_history`, `/analytics` and `/profile` all return
   `MainShell(initialIndex: n)`. 160ms fade plus an 8px horizontal shift.
@@ -363,14 +378,15 @@ Profile.
 | Route | Screen |
 |-------|--------|
 | `/splash_screen` | `CostlySplashScreen` — 2700ms brand build-up, then orbit / progress / status until init finishes; decides auth redirect |
-| `/home_dashboard` | `MainShell` tab 0. Logo row (`assets/images/logo_light.png` / `logo_dark.png` by theme) with search (opens Activity search via `TransactionsHistoryScreen.searchRequested`), bell and avatar; greeting + daily tip card (opens Analytics); balance hero card (eye toggle persisted as `hide_balance`, This Week/Month/3 Months/Year dropdown, area chart with day/month axis); tinted income & expense stat cards with 5-month mini bars; first-run checklist; five tinted quick actions in a card (More opens Savings goals / Debts / Wallets); budget card; recent activity card |
+| `/home_dashboard` | `MainShell` tab 0. Logo row (`assets/images/logo_light.png` / `logo_dark.png` by theme, decoded at display size via `cacheHeight`) with search (opens Activity search via `TransactionsHistoryScreen.searchRequested`), bell and avatar; greeting + `RotatingTip` card (`lib/widgets/rotating_tip.dart`: a random `kTips` entry every 7s, old tip fades up and out, new one rises in, bulb pops; holds still while the tab is hidden, under reduced motion or a screen reader, which gets a "Next tip" action; tap opens Analytics); balance hero card (eye toggle persisted as `hide_balance`, This Week/Month/3 Months/Year dropdown, area chart with day/month axis); tinted income & expense stat cards with 5-month mini bars; first-run checklist; five tinted quick actions in a card (More opens Savings goals / Debts / Wallets); budget card; recent activity card |
 | `/transactions_history` | `MainShell` tab 1. Title + subtitle, purple-filled All/Income/Expenses toggle (`SegmentedToggle.filled`), summary card (month picker for the last 12 months + This/Last Month shortcut, both setting `TransactionProvider.selectedMonth`; Total Income / Total Expenses), day-grouped list with pinned headers (net green when positive) and each row its own card with a chevron (`TransactionTile.card`), morphing search, filter sheet, tag filter, bulk delete, FAB |
-| `/analytics` | `MainShell` tab 2. 3-tab analytics (purple-filled toggle with icons): Expenses / Income / Trends; calendar date-range pill |
-| `/profile` | `MainShell` tab 3. Title + subtitle; profile card on a lavender wash that deepens to the bottom right, with a corner glow and flowing lines painted behind it (`_CardWaves`, one `CustomPainter` in a `RepaintBoundary`) (72px avatar, Edit pill, tappable Transactions / Budgets / Goals counts with no dividers; labels shrink to fit rather than truncate); grouped rows with tinted 44px icon tiles and a subtitle each; currency, appearance, account management |
+| `/analytics` | `MainShell` tab 2. 3-tab analytics (purple-filled toggle with icons): Expenses / Income / Trends; calendar date-range pill right of the headline (title 3 : pill 2 flex, headline scales down to stay on one line) |
+| `/profile` | `MainShell` tab 3. Title + subtitle; profile card on a lavender wash with an animated aurora painted behind it (`_CardWaves`, one `CustomPainter` in a `RepaintBoundary`, looped every 12s by `_AnimatedCardWaves`: three drifting blobs in purple / indigo-400 / pink-400, seven swaying lines with a pulse of light running along each (glow = a wide faint stroke under a crisp one; no `MaskFilter.blur`, which cost a blur pass per line per frame), twelve seeded particles rising and twinkling; repaints from the controller, not a rebuild; paused while the tab is hidden, a still frame under reduced motion). The card's email and stat labels use `_cardInk` (foreground at 75%), not `textSecondary`: the aurora drops `textSecondary` below AA, 75% foreground holds ≥5.2:1 across the loop (72px avatar, Edit pill, tappable Transactions / Budgets / Goals counts with no dividers; labels shrink to fit rather than truncate); grouped rows with tinted 44px icon tiles and a subtitle each, any value (On/Off, Light, Rs (LKR)) right-aligned against the chevron; Money tools includes Categories; currency, appearance, account management |
 | `/budget_settings` | Title + subtitle; tinted overall card (ring, editable limit, status pill with icon + word, Spent / Left columns); one card per category with its limit field and a threshold bar |
 | `/recurring_transactions` | Monthly-impact summary card, filled All/Income/Expenses toggle, one card per template (Active/Paused pill with icon + word); add/edit form with tinted type toggle and a frequency toggle |
 | `/savings_goals` | "Savings goals" + subtitle; tinted summary card (saved / target / goals + overall bar); featured goal card with the 184px ring and milestone chip; other goals as card rows with tinted icon tiles and progress bars |
 | `/debts` | Summary card (I owe / Owed to me), filled three-way toggle (Owed by me / Owed to me / Pay later), debt cards whose due line always carries an icon + word (Overdue, Due soon, Due, Paid off), record payments |
+| `/categories` | `CategoriesScreen`, from Profile → Money tools: Expense/Income toggle, every category in one card. Built-ins take a new colour + icon only (name locked, transactions key on it), saved as a `custom_categories` doc with `builtIn: true` (`CategoryProvider.saveBuiltInStyle`); custom ones can be renamed (moves transactions) or deleted. `getCategoryColor` / `getCategoryIconByName` read the user's docs before the constants, and `withOverrides` merges them into `allExpenseCategories` / `allIncomeCategories` without an id, so Analytics and every tile follow. Lookup is by name, so restyling "Other" affects both types |
 | `/notification_settings` | Two grouped cards (Daily reminder, Alerts) of Profile-style rows: daily reminder + time, budget alerts, monthly report |
 | `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens: left-aligned title + subtitle, header **Scan** (camera receipt via `TransactionForm.scanRequested`; add sheets only, needs Cloudinary), two steps in one `TransactionForm` state. **Step 1:** tinted Expense/Income toggle, boxed amount card, Date menu and Details pills as two equal halves of one row (one line each; at large text the label shrinks to fit rather than truncate, and both share a height that grows with text size), inline "Add a note" field (the title, 100 chars), boxed keypad, Next. **Step 2:** summary chip (amount + note; tap goes back), five-column tinted category grid (or the split editor), the Wallet pill below it (2+ wallets only), Save with arrow. Back on step 2 returns to step 1; add and edit both open on step 1. Next preselects the category last used with the same note (`categoryForTitle`) unless the user already picked one |
 
@@ -379,6 +395,7 @@ Profile.
 - **Expenses tab** — one card with TOTAL EXPENSES, the trend line (↗/↘, signed %, "from last month"; red when spending rose), an Amount / Percentage toggle (switches the donut centre between the total and the top category's share) and the 236px donut with a callout for the biggest slice; then one card per category (icon, amount, share %, bar in its tone, chevron) that opens in place to show count, budget use and its three biggest entries; then the "Spending trend" card (6 bars + average line)
 - **Income tab** — hero total + trend chip, income-vs-expenses grouped bars with the net figure, income-by-source donut + legend
 - **Trends tab** — one card per category: this month's figure, a ▲/▼ chip against its 6-month average, and six bars in the category tone (`MonthBars.ramp`) with month labels; tapping opens that category on the Expenses tab
+- **Category colours** — every chart reads `getCategoryColor(name, customCategories)`, so a colour changed on `/categories` shows up here with no extra wiring
 - **Date range filter** — tap the month pill to pick a custom range; `TransactionProvider.setCustomDateRange()` / `clearCustomDateRange()`; filtered getters: `filteredTransactions`, `filteredTotalExpenses`, `filteredTotalIncome`, `filteredExpensesByCategory`, `filteredIncomeByCategory`
 
 ### Notifications

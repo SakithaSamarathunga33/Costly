@@ -30,6 +30,7 @@ class CategoryService {
     required String icon,
     required int color,
     required String type, // 'expense' or 'income'
+    bool builtIn = false, // restyles the built-in category of this name
   }) async {
     final docRef = _userCategories(userId).doc();
     await committed(docRef.set({
@@ -37,6 +38,7 @@ class CategoryService {
       'icon': icon,
       'color': color,
       'type': type,
+      if (builtIn) 'builtIn': true,
       'createdAt': FieldValue.serverTimestamp(),
     }));
 
@@ -46,6 +48,7 @@ class CategoryService {
       'icon': icon,
       'color': color,
       'type': type,
+      if (builtIn) 'builtIn': true,
     };
   }
 

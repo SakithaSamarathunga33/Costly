@@ -64,7 +64,9 @@ class SheetScreen extends StatelessWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => Navigator.maybePop(context),
                     child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      // Re-runs every frame while the screen behind animates; 6 reads
+                      // the same under the 60% scrim at a fraction of 10's cost.
+                      filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
                       child: ColoredBox(
                         color: colors.background.withValues(alpha: 0.6),
                         child: const SizedBox.expand(),
@@ -197,8 +199,7 @@ class _CloseButton extends StatelessWidget {
           border: Border.all(color: colors.border),
           boxShadow: AppShadows.card(colors),
         ),
-        child:
-            Icon(Symbols.close_rounded, size: 20, color: colors.textPrimary),
+        child: Icon(Symbols.close_rounded, size: 20, color: colors.textPrimary),
       ),
     );
   }

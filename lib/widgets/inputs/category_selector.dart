@@ -201,7 +201,9 @@ class _Cell extends StatelessWidget {
                 ? Border.all(color: ink.withValues(alpha: 0.7), width: 1.5)
                 : null,
       ),
-      child: Center(child: Icon(icon, size: 24, fill: 1, color: ink)),
+      child: Center(
+          child: categoryArt(context, icon, 28) ??
+              Icon(icon, size: 24, fill: 1, color: ink)),
     );
   }
 
@@ -261,10 +263,15 @@ class _Cell extends StatelessWidget {
                             child: Image.asset(logoAsset!, fit: BoxFit.cover),
                           ),
                         )
-                      : Icon(
-                          icon,
-                          size: 22,
-                          color: active ? Colors.white : colors.textSecondary,
+                      : Center(
+                          child: categoryArt(context, icon, 28) ??
+                              Icon(
+                                icon,
+                                size: 22,
+                                color: active
+                                    ? Colors.white
+                                    : colors.textSecondary,
+                              ),
                         ),
                 ),
               ),

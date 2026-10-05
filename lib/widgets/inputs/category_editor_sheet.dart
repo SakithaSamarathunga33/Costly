@@ -35,6 +35,7 @@ Future<CategoryEditorResult?> showCategoryEditorSheet(
   int? initialColorValue,
   String? amountLabel,
   double? initialAmount,
+  bool nameEditable = true,
 }) async {
   final draft = ValueNotifier<CategoryEditorResult>(CategoryEditorResult(
     name: initialName.trim(),
@@ -49,7 +50,8 @@ Future<CategoryEditorResult?> showCategoryEditorSheet(
         draft: draft,
         initialName: initialName,
         amountLabel: amountLabel,
-        initialAmount: initialAmount),
+        initialAmount: initialAmount,
+        nameEditable: nameEditable),
     action: ValueListenableBuilder<CategoryEditorResult>(
       valueListenable: draft,
       builder: (ctx, d, _) => AppButton(
@@ -67,10 +69,14 @@ class _CategoryEditorBody extends StatefulWidget {
       {required this.draft,
       required this.initialName,
       this.amountLabel,
-      this.initialAmount});
+      this.initialAmount,
+      this.nameEditable = true});
 
   final ValueNotifier<CategoryEditorResult> draft;
   final String initialName;
+
+  /// False for a built-in category: transactions key on its name.
+  final bool nameEditable;
   final String? amountLabel;
   final double? initialAmount;
 
@@ -214,12 +220,14 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        AppTextField(
-            label: 'Name',
-            controller: _name,
-            hint: 'Category name',
-            autofocus: true),
+        if (widget.nameEditable) ...[
+          const SizedBox(height: AppSpacing.lg),
+          AppTextField(
+              label: 'Name',
+              controller: _name,
+              hint: 'Category name',
+              autofocus: true),
+        ],
         if (widget.amountLabel != null) ...[
           const SizedBox(height: AppSpacing.lg),
           AppTextField(

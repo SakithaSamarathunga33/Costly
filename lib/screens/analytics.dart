@@ -130,32 +130,35 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               padding: const EdgeInsets.fromLTRB(
                   AppSpacing.gutter, 10, AppSpacing.gutter, kGlassNavClearance),
               children: staggered([
-                // Wrap: at large text the date pill drops under the title
-                // instead of squeezing it.
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 12,
-                  runSpacing: 12,
+                // Date pill sits right of the headline; the title shrinks to
+                // keep "Your spending" on one line rather than wrap.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    SizedBox(
+                    Expanded(
+                      flex: 3,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          RichText(
-                            text: TextSpan(
-                              style: AppTypography.screenTitle.copyWith(
-                                  fontSize: 30,
-                                  height: 1.08,
-                                  color: colors.textPrimary),
-                              children: [
-                                TextSpan(text: '$headline\n'),
-                                TextSpan(
-                                    text: sub,
-                                    style:
-                                        TextStyle(color: colors.textSecondary)),
-                              ],
-                            ),
-                          ),
+                          FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: RichText(
+                                text: TextSpan(
+                                  style: AppTypography.screenTitle.copyWith(
+                                      fontSize: 30,
+                                      height: 1.08,
+                                      color: colors.textPrimary),
+                                  children: [
+                                    TextSpan(text: '$headline\n'),
+                                    TextSpan(
+                                        text: sub,
+                                        style: TextStyle(
+                                            color: colors.textSecondary)),
+                                  ],
+                                ),
+                              )),
                           if (note != null) ...[
                             const SizedBox(height: 4),
                             Text(note,
@@ -165,7 +168,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         ],
                       ),
                     ),
-                    _rangePill(tx, rangeLabel, hasRange),
+                    const SizedBox(width: 12),
+                    // Flexible: at 2x text the pill ellipsizes its label
+                    // instead of overflowing the row.
+                    Flexible(
+                        flex: 2, child: _rangePill(tx, rangeLabel, hasRange)),
                   ],
                 ),
                 const SizedBox(height: 18),

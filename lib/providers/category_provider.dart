@@ -17,23 +17,25 @@ class CategoryProvider extends ChangeNotifier {
   List<Map<String, dynamic>> get customCategories => _customCategories;
   bool get isLoading => _isLoading;
 
-  /// Get custom expense categories
-  List<Map<String, dynamic>> get customExpenseCategories =>
-      _customCategories.where((c) => c['type'] == 'expense').toList();
+  /// Get custom expense categories (not restyled built-ins)
+  List<Map<String, dynamic>> get customExpenseCategories => _customCategories
+      .where((c) => c['type'] == 'expense' && c['builtIn'] != true)
+      .toList();
 
-  /// Get custom income categories
-  List<Map<String, dynamic>> get customIncomeCategories =>
-      _customCategories.where((c) => c['type'] == 'income').toList();
+  /// Get custom income categories (not restyled built-ins)
+  List<Map<String, dynamic>> get customIncomeCategories => _customCategories
+      .where((c) => c['type'] == 'income' && c['builtIn'] != true)
+      .toList();
 
-  /// Get all expense categories (built-in + custom)
+  /// Get all expense categories (built-in, in the user's style, + custom)
   List<Map<String, dynamic>> get allExpenseCategories => [
-        ...kExpenseCategories,
+        ...withOverrides(kExpenseCategories, _customCategories, 'expense'),
         ...customExpenseCategories,
       ];
 
-  /// Get all income categories (built-in + custom)
+  /// Get all income categories (built-in, in the user's style, + custom)
   List<Map<String, dynamic>> get allIncomeCategories => [
-        ...kIncomeCategories,
+        ...withOverrides(kIncomeCategories, _customCategories, 'income'),
         ...customIncomeCategories,
       ];
 
@@ -61,6 +63,7 @@ class CategoryProvider extends ChangeNotifier {
     required String icon,
     required int color,
     required String type,
+    bool builtIn = false,
   }) async {
     try {
       final category = await _categoryService.addCustomCategory(
@@ -69,6 +72,7 @@ class CategoryProvider extends ChangeNotifier {
         icon: icon,
         color: color,
         type: type,
+        builtIn: builtIn,
       );
       _customCategories.add(category);
       notifyListeners();
@@ -79,6 +83,35 @@ class CategoryProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  /// Saves a new colour and icon for a built-in category. Its name is fixed:
+  /// transactions store the name, so it stays the key.
+  Future<bool> saveBuiltInStyle({
+    required String userId,
+    required String name,
+    required String icon,
+    required int color,
+    required String type,
+  }) async {
+    final existing = _customCategories.where(
+        (c) => c['builtIn'] == true && c['type'] == type && c['name'] == name);
+    if (existing.isNotEmpty) {
+      return updateCustomCategory(
+          userId: userId,
+          categoryId: existing.first['id'] as String,
+          name: name,
+          icon: icon,
+          color: color,
+          type: type);
+    }
+    return addCustomCategory(
+        userId: userId,
+        name: name,
+        icon: icon,
+        color: color,
+        type: type,
+        builtIn: true);
   }
 
   /// Delete a custom category

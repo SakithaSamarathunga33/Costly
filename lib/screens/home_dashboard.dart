@@ -36,6 +36,7 @@ import '../widgets/money/wallets_card.dart';
 import 'main_shell.dart';
 import 'transactions_history.dart';
 import '../widgets/first_run_checklist.dart';
+import '../widgets/rotating_tip.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/feedback/tappable.dart';
 import '../widgets/progress/progress_bar_with_label.dart';
@@ -68,14 +69,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
   /// Eye toggle on the balance card, remembered across launches.
   bool _hideBalance = false;
   static const _hideBalanceKey = 'hide_balance';
-
-  static const _tips = [
-    'Small steps today, a wealthier tomorrow.',
-    'Track every expense, even the small ones.',
-    'Pay yourself first: save before you spend.',
-    'Review your budget once a week.',
-    'Little and often beats a lot, rarely.',
-  ];
 
   Future<void> _loadHideBalance() async {
     final prefs = await SharedPreferences.getInstance();
@@ -528,7 +521,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
   ) {
     final colors = context.colors;
     final now = DateTime.now();
-    final tip = _tips[now.difference(DateTime(now.year)).inDays % _tips.length];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Column(
@@ -545,6 +537,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
                         ? 'assets/images/logo_dark.png'
                         : 'assets/images/logo_light.png',
                     height: 40,
+                    // Decode at display size, not the 492x207 source.
+                    cacheHeight:
+                        (40 * MediaQuery.devicePixelRatioOf(context)).round(),
                     fit: BoxFit.contain,
                     filterQuality: FilterQuality.high,
                     semanticLabel: 'Costly',
@@ -631,48 +626,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
               ),
               const SizedBox(width: 12),
               Flexible(
-                child: Tappable(
-                  label: '$tip Open analytics',
-                  radius: AppRadius.md,
-                  onTap: () => _openTab(2, '/analytics'),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
-                    decoration: BoxDecoration(
-                      color: colors.primary
-                          .withValues(alpha: colors.isDark ? 0.14 : 0.07),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colors.primary
-                                .withValues(alpha: colors.isDark ? 0.22 : 0.10),
-                          ),
-                          child: Icon(Symbols.lightbulb_rounded,
-                              size: 18, color: colors.lavender),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            tip,
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.bodySmall.copyWith(
-                                fontSize: 12.5,
-                                height: 1.35,
-                                color: colors.textPrimary),
-                          ),
-                        ),
-                        Icon(Symbols.chevron_right_rounded,
-                            size: 18, color: colors.textSecondary),
-                      ],
-                    ),
-                  ),
-                ),
+                child: RotatingTip(onTap: () => _openTab(2, '/analytics')),
               ),
             ],
           ),

@@ -96,7 +96,9 @@ class CategoryIconPickerGrid extends StatelessWidget {
                           color: tone.withValues(alpha: 0.7), width: 1.5)
                       : null,
                 ),
-                child: Icon(entry.value, size: 24, fill: 1, color: tone),
+                child: Center(
+                    child: categoryArt(context, entry.value, 28) ??
+                        Icon(entry.value, size: 24, fill: 1, color: tone)),
               ),
             );
           },

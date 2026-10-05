@@ -425,7 +425,9 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
         color: tone.withValues(alpha: colors.isDark ? 0.16 : 0.10),
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
-      child: Icon(getCategoryIcon(goal.icon), size: 22, color: tone),
+      child: Center(
+          child: categoryArt(context, getCategoryIcon(goal.icon), 26) ??
+              Icon(getCategoryIcon(goal.icon), size: 22, color: tone)),
     );
   }
 
@@ -661,9 +663,12 @@ class _AddGoalFormState extends State<_AddGoalForm> {
                     gradient: _icon == ic ? colors.pillGradient : null,
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
-                  child: Icon(getCategoryIcon(ic),
-                      color: _icon == ic ? Colors.white : colors.lavender,
-                      size: 22),
+                  child: Center(
+                    child: categoryArt(context, getCategoryIcon(ic), 26) ??
+                        Icon(getCategoryIcon(ic),
+                            color: _icon == ic ? Colors.white : colors.lavender,
+                            size: 22),
+                  ),
                 ),
               ),
           ],
