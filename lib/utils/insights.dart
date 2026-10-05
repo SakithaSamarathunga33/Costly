@@ -77,6 +77,8 @@ List<Insight> buildInsights({
     _savingsPace(expenses, income, today, money),
     _budgetPace(expenses, budgetOverall, today, money),
     _upcoming(recurring, debts, today, money),
+    _unusualExpense(expenses, today, money),
+    _spendJump(expenses, today),
   ];
 
   final ranked = rules.whereType<Insight>().toList()
@@ -297,5 +299,84 @@ Insight? _upcoming(List<RecurringTransactionModel> recurring,
     message: '${money(total)} due in the next 7 days: $who.',
     route: '/recurring_transactions',
     score: _score(InsightTone.neutral, names.length.toDouble()),
+  );
+}
+
+Insight? _unusualExpense(
+    List<TransactionModel> expenses, DateTime today, _Money money) {
+  final from = DateTime(today.year, today.month, today.day - 6);
+  (TransactionModel, double)? best;
+  for (final t in expenses) {
+    final day = DateTime(t.date.year, t.date.month, t.date.day);
+    if (day.isBefore(from) || day.isAfter(today)) continue;
+    final start = DateTime(day.year, day.month, day.day - 90);
+    final prior = [
+      for (final o in expenses)
+        if (o.category == t.category &&
+            o.date.isBefore(day) &&
+            !o.date.isBefore(start))
+          o.amount
+    ]..sort();
+    if (prior.length < 5) continue;
+    final mid = prior.length ~/ 2;
+    final median =
+        prior.length.isOdd ? prior[mid] : (prior[mid - 1] + prior[mid]) / 2;
+    if (median <= 0) continue;
+    final ratio = t.amount / median;
+    if (ratio >= 3 && (best == null || ratio > best.$2)) best = (t, ratio);
+  }
+  if (best == null) return null;
+  final (t, ratio) = best;
+  final what = t.title.trim().isEmpty ? '' : ' (${t.title.trim()})';
+  return Insight(
+    kind: InsightKind.unusualExpense,
+    tone: InsightTone.watch,
+    icon: Symbols.priority_high_rounded,
+    title: 'Unusual expense',
+    message: '${money(t.amount)} on ${t.category}$what, about '
+        '${ratio.round()}× your usual.',
+    route: '/transactions_history',
+    score: _score(InsightTone.watch, ratio),
+    category: t.category,
+  );
+}
+
+Insight? _spendJump(List<TransactionModel> expenses, DateTime today) {
+  final last = _lastMonth(today);
+  final now = <String, double>{};
+  final before = <String, double>{};
+  final label = <String, String>{};
+  final category = <String, String>{};
+  for (final t in expenses) {
+    final key = t.title.trim().toLowerCase();
+    if (key.isEmpty) continue;
+    if (_inWindow(t.date, today, _daysIn(today))) {
+      now[key] = (now[key] ?? 0) + t.amount;
+      label[key] ??= t.title.trim();
+      category[key] = t.category;
+    } else if (_inWindow(t.date, last, _daysIn(last))) {
+      before[key] = (before[key] ?? 0) + t.amount;
+      label[key] = t.title.trim(); // last month's spelling is the familiar one
+    }
+  }
+  (String, double)? best;
+  for (final key in now.keys) {
+    final b = before[key];
+    if (b == null || b <= 0) continue;
+    final pct = (now[key]! - b) / b * 100;
+    if (pct >= 20 && (best == null || pct > best.$2)) best = (key, pct);
+  }
+  if (best == null) return null;
+  final (key, pct) = best;
+  final p = pct.round();
+  return Insight(
+    kind: InsightKind.spendJump,
+    tone: InsightTone.watch,
+    icon: Symbols.trending_up_rounded,
+    title: '${label[key]} is up $p%',
+    message: '${label[key]} spending is up $p% this month.',
+    route: '/transactions_history',
+    score: _score(InsightTone.watch, pct / 10),
+    category: category[key],
   );
 }

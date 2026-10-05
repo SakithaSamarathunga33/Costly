@@ -226,4 +226,63 @@ void main() {
         'Rs 5,570 due in the next 7 days: Netflix, VPS and 2 more.');
     expect(i.route, '/recurring_transactions');
   });
+
+  test('unusualExpense flags a recent expense far above the usual', () {
+    final rows = [
+      for (var i = 1; i <= 5; i++)
+        tx('Shopping', 2000, DateTime(2026, 8, i * 5), title: 'Clothes'),
+      tx('Shopping', 6000, DateTime(2026, 10, 8), title: 'Shoes'),
+    ];
+    final i = kind(run(rows, now), InsightKind.unusualExpense)!;
+    expect(i.tone, InsightTone.watch);
+    expect(i.message, 'Rs 6,000 on Shopping (Shoes), about 3× your usual.');
+    expect(i.category, 'Shopping');
+    // Four earlier rows are too few to know what is usual.
+    expect(kind(run(rows.sublist(1), now), InsightKind.unusualExpense),
+        isNull);
+  });
+
+  test('spendJump flags a payment that grew month on month', () {
+    final i = kind(
+        run([
+          tx('Bills', 1000, DateTime(2026, 9, 20), title: 'VPS'),
+          tx('Bills', 1240, DateTime(2026, 10, 2), title: ' vps '),
+        ], now),
+        InsightKind.spendJump)!;
+    expect(i.title, 'VPS is up 24%');
+    expect(i.message, 'VPS spending is up 24% this month.');
+  });
+
+  test('never more than five insights', () {
+    final rows = [
+      tx('Salary', 20000, DateTime(2026, 10, 1), type: 'income'),
+      tx('Food', 1000, DateTime(2026, 9, 2), title: 'VPS'),
+      tx('Food', 3000, DateTime(2026, 10, 2), title: 'VPS'),
+      for (var i = 1; i <= 5; i++)
+        tx('Shopping', 100, DateTime(2026, 8, i * 5)),
+      tx('Shopping', 900, DateTime(2026, 10, 9)),
+    ];
+    final all = buildInsights(
+      transactions: rows,
+      recurring: [
+        RecurringTransactionModel(
+          id: 'n',
+          userId: 'u',
+          title: 'Netflix',
+          amount: 1500,
+          type: 'expense',
+          category: 'Bills',
+          frequency: 'monthly',
+          nextDueDate: DateTime(2026, 10, 12),
+        ),
+      ],
+      debts: const [],
+      budgetOverall: 5000,
+      currencySymbol: 'Rs',
+      now: now,
+    );
+    expect(all.length, lessThanOrEqualTo(5));
+    expect(all.map((i) => i.category).whereType<String>().toSet().length,
+        all.where((i) => i.category != null).length);
+  });
 }
