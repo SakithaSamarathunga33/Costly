@@ -76,6 +76,7 @@ List<Insight> buildInsights({
     _categoryChange(expenses, today, money),
     _savingsPace(expenses, income, today, money),
     _budgetPace(expenses, budgetOverall, today, money),
+    _upcoming(recurring, debts, today, money),
   ];
 
   final ranked = rules.whereType<Insight>().toList()
@@ -258,4 +259,43 @@ Insight? _budgetPace(List<TransactionModel> expenses, double budget,
 String _ordinal(int n) {
   if (n % 100 >= 11 && n % 100 <= 13) return '${n}th';
   return '$n${const {1: 'st', 2: 'nd', 3: 'rd'}[n % 10] ?? 'th'}';
+}
+
+Insight? _upcoming(List<RecurringTransactionModel> recurring,
+    List<DebtModel> debts, DateTime today, _Money money) {
+  final end = DateTime(today.year, today.month, today.day + 7); // exclusive
+  final due = <(String, double)>[];
+  for (final r in recurring) {
+    if (!r.isActive || r.type != 'expense') continue;
+    // A template's nextDueDate moves on once a date is booked, so stepping
+    // from it never counts today's booked row again.
+    for (var d = r.nextDueDate; d.isBefore(end); d = r.nextAfter(d)) {
+      if (r.endDate != null && d.isAfter(r.endDate!)) break;
+      if (!d.isBefore(today)) due.add((r.title, r.amount));
+    }
+  }
+  for (final p in debts) {
+    if (!p.isPayLater || p.isSettled) continue;
+    final next = p.nextDue;
+    if (next != null && !next.isBefore(today) && next.isBefore(end)) {
+      due.add((p.person, p.nextInstallmentAmount));
+    }
+  }
+  if (due.isEmpty) return null;
+  final total = due.fold(0.0, (s, e) => s + e.$2);
+  final names = due.map((e) => e.$1).toSet().toList();
+  final who = switch (names.length) {
+    1 => names[0],
+    2 => '${names[0]} and ${names[1]}',
+    _ => '${names[0]}, ${names[1]} and ${names.length - 2} more',
+  };
+  return Insight(
+    kind: InsightKind.upcoming,
+    tone: InsightTone.neutral,
+    icon: Symbols.event_upcoming_rounded,
+    title: 'Coming up',
+    message: '${money(total)} due in the next 7 days: $who.',
+    route: '/recurring_transactions',
+    score: _score(InsightTone.neutral, names.length.toDouble()),
+  );
 }

@@ -1,3 +1,5 @@
+import 'package:expense_tracker/models/debt_model.dart';
+import 'package:expense_tracker/models/recurring_transaction_model.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/utils/insights.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -170,5 +172,58 @@ void main() {
                 budget: 12000),
             InsightKind.budgetPace),
         isNull);
+  });
+
+  test('upcoming sums recurring and pay-later due in the next 7 days', () {
+    RecurringTransactionModel tpl(String title, double amount, DateTime due,
+            {String frequency = 'monthly',
+            String type = 'expense',
+            bool active = true}) =>
+        RecurringTransactionModel(
+          id: title,
+          userId: 'u',
+          title: title,
+          amount: amount,
+          type: type,
+          category: 'Bills',
+          frequency: frequency,
+          nextDueDate: due,
+          isActive: active,
+        );
+    final all = buildInsights(
+      transactions: const [],
+      recurring: [
+        tpl('Netflix', 1500, DateTime(2026, 10, 12)),
+        // Weekly: Oct 11 counts, Oct 18 is past the range.
+        tpl('VPS', 1000, DateTime(2026, 10, 11), frequency: 'weekly'),
+        // Daily: every day Oct 10..16 counts once each (7 x 10).
+        tpl('Coffee', 10, DateTime(2026, 10, 10), frequency: 'daily'),
+        tpl('Salary', 90000, DateTime(2026, 10, 11), type: 'income'),
+        tpl('Gym', 3000, DateTime(2026, 10, 11), active: false),
+        tpl('Rent', 40000, DateTime(2026, 10, 20)),
+      ],
+      debts: [
+        DebtModel(
+          id: 'k',
+          userId: 'u',
+          name: 'Phone',
+          person: 'Koko',
+          totalAmount: 9000,
+          paidAmount: 3000, // 1 of 3 paid -> next is Oct 14, Rs 3,000
+          debtType: 'owed_by_me',
+          createdAt: DateTime(2026, 9, 14),
+          installments: 3,
+          purchaseDate: DateTime(2026, 9, 14),
+        ),
+      ],
+      budgetOverall: 0,
+      currencySymbol: 'Rs',
+      now: now,
+    );
+    final i = kind(all, InsightKind.upcoming)!;
+    expect(i.tone, InsightTone.neutral);
+    expect(i.message,
+        'Rs 5,570 due in the next 7 days: Netflix, VPS and 2 more.');
+    expect(i.route, '/recurring_transactions');
   });
 }
