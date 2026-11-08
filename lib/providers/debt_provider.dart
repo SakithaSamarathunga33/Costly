@@ -99,6 +99,31 @@ class DebtProvider extends ChangeNotifier {
     await _syncReminders();
   }
 
+  /// Records a payment on an ordinary debt and moves the money: an expense
+  /// when I owe, income when it is owed to me, in the default wallet (a null
+  /// `walletId`). Capped at what remains. False, with nothing recorded, when
+  /// the transaction could not be added.
+  Future<bool> payDebt(DebtModel debt, double amount, String userId,
+      TransactionProvider transactions) async {
+    final applied =
+        amount < debt.remainingAmount ? amount : debt.remainingAmount;
+    if (applied <= 0) return false;
+    final iOwe = debt.debtType == 'owed_by_me';
+    final title =
+        '${iOwe ? 'Paid' : 'Received from'} ${debt.person} · ${debt.name}';
+    final add = iOwe ? transactions.addExpense : transactions.addIncome;
+    final added = await add(
+      userId: userId,
+      title: title,
+      amount: applied,
+      category: 'Other',
+      date: DateTime.now(),
+    );
+    if (!added) return false;
+    await recordPayment(debt.id, applied);
+    return true;
+  }
+
   /// Books one installment: an expense in the plan's category dated today,
   /// then the matching payment on the plan. False, with nothing recorded,
   /// when the expense could not be added.

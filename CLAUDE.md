@@ -253,6 +253,17 @@ other two segments exclude them, and `totalOwedByMe` includes them.
   from `installmentReminderId` (FNV-1a of the doc id, from 1000 up), which is
   why `scheduleDailyReminder` cancels id 1 only, not `cancelAll()`.
 
+### Debt Payments (ordinary debts)
+
+Like pay-later, an ordinary debt moves money only when a payment is recorded,
+never when the debt is added. `DebtProvider.payDebt` (the Record payment sheet)
+books a `Paid {person} · {name}` expense for "I owe" or a `Received from
+{person} · {name}` income for "Owed to me", category `Other`, dated today, in
+the default wallet (`walletId` null), then calls `recordPayment`. The amount is
+capped at `remainingAmount`; if the transaction fails nothing is recorded and
+the sheet shows `TransactionProvider.error`. Payments made before this change
+were never booked and are not backfilled. Tests: `test/providers/debt_pay_debt_test.dart`.
+
 ### Transaction Tags
 
 `TransactionModel` has a `List<String> tags` field stored as a Firestore array. Tags are added via `TagInputField` (lib/widgets/tag_input_field.dart), reached from the Tags detail pill in the add/edit sheet. In `transactions_history.dart`, tapping a `#tag` chip on a transaction tile sets `_tagFilter`; an `ActiveFilterBanner` appears at the top.

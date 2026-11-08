@@ -769,8 +769,17 @@ class _PaymentFormState extends State<_PaymentForm> {
     }
     setState(() => _saving = true);
     try {
-      await context.read<DebtProvider>().recordPayment(widget.debt.id, amount);
+      final transactions = context.read<TransactionProvider>();
+      final booked = await context
+          .read<DebtProvider>()
+          .payDebt(widget.debt, amount, widget.debt.userId, transactions);
       if (!mounted) return;
+      if (!booked) {
+        showTopToast(
+            context, transactions.error ?? 'Could not record the payment',
+            isError: true);
+        return;
+      }
       Navigator.pop(context);
       showTopToast(context, 'Payment recorded!');
     } catch (e) {
