@@ -8,10 +8,9 @@
 [![Build](https://github.com/SakithaSamarathunga33/Costly/actions/workflows/github_release_on_tag.yml/badge.svg)](https://github.com/SakithaSamarathunga33/Costly/actions/workflows/github_release_on_tag.yml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)](https://dart.dev)
-[![Firebase](https://img.shields.io/badge/Firebase-Auth%20%2B%20Firestore-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-*A cross-platform expense, budget and savings tracker built with **Flutter** and **Firebase**: a month-aware dashboard, searchable history, analytics, budgets, recurring payments, savings goals, debts and pay-later plans, multiple wallets with transfers, receipts and split bills, light/dark themes, an app lock and an Android home-screen widget.*
+*A cross-platform expense, budget and savings tracker built with **Flutter** that keeps everything on your phone: no accounts, no servers, no internet permission. A month-aware dashboard, searchable history, analytics, budgets, recurring payments, savings goals, debts and pay-later plans, multiple wallets with transfers, receipts and split bills, light/dark themes, an app lock and an Android home-screen widget.*
 
 </div>
 
@@ -38,15 +37,12 @@
 
 ## Screenshots
 
-Light theme on the left, dark theme on the right of each pair. These are renders of the real widgets and screens with sample data (produced by [`tool/preview_main.dart`](#visual-preview-without-a-login), so no account is needed to regenerate them).
+Light theme on the left, dark theme on the right of each pair. These are renders of the real widgets and screens with sample data (produced by [`tool/preview_main.dart`](#visual-preview)).
 
 <table>
   <tr>
     <td align="center" width="50%"><img src="docs/readme_images/preview-home.png" alt="Home dashboard in light and dark"/><br/><sub><b>Home</b>: balance hero, quick actions, budget, recent activity</sub></td>
     <td align="center" width="50%"><img src="docs/readme_images/preview-history.png" alt="History in light and dark"/><br/><sub><b>History</b>: filters, Income/Expenses/Net summary, one card per day</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/readme_images/preview-login.png" alt="Login in light and dark"/><br/><sub><b>Sign in</b>: email/password and Google</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/readme_images/preview-analytics.png" alt="Analytics in light and dark"/><br/><sub><b>Analytics</b>: six-month chart, category donut, grouped top categories</sub></td>
@@ -91,18 +87,19 @@ Light theme on the left, dark theme on the right of each pair. These are renders
 - **Analytics** with three tabs: *Expenses* (six-month bars, category donut, top categories with budget bars), *Income* (six-month bars, income vs expenses, income by source) and *Trends* (per-category six-month charts). A custom date range filters the totals.
 - **Wallets and transfers**: any number of wallets (a default **Main** wallet always exists), per-wallet balances with an opening balance, and transfers between wallets that never count as income or expense. Deleting a wallet moves its transactions and recurring templates to another one.
 - **Pay-later plans** (Koko, Mintpay, Payzy): installment plans on the Debts screen. Money moves only when you mark an installment paid, which books an expense in the plan's category; a reminder arrives two days before each due date.
-- **Receipts and split bills**: attach a receipt photo (uploaded to Cloudinary on Save) and split one bill across several categories; the parts stay linked so budgets and analytics need nothing special.
+- **Receipts and split bills**: attach a receipt photo (kept on the phone) and split one bill across several categories; the parts stay linked so budgets and analytics need nothing special.
 - **Notifications**: a daily reminder at a time you choose, and **budget alerts**: adding an expense that takes the month's overall budget past 80% (warning) and again past 100% (exceeded) sends one notification each time the line is crossed. Both can be switched off in Notification settings.
 
-### Account and preferences
-- **Email/password and Google sign-in**, Remember me, password reset by email.
-- **Profile**: photo upload (Cloudinary), display name, phone, currency (10 currencies), change password, delete account (re-authenticates first and also removes the user document).
+### Your data and preferences
+- **Local-only**: all records and photos stay on the phone. First-run setup explains this and asks only for a name and currency.
+- **Backup and restore**: one zip file of everything, saved wherever you choose through the share sheet; restoring it is how data moves to a new phone.
+- **Profile**: photo, display name, phone, currency (10 currencies).
 - **Appearance**: Light, Dark or System, saved on the device.
-- **App lock** (optional): fingerprint, face or the phone's screen lock after a grace period you choose; screenshots and the recents preview are blocked while it is on, and the lock screen has a sign-out escape.
+- **App lock** (optional): fingerprint, face or the phone's screen lock after a grace period you choose; screenshots and the recents preview are blocked while it is on.
 - **Search and export**: search across title, category, notes, `#tags` and amounts; export a **PDF statement** for a date range.
-- **Erase all data** (keeps the account) and **delete account**, both with re-authentication.
-- **Home-screen widget** (Android, 3x1): this month's spend and your balance, hidden while the app is locked or signed out, plus a **+** that opens the Add expense sheet.
-- **Privacy policy** and the data deletion request page open from Profile → About.
+- **Erase all data**, confirmed by App lock or a typed word.
+- **Home-screen widget** (Android, 3x1): this month's spend and your balance, hidden while the app is locked, plus a **+** that opens the Add expense sheet.
+- **Privacy policy** opens from Profile → About.
 
 ### Cross-platform
 Runs on Android, iOS, web and desktop from one codebase. Release APKs are built by CI for Android; the other targets run from source.
@@ -130,8 +127,8 @@ The interface is built from a small token-based design system in `lib/theme` and
 - System **font scaling** is honoured up to **200%**; overflow tests fail the build if a layout breaks at 2x.
 - Placeholder and caption text use a dedicated token that passes 4.5:1; nothing renders below 12 sp. White text on the brand gradient is checked too.
 
-### Visual preview without a login
-`tool/preview_main.dart` is a dev-only Flutter web harness that renders the shared widgets, the Home layout, History and Login in light and dark with real fonts and sample data, so design changes can be reviewed (and screenshots regenerated) without Firebase.
+### Visual preview
+`tool/preview_main.dart` is a dev-only Flutter web harness that renders the shared widgets, the Home layout, History and Setup in light and dark with real fonts and sample data, so design changes can be reviewed (and screenshots regenerated) on the web. The real app does not run on the web.
 
 ```bash
 flutter build web --target tool/preview_main.dart --release --output build/preview
@@ -143,25 +140,25 @@ flutter build web --target tool/preview_main.dart --release --output build/previ
 ## Architecture
 
 <p align="center">
-  <img src="docs/readme_images/costly-architecture.png" alt="Costly system architecture (dark): clients, Flutter UI layer, Provider state, services, Firebase, Cloudinary and local device, plus the GitHub Actions release pipeline" width="100%"/>
+  <img src="docs/readme_images/costly-architecture.png" alt="Costly system architecture (dark): clients, Flutter UI layer, Provider state, services and on-device storage, plus the GitHub Actions release pipeline" width="100%"/>
 </p>
 
 ```
-Screens (UI)  →  Providers (ChangeNotifier state)  →  Services (I/O)  →  Firebase / Cloudinary / device
+Screens (UI)  →  Providers (ChangeNotifier state)  →  Services (I/O)  →  on-device database and files
 ```
 
 - **State**: [`provider`](https://pub.dev/packages/provider) with `ChangeNotifier`s registered at the app root in `lib/main.dart`.
-- **Data**: all Firestore access lives in `lib/services`; providers call services, screens call providers. Widgets in `lib/widgets/transactions` are callback-driven and provider-free, which is what makes them testable without Firebase.
-- **Navigation**: `MainShell` keeps the four nav tabs alive in an `IndexedStack`. Other screens use named routes in `generateRoute()` with four transitions: a blurred sheet for add/edit, a fade into the shell, slide-up for other pushed screens and a fade for auth.
-- **Start-up**: Firebase, notifications, theme and app lock initialise in parallel; the splash loads the account, transactions and wallets while its intro plays. The splash owns that one full transactions read, and Home skips its own fetch when the data is already loaded.
-- **Offline-first writes**: every service write goes through `committed()`, which hands the write to Firestore's local cache instead of waiting for the server, so saving works with no signal. A server rejection is published on `WriteFailures` and shown as an error toast, so a denied write is never silent.
+- **Data**: one [sembast](https://pub.dev/packages/sembast) database on the phone, reached only through `lib/services`; providers call services, screens call providers. Widgets in `lib/widgets/transactions` are callback-driven and provider-free, which is what makes them easy to test.
+- **Navigation**: `MainShell` keeps the four nav tabs alive in an `IndexedStack`. Other screens use named routes in `generateRoute()` with four transitions: a blurred sheet for add/edit, a fade into the shell, slide-up for other pushed screens and a fade for setup.
+- **Start-up**: photos, notifications, theme and app lock initialise in parallel; the splash loads the profile, transactions and wallets while its intro plays. The splash owns that one full transactions read, and Home skips its own fetch when the data is already loaded.
+- **Writes**: every service write goes through `committed()`. A failure is published on `WriteFailures`, shown as an error toast and rethrown, so a write that did not reach the disk is never treated as saved.
 - **Error handling**: `FlutterError.onError`, `PlatformDispatcher.onError` and a release `ErrorWidget` are set in `main()`; providers expose an `error` and screens show a retry state.
 
 **Providers**
 
 | Provider | Responsibility |
 |---|---|
-| `AuthProvider` | Session, sign-in/out, profile, password change, account deletion |
+| `ProfileProvider` | The one local profile, setup state, photo, erase |
 | `TransactionProvider` | Income/expense/transfer CRUD, month selection, filters, rolling analytics. Derived getters are cached per `version` |
 | `CategoryProvider` | User-defined categories |
 | `BudgetProvider` | Overall and per-category monthly limits |
@@ -171,11 +168,11 @@ Screens (UI)  →  Providers (ChangeNotifier state)  →  Services (I/O)  →  F
 | `WalletProvider` | Wallets, the default wallet and delete targets |
 | `ThemeProvider` | Light / dark / system, persisted in `SharedPreferences` (`theme_mode`) |
 
-**Firestore collections**
+**Database stores**
 
-| Collection | Contents |
+| Store | Contents |
 |---|---|
-| `users` | Profile, currency, photo URL |
+| `profile` | Name, phone, currency, photo name |
 | `transactions` | Income, expense and transfer documents: `tags`, `walletId` / `toWalletId`, `receiptUrl`, `splitId` |
 | `wallets` | Name, icon, colour, opening balance, default flag |
 | `custom_categories` | User-defined categories (name, icon, colour, type) |
@@ -189,7 +186,7 @@ Screens (UI)  →  Providers (ChangeNotifier state)  →  Services (I/O)  →  F
 | Route | Screen |
 |---|---|
 | `/splash_screen` | Animated splash that decides where to go |
-| `/login_screen`, `/register_screen` | Authentication |
+| `/setup` | First-run setup |
 | `/home_dashboard` | Main shell, Home tab |
 | `/add_expense`, `/add_income` | Add flows (shared form) |
 | `/edit_transaction` | Edit a transaction (argument: `TransactionModel`) |
@@ -211,14 +208,14 @@ Screens (UI)  →  Providers (ChangeNotifier state)  →  Services (I/O)  →  F
 |---|---|
 | UI | Flutter (Material 3), Geist + Inter (both bundled), `material_symbols_icons` |
 | State | `provider` |
-| Auth and data | `firebase_auth`, `cloud_firestore`, `google_sign_in` |
+| Data | `sembast` (on-device database) |
 | Charts | Custom painters (donut, bars, sparkline, rings) |
-| Media | `image_picker`, Cloudinary (profile photos) |
+| Media | `image_picker`, photos in the app's private folder |
 | Notifications and widget | `flutter_local_notifications`, `timezone`, `home_widget` |
-| Security | `local_auth` (app lock), Firestore rules |
-| Documents | `pdf`, `open_file` (PDF statements) |
+| Security | `local_auth` (app lock) |
+| Documents | `pdf`, `open_file` (PDF statements); `archive`, `share_plus`, `file_picker` (backups) |
 | Local storage | `shared_preferences`, `path_provider` |
-| Utilities | `intl`, `crypto`, `http_parser` |
+| Utilities | `intl` |
 
 ---
 
@@ -227,10 +224,9 @@ Screens (UI)  →  Providers (ChangeNotifier state)  →  Services (I/O)  →  F
 ```
 lib/
 ├── main.dart                  # Providers, routes, transitions, start-up
-├── firebase_options.dart      # Generated by FlutterFire CLI
 ├── models/                    # Transaction, wallet, budget, recurring, goal, debt, user
 ├── providers/                 # ChangeNotifier state (see table above)
-├── services/                  # Firestore/Auth/Cloudinary/notifications/app lock/home widget
+├── services/                  # Database, photos, backup, notifications, app lock, home widget
 ├── screens/                   # One file per screen (+ shared income/expense list screen)
 ├── theme/                     # Colour, typography, spacing and theme tokens
 ├── utils/                     # Constants, toasts, search, PDF, alerts, image urls, friendly errors
@@ -258,7 +254,6 @@ CLAUDE.md                      # Guidance for AI coding assistants working in th
 | Flutter (stable) and Dart `>=3.0 <4.0` | `flutter doctor` should be green for your target |
 | Android Studio / Android SDK | For Android builds and emulators |
 | **JDK 17** | Gradle 8.14 and the Android Gradle Plugin used here **do not work with JDK 25**. Install a JDK 17 and point Flutter at it: `flutter config --jdk-dir "<path to jdk-17>"` |
-| A Firebase project | Auth (Email/Password + Google) and Cloud Firestore |
 | Chrome | Only for the visual preview harness |
 
 ### Set up
@@ -269,28 +264,13 @@ cd Costly
 flutter pub get
 ```
 
-1. **Firebase**: create a project, enable *Email/Password* and *Google* sign-in, create a Firestore database, and register an Android app with package name `com.sakithasamarathunga.costly`.
-2. Download `google-services.json` into `android/app/`, and run `flutterfire configure` to generate `lib/firebase_options.dart` (it must exist).
-3. **Google Sign-In** needs the SHA-1 (and SHA-256) fingerprint of the key that signs your build registered on the Android app in the Firebase console, then a fresh `google-services.json`. See [Signing](#signing-and-google-sign-in).
-4. Optional: [Cloudinary](#configuration) for profile photos.
+No accounts or keys are needed: the app runs as soon as packages are installed.
 
 ### Run
 
 ```bash
 flutter run                        # connected device or emulator
-flutter run -d chrome              # web
 flutter run -d windows             # desktop
-```
-
-With optional build-time settings:
-
-```bash
-flutter run \
-  --dart-define=CLOUDINARY_CLOUD_NAME=xxx \
-  --dart-define=CLOUDINARY_UPLOAD_PRESET=xxx
-
-# or keep them in a gitignored file (copy cloudinary.defines.example to cloudinary.local.env)
-flutter run --dart-define-from-file=cloudinary.local.env
 ```
 
 `flutter run` on an Android **emulator** builds every ABI, so x86 emulators work even though the release APK is arm64-only.
@@ -299,24 +279,11 @@ flutter run --dart-define-from-file=cloudinary.local.env
 
 ## Configuration
 
-Nothing secret is stored in the repository. Values are injected at build time with `--dart-define` (locally) or GitHub Actions secrets (CI).
+The app needs no keys or build settings. The only secrets are for signing releases, set as GitHub repository secrets:
 
-| Setting | Purpose | Where |
-|---|---|---|
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET` | Profile photo uploads (unsigned preset). Without them the app builds but uploads fail. See `cloudinary.defines.example`. | `--dart-define` / repo secrets |
-| `DEBUG_KEYSTORE_BASE64`, `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD` | The permanent signing keystore and its credentials. All four are required; there are no defaults. | GitHub repo secrets |
-
-> **Note on Cloudinary:** anything passed with `--dart-define` is compiled into the APK and can be extracted, so the app never gets the API secret. It uploads with an *unsigned preset*; restrict the preset in the Cloudinary console (formats, max size, folder). Old profile photos are therefore not deleted from Cloudinary by the app.
-
-### Firestore security rules
-
-All user data is protected only by `firestore.rules` (each document is readable and writable only by its owner). Deploy them after every change and whenever you add a collection:
-
-```bash
-firebase deploy --only firestore:rules
-```
-
-The rules also shape-check every write (string sizes, tag count, `https://res.cloudinary.com/` receipt and photo URLs, typed dates and counts, transfers need two different wallets), so extend the matching `valid*()` function when a model gains a field. Also restrict the Firebase API keys in Google Cloud Console (Android package + SHA-1, web referrers). App Check with Play Integrity is not enabled yet: turn it on once the Play build is the only one in use, because sideloaded APKs would fail attestation.
+| Setting | Purpose |
+|---|---|
+| `DEBUG_KEYSTORE_BASE64`, `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD` | The permanent signing keystore and its credentials. All four are required; there are no defaults. |
 
 ---
 
@@ -329,13 +296,12 @@ flutter build apk --release --target-platform android-arm64 --split-debug-info=b
 # output: build/app/outputs/flutter-apk/app-release.apk
 ```
 
-Add the `--dart-define` flags above for Cloudinary values. Keep `build/symbols` if you want to de-obfuscate stack traces later.
+Keep `build/symbols` if you want to de-obfuscate stack traces later.
 
-### Signing and Google Sign-In
+### Signing
 
-Google Sign-In and Play uploads both depend on **every release being signed with the same key**:
+Updates depend on **every release being signed with the same key**:
 
-- Google only accepts sign-in from apps whose signing certificate SHA-1 is registered in the Firebase console.
 - Android only installs a newer build over an existing app when the signing key matches, and Play accepts bundles only from the registered upload key.
 
 The project therefore signs release builds with one permanent keystore.
@@ -344,14 +310,11 @@ The project therefore signs release builds with one permanent keystore.
 # create it once, with your own strong passwords and alias
 keytool -genkeypair -v -keystore costly-release.jks -alias costly -keyalg RSA -keysize 2048 -validity 10000
 
-# fingerprints to register in Firebase (Project settings → your Android app → Add fingerprint)
-keytool -list -v -keystore costly-release.jks -alias costly | grep -E "SHA1|SHA256"
-
 # one-line base64 for the GitHub secret DEBUG_KEYSTORE_BASE64
 base64 -w0 costly-release.jks
 ```
 
-After adding the fingerprints, download the new `google-services.json` and commit it. Back the keystore and its passwords up somewhere private (a password manager, not the repo); if you lose it, existing installs can no longer be updated in place. With Play App Signing enabled, this key is only the *upload* key and Play can reset it.
+Back the keystore and its passwords up somewhere private (a password manager, not the repo); if you lose it, existing installs can no longer be updated in place. With Play App Signing enabled, this key is only the *upload* key and Play can reset it.
 
 `android/app/build.gradle.kts` defines a `release` signing config from `COSTLY_KEYSTORE`, `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS` and `COSTLY_KEY_PASSWORD` (all required, no defaults; a CI build without `COSTLY_KEYSTORE` fails). A local release build with no `COSTLY_KEYSTORE` falls back to the debug key, which is fine for testing and must never be published. Release builds are minified and resource-shrunk (`proguard-rules.pro`).
 
@@ -379,7 +342,6 @@ Third-party actions are pinned to commit SHAs, each secret is exposed only to th
 |---|---|---|
 | `DEBUG_KEYSTORE_BASE64` | Yes | Permanent signing keystore (base64) |
 | `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD` | Yes | Keystore credentials. No defaults: the workflow and Gradle fail when one is missing |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET` | Optional | Profile photo uploads in the built APK |
 
 If pushing a tag does not start a run, enable Actions under *Settings → Actions → General*.
 
@@ -401,7 +363,7 @@ flutter test
 - **Design-token tests**: WCAG contrast for text, money, placeholder and gradient colours in both themes, and colour/spacing tokens.
 - **Accessibility tests**: semantic tap actions on every shared control, field labels and live-region toasts, and overflow checks at 2x text scale for the key widgets and every screen.
 - **Logic tests** for the provider cache, recurring booking ids, installment reminders and booking, write-failure reporting, image URL transforms and category ordering.
-- An **app smoke test** boots the app with mocked Firebase core and walks the splash.
+- An **app smoke test** boots the app and walks the splash.
 
 Tests use `testWidgets` and avoid leaving pending timers so they stay deterministic.
 
@@ -429,13 +391,11 @@ Runtime and start-up improvements: independent start-up tasks run in parallel; t
 
 | Symptom | Cause and fix |
 |---|---|
-| Google Sign-In fails with "add the SHA-1 fingerprint..." | The APK's signing key is not registered in Firebase. Register its SHA-1/SHA-256 on the Android app, download a fresh `google-services.json`, rebuild. Check the signer with `apksigner verify --print-certs app.apk`. |
 | "App not installed as package conflicts" when updating | The installed app was signed with a different key. Uninstall once, then install the new APK. |
 | Release CI fails at "Restore debug keystore" or "Signing secrets have no defaults" | One of `DEBUG_KEYSTORE_BASE64`, `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD` is missing. Add it and re-run the failed job. |
 | Release CI fails at "Verify APK signing key" | The built APK was not signed with the secret keystore. Check that `COSTLY_KEYSTORE` reaches Gradle (see `android/app/build.gradle.kts`). |
 | "Java 25 is incompatible with Gradle 8.14" | Use JDK 17: `flutter config --jdk-dir "<jdk-17 path>"`. |
-| Profile photo upload does nothing | The Cloudinary cloud name / upload preset were not passed as `--dart-define` values (or CI secrets), or the preset is still *Signed* instead of *Unsigned*. |
-| A save shows an error toast about a rejected write | `firestore.rules` denied it. Check the field against the matching `valid*()` rule and that the rules are deployed. |
+| A save shows an error toast | The phone could not write to the app's storage, most often because it is full. Free some space and try again. |
 | Release build crashes in a plugin that works in debug | R8 removed a class. Add a keep rule to `android/app/proguard-rules.pro`. |
 
 ---

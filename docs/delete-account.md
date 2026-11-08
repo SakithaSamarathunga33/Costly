@@ -1,33 +1,25 @@
 ---
-title: Delete your Costly account
+title: Delete your Costly data
 ---
 
-# Delete your Costly account and data
+# Delete your Costly data
 
-You can delete your account and every record it holds in two ways.
+Costly has no accounts and keeps everything on your phone, so you delete your data on the phone itself. I have no copy, which means there is nothing for me to delete on your behalf.
 
-## In the app (immediate)
+## Erase it in the app
 
 1. Open Costly and go to **Profile**.
-2. Under **Account**, tap **Delete account**.
-3. Confirm with your password (email accounts) or your Google sign-in.
+2. Under **Your data**, tap **Erase all data**.
+3. Confirm. If App lock is on, your phone asks for your fingerprint, face or screen lock; otherwise you type a word to confirm.
 
-This deletes all your transactions, categories, budgets, recurring templates, savings goals, debts, pay-later plans and wallets, then removes your account from Firebase Authentication. It cannot be undone.
+This permanently deletes your transactions, categories, budgets, recurring templates, savings goals, debts, pay-later plans, wallets and receipt photos.
 
-If you only want to start over while keeping your account, use **Erase all data** instead.
+## Remove the app
 
-## By email (if you no longer have the app)
+Uninstalling Costly deletes everything it stored on your phone, including your profile.
 
-Send an email to **devsakitha@gmail.com** from the address you signed up with, with the subject **"Delete my Costly account"**. I delete the account and its data within 30 days and confirm by reply.
+## Backup files
 
-## What is deleted
-
-- Your account (email, name, profile photo link).
-- Every financial record you entered.
-- Profile and receipt photos hosted on Cloudinary, within 30 days.
-
-## What is kept
-
-Nothing tied to you. Costly has no analytics or advertising data.
+If you saved a backup file, that copy is yours and stays wherever you put it. Delete it from there as well.
 
 Read the full [privacy policy](privacy-policy).

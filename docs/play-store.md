@@ -1,6 +1,6 @@
 # Play Store launch checklist
 
-What the code already does and what only you can do in the consoles. Work top to bottom; the Firebase step must come before the first CI build with the new package id.
+What the code already does and what only you can do in the consoles. Work top to bottom.
 
 ## Done in the repo
 
@@ -8,20 +8,17 @@ What the code already does and what only you can do in the consoles. Work top to
 - In-app APK updater removed, along with `REQUEST_INSTALL_PACKAGES`.
 - Reminders use inexact alarms; `USE_EXACT_ALARM` removed.
 - `targetSdk` follows Flutter's default (36 on Flutter 3.47), which meets the Play minimum.
-- Privacy policy and deletion page in `docs/`, linked from Profile → About.
+- All user data stays on the device; Firebase, Google Sign-In and Cloudinary are gone, and the `INTERNET` permission is removed.
+- Privacy policy and data-deletion page in `docs/`; the policy is linked from Profile → About.
 - CI builds `Costly-x.y.z.aab` next to the APK on every tag.
 
-## 1. Firebase: register the new package (done)
+## 1. Close the old Firebase project
 
-Done with the Firebase CLI on 25 September 2026: Android app `1:212715503122:android:506ad263ad16a873cfe2cb` for `com.sakithasamarathunga.costly`, with the CI keystore SHA-1 (`76:58:8F:DC:…`) and the two debug fingerprints the old app had. `google-services.json`, `firebase.json` and `lib/firebase_options.dart` point at it. The old `com.example.expense_tracker` app is still registered so existing sideload installs keep working.
-
-One SHA-1 remains: after step 3.2, add the **Play App Signing** certificate with
+The app no longer uses Firebase. Once no old builds are in use, lock the old database with the deny-all rules in this repo, then delete the project in the Firebase console if you don't want it:
 
 ```bash
-firebase apps:android:sha:create 1:212715503122:android:506ad263ad16a873cfe2cb <sha1-without-colons> --project costly-fe754
+firebase deploy --only firestore:rules --project costly-fe754
 ```
-
-then re-download the config (`firebase apps:sdkconfig android <app id> -o <file>`) and replace `android/app/google-services.json`.
 
 ## 2. GitHub Pages (done)
 
@@ -33,16 +30,13 @@ Enabled with `gh api -X POST repos/SakithaSamarathunga33/Costly/pages` (branch `
 ## 3. Play Console
 
 1. Create the app. Category **Finance**, free, no ads.
-2. **App integrity → App signing**: accept Play App Signing. Upload key = the CI keystore. Copy the **App signing key certificate SHA-1** and add it to the Firebase Android app (step 1.3). Without this every Play install fails Google Sign-In with `DEVELOPER_ERROR`.
+2. **App integrity → App signing**: accept Play App Signing. Upload key = the CI keystore. Nothing else depends on the signing certificate now that Google Sign-In is gone.
 3. **Store listing**: name "Costly", short and full description, 512 px icon, 1024×500 feature graphic, at least 4 phone screenshots (dark mode).
 4. **Privacy policy** URL from step 2.
 5. **Data safety** form. Answers that match the code:
-   - Collects: **Email address**, **Name**, **User IDs** (account); **Photos** (optional profile/receipts); **Other financial info** (transactions the user enters).
-   - Purpose for all: **App functionality**, **Account management**.
-   - Shared with third parties: **No**.
-   - Encrypted in transit: **Yes**. Users can request deletion: **Yes**, URL from step 2.
-   - Collects location, contacts, messages, device IDs, crash logs, analytics: **No**.
-6. **Account deletion** section: in-app path "Profile → Delete account", URL from step 2.
+   - Does the app collect or share any required user data: **No**. Everything stays on the device and the app has no internet permission. A backup goes only where the user sends it through the system share sheet.
+   - Check this is still true before answering: the merged release manifest must have no `android.permission.INTERNET`.
+6. **Account deletion** section: the app has no accounts, so answer that users cannot create one.
 7. **Permissions declaration**: none of the sensitive ones remain. `POST_NOTIFICATIONS`, `USE_BIOMETRIC`, `RECEIVE_BOOT_COMPLETED` need no declaration.
 8. **Content rating** questionnaire: finance app, no user-generated content shared with others.
 9. Target audience: 18 and over (finance).
@@ -50,12 +44,11 @@ Enabled with `gh api -X POST repos/SakithaSamarathunga33/Costly/pages` (branch `
 ## 4. Upload
 
 1. Tag a release (`git tag v3.5.0 && git push origin v3.5.0`). CI attaches `Costly-3.5.0.aab` to the GitHub Release.
-2. Play Console → Testing → **Internal testing** → upload the `.aab`. Add yourself as a tester and install from the Play link to confirm Google Sign-In and notifications on a real device.
+2. Play Console → Testing → **Internal testing** → upload the `.aab`. Add yourself as a tester and install from the Play link to confirm setup, backup and restore, and notifications on a real device.
 3. Run the free **pre-launch report** from the internal test.
 4. Promote to production.
 
 ## Before the first production release (recommended)
 
-- Firebase Crashlytics, or you will not know about crashes.
-- App Check with Play Integrity once no sideloaded builds remain in use.
-- Restrict the Cloudinary upload preset: max size, image formats only, folder lock.
+- Do a full backup and restore between two real phones.
+- With no crash reporting and no internet permission you will only hear about crashes from Play Console's Android vitals, so check those after launch.
