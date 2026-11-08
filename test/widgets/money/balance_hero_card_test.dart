@@ -31,7 +31,8 @@ void main() {
   });
 
   for (final hidden in [false, true]) {
-    testWidgets('light card sits on the wash with no white text '
+    testWidgets(
+        'light card sits on the wash with no white text '
         '(hidden: $hidden)', (tester) async {
       await tester.pumpWidget(MaterialApp(
         theme: AppTheme.light,

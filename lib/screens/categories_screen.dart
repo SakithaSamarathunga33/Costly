@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../theme/app_colors.dart';
@@ -39,7 +39,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final uid = context.read<AuthProvider>().userId;
+      final uid = context.read<ProfileProvider>().userId;
       if (uid.isNotEmpty) {
         context.read<CategoryProvider>().fetchCustomCategories(uid);
       }
@@ -50,7 +50,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final r = await showCategoryEditorSheet(context);
     if (r == null || !mounted) return;
     final ok = await context.read<CategoryProvider>().addCustomCategory(
-        userId: context.read<AuthProvider>().userId,
+        userId: context.read<ProfileProvider>().userId,
         name: r.name,
         icon: r.iconKey,
         color: r.colorValue,
@@ -73,7 +73,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       nameEditable: custom,
     );
     if (r == null || !mounted) return;
-    final uid = context.read<AuthProvider>().userId;
+    final uid = context.read<ProfileProvider>().userId;
     final cats = context.read<CategoryProvider>();
     final tx = context.read<TransactionProvider>();
     final ok = custom
@@ -103,7 +103,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final name = c['name'] as String;
     final tx = context.read<TransactionProvider>();
     final cats = context.read<CategoryProvider>();
-    final uid = context.read<AuthProvider>().userId;
+    final uid = context.read<ProfileProvider>().userId;
     final n = tx.allTransactions
         .where((t) => t.type == _type && t.category == name)
         .length;

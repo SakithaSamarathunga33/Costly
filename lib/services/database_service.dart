@@ -1,59 +1,95 @@
 import 'dart:async';
+import 'dart:math';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:sembast/sembast_io.dart';
 
-/// Firestore database service.
-/// Provides access to Firestore collections.
-class DatabaseService {
-  static final DatabaseService _instance = DatabaseService._internal();
-  factory DatabaseService() => _instance;
-  DatabaseService._internal();
+// Store and record methods are extensions, so every service needs these.
+export 'package:sembast/sembast.dart';
 
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+/// The one person using this install. There are no accounts: every record
+/// keeps a `userId` field, and it is always this.
+const kLocalUserId = 'local';
 
-  /// Get a Firestore collection reference
-  CollectionReference<Map<String, dynamic>> collection(String name) {
-    return _firestore.collection(name);
+/// Every store the app writes, so erase and backup cannot miss one.
+const kLocalStoreNames = [
+  'profile',
+  'transactions',
+  'recurring_transactions',
+  'savings_goals',
+  'debts',
+  'budgets',
+  'wallets',
+  'custom_categories',
+];
+
+typedef LocalStore = StoreRef<String, Map<String, Object?>>;
+
+LocalStore localStore(String name) => stringMapStoreFactory.store(name);
+
+Finder forUser(String userId) =>
+    Finder(filter: Filter.equals('userId', userId));
+
+/// The on-device database. All user data lives here and nowhere else.
+// ponytail: dart:io only, so the real app does not run on web. Add
+// sembast_web behind a conditional import if a web build ever ships.
+class LocalDb {
+  LocalDb._();
+
+  static const fileName = 'costly.db';
+  static Future<Database>? _open;
+
+  static Future<Database> get db => _open ??= _openFile();
+
+  static Future<Database> _openFile() async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      return await databaseFactoryIo.openDatabase('${dir.path}/$fileName');
+    } catch (_) {
+      // Not cached, so the next read can try again.
+      _open = null;
+      rethrow;
+    }
   }
 
-  /// Firestore is always available once Firebase is initialized
-  bool get isConnected => true;
+  @visibleForTesting
+  static void useDatabase(Database database) => _open = Future.value(database);
 }
 
-/// A server-rejected write, for the app root to surface.
+final _random = Random.secure();
+const _idAlphabet =
+    '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+/// A random 20-character record id.
+String newLocalId() => String.fromCharCodes(List.generate(
+    20, (_) => _idAlphabet.codeUnitAt(_random.nextInt(_idAlphabet.length))));
+
+/// A write that could not reach the disk, for the app root to surface.
 class WriteFailure {
   WriteFailure(this.message, [DateTime? at]) : at = at ?? DateTime.now();
   final String message;
   final DateTime at;
 }
 
-/// Latest write the server rejected (security rules, quota). `main.dart`
-/// listens and shows a toast, then refetches so the UI drops the phantom row.
+/// Latest failed write. `main.dart` listens, shows a toast and refetches.
 class WriteFailures {
   WriteFailures._();
   static final notifier = ValueNotifier<WriteFailure?>(null);
 
   static void report(Object error) {
-    final denied =
-        error is FirebaseException && error.code == 'permission-denied';
-    notifier.value = WriteFailure(denied
-        ? "A change wasn't accepted by the server and was undone"
-        : "A change couldn't be saved and may be undone");
+    notifier.value = WriteFailure("A change couldn't be saved on this phone");
   }
 }
 
-/// Hands a Firestore write to the SDK without waiting for the server.
-///
-/// Firestore applies a write to its local cache the moment it is issued, but
-/// the returned Future only completes on server acknowledgement, which
-/// offline means "not until reconnect": awaiting it left the add sheet
-/// spinning with no signal. The SDK retries until the write lands, so there is
-/// nothing to wait for. A server rejection (security rules) is logged and
-/// published on [WriteFailures] so the app can tell the user and reconcile.
-Future<void> committed(Future<void> write) async {
-  unawaited(write.catchError((Object e) {
-    debugPrint('Firestore write rejected: $e');
+/// Runs a write against the database. A failure is logged, published on
+/// [WriteFailures] and rethrown, so the caller never treats it as saved.
+Future<T> committed<T>(Future<T> Function(Database db) write) async {
+  try {
+    return await write(await LocalDb.db);
+  } catch (e) {
+    debugPrint('Local write failed: $e');
     WriteFailures.report(e);
-  }));
+    rethrow;
+  }
 }

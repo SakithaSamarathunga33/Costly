@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/debt_provider.dart';
 import '../providers/transaction_provider.dart';
@@ -47,7 +47,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<DebtProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.watch<ProfileProvider>();
     final symbol = auth.currencySymbol;
     final list = provider.debts
         .where((d) => _tab == 'paylater'
@@ -164,7 +164,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
   Future<void> _payInstallment(
       BuildContext context, DebtModel debt, String userId) async {
     final n = debt.paidInstallments + 1;
-    final symbol = context.read<AuthProvider>().currencySymbol;
+    final symbol = context.read<ProfileProvider>().currencySymbol;
     final ok = await showConfirmDialog(
       context,
       title: 'Mark installment $n of ${debt.installments} paid?',
@@ -925,7 +925,7 @@ class _AddPayLaterFormState extends State<_AddPayLaterForm> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final symbol = context.watch<AuthProvider>().currencySymbol;
+    final symbol = context.watch<ProfileProvider>().currencySymbol;
     final options = context
         .watch<CategoryProvider>()
         .allExpenseCategories

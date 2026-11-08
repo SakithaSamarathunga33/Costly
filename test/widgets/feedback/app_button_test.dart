@@ -54,8 +54,7 @@ void main() {
 
   testWidgets('primary button is solid brand purple; disabled is neutral',
       (tester) async {
-    Future<void> pump(VoidCallback? onPressed) =>
-        tester.pumpWidget(MaterialApp(
+    Future<void> pump(VoidCallback? onPressed) => tester.pumpWidget(MaterialApp(
           theme: AppTheme.light,
           home: Scaffold(body: AppButton(label: 'Save', onPressed: onPressed)),
         ));

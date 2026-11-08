@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class RecurringTransactionModel {
   final String id;
   final String userId;
@@ -48,16 +46,10 @@ class RecurringTransactionModel {
       category: (map['category'] as String?) ?? 'Other',
       notes: (map['notes'] as String?) ?? '',
       frequency: (map['frequency'] as String?) ?? 'monthly',
-      nextDueDate: map['nextDueDate'] is Timestamp
-          ? (map['nextDueDate'] as Timestamp).toDate()
-          : DateTime.tryParse(map['nextDueDate']?.toString() ?? '') ??
-              DateTime.now(),
+      nextDueDate: DateTime.tryParse(map['nextDueDate']?.toString() ?? '') ??
+          DateTime.now(),
       isActive: (map['isActive'] as bool?) ?? true,
-      endDate: map['endDate'] is Timestamp
-          ? (map['endDate'] as Timestamp).toDate()
-          : map['endDate'] != null
-              ? DateTime.tryParse(map['endDate'].toString())
-              : null,
+      endDate: DateTime.tryParse(map['endDate']?.toString() ?? ''),
       // Absent on templates saved before the field existed.
       anchorDay: (map['anchorDay'] as num?)?.toInt(),
       walletId: map['walletId'] as String?,
@@ -73,12 +65,12 @@ class RecurringTransactionModel {
       'category': category,
       'notes': notes,
       'frequency': frequency,
-      'nextDueDate': Timestamp.fromDate(nextDueDate),
+      'nextDueDate': nextDueDate.toIso8601String(),
       'isActive': isActive,
       'anchorDay': anchorDay,
       if (walletId != null) 'walletId': walletId,
     };
-    if (endDate != null) m['endDate'] = Timestamp.fromDate(endDate!);
+    if (endDate != null) m['endDate'] = endDate!.toIso8601String();
     return m;
   }
 

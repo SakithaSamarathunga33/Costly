@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../services/app_lock_service.dart';
@@ -31,7 +31,7 @@ class _HomeWidgetUpdaterState extends State<HomeWidgetUpdater> {
 
   final _sync = HomeWidgetSync();
   late final TransactionProvider _tx = context.read<TransactionProvider>();
-  late final AuthProvider _auth = context.read<AuthProvider>();
+  late final ProfileProvider _auth = context.read<ProfileProvider>();
   late final WalletProvider _wallets = context.read<WalletProvider>();
   StreamSubscription<Uri?>? _clicks;
   Timer? _debounce;
@@ -72,7 +72,7 @@ class _HomeWidgetUpdaterState extends State<HomeWidgetUpdater> {
     _debounce?.cancel();
     final push = decideWidgetPush(
       locked: AppLock.enabled.value,
-      loggedIn: _auth.isLoggedIn,
+      loggedIn: _auth.isSetUp,
       authBusy: !_auth.isInitialized || _auth.isLoading,
       txBusy: _tx.isLoading,
       txLoaded: _tx.hasLoaded,

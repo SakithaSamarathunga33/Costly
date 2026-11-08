@@ -30,7 +30,6 @@ Widget _host({
   String type = 'expense',
   bool allowTypeSwitch = false,
   TransactionModel? initial,
-  bool receiptsEnabled = false,
   Future<XFile?> Function(ImageSource source)? pickReceipt,
   List<WalletOption> wallets = const [WalletOption(id: 'main', name: 'Main')],
   double scale = 1,
@@ -56,7 +55,6 @@ Widget _host({
         onUpdateCategory: (t, o, r) async => true,
         onDeleteCategory: (t, o) async => true,
         onSubmit: onSubmit,
-        receiptsEnabled: receiptsEnabled,
         pickReceipt: pickReceipt,
         wallets: wallets,
         initialWalletId: initialWalletId,
@@ -459,21 +457,12 @@ void main() {
         date: DateTime(2026, 9, 1),
         receiptUrl: 'https://r');
 
-    testWidgets('the Receipt row is hidden when receipts are not configured',
-        (tester) async {
-      await _tall(tester);
-      await tester.pumpWidget(_host(onSubmit: (_) async => true));
-      await _openDetails(tester);
-      expect(find.text('Receipt'), findsNothing);
-    });
-
     testWidgets('the header Scan button attaches a camera photo',
         (tester) async {
       await _tall(tester);
       TransactionFormResult? got;
       ImageSource? source;
       await tester.pumpWidget(_host(
-        receiptsEnabled: true,
         pickReceipt: (s) async {
           source = s;
           return XFile.fromData(Uint8List(4), name: 'r.jpg', path: 'r.jpg');
@@ -499,7 +488,6 @@ void main() {
       await _tall(tester);
       TransactionFormResult? got;
       await tester.pumpWidget(_host(
-        receiptsEnabled: true,
         pickReceipt: (_) async =>
             XFile.fromData(Uint8List(4), name: 'r.jpg', path: 'r.jpg'),
         onSubmit: (r) async {
@@ -525,7 +513,6 @@ void main() {
       await _tall(tester);
       TransactionFormResult? got;
       await tester.pumpWidget(_host(
-        receiptsEnabled: true,
         initial: withReceipt(),
         onSubmit: (r) async {
           got = r;
@@ -543,7 +530,6 @@ void main() {
       await _tall(tester);
       TransactionFormResult? got;
       await tester.pumpWidget(_host(
-        receiptsEnabled: true,
         initial: withReceipt(),
         onSubmit: (r) async {
           got = r;
@@ -796,8 +782,8 @@ void main() {
           (tester) async {
         await tester.binding.setSurfaceSize(const Size(360, 640));
         addTearDown(() => tester.binding.setSurfaceSize(null));
-        await tester.pumpWidget(_host(
-            scale: scale, receiptsEnabled: true, onSubmit: (_) async => true));
+        await tester
+            .pumpWidget(_host(scale: scale, onSubmit: (_) async => true));
         // Keypad stays hit-testable with the Details button floating.
         for (final k in ['7', '0']) {
           expect(

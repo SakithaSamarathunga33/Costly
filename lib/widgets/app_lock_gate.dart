@@ -29,7 +29,6 @@ class AppLockGate extends StatefulWidget {
     required this.enabled,
     required this.child,
     required this.authenticate,
-    this.onSignOut,
     this.grace = kAppLockGrace,
     this.now = DateTime.now,
   });
@@ -40,10 +39,6 @@ class AppLockGate extends StatefulWidget {
   /// Fingerprint / face / device PIN. True when the user passed.
   final Future<bool> Function() authenticate;
 
-  /// Escape hatch when the device check cannot pass (screen lock removed,
-  /// broken sensor): signs out and opens the app. The button shows only when
-  /// this is set.
-  final Future<void> Function()? onSignOut;
   final Duration grace;
   final DateTime Function() now;
 
@@ -108,11 +103,6 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _signOut() async {
-    await widget.onSignOut!();
-    if (mounted) setState(() => _locked = false);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Stack(
@@ -120,20 +110,16 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       children: [
         // Offstage rather than removed, so app state survives the lock.
         Offstage(offstage: _locked, child: widget.child),
-        if (_locked)
-          _LockScreen(
-              onUnlock: _unlock,
-              onSignOut: widget.onSignOut == null ? null : _signOut),
+        if (_locked) _LockScreen(onUnlock: _unlock),
       ],
     );
   }
 }
 
 class _LockScreen extends StatelessWidget {
-  const _LockScreen({required this.onUnlock, this.onSignOut});
+  const _LockScreen({required this.onUnlock});
 
   final VoidCallback onUnlock;
-  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -185,14 +171,6 @@ class _LockScreen extends StatelessWidget {
                     icon: Symbols.fingerprint_rounded,
                     onPressed: onUnlock,
                   ),
-                  if (onSignOut != null) ...[
-                    const SizedBox(height: 8),
-                    AppButton(
-                      label: 'Sign out',
-                      variant: AppButtonVariant.text,
-                      onPressed: onSignOut,
-                    ),
-                  ],
                 ],
               ),
             ),

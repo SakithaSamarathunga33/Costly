@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
-import '../services/cloudinary_service.dart';
+import '../services/local_photos.dart';
 import '../theme/app_colors.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../utils/receipt_upload.dart';
@@ -21,9 +21,9 @@ class EditTransactionScreen extends StatelessWidget {
 
   Future<bool> _submit(BuildContext context, TransactionFormResult r) async {
     final txProvider = Provider.of<TransactionProvider>(context, listen: false);
-    // A new photo replaces the link; if its upload fails the old link stays.
-    final uploaded = await uploadReceiptOrNull(r.receiptFile,
-        (f) => CloudinaryService().uploadImage(f, folder: 'costly/receipts'));
+    // A new photo replaces the old one; if it can't be saved the old one stays.
+    final uploaded = await uploadReceiptOrNull(
+        r.receiptFile, (f) => LocalPhotos.save(f, folder: kReceiptsFolder));
     final receiptLost = r.receiptFile != null && uploaded == null;
     final ok = await txProvider.updateTransaction(transaction.copyWith(
       title: r.title,

@@ -3,7 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../models/wallet_model.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/recurring_transaction_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
@@ -40,7 +40,7 @@ class WalletsScreen extends StatelessWidget {
     );
     if (r == null || !context.mounted) return;
     await context.read<WalletProvider>().add(
-          userId: context.read<AuthProvider>().userId,
+          userId: context.read<ProfileProvider>().userId,
           name: r.name,
           icon: r.iconKey,
           color: r.colorValue,
@@ -110,7 +110,7 @@ class WalletsScreen extends StatelessWidget {
     final colors = context.colors;
     final wallets = context.watch<WalletProvider>();
     final tx = context.watch<TransactionProvider>();
-    final symbol = context.watch<AuthProvider>().currencySymbol;
+    final symbol = context.watch<ProfileProvider>().currencySymbol;
     final total = tx.lifetimeBalance + wallets.totalOpeningBalance;
     final count = wallets.wallets.length;
 
@@ -134,7 +134,7 @@ class WalletsScreen extends StatelessWidget {
               actionLabel: 'Retry',
               onAction: () => context
                   .read<WalletProvider>()
-                  .fetch(context.read<AuthProvider>().userId),
+                  .fetch(context.read<ProfileProvider>().userId),
             )
           : Stack(
               fit: StackFit.expand,

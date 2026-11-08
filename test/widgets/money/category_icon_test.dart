@@ -29,8 +29,8 @@ void main() {
     final image = tester.widget<Image>(find.byType(Image));
     expect(
         (image.image as ResizeImage).imageProvider,
-        isA<AssetImage>().having(
-            (a) => a.assetName, 'asset', 'assets/icons/coffee.png'));
+        isA<AssetImage>()
+            .having((a) => a.assetName, 'asset', 'assets/icons/coffee.png'));
   });
 
   test('a glyph shared by two pool keys keeps the first key\'s art', () {

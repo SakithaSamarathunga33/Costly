@@ -228,7 +228,9 @@ class _SparklinePainter extends CustomPainter {
     if (progress >= 0.999 && dotColor != null) {
       final end = points.last;
       if (gridColor != null) {
-        canvas.drawLine(end, Offset(end.dx, size.height),
+        canvas.drawLine(
+            end,
+            Offset(end.dx, size.height),
             Paint()
               ..color = dotColor!.withValues(alpha: 0.5)
               ..strokeWidth = 1);

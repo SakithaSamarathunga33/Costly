@@ -16,24 +16,18 @@ dependencies:
   # State management
   provider: ^6.1.1
   # Firebase
-  firebase_core: ^4.15.0
-  firebase_auth: ^6.7.0
-  cloud_firestore: ^6.10.0
   # Date formatting
   intl: ^0.20.3
   # Local storage for session persistence
   shared_preferences: ^2.2.2
-  google_sign_in: ^6.2.1
   # Image picker for profile pictures
   image_picker: ^1.0.7
   # HTTP for Cloudinary upload & GitHub release download
-  http: ^1.2.1
   package_info_plus: ^10.2.1
   path_provider: ^2.1.5
   open_file: ^4.0.0
   url_launcher: ^6.3.1
   # For multipart content type
-  http_parser: ^4.0.2
   # Local notifications & scheduling
   flutter_local_notifications: ^22.3.1
   timezone: ^0.11.1
@@ -42,12 +36,15 @@ dependencies:
   local_auth: ^3.0.2
   pdf: ^3.13.1
   home_widget: ^0.10.0
+  sembast: ^3.10.0
+  archive: ^4.6.0
+  share_plus: ^13.3.1
+  file_picker: ^13.3.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  firebase_core_platform_interface: ^8.1.1
   flutter_launcher_icons: ^0.14.3
 
 flutter:

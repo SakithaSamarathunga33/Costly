@@ -1,5 +1,3 @@
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:expense_tracker/main.dart';
@@ -9,10 +7,7 @@ import 'package:expense_tracker/widgets/brand_mark.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() async {
-    setupFirebaseCoreMocks();
-    await Firebase.initializeApp();
-  });
+  setUpAll(() async {});
 
   testWidgets('App smoke test', (WidgetTester tester) async {
     final themeProvider = ThemeProvider();

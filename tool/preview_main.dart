@@ -6,7 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
-import 'package:expense_tracker/providers/auth_provider.dart';
+import 'package:expense_tracker/providers/profile_provider.dart';
 import 'package:expense_tracker/providers/budget_provider.dart';
 import 'package:expense_tracker/providers/category_provider.dart';
 import 'package:expense_tracker/providers/debt_provider.dart';
@@ -20,7 +20,7 @@ import 'package:expense_tracker/screens/debts_screen.dart';
 import 'package:expense_tracker/screens/notification_settings_screen.dart';
 import 'package:expense_tracker/screens/profile.dart';
 import 'package:expense_tracker/screens/savings_goals_screen.dart';
-import 'package:expense_tracker/screens/login_screen.dart';
+import 'package:expense_tracker/screens/setup_screen.dart';
 import 'package:expense_tracker/theme/app_colors.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/theme/app_typography.dart';
@@ -59,7 +59,8 @@ class _Preview extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(ts)),
+        data:
+            MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(ts)),
         child: child!,
       ),
       home: Scaffold(
@@ -96,21 +97,29 @@ class _Frame extends StatelessWidget {
           child: MediaQuery(
             data: MediaQuery.of(context).copyWith(size: Size(390, height)),
             child: Material(
-            color: c.background,
-            child: MultiProvider(
-              providers: [
-                ChangeNotifierProvider<AuthProvider>(create: (_) => FakeAuth()),
-                ChangeNotifierProvider<TransactionProvider>(create: (_) => FakeTransactions()),
-                ChangeNotifierProvider<CategoryProvider>(create: (_) => FakeCategories()),
-                ChangeNotifierProvider<BudgetProvider>(create: (_) => FakeBudget()),
-                ChangeNotifierProvider<SavingsGoalProvider>(create: (_) => FakeSavings()),
-                ChangeNotifierProvider<DebtProvider>(create: (_) => FakeDebts()),
-                ChangeNotifierProvider<WalletProvider>(create: (_) => WalletProvider()),
-                ChangeNotifierProvider<ThemeProvider>(create: (_) => ThemeProvider()),
-              ],
-              child: _page(page),
+              color: c.background,
+              child: MultiProvider(
+                providers: [
+                  ChangeNotifierProvider<ProfileProvider>(
+                      create: (_) => FakeAuth()),
+                  ChangeNotifierProvider<TransactionProvider>(
+                      create: (_) => FakeTransactions()),
+                  ChangeNotifierProvider<CategoryProvider>(
+                      create: (_) => FakeCategories()),
+                  ChangeNotifierProvider<BudgetProvider>(
+                      create: (_) => FakeBudget()),
+                  ChangeNotifierProvider<SavingsGoalProvider>(
+                      create: (_) => FakeSavings()),
+                  ChangeNotifierProvider<DebtProvider>(
+                      create: (_) => FakeDebts()),
+                  ChangeNotifierProvider<WalletProvider>(
+                      create: (_) => WalletProvider()),
+                  ChangeNotifierProvider<ThemeProvider>(
+                      create: (_) => ThemeProvider()),
+                ],
+                child: _page(page),
+              ),
             ),
-          ),
           ),
         );
       }),
@@ -118,21 +127,30 @@ class _Frame extends StatelessWidget {
   }
 
   static Widget _page(String page) => switch (page) {
-              'login' => const LoginScreen(),
-              'analytics' => const AnalyticsScreen(),
-              'profile' => const ProfileScreen(),
-              'debts' => const DebtsScreen(),
-              'savings' => const SavingsGoalsScreen(),
-              'budget' => const BudgetSettingsScreen(),
-              'notifications' => const NotificationSettingsScreen(),
-              'history' => const _HistoryPage(),
-              'kit' => const _KitPage(),
-              _ => const _HomePage(),
-            };
+        'login' => const SetupScreen(),
+        'analytics' => const AnalyticsScreen(),
+        'profile' => const ProfileScreen(),
+        'debts' => const DebtsScreen(),
+        'savings' => const SavingsGoalsScreen(),
+        'budget' => const BudgetSettingsScreen(),
+        'notifications' => const NotificationSettingsScreen(),
+        'history' => const _HistoryPage(),
+        'kit' => const _KitPage(),
+        _ => const _HomePage(),
+      };
 }
 
-TransactionModel _tx(String id, String title, String cat, String type, double amt, DateTime d, {List<String> tags = const []}) =>
-    TransactionModel(id: id, userId: 'u', title: title, amount: amt, type: type, category: cat, date: d, tags: tags);
+TransactionModel _tx(String id, String title, String cat, String type,
+        double amt, DateTime d, {List<String> tags = const []}) =>
+    TransactionModel(
+        id: id,
+        userId: 'u',
+        title: title,
+        amount: amt,
+        type: type,
+        category: cat,
+        date: d,
+        tags: tags);
 
 class _HistoryPage extends StatelessWidget {
   const _HistoryPage();
@@ -141,17 +159,22 @@ class _HistoryPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final now = DateTime.now();
-    DateTime at(int daysAgo, int h, int m) => DateTime(now.year, now.month, now.day - daysAgo, h, m);
+    DateTime at(int daysAgo, int h, int m) =>
+        DateTime(now.year, now.month, now.day - daysAgo, h, m);
     final txs = [
-      _tx('1', 'Groceries', 'Food', 'expense', 1850, at(0, 14, 15), tags: ['weekly']),
+      _tx('1', 'Groceries', 'Food', 'expense', 1850, at(0, 14, 15),
+          tags: ['weekly']),
       _tx('2', 'Coffee', 'Food', 'expense', 420, at(0, 9, 5)),
       _tx('3', 'Salary', 'Salary', 'income', 18200, at(1, 9, 0)),
       _tx('4', 'Uber to office', 'Transport', 'expense', 640.5, at(2, 8, 30)),
-      _tx('5', 'Netflix', 'Entertainment', 'expense', 1190, at(2, 20, 0), tags: ['subscription']),
+      _tx('5', 'Netflix', 'Entertainment', 'expense', 1190, at(2, 20, 0),
+          tags: ['subscription']),
       _tx('6', 'Electricity bill', 'Utilities', 'expense', 4300, at(3, 11, 45)),
     ];
-    final totalIn = txs.where((t) => t.type == 'income').fold(0.0, (s, t) => s + t.amount);
-    final totalOut = txs.where((t) => t.type == 'expense').fold(0.0, (s, t) => s + t.amount);
+    final totalIn =
+        txs.where((t) => t.type == 'income').fold(0.0, (s, t) => s + t.amount);
+    final totalOut =
+        txs.where((t) => t.type == 'expense').fold(0.0, (s, t) => s + t.amount);
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppTopBar.large(
@@ -159,7 +182,8 @@ class _HistoryPage extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () {},
-            child: Text('Select', style: AppTypography.labelLarge.copyWith(color: c.primary)),
+            child: Text('Select',
+                style: AppTypography.labelLarge.copyWith(color: c.primary)),
           ),
         ],
       ),
@@ -171,7 +195,10 @@ class _HistoryPage extends StatelessWidget {
             child: CustomScrollView(
               slivers: [
                 const SliverToBoxAdapter(child: SizedBox(height: 4)),
-                SliverToBoxAdapter(child: SearchField(controller: TextEditingController(), hint: 'Search title, category, notes')),
+                SliverToBoxAdapter(
+                    child: SearchField(
+                        controller: TextEditingController(),
+                        hint: 'Search title, category, notes')),
                 SliverToBoxAdapter(
                   child: FilterChipRow(
                     labels: const ['All', 'Income', 'Expenses'],
@@ -186,7 +213,11 @@ class _HistoryPage extends StatelessWidget {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: TransactionSummaryStrip(income: totalIn, expense: totalOut, count: txs.length, currencySymbol: 'Rs'),
+                    child: TransactionSummaryStrip(
+                        income: totalIn,
+                        expense: totalOut,
+                        count: txs.length,
+                        currencySymbol: 'Rs'),
                   ),
                 ),
                 ...transactionGroupSlivers(
@@ -201,7 +232,8 @@ class _HistoryPage extends StatelessWidget {
                   onSwipeDelete: (_) {},
                   onTagTap: (_) {},
                 ),
-                const SliverToBoxAdapter(child: SizedBox(height: kGlassNavClearance)),
+                const SliverToBoxAdapter(
+                    child: SizedBox(height: kGlassNavClearance)),
               ],
             ),
           ),
@@ -221,8 +253,10 @@ class _KitPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
       children: [
-        Text('Good evening', style: AppTypography.bodyMedium.copyWith(color: c.textSecondary)),
-        Text('Sakitha', style: AppTypography.titleLarge.copyWith(color: c.textPrimary)),
+        Text('Good evening',
+            style: AppTypography.bodyMedium.copyWith(color: c.textSecondary)),
+        Text('Sakitha',
+            style: AppTypography.titleLarge.copyWith(color: c.textPrimary)),
         const SizedBox(height: 16),
         BalanceHeroCard(
           balance: 12450.75,
@@ -236,24 +270,56 @@ class _KitPage extends StatelessWidget {
         const SectionHeader(label: 'Budget', trailingText: 'Edit'),
         const AppCard(
           child: Column(children: [
-            ProgressBarWithLabel(label: 'Food & Dining', spent: 8200, limit: 10000, currencySymbol: 'Rs'),
+            ProgressBarWithLabel(
+                label: 'Food & Dining',
+                spent: 8200,
+                limit: 10000,
+                currencySymbol: 'Rs'),
             SizedBox(height: 14),
-            ProgressBarWithLabel(label: 'Shopping', spent: 12000, limit: 10000, currencySymbol: 'Rs'),
+            ProgressBarWithLabel(
+                label: 'Shopping',
+                spent: 12000,
+                limit: 10000,
+                currencySymbol: 'Rs'),
           ]),
         ),
         const SizedBox(height: 20),
         const SectionHeader(label: 'Recent', trailingText: 'See all'),
         DateGroupHeader(date: DateTime.now(), net: -1250, currencySymbol: 'Rs'),
-        const TransactionTile(title: 'Groceries', subtitle: 'Food · Today', amount: 1850, type: MoneyType.expense, icon: Symbols.shopping_basket_rounded, iconColor: Color(0xFFF99417), currencySymbol: 'Rs', tags: ['weekly']),
-        const TransactionTile(title: 'Salary', subtitle: 'Income · Yesterday', amount: 18200, type: MoneyType.income, icon: Symbols.payments_rounded, iconColor: Color(0xFF14B8A6), currencySymbol: 'Rs'),
+        const TransactionTile(
+            title: 'Groceries',
+            subtitle: 'Food · Today',
+            amount: 1850,
+            type: MoneyType.expense,
+            icon: Symbols.shopping_basket_rounded,
+            iconColor: Color(0xFFF99417),
+            currencySymbol: 'Rs',
+            tags: ['weekly']),
+        const TransactionTile(
+            title: 'Salary',
+            subtitle: 'Income · Yesterday',
+            amount: 18200,
+            type: MoneyType.income,
+            icon: Symbols.payments_rounded,
+            iconColor: Color(0xFF14B8A6),
+            currencySymbol: 'Rs'),
         const SizedBox(height: 16),
-        FilterChipRow(labels: const ['All', 'Expenses', 'Income'], selectedIndex: 0, onSelected: (_) {}),
+        FilterChipRow(
+            labels: const ['All', 'Expenses', 'Income'],
+            selectedIndex: 0,
+            onSelected: (_) {}),
         const AppTextField(label: 'Title', hint: 'e.g. Lunch'),
         const SizedBox(height: 16),
         AppButton(label: 'Save transaction', onPressed: () {}),
         const SizedBox(height: 10),
-        AppButton(label: 'Delete', variant: AppButtonVariant.destructive, onPressed: () {}),
-        const EmptyState(icon: Symbols.receipt_long_rounded, title: 'No transactions yet', subtitle: 'Add your first expense to get started'),
+        AppButton(
+            label: 'Delete',
+            variant: AppButtonVariant.destructive,
+            onPressed: () {}),
+        const EmptyState(
+            icon: Symbols.receipt_long_rounded,
+            title: 'No transactions yet',
+            subtitle: 'Add your first expense to get started'),
       ],
     );
   }
@@ -263,7 +329,8 @@ class _KitPage extends StatelessWidget {
 class _HomePage extends StatelessWidget {
   const _HomePage();
 
-  Widget _quick(BuildContext context, IconData icon, String label, Color fg, Color bg) {
+  Widget _quick(
+      BuildContext context, IconData icon, String label, Color fg, Color bg) {
     final c = context.colors;
     return Expanded(
       child: Column(
@@ -279,7 +346,9 @@ class _HomePage extends StatelessWidget {
             child: Icon(icon, color: fg, size: 24),
           ),
           const SizedBox(height: 7),
-          Text(label, style: AppTypography.labelMedium.copyWith(color: c.textSecondary)),
+          Text(label,
+              style:
+                  AppTypography.labelMedium.copyWith(color: c.textSecondary)),
         ],
       ),
     );
@@ -301,22 +370,32 @@ class _HomePage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Good evening,', style: AppTypography.labelMedium.copyWith(color: c.textSecondary)),
-                      Text('Sakitha', style: AppTypography.titleLarge.copyWith(color: c.textPrimary)),
+                      Text('Good evening,',
+                          style: AppTypography.labelMedium
+                              .copyWith(color: c.textSecondary)),
+                      Text('Sakitha',
+                          style: AppTypography.titleLarge
+                              .copyWith(color: c.textPrimary)),
                     ],
                   ),
                 ),
                 Container(
                   width: 44,
                   height: 44,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.surface, border: Border.all(color: c.border)),
-                  child: Icon(Symbols.notifications_rounded, size: 22, color: c.textSecondary),
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: c.surface,
+                      border: Border.all(color: c.border)),
+                  child: Icon(Symbols.notifications_rounded,
+                      size: 22, color: c.textSecondary),
                 ),
                 const SizedBox(width: 10),
                 CircleAvatar(
                   radius: 22,
                   backgroundColor: c.primaryContainer,
-                  child: Text('SS', style: AppTypography.labelLarge.copyWith(color: c.primary)),
+                  child: Text('SS',
+                      style:
+                          AppTypography.labelLarge.copyWith(color: c.primary)),
                 ),
               ],
             ),
@@ -332,10 +411,14 @@ class _HomePage extends StatelessWidget {
             const SizedBox(height: 18),
             Row(
               children: [
-                _quick(context, Symbols.remove_rounded, 'Expense', c.expense, c.expenseTint),
-                _quick(context, Symbols.add_rounded, 'Income', c.income, c.incomeTint),
-                _quick(context, Symbols.donut_small_rounded, 'Budgets', c.primary, c.primaryContainer),
-                _quick(context, Symbols.savings_rounded, 'Goals', c.accentInk, c.accentContainer),
+                _quick(context, Symbols.remove_rounded, 'Expense', c.expense,
+                    c.expenseTint),
+                _quick(context, Symbols.add_rounded, 'Income', c.income,
+                    c.incomeTint),
+                _quick(context, Symbols.donut_small_rounded, 'Budgets',
+                    c.primary, c.primaryContainer),
+                _quick(context, Symbols.savings_rounded, 'Goals', c.accentInk,
+                    c.accentContainer),
               ],
             ),
             const SizedBox(height: 18),
@@ -347,31 +430,68 @@ class _HomePage extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Monthly Budget', style: AppTypography.labelLarge.copyWith(color: c.textPrimary)),
+                      Text('Monthly Budget',
+                          style: AppTypography.labelLarge
+                              .copyWith(color: c.textPrimary)),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(color: c.warningTint, borderRadius: BorderRadius.circular(999)),
-                        child: Text('82% used', style: AppTypography.labelMedium.copyWith(color: c.warningInk)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                            color: c.warningTint,
+                            borderRadius: BorderRadius.circular(999)),
+                        child: Text('82% used',
+                            style: AppTypography.labelMedium
+                                .copyWith(color: c.warningInk)),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Text.rich(TextSpan(children: [
-                    TextSpan(text: 'Rs 24,500', style: AppTypography.moneyStyle(MoneySize.title).copyWith(color: c.textPrimary)),
-                    TextSpan(text: ' / Rs 30,000', style: AppTypography.labelMedium.copyWith(color: c.textSecondary)),
+                    TextSpan(
+                        text: 'Rs 24,500',
+                        style: AppTypography.moneyStyle(MoneySize.title)
+                            .copyWith(color: c.textPrimary)),
+                    TextSpan(
+                        text: ' / Rs 30,000',
+                        style: AppTypography.labelMedium
+                            .copyWith(color: c.textSecondary)),
                   ])),
                   const SizedBox(height: 10),
                   AppProgressBar(value: 0.82, color: c.warning, height: 8),
                   const SizedBox(height: 8),
-                  Text('Rs 5,500 left · 9 days remaining', style: AppTypography.bodySmall.copyWith(color: c.textSecondary)),
+                  Text('Rs 5,500 left · 9 days remaining',
+                      style: AppTypography.bodySmall
+                          .copyWith(color: c.textSecondary)),
                 ],
               ),
             ),
             const SizedBox(height: 18),
-            const SectionHeader(label: 'Recent transactions', trailingText: 'See all'),
-            const TransactionTile(title: 'Groceries', subtitle: 'Food · 2:15 PM', amount: 1850, type: MoneyType.expense, icon: Symbols.shopping_basket_rounded, iconColor: Color(0xFFF99417), currencySymbol: 'Rs'),
-            const TransactionTile(title: 'Salary', subtitle: 'Income · Yesterday', amount: 18200, type: MoneyType.income, icon: Symbols.payments_rounded, iconColor: Color(0xFF14B8A6), currencySymbol: 'Rs'),
-            TransactionTile(title: 'Uber to office', subtitle: 'Transport · ${_d(now, 2)}', amount: 640.5, type: MoneyType.expense, icon: Symbols.directions_car_rounded, iconColor: const Color(0xFF3B82F6), currencySymbol: 'Rs'),
+            const SectionHeader(
+                label: 'Recent transactions', trailingText: 'See all'),
+            const TransactionTile(
+                title: 'Groceries',
+                subtitle: 'Food · 2:15 PM',
+                amount: 1850,
+                type: MoneyType.expense,
+                icon: Symbols.shopping_basket_rounded,
+                iconColor: Color(0xFFF99417),
+                currencySymbol: 'Rs'),
+            const TransactionTile(
+                title: 'Salary',
+                subtitle: 'Income · Yesterday',
+                amount: 18200,
+                type: MoneyType.income,
+                icon: Symbols.payments_rounded,
+                iconColor: Color(0xFF14B8A6),
+                currencySymbol: 'Rs'),
+            TransactionTile(
+                title: 'Uber to office',
+                subtitle: 'Transport · ${_d(now, 2)}',
+                amount: 640.5,
+                type: MoneyType.expense,
+                icon: Symbols.directions_car_rounded,
+                iconColor: const Color(0xFF3B82F6),
+                currencySymbol: 'Rs'),
           ],
         ),
         GlassBottomNav(currentIndex: 0, onSelect: (_) {}),
@@ -382,7 +502,20 @@ class _HomePage extends StatelessWidget {
   static String _d(DateTime now, int back) {
     final d = now.subtract(Duration(days: back));
     const w = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const m = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     return '${w[d.weekday - 1]}, ${d.day} ${m[d.month - 1]}';
   }
 }

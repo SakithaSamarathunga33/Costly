@@ -28,7 +28,8 @@ void main() {
   });
 
   testWidgets('the header row is shown when given', (tester) async {
-    await tester.pumpWidget(_host(100, 400, header: const Text('October 2026')));
+    await tester
+        .pumpWidget(_host(100, 400, header: const Text('October 2026')));
     expect(find.text('October 2026'), findsOneWidget);
   });
 

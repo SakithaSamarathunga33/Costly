@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import '../models/savings_goal_model.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/savings_goal_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -49,7 +49,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final provider = context.watch<SavingsGoalProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.watch<ProfileProvider>();
     final symbol = auth.currencySymbol;
     final goals = provider.goals;
     final saved = goals.fold<double>(0, (s, g) => s + g.savedAmount);

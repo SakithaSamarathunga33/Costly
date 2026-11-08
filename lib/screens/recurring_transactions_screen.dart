@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/recurring_transaction_provider.dart';
 import '../providers/wallet_provider.dart';
@@ -55,7 +55,7 @@ class _RecurringTransactionsScreenState
   Widget build(BuildContext context) {
     final colors = context.colors;
     final provider = context.watch<RecurringTransactionProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.watch<ProfileProvider>();
     final customCats = context.watch<CategoryProvider>().customCategories;
     final symbol = auth.currencySymbol;
     final all = provider.items;

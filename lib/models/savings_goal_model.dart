@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class SavingsGoalModel {
   final String id;
   final String userId;
@@ -37,12 +35,9 @@ class SavingsGoalModel {
       savedAmount: ((map['savedAmount'] ?? 0) as num).toDouble(),
       icon: (map['icon'] as String?) ?? 'savings',
       color: (map['color'] as int?) ?? 0xFF5D3891,
-      deadline: map['deadline'] != null
-          ? (map['deadline'] as Timestamp).toDate()
-          : null,
-      createdAt: map['createdAt'] is Timestamp
-          ? (map['createdAt'] as Timestamp).toDate()
-          : DateTime.now(),
+      deadline: DateTime.tryParse(map['deadline']?.toString() ?? ''),
+      createdAt: DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
     );
   }
 
@@ -53,8 +48,8 @@ class SavingsGoalModel {
         'savedAmount': savedAmount,
         'icon': icon,
         'color': color,
-        'deadline': deadline != null ? Timestamp.fromDate(deadline!) : null,
-        'createdAt': Timestamp.fromDate(createdAt),
+        'deadline': deadline?.toIso8601String(),
+        'createdAt': createdAt.toIso8601String(),
       };
 
   SavingsGoalModel copyWith({

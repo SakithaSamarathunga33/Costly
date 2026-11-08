@@ -3,12 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'firebase_options.dart';
 import 'models/transaction_model.dart';
 import 'theme/app_theme.dart';
-import 'providers/auth_provider.dart';
+import 'providers/profile_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/transaction_provider.dart';
 import 'providers/category_provider.dart';
@@ -23,8 +21,7 @@ import 'screens/notification_settings_screen.dart';
 import 'screens/savings_goals_screen.dart';
 import 'screens/debts_screen.dart';
 import 'screens/splash_screen.dart';
-import 'screens/register_screen.dart';
-import 'screens/login_screen.dart';
+import 'screens/setup_screen.dart';
 import 'screens/add_expense.dart';
 import 'screens/add_income.dart';
 import 'screens/edit_transaction.dart';
@@ -32,7 +29,9 @@ import 'screens/edit_profile.dart';
 import 'screens/main_shell.dart';
 import 'services/app_lock_service.dart';
 import 'services/database_service.dart';
+import 'services/local_photos.dart';
 import 'services/session_cleanup.dart';
+import 'services/transaction_service.dart';
 import 'utils/top_toast.dart';
 import 'widgets/app_lock_gate.dart';
 import 'widgets/home_widget_updater.dart';
@@ -42,7 +41,6 @@ import 'screens/budget_settings.dart';
 import 'screens/transfer_sheet.dart';
 import 'screens/wallets_screen.dart';
 import 'screens/categories_screen.dart';
-import 'screens/profile.dart' show wipeLocalSession;
 
 Route<dynamic>? generateRoute(RouteSettings settings) {
   switch (settings.name) {
@@ -50,10 +48,8 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
       return _slideUpRoute(const CostlySplashScreen());
     case '/home_dashboard':
       return _fadeThroughRoute(const MainShell());
-    case '/register_screen':
-      return _fadeRoute(const RegisterScreen());
-    case '/login_screen':
-      return _fadeRoute(const LoginScreen());
+    case '/setup':
+      return _fadeRoute(const SetupScreen());
     case '/add_expense':
       return _sheetRoute(const AddExpenseScreen());
     case '/add_income':
@@ -270,21 +266,20 @@ void main() async {
   final themeProvider = ThemeProvider();
   // Independent start-up work runs together instead of one after another.
   await Future.wait([
-    Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform),
+    LocalPhotos.init(),
     NotificationService().init(),
     themeProvider.init(),
     AppLock.init(),
   ]);
-  // Before anything reads Firestore: clearPersistence() only works then.
-  await clearFirestoreCacheIfPending();
   unawaited(deleteStatements());
+  unawaited(TransactionService().sweepOrphanReceipts());
   runApp(ExpenseTrackerApp(themeProvider: themeProvider));
 }
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 
-/// Tells the user when the server rejected a write (the app saved it locally
-/// first), and refetches so the screen stops showing a row that never landed.
+/// Tells the user when a write could not reach the disk, and refetches so the
+/// screen stops showing a row that was never saved.
 /// Needs an [Overlay] above it for the toast.
 class _WriteFailureToaster extends StatefulWidget {
   const _WriteFailureToaster({required this.child});
@@ -314,7 +309,7 @@ class _WriteFailureToasterState extends State<_WriteFailureToaster> {
   void _onFailure() {
     final failure = WriteFailures.notifier.value;
     if (failure == null || !mounted) return;
-    // A burst of rejections (a batch, a retry loop) is one toast.
+    // A burst of failures is one toast.
     final now = DateTime.now();
     if (_lastToast == null ||
         now.difference(_lastToast!) > const Duration(seconds: 4)) {
@@ -324,8 +319,8 @@ class _WriteFailureToasterState extends State<_WriteFailureToaster> {
     _refetch?.cancel();
     _refetch = Timer(const Duration(seconds: 1), () {
       if (!mounted) return;
-      final auth = context.read<AuthProvider>();
-      if (auth.isLoggedIn) {
+      final auth = context.read<ProfileProvider>();
+      if (auth.isSetUp) {
         unawaited(
             context.read<TransactionProvider>().fetchTransactions(auth.userId));
       }
@@ -345,7 +340,7 @@ class ExpenseTrackerApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: themeProvider),
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => ProfileProvider()),
         ChangeNotifierProvider(create: (_) => TransactionProvider()),
         ChangeNotifierProvider(create: (_) => CategoryProvider()),
         ChangeNotifierProvider(create: (_) => BudgetProvider()),
@@ -379,7 +374,6 @@ class ExpenseTrackerApp extends StatelessWidget {
                       builder: (_, __) => AppLockGate(
                         enabled: AppLock.enabled.value,
                         authenticate: AppLock.authenticate,
-                        onSignOut: () => _signOutFromLock(context),
                         grace: AppLock.grace.value,
                         child: MediaQuery.withClampedTextScaling(
                           minScaleFactor: 1.0,
@@ -397,14 +391,4 @@ class ExpenseTrackerApp extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The lock screen's way out when the device check cannot pass.
-Future<void> _signOutFromLock(BuildContext context) async {
-  final auth = context.read<AuthProvider>();
-  final wipe = wipeLocalSession(context);
-  await auth.logout();
-  await wipe;
-  _navigatorKey.currentState
-      ?.pushNamedAndRemoveUntil('/login_screen', (_) => false);
 }

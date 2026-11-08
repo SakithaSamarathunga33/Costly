@@ -3,11 +3,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/transaction_model.dart';
-import '../../providers/auth_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/wallet_provider.dart';
-import '../../services/cloudinary_service.dart';
 import '../../utils/category_order.dart';
 import '../../utils/top_toast.dart';
 import '../inputs/category_selector.dart';
@@ -54,7 +53,7 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final auth = Provider.of<AuthProvider>(context, listen: false);
+      final auth = Provider.of<ProfileProvider>(context, listen: false);
       if (auth.userId.isNotEmpty) {
         Provider.of<CategoryProvider>(context, listen: false)
             .fetchCustomCategories(auth.userId);
@@ -64,7 +63,7 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
 
   @override
   Widget build(BuildContext context) {
-    final auth = Provider.of<AuthProvider>(context);
+    final auth = Provider.of<ProfileProvider>(context);
     final cats = Provider.of<CategoryProvider>(context);
     final txProvider = Provider.of<TransactionProvider>(context, listen: false);
     final walletProvider = Provider.of<WalletProvider>(context);
@@ -91,7 +90,6 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
       initial: widget.initial,
       lastDate: widget.lastDate,
       initialCategory: widget.initialCategory,
-      receiptsEnabled: CloudinaryService.isConfigured,
       wallets: wallets,
       initialWalletId: initialWalletId,
       recentCategories: usageOrder(txProvider.allTransactions),

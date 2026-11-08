@@ -1,8 +1,6 @@
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_core_platform_interface/test.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/models/wallet_model.dart';
-import 'package:expense_tracker/providers/auth_provider.dart';
+import 'package:expense_tracker/providers/profile_provider.dart';
 import 'package:expense_tracker/providers/transaction_provider.dart';
 import 'package:expense_tracker/providers/wallet_provider.dart';
 import 'package:expense_tracker/screens/transfer_sheet.dart';
@@ -80,7 +78,7 @@ Future<(TransactionProvider, WalletProvider)> _providers(
 Widget _app(TransactionProvider tx, WalletProvider w, Widget home) =>
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => ProfileProvider()),
         ChangeNotifierProvider.value(value: tx),
         ChangeNotifierProvider.value(value: w),
       ],
@@ -98,8 +96,6 @@ Future<void> _keys(WidgetTester tester, String value) async {
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    setupFirebaseCoreMocks();
-    await Firebase.initializeApp();
   });
 
   testWidgets('starts from the default wallet into the other one and saves',

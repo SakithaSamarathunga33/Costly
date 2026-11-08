@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,7 +29,7 @@ void main() {
       'amount': 10,
       'type': 'expense',
       'category': 'Food',
-      'date': Timestamp.fromDate(DateTime(2025, 1, 1)),
+      'date': DateTime(2025, 1, 1).toIso8601String(),
     }, 'old');
     expect(back.receiptUrl, isNull);
     expect(back.splitId, isNull);

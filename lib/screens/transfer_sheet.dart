@@ -4,7 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../models/transaction_model.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
@@ -97,7 +97,7 @@ class _TransferSheetState extends State<TransferSheet> {
       showTopToast(context, 'Pick two different wallets', isError: true);
       return;
     }
-    final auth = context.read<AuthProvider>();
+    final auth = context.read<ProfileProvider>();
     final tx = context.read<TransactionProvider>();
     setState(() => _saving = true);
     final initial = widget.initial;
@@ -133,7 +133,7 @@ class _TransferSheetState extends State<TransferSheet> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final wallets = context.watch<WalletProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.watch<ProfileProvider>();
     _defaults(wallets);
     String name(String? id) => wallets.byId(id)?.name ?? 'Wallet';
     final now = DateTime.now();

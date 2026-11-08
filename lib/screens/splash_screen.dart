@@ -4,14 +4,14 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../widgets/brand_mark.dart';
-import 'login_screen.dart';
 import 'main_shell.dart';
+import 'setup_screen.dart';
 
 /// The launch screen from the design's `Costly Splash`.
 ///
@@ -29,8 +29,8 @@ class CostlySplashScreen extends StatefulWidget {
   /// Where the splash hands off: the tab shell, never a bare tab screen,
   /// which would arrive without the nav bar.
   @visibleForTesting
-  static Widget handoffTarget({required bool loggedIn}) =>
-      loggedIn ? const MainShell() : const LoginScreen();
+  static Widget handoffTarget({required bool isSetUp}) =>
+      isSetUp ? const MainShell() : const SetupScreen();
 
   @override
   State<CostlySplashScreen> createState() => _CostlySplashScreenState();
@@ -92,7 +92,7 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
 
   Future<void> _start() async {
     if (!mounted) return;
-    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final auth = Provider.of<ProfileProvider>(context, listen: false);
     final tx = Provider.of<TransactionProvider>(context, listen: false);
 
     if (_reduced) {
@@ -111,7 +111,7 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
     final wallets = Provider.of<WalletProvider>(context, listen: false);
     Future<void> load() async {
       await auth.initialize();
-      if (auth.isLoggedIn) {
+      if (auth.isSetUp) {
         // Independent reads, so they run together. The splash owns the one
         // cold-start transactions fetch; Home skips it once this has loaded.
         await Future.wait([
@@ -137,9 +137,8 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
         duration: _reduced ? Duration.zero : null);
     if (!mounted) return;
 
-    final loggedIn = auth.isLoggedIn;
     Navigator.of(context).pushAndRemoveUntil(
-      _handoffRoute(CostlySplashScreen.handoffTarget(loggedIn: loggedIn)),
+      _handoffRoute(CostlySplashScreen.handoffTarget(isSetUp: auth.isSetUp)),
       (_) => false,
     );
   }
