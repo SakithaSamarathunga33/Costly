@@ -11,6 +11,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../utils/friendly_error.dart';
+import '../utils/attempt_write.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/app_fab.dart';
@@ -121,8 +122,12 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                 destructive: true,
                               );
                               if (!ok || !context.mounted) return;
-                              await provider.deleteDebt(debt.id);
-                              if (context.mounted) {
+                              final deleted = await attemptWrite(
+                                context,
+                                () => provider.deleteDebt(debt.id),
+                                failure: "Couldn't delete ${debt.name}",
+                              );
+                              if (deleted && context.mounted) {
                                 showTopToast(context, '${debt.name} deleted');
                               }
                             },

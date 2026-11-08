@@ -10,6 +10,7 @@ import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../utils/attempt_write.dart';
 import '../utils/constants.dart';
 import '../utils/friendly_error.dart';
 import '../utils/top_toast.dart';
@@ -39,13 +40,17 @@ class WalletsScreen extends StatelessWidget {
       amountLabel: 'Opening balance',
     );
     if (r == null || !context.mounted) return;
-    await context.read<WalletProvider>().add(
-          userId: context.read<ProfileProvider>().userId,
-          name: r.name,
-          icon: r.iconKey,
-          color: r.colorValue,
-          openingBalance: r.amount ?? 0,
-        );
+    await attemptWrite(
+      context,
+      () => context.read<WalletProvider>().add(
+            userId: context.read<ProfileProvider>().userId,
+            name: r.name,
+            icon: r.iconKey,
+            color: r.colorValue,
+            openingBalance: r.amount ?? 0,
+          ),
+      failure: "Couldn't add the wallet",
+    );
   }
 
   Future<void> _edit(BuildContext context, WalletModel w) async {
@@ -60,12 +65,16 @@ class WalletsScreen extends StatelessWidget {
       initialAmount: w.openingBalance,
     );
     if (r == null || !context.mounted) return;
-    await context.read<WalletProvider>().update(w.copyWith(
-          name: r.name,
-          icon: r.iconKey,
-          color: r.colorValue,
-          openingBalance: r.amount ?? w.openingBalance,
-        ));
+    await attemptWrite(
+      context,
+      () => context.read<WalletProvider>().update(w.copyWith(
+            name: r.name,
+            icon: r.iconKey,
+            color: r.colorValue,
+            openingBalance: r.amount ?? w.openingBalance,
+          )),
+      failure: "Couldn't save the wallet",
+    );
   }
 
   Future<void> _delete(BuildContext context, WalletModel w) async {

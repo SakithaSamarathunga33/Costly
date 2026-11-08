@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
+import '../utils/attempt_write.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/confirm_dialog.dart';
@@ -138,7 +139,11 @@ class _RecurringTransactionsScreenState
                                   item: item,
                                   symbol: symbol,
                                   customCats: customCats,
-                                  onToggle: () => provider.toggleActive(item),
+                                  onToggle: () => attemptWrite(
+                                    context,
+                                    () => provider.toggleActive(item),
+                                    failure: "Couldn't update ${item.title}",
+                                  ),
                                   onEdit: () => _showSheet(context, auth.userId,
                                       existing: item),
                                   onDelete: () async {
@@ -151,8 +156,12 @@ class _RecurringTransactionsScreenState
                                       destructive: true,
                                     );
                                     if (!ok || !context.mounted) return;
-                                    await provider.delete(item.id);
-                                    if (context.mounted) {
+                                    final deleted = await attemptWrite(
+                                      context,
+                                      () => provider.delete(item.id),
+                                      failure: "Couldn't delete ${item.title}",
+                                    );
+                                    if (deleted && context.mounted) {
                                       showTopToast(
                                           context, '${item.title} deleted');
                                     }

@@ -11,6 +11,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
+import '../utils/attempt_write.dart';
 import '../utils/top_toast.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/feedback/app_button.dart';
@@ -519,8 +520,14 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
           destructive: true,
         );
         if (!ok || !context.mounted) return;
-        await provider.deleteGoal(goal.id);
-        if (context.mounted) showTopToast(context, '${goal.name} deleted');
+        final deleted = await attemptWrite(
+          context,
+          () => provider.deleteGoal(goal.id),
+          failure: "Couldn't delete ${goal.name}",
+        );
+        if (deleted && context.mounted) {
+          showTopToast(context, '${goal.name} deleted');
+        }
       },
       itemBuilder: (_) => [
         PopupMenuItem(

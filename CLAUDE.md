@@ -451,7 +451,7 @@ Spec: `docs/superpowers/specs/2026-10-05-insight-engine-design.md`.
 
 ### Writes
 
-Every service write goes through `committed()` in `database_service.dart`, which runs it against the database and, on failure, logs it, publishes on `WriteFailures.notifier` (the root toaster in `main.dart` shows it and the UI reconciles) and rethrows, so a caller never treats a failed write as saved. Multi-row writes use one sembast transaction, so they land whole or not at all.
+Every service write goes through `committed()` in `database_service.dart`, which runs it against the database and, on failure, logs it, publishes on `WriteFailures.notifier` (the root toaster in `main.dart` shows it and the UI reconciles) and rethrows, so a caller never treats a failed write as saved. Screens with no error state of their own wrap the call in `attemptWrite` (`lib/utils/attempt_write.dart`), whose specific toast replaces the general one. Multi-row writes use one sembast transaction, so they land whole or not at all.
 
 ### App Lock
 
