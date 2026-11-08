@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
 import 'database_service.dart';
 import 'local_photos.dart';
 import '../models/user_model.dart';
@@ -16,13 +20,19 @@ class ProfileService {
     await committed((db) => _store.record(kLocalUserId).put(db, user.toMap()));
   }
 
-  /// Deletes every record and receipt photo, keeping the profile.
+  /// Deletes every record and receipt photo, keeping the profile. A photo that
+  /// cannot be removed now goes in the next start-up sweep, since no record
+  /// points at it any more; it must not make a finished erase look failed.
   Future<void> eraseRecords() async {
     await committed((db) => db.transaction((txn) async {
           for (final name in kLocalStoreNames) {
             if (name != 'profile') await localStore(name).drop(txn);
           }
         }));
-    await LocalPhotos.deleteFolder(kReceiptsFolder);
+    try {
+      await LocalPhotos.deleteFolder(kReceiptsFolder);
+    } on FileSystemException catch (e) {
+      debugPrint('Erase receipts: $e');
+    }
   }
 }

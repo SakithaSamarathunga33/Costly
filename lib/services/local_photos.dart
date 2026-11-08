@@ -25,6 +25,12 @@ class LocalPhotos {
   /// Must finish before the first photo is drawn: [fileOf] is synchronous.
   static Future<void> init() async {
     _root ??= await getApplicationSupportDirectory();
+    // A restore killed part-way leaves this behind, possibly gigabytes of it.
+    try {
+      if (await staging.exists()) await staging.delete(recursive: true);
+    } on FileSystemException catch (e) {
+      debugPrint('Restore staging cleanup: $e');
+    }
   }
 
   @visibleForTesting
@@ -92,12 +98,20 @@ class LocalPhotos {
   /// folders, so moving them in is a rename rather than a copy.
   static Directory get staging => Directory('$_rootPath/restore-staging');
 
-  /// Replaces both photo folders with the ones in [source].
+  /// Replaces both photo folders with the ones in [source]. The old folder
+  /// moves aside into [source] first, so a failed move can put it back.
   static Future<void> replaceAllFrom(Directory source) async {
     for (final folder in const [kReceiptsFolder, kAvatarsFolder]) {
-      await deleteFolder(folder);
+      final current = Directory('$_rootPath/$folder');
+      final previous = Directory('${source.path}/previous-$folder');
       final incoming = Directory('${source.path}/$folder');
-      if (await incoming.exists()) await incoming.rename('$_rootPath/$folder');
+      if (await current.exists()) await current.rename(previous.path);
+      try {
+        if (await incoming.exists()) await incoming.rename(current.path);
+      } on FileSystemException {
+        if (await previous.exists()) await previous.rename(current.path);
+        rethrow;
+      }
     }
   }
 }

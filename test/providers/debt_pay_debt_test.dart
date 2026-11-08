@@ -7,12 +7,14 @@ import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeDebts extends DebtService {
-  _FakeDebts(this.stored);
+  _FakeDebts(this.stored, {this.failUpdate = false});
   final List<DebtModel> stored;
+  final bool failUpdate;
   @override
   Future<List<DebtModel>> getAll(String userId) async => List.of(stored);
   @override
   Future<void> update(DebtModel debt) async {
+    if (failUpdate) throw Exception('disk full');
     final i = stored.indexWhere((d) => d.id == debt.id);
     stored[i] = debt;
   }
@@ -118,5 +120,46 @@ void main() {
     expect(ok, isFalse);
     expect(debts.debts.single.paidAmount, 0);
     expect(provider.error, isNotNull);
+  });
+
+  group('when the payment cannot be saved, no money moves', () {
+    Future<(DebtProvider, _FakeTx, TransactionProvider)> failingUpdates(
+        DebtModel debt) async {
+      final debts = DebtProvider(service: _FakeDebts([debt], failUpdate: true));
+      await debts.fetchDebts('u1');
+      final tx = _FakeTx();
+      return (debts, tx, TransactionProvider(service: tx));
+    }
+
+    test('for an ordinary debt, so a retry cannot book it twice', () async {
+      final debt = _debt('owed_by_me');
+      final (debts, tx, provider) = await failingUpdates(debt);
+
+      await expectLater(
+          debts.payDebt(debt, 100, 'u1', provider), throwsA(isA<Exception>()));
+
+      expect(tx.added, isEmpty);
+    });
+
+    test('for a pay-later installment', () async {
+      final plan = DebtModel(
+        id: 'd1',
+        userId: 'u1',
+        name: 'Phone',
+        person: 'Koko',
+        totalAmount: 300,
+        debtType: 'owed_by_me',
+        createdAt: DateTime(2026, 1, 1),
+        installments: 3,
+        purchaseDate: DateTime(2026, 1, 1),
+        category: 'Shopping',
+      );
+      final (debts, tx, provider) = await failingUpdates(plan);
+
+      await expectLater(debts.bookInstallment(plan, 'u1', provider),
+          throwsA(isA<Exception>()));
+
+      expect(tx.added, isEmpty);
+    });
   });
 }

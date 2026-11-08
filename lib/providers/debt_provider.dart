@@ -112,35 +112,48 @@ class DebtProvider extends ChangeNotifier {
     final title =
         '${iOwe ? 'Paid' : 'Received from'} ${debt.person} · ${debt.name}';
     final add = iOwe ? transactions.addExpense : transactions.addIncome;
-    final added = await add(
-      userId: userId,
-      title: title,
-      amount: applied,
-      category: 'Other',
-      date: DateTime.now(),
+    return _bookWithPayment(
+      debt,
+      applied,
+      () => add(
+        userId: userId,
+        title: title,
+        amount: applied,
+        category: 'Other',
+        date: DateTime.now(),
+      ),
     );
-    if (!added) return false;
-    await recordPayment(debt.id, applied);
-    return true;
   }
 
   /// Books one installment: an expense in the plan's category dated today,
   /// then the matching payment on the plan. False, with nothing recorded,
   /// when the expense could not be added.
   Future<bool> bookInstallment(
-      DebtModel debt, String userId, TransactionProvider transactions) async {
+      DebtModel debt, String userId, TransactionProvider transactions) {
     final amount = debt.nextInstallmentAmount;
     final n = debt.paidInstallments + 1;
-    final added = await transactions.addExpense(
-      userId: userId,
-      title: '${debt.person} · ${debt.name} ($n/${debt.installments})',
-      amount: amount,
-      category: debt.category,
-      date: DateTime.now(),
+    return _bookWithPayment(
+      debt,
+      amount,
+      () => transactions.addExpense(
+        userId: userId,
+        title: '${debt.person} · ${debt.name} ($n/${debt.installments})',
+        amount: amount,
+        category: debt.category,
+        date: DateTime.now(),
+      ),
     );
-    if (!added) return false;
+  }
+
+  /// Records the payment before booking the money, so a failed payment (it
+  /// throws) leaves nothing booked and a retry cannot book the money twice.
+  /// A booking that fails takes the payment back off.
+  Future<bool> _bookWithPayment(
+      DebtModel debt, double amount, Future<bool> Function() book) async {
     await recordPayment(debt.id, amount);
-    return true;
+    final booked = await book();
+    if (!booked) await recordPayment(debt.id, -amount);
+    return booked;
   }
 
   Future<void> deleteDebt(String id) async {

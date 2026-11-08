@@ -26,10 +26,11 @@ import '../widgets/inputs/app_text_field.dart';
 /// The word typed to confirm an erase when App Lock is off.
 const kEraseConfirmWord = 'ERASE';
 
-/// Drops what the providers hold, exported files and reminders (installment
-/// texts name debts), then reads everything back from the database. Reads the
-/// providers before the first await, so `context` need not outlive the call.
-Future<void> _reloadAll(BuildContext context) async {
+/// Returns the step that drops what the providers hold, exported files and
+/// reminders (installment texts name debts), then reads everything back from
+/// the database. Taken before any await, so it still runs if the screen has
+/// gone by the time the data has changed.
+Future<void> Function() _reloaderOf(BuildContext context) {
   final profile = context.read<ProfileProvider>();
   final transactions = context.read<TransactionProvider>();
   final categories = context.read<CategoryProvider>();
@@ -39,41 +40,43 @@ Future<void> _reloadAll(BuildContext context) async {
   final recurring = context.read<RecurringTransactionProvider>();
   final wallets = context.read<WalletProvider>();
 
-  for (final clear in <VoidCallback>[
-    transactions.clear,
-    categories.clear,
-    budgets.clear,
-    debts.clear,
-    goals.clear,
-    recurring.clear,
-    wallets.clear,
-  ]) {
-    clear();
-  }
-  await deleteStatements();
-  try {
-    final notifications = NotificationService();
-    await notifications.cancelAll();
-    // The daily "log your expenses" nudge does not depend on the records.
-    await notifications.restoreDailyReminder();
-  } catch (e) {
-    debugPrint('Reminder cleanup: $e');
-  }
+  return () async {
+    for (final clear in <VoidCallback>[
+      transactions.clear,
+      categories.clear,
+      budgets.clear,
+      debts.clear,
+      goals.clear,
+      recurring.clear,
+      wallets.clear,
+    ]) {
+      clear();
+    }
+    await deleteStatements();
+    try {
+      final notifications = NotificationService();
+      await notifications.cancelAll();
+      // The daily "log your expenses" nudge does not depend on the records.
+      await notifications.restoreDailyReminder();
+    } catch (e) {
+      debugPrint('Reminder cleanup: $e');
+    }
 
-  await profile.initialize();
-  final userId = profile.userId;
-  // The providers catch their own fetch errors into `error`. Recurring goes
-  // first because it books any due rows the transactions fetch should see.
-  await recurring.fetchAndProcess(userId);
-  await Future.wait([
-    transactions.fetchTransactions(userId),
-    categories.fetchCustomCategories(userId),
-    budgets.fetchBudget(userId, DateTime.now()),
-    debts.fetchDebts(userId),
-    goals.fetchGoals(userId),
-    // After an erase this recreates the default wallet.
-    wallets.fetch(userId),
-  ]);
+    await profile.initialize();
+    final userId = profile.userId;
+    // The providers catch their own fetch errors into `error`. Recurring goes
+    // first because it books any due rows the transactions fetch should see.
+    await recurring.fetchAndProcess(userId);
+    await Future.wait([
+      transactions.fetchTransactions(userId),
+      categories.fetchCustomCategories(userId),
+      budgets.fetchBudget(userId, DateTime.now()),
+      debts.fetchDebts(userId, currencySymbol: profile.currencySymbol),
+      goals.fetchGoals(userId),
+      // After an erase this recreates the default wallet.
+      wallets.fetch(userId),
+    ]);
+  };
 }
 
 /// Owns its controller so it lives as long as the sheet, including the
@@ -109,6 +112,7 @@ class _EraseWordFieldState extends State<_EraseWordField> {
 /// App Lock when it is on, otherwise a typed word.
 Future<void> eraseAllData(BuildContext context) async {
   final profile = context.read<ProfileProvider>();
+  final reload = _reloaderOf(context);
   final locked = AppLock.enabled.value;
   var typed = '';
   final ok = await showConfirmDialog(
@@ -140,8 +144,7 @@ Future<void> eraseAllData(BuildContext context) async {
     }
     return;
   }
-  if (!context.mounted) return;
-  await _reloadAll(context);
+  await reload();
   if (context.mounted) showTopToast(context, 'All data erased');
 }
 
@@ -180,6 +183,7 @@ Future<void> backUpData(BuildContext context) async {
 Future<bool> restoreData(BuildContext context,
     {bool confirmReplace = true}) async {
   final profile = context.read<ProfileProvider>();
+  final reload = _reloaderOf(context);
   if (confirmReplace) {
     final ok = await showConfirmDialog(
       context,
@@ -197,12 +201,18 @@ Future<bool> restoreData(BuildContext context,
     if (picked.isEmpty) return false;
     final path = picked.single.path;
     if (path == null) throw const BackupException("Couldn't open that file");
-    await BackupService().restore(File(path));
-    if (!context.mounted) return false;
-    await _reloadAll(context);
+    final photosRestored = await BackupService().restore(File(path));
+    await reload();
     // A restored profile already has the currency its owner picked.
     await profile.updateCurrency(profile.userCurrency);
-    if (context.mounted) showTopToast(context, 'Backup restored');
+    if (context.mounted) {
+      showTopToast(
+          context,
+          photosRestored
+              ? 'Backup restored'
+              : 'Records restored, but the photos could not be',
+          isError: !photosRestored);
+    }
     return true;
   } on BackupException catch (e) {
     if (context.mounted) showTopToast(context, e.message, isError: true);

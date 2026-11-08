@@ -11,6 +11,17 @@ import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
+int _indexOf(List<int> haystack, List<int> needle) {
+  for (var i = 0; i <= haystack.length - needle.length; i++) {
+    var j = 0;
+    while (j < needle.length && haystack[i + j] == needle[j]) {
+      j++;
+    }
+    if (j == needle.length) return i;
+  }
+  return -1;
+}
+
 void main() {
   late Directory work;
   late BackupService backup;
@@ -198,6 +209,55 @@ void main() {
           validManifest(transactions: {'t1': row(amount: 'lots')})));
     });
 
+    test('a date no real record could have', () async {
+      final manifest = validManifest();
+      (manifest['stores']! as Map<String, Object?>)['recurring_transactions'] =
+          {
+        'r1': {
+          'title': 'Rent',
+          'amount': 5,
+          'type': 'expense',
+          'category': 'Bills',
+          'frequency': 'daily',
+          'isActive': true,
+          'nextDueDate': '-271821-04-20T00:00:00Z',
+        },
+      };
+      await expectRejected(await zipOf(manifest));
+    });
+
+    test('a date that cannot be read', () async {
+      await expectRejected(await zipOf(
+          validManifest(transactions: {'t1': row()..['date'] = 'soon'})));
+    });
+
+    test('an amount too large to be real', () async {
+      await expectRejected(
+          await zipOf(validManifest(transactions: {'t1': row(amount: 1e13)})));
+    });
+
+    test('an amount too small to be real', () async {
+      await expectRejected(await zipOf(
+          validManifest(transactions: {'t1': row(amount: 1e-300)})));
+    });
+
+    test('a photo whose bytes were changed', () async {
+      final body = utf8.encode(jsonEncode(validManifest()));
+      final photo = List<int>.generate(4096, (i) => i % 251);
+      final archive = Archive()
+        ..addFile(ArchiveFile(kBackupManifestName, body.length, body))
+        ..addFile(
+            ArchiveFile.noCompress('receipts/a.jpg', photo.length, photo));
+      final bytes = ZipEncoder().encode(archive);
+      final at = _indexOf(bytes, photo.sublist(0, 64));
+      expect(at, isNonNegative);
+      bytes[at + 2000] ^= 0xFF;
+      final file = File('${work.path}/flipped.zip');
+      await file.writeAsBytes(bytes);
+
+      await expectRejected(file);
+    });
+
     test('a receipt pointing outside the photo folders', () async {
       await expectRejected(await zipOf(validManifest(
           transactions: {'t1': row(receipt: '../../costly.db')})));
@@ -220,6 +280,15 @@ void main() {
         .whereType<File>()
         .where((f) => f.path.contains('escaped'));
     expect(escaped, isEmpty);
+  });
+
+  test('a staging folder left by a killed restore is cleared at start-up',
+      () async {
+    await LocalPhotos.staging.create(recursive: true);
+
+    await LocalPhotos.init();
+
+    expect(await LocalPhotos.staging.exists(), isFalse);
   });
 
   test('a restore leaves no staging folder behind', () async {

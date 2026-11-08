@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
+import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -19,8 +20,27 @@ const kBackupManifestName = 'costly-backup.json';
 const kBackupFormat = 'costly-backup';
 const kBackupVersion = 1;
 
-/// Largest backup a restore will read, so a crafted zip cannot fill the phone.
-const _kMaxBackupBytes = 2 * 1024 * 1024 * 1024;
+// Limits on what a restore will read, so a crafted zip cannot exhaust the
+// phone's memory or storage. Generous enough for years of real receipts.
+const _kMaxBackupBytes = 4 * 1024 * 1024 * 1024;
+const _kMaxManifestBytes = 64 * 1024 * 1024;
+const _kMaxPhotoBytes = 25 * 1024 * 1024;
+const _kMaxEntries = 100000;
+
+// Beyond these no real record can go. Anything past them is damage, and a
+// date or amount the app was never meant to handle could stop it starting.
+const _kMaxAmount = 1e12;
+const _kMinAmount = 1e-6;
+const _kStoredDateFields = {
+  'date',
+  'nextDueDate',
+  'endDate',
+  'createdAt',
+  'updatedAt',
+  'deadline',
+  'dueDate',
+  'purchaseDate',
+};
 
 /// A backup that cannot be restored. [message] is safe to show to the user.
 class BackupException implements Exception {
@@ -74,8 +94,9 @@ class BackupService {
 
   /// Replaces everything on this install with [file]. The whole file is
   /// checked and its photos unpacked first, and the records swap in one
-  /// transaction, so a bad file changes nothing.
-  Future<void> restore(File file) async {
+  /// transaction, so a bad file changes nothing. Returns false in the one
+  /// partial case: the records came back but the photos could not be moved in.
+  Future<bool> restore(File file) async {
     final staging = LocalPhotos.staging;
     final input = _open(file);
     try {
@@ -91,7 +112,13 @@ class BackupService {
               }
             }
           }));
-      await LocalPhotos.replaceAllFrom(staging);
+      try {
+        await LocalPhotos.replaceAllFrom(staging);
+        return true;
+      } on FileSystemException catch (e) {
+        debugPrint('Restore photos: $e');
+        return false;
+      }
     } finally {
       await input.close();
       if (await staging.exists()) await staging.delete(recursive: true);
@@ -110,8 +137,16 @@ class BackupService {
   // bad input (including Errors), so anything it throws means "not a backup".
   Archive _decode(InputFileStream input) {
     try {
-      final archive = ZipDecoder().decodeStream(input);
-      final total = archive.files.fold<int>(0, (sum, f) => sum + f.size);
+      // Entries inflate only when read, so these limits run before any of
+      // that work. `verify` makes reading an entry check its CRC.
+      final archive = ZipDecoder().decodeStream(input, verify: true);
+      if (archive.files.length > _kMaxEntries) throw _damaged;
+      var total = 0;
+      for (final f in archive.files) {
+        // A negative size means the entry would inflate without any limit.
+        if (f.size < 0) throw _damaged;
+        total += f.size;
+      }
       if (total > _kMaxBackupBytes) throw _damaged;
       return archive;
     } on BackupException {
@@ -124,6 +159,7 @@ class BackupService {
   _Stores _readStores(Archive archive) {
     final manifest = archive.findFile(kBackupManifestName);
     if (manifest == null) throw _notABackup;
+    if (manifest.size > _kMaxManifestBytes) throw _damaged;
     final Object? root;
     try {
       root = jsonDecode(utf8.decode(manifest.readBytes() ?? const []));
@@ -189,7 +225,34 @@ class BackupService {
         value['type'] as String;
         value['color'] as int;
     }
+    _checkDates(value);
+    _checkNumbers(value);
     return store == 'profile' ? value : {...value, 'userId': kLocalUserId};
+  }
+
+  void _checkDates(Map<String, dynamic> value) {
+    final earliest = DateTime(1900);
+    final latest = DateTime(2200);
+    for (final field in _kStoredDateFields) {
+      final raw = value[field];
+      if (raw == null) continue;
+      final date = DateTime.tryParse(raw as String);
+      if (date == null || date.isBefore(earliest) || date.isAfter(latest)) {
+        throw _damaged;
+      }
+    }
+  }
+
+  void _checkNumbers(Object? value) {
+    switch (value) {
+      case num n:
+        if (!n.isFinite || n.abs() > _kMaxAmount) throw _damaged;
+        if (n != 0 && n.abs() < _kMinAmount) throw _damaged;
+      case Map<String, dynamic> m:
+        m.values.forEach(_checkNumbers);
+      case List<dynamic> l:
+        l.forEach(_checkNumbers);
+    }
   }
 
   void _checkPhoto(String? name) {
@@ -197,7 +260,9 @@ class BackupService {
   }
 
   /// Writes only names matching [kPhotoNamePattern], so an entry like
-  /// `../../costly.db` cannot land outside the staging folder.
+  /// `../../costly.db` cannot land outside the staging folder. Each photo goes
+  /// straight to disk rather than through memory. A failed checksum means the
+  /// file was damaged, and it is caught here, before anything has changed.
   Future<void> _stagePhotos(Archive archive, Directory staging) async {
     if (await staging.exists()) await staging.delete(recursive: true);
     await staging.create(recursive: true);
@@ -205,7 +270,15 @@ class BackupService {
       if (!entry.isFile || !kPhotoNamePattern.hasMatch(entry.name)) continue;
       final target = File('${staging.path}/${entry.name}');
       await target.parent.create(recursive: true);
-      await target.writeAsBytes(entry.readBytes() ?? const []);
+      if (entry.size > _kMaxPhotoBytes) throw _damaged;
+      final output = OutputFileStream(target.path);
+      try {
+        entry.writeContent(output);
+      } on ArchiveException {
+        throw _damaged;
+      } finally {
+        await output.close();
+      }
     }
   }
 }

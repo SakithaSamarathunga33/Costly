@@ -74,6 +74,24 @@ void main() {
   });
 
   group('dueDatesUntil', () {
+    test('stops at the limit however old the template is', () {
+      final ancient = RecurringTransactionModel(
+        id: 'r',
+        userId: 'u',
+        title: 'x',
+        amount: 1,
+        type: 'expense',
+        category: 'Bills',
+        frequency: 'daily',
+        nextDueDate: DateTime(1900, 1, 1),
+      );
+
+      final dates = ancient.dueDatesUntil(DateTime(2026, 11, 8), limit: 5);
+
+      expect(dates, hasLength(5));
+      expect(dates.first, DateTime(1900, 1, 1));
+    });
+
     test('returns every missed month, not just one', () {
       final r = _template(frequency: 'monthly', next: DateTime(2026, 1, 5));
       expect(r.dueDatesUntil(DateTime(2026, 4, 10)), [

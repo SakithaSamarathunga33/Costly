@@ -84,7 +84,8 @@ class RecurringTransactionProvider extends ChangeNotifier {
       final item = _items[i];
       if (!item.isActive) continue;
 
-      final all = item.dueDatesUntil(now);
+      // One past the cap, so `all.length == due.length` still means "finished".
+      final all = item.dueDatesUntil(now, limit: maxRowsPerRun + 1);
       final due = all.take(maxRowsPerRun).toList();
       // A capped template still has rows to book next run: keep it active.
       final ended = all.length == due.length &&

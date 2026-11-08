@@ -134,15 +134,18 @@ class RecurringTransactionModel {
       '${date.day.toString().padLeft(2, '0')}';
 
   /// Every due date from [nextDueDate] up to and including today, stopping at
-  /// [endDate]. Empty when nothing is due yet.
-  List<DateTime> dueDatesUntil(DateTime now) {
+  /// [endDate]. Empty when nothing is due yet. Stops after [limit] dates, so a
+  /// template with a very old start date cannot build a list that fills memory.
+  List<DateTime> dueDatesUntil(DateTime now, {int? limit}) {
     final tomorrow = DateTime(now.year, now.month, now.day + 1);
     final end = endDate == null
         ? tomorrow
         : DateTime(endDate!.year, endDate!.month, endDate!.day + 1);
-    final limit = end.isBefore(tomorrow) ? end : tomorrow;
+    final last = end.isBefore(tomorrow) ? end : tomorrow;
     final dates = <DateTime>[];
-    for (var d = nextDueDate; d.isBefore(limit); d = nextAfter(d)) {
+    for (var d = nextDueDate;
+        d.isBefore(last) && (limit == null || dates.length < limit);
+        d = nextAfter(d)) {
       dates.add(d);
     }
     return dates;
