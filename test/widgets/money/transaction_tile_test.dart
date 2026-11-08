@@ -104,7 +104,8 @@ void main() {
     final colors = AppColors.light();
     expect(amountColour(tester, '− \$ 24.50'), colors.expense);
     await pump(MoneyType.transfer);
-    expect(tester.widgetList<Text>(find.byType(Text)).map((t) => t.style?.color),
+    expect(
+        tester.widgetList<Text>(find.byType(Text)).map((t) => t.style?.color),
         isNot(contains(colors.expense)));
   });
 }

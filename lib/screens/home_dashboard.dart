@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/debt_provider.dart';
@@ -114,12 +114,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
     _loadHideBalance();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final authProvider = Provider.of<ProfileProvider>(context, listen: false);
       final txProvider =
           Provider.of<TransactionProvider>(context, listen: false);
       final alreadyLoaded = _bootFetchedUserId == authProvider.userId &&
           txProvider.transactions.isNotEmpty;
-      if (authProvider.isLoggedIn && !alreadyLoaded) {
+      if (authProvider.isSetUp && !alreadyLoaded) {
         _bootFetchedUserId = authProvider.userId;
         // The splash (or login) already loaded the list; only fetch when it
         // did not, so a cold start reads the collection once.
@@ -154,7 +154,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
       }
       // Outside the gate: logout clears the wallets but leaves the
       // transactions flag, so a re-login would otherwise never reload them.
-      if (authProvider.isLoggedIn) {
+      if (authProvider.isSetUp) {
         unawaited(Provider.of<WalletProvider>(context, listen: false)
             .ensureLoaded(authProvider.userId));
       }
@@ -232,10 +232,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final colors = context.colors;
     // Narrow reads: a profile or wallet change no longer rebuilds all of Home.
     final currencySymbol =
-        context.select<AuthProvider, String>((a) => a.currencySymbol);
-    final userName = context.select<AuthProvider, String>((a) => a.userName);
+        context.select<ProfileProvider, String>((a) => a.currencySymbol);
+    final userName = context.select<ProfileProvider, String>((a) => a.userName);
     final picUrl =
-        context.select<AuthProvider, String?>((a) => a.userProfilePicUrl);
+        context.select<ProfileProvider, String?>((a) => a.userProfilePicUrl);
     final txProvider = Provider.of<TransactionProvider>(context);
     final overallBudget = context.select<BudgetProvider, double?>(
         (b) => b.hasOverallBudget ? b.budget!.overall : null);
@@ -252,7 +252,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final opening =
         context.select<WalletProvider, double>((w) => w.totalOpeningBalance);
     final currencyChosen =
-        context.select<AuthProvider, bool>((a) => a.currencyChosen);
+        context.select<ProfileProvider, bool>((a) => a.currencyChosen);
     final hasManyWallets =
         context.select<WalletProvider, bool>((w) => w.hasMany);
     // Wallet names show on transfer rows, so a rename must repaint them.

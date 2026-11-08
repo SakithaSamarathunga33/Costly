@@ -5,7 +5,7 @@ import '../widgets/layout/section_header.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/transaction_provider.dart';
@@ -48,7 +48,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
       _catCtrls.putIfAbsent(name, () => TextEditingController());
 
   Future<void> _loadMonth() async {
-    final auth = context.read<AuthProvider>();
+    final auth = context.read<ProfileProvider>();
     final provider = context.read<BudgetProvider>();
     if (auth.userId.isNotEmpty) await provider.fetchBudget(auth.userId, _month);
     if (!mounted) return;
@@ -89,7 +89,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      final auth = context.read<AuthProvider>();
+      final auth = context.read<ProfileProvider>();
       final cats = <String, double>{
         for (final e in _catCtrls.entries)
           if (_num(e.value) > 0) e.key: _num(e.value),
@@ -135,7 +135,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final symbol = context.watch<AuthProvider>().currencySymbol;
+    final symbol = context.watch<ProfileProvider>().currencySymbol;
     final tx = context.watch<TransactionProvider>();
     final cats = context.watch<CategoryProvider>().allExpenseCategories;
     final budgetState = context.watch<BudgetProvider>();

@@ -1,6 +1,6 @@
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/models/wallet_model.dart';
-import 'package:expense_tracker/providers/auth_provider.dart';
+import 'package:expense_tracker/providers/profile_provider.dart';
 import 'package:expense_tracker/providers/category_provider.dart';
 import 'package:expense_tracker/providers/transaction_provider.dart';
 import 'package:expense_tracker/providers/wallet_provider.dart';
@@ -9,8 +9,6 @@ import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/inputs/amount_input.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_form.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_form_host.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -32,8 +30,6 @@ class _FakeWallets extends WalletService {
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    setupFirebaseCoreMocks();
-    await Firebase.initializeApp();
   });
 
   late WalletProvider wallets;
@@ -54,7 +50,7 @@ void main() {
 
   Widget app(Widget host) => MultiProvider(
         providers: [
-          ChangeNotifierProvider(create: (_) => AuthProvider()),
+          ChangeNotifierProvider(create: (_) => ProfileProvider()),
           ChangeNotifierProvider(create: (_) => CategoryProvider()),
           ChangeNotifierProvider(create: (_) => TransactionProvider()),
           ChangeNotifierProvider.value(value: wallets),

@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 /// Transaction model for both expenses and income
 class TransactionModel {
   final String id;
@@ -12,7 +10,7 @@ class TransactionModel {
   final String notes;
   final List<String> tags;
 
-  /// Public Cloudinary link to a receipt photo; null when none.
+  /// Name of a receipt photo in [LocalPhotos]; null when none.
   final String? receiptUrl;
 
   /// Shared by the parts of one split bill; null for an ordinary row.
@@ -54,7 +52,7 @@ class TransactionModel {
   /// Default for [copyWith]'s `receiptUrl`, so `null` can mean "remove".
   static const Object keep = Object();
 
-  // Convert from Firestore document
+  // Convert from a stored record
   factory TransactionModel.fromMap(Map<String, dynamic> map, String id) {
     return TransactionModel(
       id: id,
@@ -63,9 +61,7 @@ class TransactionModel {
       amount: ((map['amount'] ?? 0) as num).toDouble(),
       type: (map['type'] as String?) ?? 'expense',
       category: (map['category'] as String?) ?? 'Other',
-      date: map['date'] is Timestamp
-          ? (map['date'] as Timestamp).toDate()
-          : DateTime.tryParse(map['date']?.toString() ?? '') ?? DateTime.now(),
+      date: DateTime.tryParse(map['date']?.toString() ?? '') ?? DateTime.now(),
       notes: (map['notes'] as String?) ?? '',
       tags: List<String>.from((map['tags'] as Iterable<dynamic>?) ?? []),
       receiptUrl: map['receiptUrl'] as String?,
@@ -75,7 +71,7 @@ class TransactionModel {
     );
   }
 
-  // Convert to Firestore document
+  // Convert to a stored record
   Map<String, dynamic> toMap() {
     return {
       'userId': userId,
@@ -83,7 +79,7 @@ class TransactionModel {
       'amount': amount,
       'type': type,
       'category': category,
-      'date': Timestamp.fromDate(date),
+      'date': date.toIso8601String(),
       'notes': notes,
       'tags': tags,
       if (receiptUrl != null) 'receiptUrl': receiptUrl,

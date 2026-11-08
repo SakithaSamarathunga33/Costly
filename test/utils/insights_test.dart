@@ -117,8 +117,7 @@ void main() {
     expect(kind(all, InsightKind.categoryChange), isNull);
   });
 
-  test('ranking puts watch before good and keeps one insight per category',
-      () {
+  test('ranking puts watch before good and keeps one insight per category', () {
     final all = run([
       tx('Food', 1000, DateTime(2026, 9, 2)),
       tx('Food', 1300, DateTime(2026, 10, 2)),
@@ -153,14 +152,13 @@ void main() {
         "Spending is on pace to pass this month's income by Rs 11,000.");
   });
 
-  test('budgetPace warns early and stays silent once the bell takes over',
-      () {
+  test('budgetPace warns early and stays silent once the bell takes over', () {
     final rows = [tx('Food', 12000, DateTime(2026, 10, 4))];
     final watch = kind(run(rows, now, budget: 30000), InsightKind.budgetPace)!;
     // 1,200 a day reaches 30,000 on day 25.
     expect(watch.tone, InsightTone.watch);
-    expect(watch.message,
-        "At this pace you'll pass your budget around the 25th.");
+    expect(
+        watch.message, "At this pace you'll pass your budget around the 25th.");
     expect(watch.route, '/budget_settings');
     final under = kind(
         run([tx('Food', 10000, DateTime(2026, 10, 4))], now, budget: 40000),
@@ -168,8 +166,8 @@ void main() {
     expect(under.tone, InsightTone.good);
     expect(under.message, 'On pace to finish Rs 9,000 under budget.');
     expect(
-        kind(run([tx('Food', 10000, DateTime(2026, 10, 4))], now,
-                budget: 12000),
+        kind(
+            run([tx('Food', 10000, DateTime(2026, 10, 4))], now, budget: 12000),
             InsightKind.budgetPace),
         isNull);
   });
@@ -222,8 +220,8 @@ void main() {
     );
     final i = kind(all, InsightKind.upcoming)!;
     expect(i.tone, InsightTone.neutral);
-    expect(i.message,
-        'Rs 5,570 due in the next 7 days: Netflix, VPS and 2 more.');
+    expect(
+        i.message, 'Rs 5,570 due in the next 7 days: Netflix, VPS and 2 more.');
     expect(i.route, '/recurring_transactions');
   });
 
@@ -238,8 +236,7 @@ void main() {
     expect(i.message, 'Rs 6,000 on Shopping (Shoes), about 3× your usual.');
     expect(i.category, 'Shopping');
     // Four earlier rows are too few to know what is usual.
-    expect(kind(run(rows.sublist(1), now), InsightKind.unusualExpense),
-        isNull);
+    expect(kind(run(rows.sublist(1), now), InsightKind.unusualExpense), isNull);
   });
 
   test('spendJump flags a payment that grew month on month', () {
@@ -293,8 +290,8 @@ void main() {
       tx('Gifts', 500, DateTime(2026, 10, 2)),
     ], now);
     expect(
-        all.where(
-            (i) => i.kind == InsightKind.categoryChange && i.category == 'Gifts'),
+        all.where((i) =>
+            i.kind == InsightKind.categoryChange && i.category == 'Gifts'),
         isEmpty);
   });
 

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../theme/app_colors.dart';
@@ -88,7 +88,7 @@ class _TransactionTypeListScreenState extends State<TransactionTypeListScreen> {
     final colors = context.colors;
     final txProvider = Provider.of<TransactionProvider>(context);
     final symbol =
-        context.select<AuthProvider, String>((a) => a.currencySymbol);
+        context.select<ProfileProvider, String>((a) => a.currencySymbol);
     final customCats = Provider.of<CategoryProvider>(context).customCategories;
     final list = _sorted(txProvider);
     final total = _isIncome ? txProvider.totalIncome : txProvider.totalExpenses;

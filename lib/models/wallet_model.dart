@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 /// A place money sits: cash, a bank account, a card.
 class WalletModel {
   const WalletModel({
@@ -39,9 +37,8 @@ class WalletModel {
         color: (map['color'] as num?)?.toInt() ?? 0xFF9B6BD6,
         openingBalance: ((map['openingBalance'] ?? 0) as num).toDouble(),
         isDefault: (map['isDefault'] as bool?) ?? false,
-        createdAt: map['createdAt'] is Timestamp
-            ? (map['createdAt'] as Timestamp).toDate()
-            : DateTime.now(),
+        createdAt: DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
+            DateTime.now(),
       );
 
   Map<String, dynamic> toMap() => {
@@ -51,7 +48,7 @@ class WalletModel {
         'color': color,
         'openingBalance': openingBalance,
         'isDefault': isDefault,
-        'createdAt': Timestamp.fromDate(createdAt),
+        'createdAt': createdAt.toIso8601String(),
       };
 
   WalletModel copyWith({

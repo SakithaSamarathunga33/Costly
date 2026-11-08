@@ -1,5 +1,3 @@
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:expense_tracker/providers/auth_provider.dart';
+import 'package:expense_tracker/providers/profile_provider.dart';
 import 'package:expense_tracker/providers/budget_provider.dart';
 import 'package:expense_tracker/providers/category_provider.dart';
 import 'package:expense_tracker/providers/debt_provider.dart';
@@ -25,14 +23,13 @@ import 'package:expense_tracker/screens/expense_list_screen.dart';
 import 'package:expense_tracker/screens/home_dashboard.dart';
 import 'package:expense_tracker/screens/income_list_screen.dart';
 import 'package:expense_tracker/screens/edit_profile.dart';
-import 'package:expense_tracker/screens/login_screen.dart';
+import 'package:expense_tracker/screens/setup_screen.dart';
 import 'package:expense_tracker/screens/main_shell.dart';
 import 'package:expense_tracker/screens/transfer_sheet.dart';
 import 'package:expense_tracker/screens/wallets_screen.dart';
 import 'package:expense_tracker/screens/notification_settings_screen.dart';
 import 'package:expense_tracker/screens/recurring_transactions_screen.dart';
 import 'package:expense_tracker/screens/splash_screen.dart';
-import 'package:expense_tracker/screens/register_screen.dart';
 import 'package:expense_tracker/screens/profile.dart';
 import 'package:expense_tracker/screens/savings_goals_screen.dart';
 import 'package:expense_tracker/screens/transactions_history.dart';
@@ -47,7 +44,7 @@ import 'package:expense_tracker/theme/app_theme.dart';
 // each provider to `dynamic` and nothing resolves at lookup time.
 List<SingleChildWidget> _providers() => [
       ChangeNotifierProvider(create: (_) => ThemeProvider()),
-      ChangeNotifierProvider(create: (_) => AuthProvider()),
+      ChangeNotifierProvider<ProfileProvider>(create: (_) => _NoDbProfile()),
       ChangeNotifierProvider(create: (_) => TransactionProvider()),
       ChangeNotifierProvider(create: (_) => CategoryProvider()),
       ChangeNotifierProvider(create: (_) => BudgetProvider()),
@@ -70,13 +67,18 @@ Widget _host(Widget screen, ThemeData theme, double textScale) => MultiProvider(
       ),
     );
 
+/// The splash calls `initialize`; the real one needs a database, which never
+/// answers under a widget test's simulated clock.
+class _NoDbProfile extends ProfileProvider {
+  @override
+  Future<void> initialize() async {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    setupFirebaseCoreMocks();
     SharedPreferences.setMockInitialValues({});
-    await Firebase.initializeApp();
   });
 
   final screens = <String, Widget Function()>{
@@ -94,8 +96,7 @@ void main() {
     'notifications': () => const NotificationSettingsScreen(),
     'add expense': () => const AddExpenseScreen(),
     'add income': () => const AddIncomeScreen(),
-    'login': () => const LoginScreen(),
-    'register': () => const RegisterScreen(),
+    'setup': () => const SetupScreen(),
     'shell': () => const MainShell(),
     'wallets': () => const WalletsScreen(),
     'transfer': () => const TransferSheet(),
@@ -263,9 +264,9 @@ void main() {
     expect(find.byType(TransactionsHistoryScreen), findsOneWidget);
   });
 
-  test('a logged-in splash hands off to the tab shell, not a bare Home', () {
-    expect(CostlySplashScreen.handoffTarget(loggedIn: true), isA<MainShell>());
+  test('the splash opens the tab shell once set up, otherwise setup', () {
+    expect(CostlySplashScreen.handoffTarget(isSetUp: true), isA<MainShell>());
     expect(
-        CostlySplashScreen.handoffTarget(loggedIn: false), isA<LoginScreen>());
+        CostlySplashScreen.handoffTarget(isSetUp: false), isA<SetupScreen>());
   });
 }

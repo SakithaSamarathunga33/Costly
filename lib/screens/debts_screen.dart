@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/debt_provider.dart';
 import '../providers/transaction_provider.dart';
@@ -11,6 +11,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../utils/friendly_error.dart';
+import '../utils/attempt_write.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/app_fab.dart';
@@ -47,7 +48,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<DebtProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.watch<ProfileProvider>();
     final symbol = auth.currencySymbol;
     final list = provider.debts
         .where((d) => _tab == 'paylater'
@@ -121,8 +122,12 @@ class _DebtsScreenState extends State<DebtsScreen> {
                                 destructive: true,
                               );
                               if (!ok || !context.mounted) return;
-                              await provider.deleteDebt(debt.id);
-                              if (context.mounted) {
+                              final deleted = await attemptWrite(
+                                context,
+                                () => provider.deleteDebt(debt.id),
+                                failure: "Couldn't delete ${debt.name}",
+                              );
+                              if (deleted && context.mounted) {
                                 showTopToast(context, '${debt.name} deleted');
                               }
                             },
@@ -164,7 +169,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
   Future<void> _payInstallment(
       BuildContext context, DebtModel debt, String userId) async {
     final n = debt.paidInstallments + 1;
-    final symbol = context.read<AuthProvider>().currencySymbol;
+    final symbol = context.read<ProfileProvider>().currencySymbol;
     final ok = await showConfirmDialog(
       context,
       title: 'Mark installment $n of ${debt.installments} paid?',
@@ -769,8 +774,17 @@ class _PaymentFormState extends State<_PaymentForm> {
     }
     setState(() => _saving = true);
     try {
-      await context.read<DebtProvider>().recordPayment(widget.debt.id, amount);
+      final transactions = context.read<TransactionProvider>();
+      final booked = await context
+          .read<DebtProvider>()
+          .payDebt(widget.debt, amount, widget.debt.userId, transactions);
       if (!mounted) return;
+      if (!booked) {
+        showTopToast(
+            context, transactions.error ?? 'Could not record the payment',
+            isError: true);
+        return;
+      }
       Navigator.pop(context);
       showTopToast(context, 'Payment recorded!');
     } catch (e) {
@@ -916,7 +930,7 @@ class _AddPayLaterFormState extends State<_AddPayLaterForm> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final symbol = context.watch<AuthProvider>().currencySymbol;
+    final symbol = context.watch<ProfileProvider>().currencySymbol;
     final options = context
         .watch<CategoryProvider>()
         .allExpenseCategories

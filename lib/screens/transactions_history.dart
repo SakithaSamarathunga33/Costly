@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../providers/transaction_provider.dart';
@@ -211,7 +211,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
       categories: cats,
       amountCeiling: maxAmount,
       currencySymbol:
-          Provider.of<AuthProvider>(context, listen: false).currencySymbol,
+          Provider.of<ProfileProvider>(context, listen: false).currencySymbol,
       wallets: [
         for (final w in context.read<WalletProvider>().wallets)
           WalletOption(
@@ -259,7 +259,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     final colors = context.colors;
     final txProvider = Provider.of<TransactionProvider>(context);
     final symbol =
-        context.select<AuthProvider, String>((a) => a.currencySymbol);
+        context.select<ProfileProvider, String>((a) => a.currencySymbol);
     final customCats = Provider.of<CategoryProvider>(context).customCategories;
     final filtered = _filtered(txProvider);
     final totalIn = filtered

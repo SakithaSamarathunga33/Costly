@@ -1,15 +1,13 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+
 import 'database_service.dart';
+import 'local_photos.dart';
 import '../models/transaction_model.dart';
 import '../utils/split.dart';
 
-/// Service handling transaction CRUD operations with Cloud Firestore.
+/// Service handling transaction CRUD operations on the device.
 class TransactionService {
-  // Late so a test double can extend this without a Firebase app.
-  late final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
-  CollectionReference<Map<String, dynamic>> get _transactions =>
-      _firestore.collection('transactions');
+  final LocalStore _transactions = localStore('transactions');
 
   /// Add a new transaction (expense or income)
   Future<TransactionModel> addTransaction({
@@ -29,10 +27,8 @@ class TransactionService {
     if (title.trim().isEmpty) throw Exception('Title is required');
     if (amount <= 0) throw Exception('Amount must be greater than zero');
 
-    final docRef = _transactions.doc();
-
     final transaction = TransactionModel(
-      id: docRef.id,
+      id: newLocalId(),
       userId: userId,
       title: title.trim(),
       amount: amount,
@@ -47,13 +43,14 @@ class TransactionService {
       toWalletId: toWalletId,
     );
 
-    await committed(docRef.set(transaction.toMap()));
+    await committed((db) =>
+        _transactions.record(transaction.id).put(db, transaction.toMap()));
     return transaction;
   }
 
   /// Saves one bill split across categories as linked expense rows in a
-  /// single batch. Every row shares a new `splitId` plus the bill's title,
-  /// date, notes, tags and receipt.
+  /// single transaction. Every row shares a new `splitId` plus the bill's
+  /// title, date, notes, tags and receipt.
   Future<List<TransactionModel>> addSplitTransactions({
     required String userId,
     required String title,
@@ -65,131 +62,91 @@ class TransactionService {
     String? walletId,
   }) async {
     if (title.trim().isEmpty) throw Exception('Title is required');
-    final splitId = _transactions.doc().id;
-    final batch = _firestore.batch();
-    final rows = <TransactionModel>[];
-    for (final part in parts) {
-      final ref = _transactions.doc();
-      final row = TransactionModel(
-        id: ref.id,
-        userId: userId,
-        title: title.trim(),
-        amount: part.amount,
-        type: 'expense',
-        category: part.category,
-        date: date,
-        notes: notes.trim(),
-        tags: tags,
-        receiptUrl: receiptUrl,
-        splitId: splitId,
-        walletId: walletId,
-      );
-      batch.set(ref, row.toMap());
-      rows.add(row);
-    }
-    await committed(batch.commit());
+    final splitId = newLocalId();
+    final rows = [
+      for (final part in parts)
+        TransactionModel(
+          id: newLocalId(),
+          userId: userId,
+          title: title.trim(),
+          amount: part.amount,
+          type: 'expense',
+          category: part.category,
+          date: date,
+          notes: notes.trim(),
+          tags: tags,
+          receiptUrl: receiptUrl,
+          splitId: splitId,
+          walletId: walletId,
+        ),
+    ];
+    await _putAll(rows);
     return rows;
   }
 
+  Future<void> _putAll(List<TransactionModel> rows) =>
+      committed((db) => db.transaction((txn) async {
+            for (final row in rows) {
+              await _transactions.record(row.id).put(txn, row.toMap());
+            }
+          }));
+
   /// Get all transactions for a user, sorted by newest first
   Future<List<TransactionModel>> getTransactions(String userId) async {
-    final snapshot =
-        await _transactions.where('userId', isEqualTo: userId).get();
-
-    final list = snapshot.docs
-        .map((doc) => TransactionModel.fromMap(doc.data(), doc.id))
-        .toList();
-    // Sort in Dart to avoid requiring a Firestore composite index
+    final records =
+        await _transactions.find(await LocalDb.db, finder: forUser(userId));
+    final list =
+        records.map((r) => TransactionModel.fromMap(r.value, r.key)).toList();
     list.sort((a, b) => b.date.compareTo(a.date));
     return list;
   }
 
   /// Delete a transaction
   Future<void> deleteTransaction(String transactionId) async {
-    await committed(_transactions.doc(transactionId).delete());
+    await committed((db) => _transactions.record(transactionId).delete(db));
   }
 
-  /// Delete multiple transactions (batched for Firestore limits).
+  /// Delete multiple transactions, all or none.
   Future<void> deleteTransactions(List<String> transactionIds) async {
     if (transactionIds.isEmpty) return;
-    for (var i = 0; i < transactionIds.length; i += 450) {
-      final batch = _firestore.batch();
-      for (final id in transactionIds.skip(i).take(450)) {
-        batch.delete(_transactions.doc(id));
-      }
-      await committed(batch.commit());
-    }
+    await committed((db) => _transactions.records(transactionIds).delete(db));
   }
 
-  /// Update an existing transaction
+  /// Update an existing transaction. The whole row is replaced, so a field
+  /// `toMap` leaves out (a removed receipt) does not survive the edit.
   Future<void> updateTransaction(TransactionModel transaction) async {
-    await committed(
-        _transactions.doc(transaction.id).update(updateMap(transaction)));
+    await committed((db) =>
+        _transactions.record(transaction.id).put(db, transaction.toMap()));
   }
 
-  /// Fields an edit writes. A removed receipt deletes the field rather than
-  /// leaving the old link behind.
-  static Map<String, dynamic> updateMap(TransactionModel t) => {
-        'title': t.title,
-        'amount': t.amount,
-        'type': t.type,
-        'category': t.category,
-        'date': Timestamp.fromDate(t.date),
-        'notes': t.notes,
-        'tags': t.tags,
-        'receiptUrl': t.receiptUrl ?? FieldValue.delete(),
-        // Null means the default wallet; the field is dropped, not written.
-        'walletId': t.walletId ?? FieldValue.delete(),
-        'toWalletId': t.toWalletId ?? FieldValue.delete(),
-      };
-
-  /// Partial updates for many rows at once, batched for Firestore limits.
+  /// Partial updates for many rows at once, all or none.
   Future<void> updateMany(Map<String, Map<String, dynamic>> byId) async {
-    final entries = byId.entries.toList();
-    for (var i = 0; i < entries.length; i += 450) {
-      final batch = _firestore.batch();
-      for (final e in entries.skip(i).take(450)) {
-        batch.update(_transactions.doc(e.key), e.value);
-      }
-      await committed(batch.commit());
-    }
+    await committed((db) => db.transaction((txn) async {
+          for (final e in byId.entries) {
+            await _transactions.record(e.key).update(txn, e.value);
+          }
+        }));
   }
 
   /// Delete all transactions for a user in a given category (optionally
   /// scoped to one transaction type).
   Future<void> deleteTransactionsByCategory(String userId, String category,
       [String? type]) async {
-    var query = _transactions
-        .where('userId', isEqualTo: userId)
-        .where('category', isEqualTo: category);
-    if (type != null) query = query.where('type', isEqualTo: type);
-    final snapshot = await query.get();
-    // Firestore batches hold at most 500 writes.
-    for (var i = 0; i < snapshot.docs.length; i += 450) {
-      final batch = _firestore.batch();
-      for (final doc in snapshot.docs.skip(i).take(450)) {
-        batch.delete(doc.reference);
-      }
-      await committed(batch.commit());
-    }
+    await committed((db) => _transactions.delete(db,
+        finder: Finder(
+            filter: Filter.and([
+          Filter.equals('userId', userId),
+          Filter.equals('category', category),
+          if (type != null) Filter.equals('type', type),
+        ]))));
   }
 
-  /// Re-creates [items] under new ids, each chunk of 450 in one batch (backs
-  /// the "Undo" after a delete, so a partial restore cannot happen within a
-  /// chunk).
+  /// Re-creates [items] under new ids, all or none (backs the "Undo" after a
+  /// delete).
   Future<List<TransactionModel>> restoreMany(
       List<TransactionModel> items) async {
-    final rows = <TransactionModel>[];
-    for (var i = 0; i < items.length; i += 450) {
-      final batch = _firestore.batch();
-      for (final t in items.skip(i).take(450)) {
-        final ref = _transactions.doc();
-        final row = t.copyWith(id: ref.id);
-        batch.set(ref, row.toMap());
-        rows.add(row);
-      }
-      await committed(batch.commit());
-    }
+    final rows = [for (final t in items) t.copyWith(id: newLocalId())];
+    await _putAll(rows);
     return rows;
   }
 
@@ -200,19 +157,30 @@ class TransactionService {
     required String newCategory,
     required String type,
   }) async {
-    final snapshot = await _transactions
-        .where('userId', isEqualTo: userId)
-        .where('type', isEqualTo: type)
-        .where('category', isEqualTo: oldCategory)
-        .get();
+    await committed((db) => _transactions.update(
+          db,
+          {'category': newCategory},
+          finder: Finder(
+              filter: Filter.and([
+            Filter.equals('userId', userId),
+            Filter.equals('type', type),
+            Filter.equals('category', oldCategory),
+          ])),
+        ));
+  }
 
-    for (int i = 0; i < snapshot.docs.length; i += 450) {
-      final batch = _firestore.batch();
-      final chunk = snapshot.docs.skip(i).take(450);
-      for (final doc in chunk) {
-        batch.update(doc.reference, {'category': newCategory});
-      }
-      await committed(batch.commit());
+  /// Deletes receipt photos no row points at any more. Rows keep their photo
+  /// when deleted so Undo can bring it back, which is why this runs only at
+  /// start-up, long after any Undo has expired. Never throws.
+  Future<void> sweepOrphanReceipts() async {
+    try {
+      final records = await _transactions.find(await LocalDb.db);
+      await LocalPhotos.deleteUnreferenced(
+        kReceiptsFolder,
+        records.map((r) => r.value['receiptUrl']).whereType<String>().toSet(),
+      );
+    } catch (e) {
+      debugPrint('Receipt sweep: $e');
     }
   }
 }

@@ -1,24 +1,22 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'database_service.dart';
 import '../models/recurring_transaction_model.dart';
 import '../models/transaction_model.dart';
 
 class RecurringTransactionService {
-  // A getter, not a field, so a test fake can extend this without Firebase.
-  CollectionReference<Map<String, dynamic>> get _col =>
-      FirebaseFirestore.instance.collection('recurring_transactions');
+  final LocalStore _store = localStore('recurring_transactions');
+  final LocalStore _transactions = localStore('transactions');
 
   Future<List<RecurringTransactionModel>> getAll(String userId) async {
-    final snap = await _col.where('userId', isEqualTo: userId).get();
-    return snap.docs
-        .map((d) => RecurringTransactionModel.fromMap(d.data(), d.id))
+    final records =
+        await _store.find(await LocalDb.db, finder: forUser(userId));
+    return records
+        .map((r) => RecurringTransactionModel.fromMap(r.value, r.key))
         .toList();
   }
 
   Future<RecurringTransactionModel> add(RecurringTransactionModel model) async {
-    final ref = _col.doc();
     final withId = RecurringTransactionModel(
-      id: ref.id,
+      id: newLocalId(),
       userId: model.userId,
       title: model.title,
       amount: model.amount,
@@ -32,35 +30,28 @@ class RecurringTransactionService {
       anchorDay: model.anchorDay,
       walletId: model.walletId,
     );
-    await committed(ref.set(withId.toMap()));
+    await committed((db) => _store.record(withId.id).put(db, withId.toMap()));
     return withId;
   }
 
   Future<void> update(RecurringTransactionModel model) async {
-    await committed(_col.doc(model.id).set(model.toMap()));
+    await committed((db) => _store.record(model.id).put(db, model.toMap()));
   }
 
   /// Books [rows] (ids from [RecurringTransactionModel.rowId]) and saves the
-  /// advanced [template] together. Rows go in chunks of 450 with the template
-  /// in the last one, so a failure part-way leaves `nextDueDate` unmoved and
-  /// the re-run overwrites the same ids.
+  /// advanced [template] in one transaction, so `nextDueDate` can never move
+  /// without its rows.
   Future<void> bookAndAdvance(
       RecurringTransactionModel template, List<TransactionModel> rows) async {
-    final tx = FirebaseFirestore.instance.collection('transactions');
-    var i = 0;
-    do {
-      final batch = FirebaseFirestore.instance.batch();
-      final chunk = rows.skip(i).take(449).toList();
-      for (final r in chunk) {
-        batch.set(tx.doc(r.id), r.toMap());
-      }
-      i += chunk.length;
-      if (i >= rows.length) batch.set(_col.doc(template.id), template.toMap());
-      await committed(batch.commit());
-    } while (i < rows.length);
+    await committed((db) => db.transaction((txn) async {
+          for (final r in rows) {
+            await _transactions.record(r.id).put(txn, r.toMap());
+          }
+          await _store.record(template.id).put(txn, template.toMap());
+        }));
   }
 
   Future<void> delete(String id) async {
-    await committed(_col.doc(id).delete());
+    await committed((db) => _store.record(id).delete(db));
   }
 }

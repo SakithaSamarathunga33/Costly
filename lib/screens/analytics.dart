@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/transaction_provider.dart';
@@ -96,7 +96,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final tx = Provider.of<TransactionProvider>(context);
-    final auth = Provider.of<AuthProvider>(context);
+    final auth = Provider.of<ProfileProvider>(context);
     final customCats = Provider.of<CategoryProvider>(context).customCategories;
     final budget = Provider.of<BudgetProvider>(context);
     final symbol = auth.currencySymbol;
@@ -347,9 +347,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         const SizedBox(height: 8),
                         FinancialAmount(
                           amount: total,
-                          currency:
-                              Provider.of<AuthProvider>(context, listen: false)
-                                  .currencySymbol,
+                          currency: Provider.of<ProfileProvider>(context,
+                                  listen: false)
+                              .currencySymbol,
                           size: FinancialAmountSize.hero,
                           showDecimals: false,
                           color: colors.expense,
@@ -698,7 +698,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               const SizedBox(height: 8),
               FinancialAmount(
                 amount: income,
-                currency: Provider.of<AuthProvider>(context, listen: false)
+                currency: Provider.of<ProfileProvider>(context, listen: false)
                     .currencySymbol,
                 size: FinancialAmountSize.hero,
                 showDecimals: false,

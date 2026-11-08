@@ -1,32 +1,29 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'database_service.dart';
 import '../models/debt_model.dart';
 
 class DebtService {
-  // A getter, not a field, so a test fake can extend this without Firebase.
-  CollectionReference<Map<String, dynamic>> get _col =>
-      FirebaseFirestore.instance.collection('debts');
+  final LocalStore _store = localStore('debts');
 
   Future<List<DebtModel>> getAll(String userId) async {
-    final snap = await _col.where('userId', isEqualTo: userId).get();
-    final list =
-        snap.docs.map((d) => DebtModel.fromMap(d.data(), d.id)).toList();
+    final records =
+        await _store.find(await LocalDb.db, finder: forUser(userId));
+    final list = records.map((r) => DebtModel.fromMap(r.value, r.key)).toList();
     list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
     return list;
   }
 
   Future<DebtModel> add(DebtModel debt) async {
-    final ref = _col.doc();
-    final d = debt.copyWith(id: ref.id);
-    await committed(ref.set(d.toMap()));
+    final d = debt.copyWith(id: newLocalId());
+    await committed((db) => _store.record(d.id).put(db, d.toMap()));
     return d;
   }
 
   Future<void> update(DebtModel debt) async {
-    await committed(_col.doc(debt.id).update({'paidAmount': debt.paidAmount}));
+    await committed((db) =>
+        _store.record(debt.id).update(db, {'paidAmount': debt.paidAmount}));
   }
 
   Future<void> delete(String id) async {
-    await committed(_col.doc(id).delete());
+    await committed((db) => _store.record(id).delete(db));
   }
 }

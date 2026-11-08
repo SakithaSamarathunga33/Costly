@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/transaction_provider.dart';
-import '../services/cloudinary_service.dart';
+import '../services/local_photos.dart';
 import '../services/notification_service.dart';
 import '../utils/budget_alert.dart';
 import '../utils/receipt_upload.dart';
@@ -26,17 +26,17 @@ String _dayLabel(DateTime date) {
 class AddExpenseScreen extends StatelessWidget {
   const AddExpenseScreen({super.key});
 
-  /// Saves a new transaction from either add sheet: uploads the receipt,
+  /// Saves a new transaction from either add sheet: stores the receipt,
   /// writes one row or a split bill, alerts on a crossed budget, confirms.
   static Future<bool> submitNew(
       BuildContext context, TransactionFormResult r) async {
-    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final auth = Provider.of<ProfileProvider>(context, listen: false);
     final txProvider = Provider.of<TransactionProvider>(context, listen: false);
     // The sheet carries an Expense/Income toggle, so honour r.type rather than
     // the route that opened it.
     final isIncome = r.type == 'income';
-    final receiptUrl = await uploadReceiptOrNull(r.receiptFile,
-        (f) => CloudinaryService().uploadImage(f, folder: 'costly/receipts'));
+    final receiptUrl = await uploadReceiptOrNull(
+        r.receiptFile, (f) => LocalPhotos.save(f, folder: kReceiptsFolder));
     final receiptLost = r.receiptFile != null && receiptUrl == null;
     final ok = r.split != null
         ? await txProvider.addSplitExpense(
@@ -96,7 +96,7 @@ class AddExpenseScreen extends StatelessWidget {
   }
 
   /// Notifies once when this expense takes the month's overall budget past 80% or 100%.
-  static void _alertIfBudgetCrossed(BuildContext context, AuthProvider auth,
+  static void _alertIfBudgetCrossed(BuildContext context, ProfileProvider auth,
       TransactionProvider tx, TransactionFormResult r) {
     final budgets = Provider.of<BudgetProvider>(context, listen: false);
     final month = tx.selectedMonth;
@@ -126,7 +126,7 @@ class AddExpenseScreen extends StatelessWidget {
     return SheetScreen(
       title: 'Add Transaction',
       subtitle: 'Track your money, build a better tomorrow.',
-      action: CloudinaryService.isConfigured ? const ScanReceiptButton() : null,
+      action: const ScanReceiptButton(),
       child: TransactionFormHost(
         initialType: 'expense',
         initialCategory: cat is String ? cat : null,

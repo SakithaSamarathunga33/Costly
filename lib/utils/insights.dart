@@ -97,8 +97,11 @@ List<Insight> buildInsights({
 }
 
 double _score(InsightTone tone, double magnitude) =>
-    const {InsightTone.watch: 3, InsightTone.neutral: 2, InsightTone.good: 1}[
-            tone]! *
+    const {
+          InsightTone.watch: 3,
+          InsightTone.neutral: 2,
+          InsightTone.good: 1
+        }[tone]! *
         10 +
     magnitude.clamp(0, 9);
 

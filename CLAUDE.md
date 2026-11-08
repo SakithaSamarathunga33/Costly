@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Costly** is a cross-platform personal finance Flutter app (Android/iOS/Web/Desktop) backed by Firebase. It tracks income and expenses with a dashboard, transaction history, analytics, budgets, recurring transactions, savings goals, debt tracking, dark mode, transaction tags, bulk operations, and user profiles with Cloudinary photo uploads.
+**Costly** is a cross-platform personal finance Flutter app (Android first; no web build, see `LocalDb`) that keeps all user data on the device: no accounts, no servers, no internet permission. It tracks income and expenses with a dashboard, transaction history, analytics, budgets, recurring transactions, savings goals, debt tracking, dark mode, transaction tags, bulk operations, on-device photos and backup files.
 
 ## Commands
 
@@ -14,10 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Run on a connected device/emulator
 flutter run
 
-# Run with Cloudinary settings (required for profile photo uploads; unsigned preset, no secret)
-flutter run --dart-define=CLOUDINARY_CLOUD_NAME=xxx --dart-define=CLOUDINARY_UPLOAD_PRESET=xxx
-
-# Build release APK (same dart-defines apply)
+# Build release APK
 flutter build apk --release
 
 # Run tests
@@ -44,30 +41,40 @@ git push origin v1.3.0
 ### State Management
 
 Uses `provider` with `ChangeNotifier` providers registered at app root (`main.dart`):
-- `AuthProvider` — authentication state, current user, `changePassword()`, `deleteAccount()`
+- `ProfileProvider` — the one local profile (name, phone, photo, currency); `isSetUp` is false until the setup screens save it; `eraseAllData()`
 - `ThemeProvider` — light/dark/system theme mode (dark on fresh install), persisted in SharedPreferences (`theme_mode` key)
 - `TransactionProvider` — income/expense CRUD, filtering, date-range filter, rolling analytics. Derived getters are cached per `version`, which every `notifyListeners` bumps; mutate state only through the provider so the cache drops
 - `CategoryProvider` — user-defined categories
-- `BudgetProvider` — monthly budget limits (overall + per-category), Firestore `budgets` collection
+- `BudgetProvider` — monthly budget limits (overall + per-category), store `budgets`
 - `RecurringTransactionProvider` — recurring income/expense templates, auto-generates transactions on app open
-- `SavingsGoalProvider` — savings goals with contribution tracking, Firestore `savings_goals` collection
-- `DebtProvider` — debt/loan tracking (owed by me / owed to me), Firestore `debts` collection
-- `WalletProvider` — the account's wallets, Firestore `wallets` collection; creates the default wallet
+- `SavingsGoalProvider` — savings goals with contribution tracking, store `savings_goals`
+- `DebtProvider` — debt/loan tracking (owed by me / owed to me), store `debts`
+- `WalletProvider` — the user's wallets, store `wallets`; creates the default wallet
 
 `ThemeProvider` is initialized before `runApp()` in `main()` and passed into `ExpenseTrackerApp` as a constructor argument to avoid a flash-of-wrong-theme.
 
 ### Data Layer
 
-- **Firebase Auth** — email/password and Google Sign-In; `changePassword` / `deleteAccount` use `reauthenticateWithCredential`
-- **Cloud Firestore** — all transaction and user data via `DatabaseService` (singleton, thin wrapper around `FirebaseFirestore`)
-- **Services** — all Firestore logic lives here; providers call these services:
-  - `TransactionService` / `CategoryService` / `AuthService`
-  - `BudgetService` — CRUD for `budgets` collection (doc ID: `{userId}_{yyyy}_{mm}`)
-  - `RecurringTransactionService` — CRUD for `recurring_transactions` collection
-  - `SavingsGoalService` — CRUD for `savings_goals` collection
-  - `DebtService` — CRUD for `debts` collection
-  - `NotificationService` — singleton wrapping `flutter_local_notifications`; daily scheduled reminders + instant budget alerts
-- **Cloudinary** — profile photo uploads via `CloudinaryService` using an unsigned upload preset; cloud name + preset injected at build time via `--dart-define`. No API secret in the app (it would ship in the APK), so old photos are not deleted.
+All user data lives on the phone. Nothing is sent anywhere, and `AndroidManifest.xml` has no `INTERNET` permission (debug builds get it from `src/debug` for hot reload). Do not add a network call without changing the promise made on the setup screens and in `docs/privacy-policy.md`.
+
+- **`LocalDb`** (`lib/services/database_service.dart`) — one [sembast](https://pub.dev/packages/sembast) file, `costly.db`, in the app support folder. `kLocalStoreNames` lists every store: add a new one there or erase and backup will miss it. Records are the models' `toMap()`; dates are `toIso8601String()` strings so a backup is plain JSON. `database_service.dart` re-exports sembast because its store methods are extensions.
+- **`kLocalUserId`** (`'local'`) — there is one user. Records keep a `userId`, and services still take it, so nothing above them changed when accounts went away.
+- **Services** — all storage logic lives here; providers call these services: `TransactionService`, `CategoryService`, `ProfileService`, `BudgetService` (doc ID: `{userId}_{yyyy}_{mm}`), `RecurringTransactionService`, `SavingsGoalService`, `DebtService`, `WalletService`, `BackupService`, plus `NotificationService` — singleton wrapping `flutter_local_notifications`; daily scheduled reminders + instant budget alerts.
+- **`LocalPhotos`** (`lib/services/local_photos.dart`) — receipts and the profile photo, in `receipts/` and `avatars/` under the support folder. Records store a relative name (`receipts/abc.jpg`, in the old `receiptUrl` / `profilePicUrl` fields), never a full path, because a restore can land on another phone. `init()` must finish before a photo is drawn; `main()` does that. Tests use `LocalDb.useDatabase` with sembast's in-memory factory and `LocalPhotos.useRoot`.
+
+### Setup, Backup & Erase
+
+`SetupScreen` (`/setup`, `lib/screens/setup_screen.dart`) is the first run: the splash sends the user there until `ProfileProvider.isSetUp`. Three steps: the data stays on this phone, keep a backup (no one can recover it), then name, currency and an optional App lock. The first step also offers **Restore from a backup**, which is how data reaches a new phone.
+
+`lib/screens/data_actions.dart` holds the three flows Profile → **Your data** runs:
+
+- **Back up** — `BackupService.createBackup` writes `costly-backup-yyyy-MM-dd.zip` (`costly-backup.json` with every store, plus the photos) to the temp folder and hands it to the share sheet. It is not encrypted, and the dialog says so. `deleteStatements()` sweeps leftover zips, plus the private copies `share_plus` and `file_picker` make, at start-up and after an erase or restore.
+- **Restore** — `BackupService.restore` replaces everything. The file is untrusted input: every record is parsed with its real model before anything changes (a bad one would otherwise crash each screen that loads it), dates must fall in 1900-2200 and numbers within ±1e12, zip entries are size-capped and CRC-checked, photo names must match `kPhotoNamePattern`, and every `userId` is rewritten. Photos unpack to a staging folder first, then records swap in one transaction. A bad file changes nothing and raises `BackupException`.
+- **Erase** — `ProfileService.eraseRecords` drops every store but `profile`, plus `receipts/`. It asks for App lock when that is on, otherwise a typed `ERASE`.
+
+After a restore or erase, the closure from `_reloaderOf` clears and refetches every provider, otherwise their screens keep showing old rows; it is taken before the first await so it runs even if the screen has gone. Bump `kBackupVersion` when a stored shape changes incompatibly; `_checked` is where a new store needs validating.
+
+`TransactionService.sweepOrphanReceipts` runs at start-up: deleting a row keeps its photo so Undo can bring it back, so unreferenced photos are only removed once any Undo has long expired.
 
 ### Design System (lumen-ui)
 
@@ -202,7 +209,7 @@ and no runtime font fetch. Money always uses
 
 `TransactionModel` has two optional fields, left out of `toMap` when null: `receiptUrl` and `splitId`.
 
-- **Receipts:** the Receipt row in the Details sheet (hidden without Cloudinary defines) picks a photo at 1600px / quality 70. The add and edit screens upload it on **Save** to Cloudinary folder `costly/receipts` through `uploadReceiptOrNull`, which never throws; a failed upload still saves, with a warning toast. Links are public, and removing a receipt only clears the field (`TransactionService.updateMap` writes `FieldValue.delete()`). The image stays on Cloudinary because the app has no API secret.
+- **Receipts:** the Receipt row in the Details sheet picks a photo at 1600px / quality 70. The add and edit screens store it on **Save** through `uploadReceiptOrNull` and `LocalPhotos.save`, which never throws; a failed save still keeps the transaction, with a warning toast. Removing a receipt clears the field; the file goes in the next start-up sweep.
 - **Split bills (new expenses only):** **Split this bill** in the Details sheet swaps step 2's category grid for `SplitEditor`. `splitIsValid` needs 2+ parts summing to the total to the cent. `addSplitExpense` writes N linked expense rows in one batch that share `splitId`, title, date, notes, tags and receipt, so budgets, analytics, search and the PDF need nothing special. Tiles show a "Split" chip. Deleting a part from the edit sheet or by swipe asks **This part** or **Whole bill** (`showSplitDeleteChoice`); the swipe asks in `confirmDismiss`, so a cancel keeps the row. Undo restores `splitId` and receipt.
 - Both add sheets save through `AddExpenseScreen.submitNew`.
 
@@ -213,16 +220,16 @@ One 3x1 widget, resizable horizontally: this month's spend and the lifetime bala
 - **Dart side:**
   - `widgetFigures()` (`lib/utils/widget_figures.dart`) formats the numbers from `TransactionProvider.allTransactions`. Never use `.transactions`, which is month-filtered.
   - `HomeWidgetSync` (`lib/services/home_widget_service.dart`, `home_widget`) writes `state` / `month` / `spent` / `balance` and calls `updateWidget(androidName: 'CostlyWidgetProvider')`.
-  - `state` is `ok`, `locked` (app lock on) or `signed_out`, and only `ok` carries figures, so a locked or signed-out phone never shows a balance on its home screen.
+  - `state` is `ok`, `locked` (app lock on) or `signed_out` (setup not finished), and only `ok` carries figures, so a locked phone never shows a balance on its home screen.
   - `HomeWidgetUpdater` (`lib/widgets/home_widget_updater.dart`, wrapping the app under `MultiProvider`) listens to transactions, auth and `AppLock.enabled`, and pushes 1s after the last change. Android only.
-- **Quick add:** the **+** launches `MainActivity` with `costly://add`. `HomeWidgetUpdater` turns that into `QuickAdd.requested`, and `MainShell` pushes `/add_expense` when it sees it, on first build or live, so a cold start or signed-out tap still lands in the sheet.
+- **Quick add:** the **+** launches `MainActivity` with `costly://add`. `HomeWidgetUpdater` turns that into `QuickAdd.requested`, and `MainShell` pushes `/add_expense` when it sees it, on first build or live, so a cold start still lands in the sheet.
 - **Native side:** `CostlyWidgetProvider.kt` (extends `HomeWidgetProvider`), `res/layout/costly_widget.xml`, `res/xml/costly_widget_info.xml`, and two drawables, all registered as a `<receiver>` in the manifest. Keep Android string resources free of bare apostrophes; aapt rejects them.
 
 ### Wallets & Transfers
 
 Every account has at least one wallet. `WalletProvider.fetch` creates a default **"Main"** wallet when there are none; it cannot be deleted and owns every row whose `walletId` is null (rows from before wallets existed). There is no backfill: null always means the default wallet.
 
-- **Model:** `wallets` collection (`WalletModel`: name, `icon` = a `kIconPool` key, `color`, `openingBalance`, `isDefault`). `TransactionModel.walletId`, `toWalletId`; `RecurringTransactionModel.walletId`. `firestore.rules` and `AuthService._userOwnedCollections` include `wallets`.
+- **Model:** `wallets` collection (`WalletModel`: name, `icon` = a `kIconPool` key, `color`, `openingBalance`, `isDefault`). `TransactionModel.walletId`, `toWalletId`; `RecurringTransactionModel.walletId`.
 - **Transfers:** one row, `type 'transfer'`, `walletId` = from, `toWalletId` = to, `category 'Transfer'`. Every income/expense total filters on type and ignores them; running balances use `TransactionModel.signedAmount` (income +, expense −, transfer 0). Shown with `MoneyType.transfer` (no sign). `/transfer` (`TransferSheet`) creates and edits them; `EditTransactionScreen` hands transfer rows to it.
 - **Balances:** `walletBalance()` (`lib/utils/wallet_balance.dart`) = opening + income − expenses − transfers out + transfers in. The app total is `lifetimeBalance + WalletProvider.totalOpeningBalance`; Home's hero, `balanceSeries`, `balanceChangePercent` and the home widget take `openingBalance`.
 - **UI:** the add/edit sheet's Wallet pill (step 2, under the category grid) and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) lists balances, adds and edits through the category editor sheet's optional amount field. Any wallet but the last can be deleted: its rows and recurring templates move to `WalletProvider.deleteTarget` (the default, or the oldest other wallet when the default itself goes, which is then promoted) via `TransactionProvider.moveWalletRows` and `RecurringTransactionProvider.moveWalletTemplates`; a transfer that folds onto one wallet is deleted. The default lives at the fixed doc id `{uid}_main`, and `fetch` demotes any extra default left by older data. Home shows `WalletsCard` when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
@@ -253,9 +260,21 @@ other two segments exclude them, and `totalOwedByMe` includes them.
   from `installmentReminderId` (FNV-1a of the doc id, from 1000 up), which is
   why `scheduleDailyReminder` cancels id 1 only, not `cancelAll()`.
 
+### Debt Payments (ordinary debts)
+
+Like pay-later, an ordinary debt moves money only when a payment is recorded,
+never when the debt is added. `DebtProvider.payDebt` (the Record payment sheet)
+books a `Paid {person} · {name}` expense for "I owe" or a `Received from
+{person} · {name}` income for "Owed to me", category `Other`, dated today, in
+the default wallet (`walletId` null). `_bookWithPayment` records the payment
+first, so a failed payment leaves nothing booked and a retry cannot book twice;
+if the transaction then fails the payment is taken back off and the sheet shows
+`TransactionProvider.error`. The amount is capped at `remainingAmount`. Payments made before this change
+were never booked and are not backfilled. Tests: `test/providers/debt_pay_debt_test.dart`.
+
 ### Transaction Tags
 
-`TransactionModel` has a `List<String> tags` field stored as a Firestore array. Tags are added via `TagInputField` (lib/widgets/tag_input_field.dart), reached from the Tags detail pill in the add/edit sheet. In `transactions_history.dart`, tapping a `#tag` chip on a transaction tile sets `_tagFilter`; an `ActiveFilterBanner` appears at the top.
+`TransactionModel` has a `List<String> tags` field stored as an array. Tags are added via `TagInputField` (lib/widgets/tag_input_field.dart), reached from the Tags detail pill in the add/edit sheet. In `transactions_history.dart`, tapping a `#tag` chip on a transaction tile sets `_tagFilter`; an `ActiveFilterBanner` appears at the top.
 
 ### Accessibility
 
@@ -273,12 +292,9 @@ other two segments exclude them, and `totalOwedByMe` includes them.
   fixed-height boxes must grow with `MediaQuery.textScalerOf`, and rows that can
   run out of width should `Wrap` or shrink their amount (`FittedBox`).
 - Money is always signed or worded, never colour alone; every control has a label.
-- Login/register use `AutofillGroup` plus `TextInput.finishAutofillContext()` on
-  success, and cap their width at `kContentMaxWidth`.
 - Avatars and receipts go through `avatarImage()` / `receiptImage()`
-  (`lib/utils/image_url.dart`): Cloudinary URLs get a `w_160,h_160,c_fill` /
-  `w_1200` transform and the image is decoded with `ResizeImage`. The stored URL
-  is never rewritten.
+  (`lib/utils/image_url.dart`), which read the file from `LocalPhotos` and
+  decode it with `ResizeImage` at 160px / 1200px.
 
 ### Icons
 
@@ -309,7 +325,7 @@ Never draw a pool icon with a bare `Icon(...)`: use `CategoryIcon`, or
 `categoryArt(...) ?? Icon(...)` where the tile is custom (Manage categories
 sheet, savings goal tiles and picker), or the art silently never shows. To add an icon: add the `kIconPool` key, then the 256px PNG named after it.
 
-Custom-category icons are stored in Firestore as the **string keys** of
+Custom-category icons are stored as the **string keys** of
 `kIconPool` (`lib/utils/constants.dart`), not as codepoints — changing icon
 library means editing only the right-hand side of that map, no data migration.
 
@@ -320,20 +336,6 @@ library means editing only the right-hand side of that map, no data migration.
 ### Bulk Operations
 
 In `transactions_history.dart`, `income_list_screen.dart`, and `expense_list_screen.dart`: long-press a transaction tile (or use the checklist action in the header) to enter selection mode. The top bar switches to count + Select All + Delete. `PopScope` intercepts back-press to exit selection mode instead of navigating away, and a delete offers Undo in the top toast for 5s.
-
-### Erase All Data
-
-`AuthProvider.eraseAllData()` → `AuthService.eraseUserData()` deletes every
-document the user owns while keeping the account and its profile doc
-(`_deleteUserData(uid, keepProfile: true)`). Like account deletion it
-re-authenticates first (`_reauthenticate`: password for email accounts,
-Google's sign-in sheet for Google accounts). The Profile screen's handler then
-clears or refetches the six providers, otherwise their screens keep showing
-erased rows.
-
-### Password Change / Account Deletion
-
-`AuthService.changePassword()` re-authenticates with `EmailAuthProvider.credential`; `deleteAccount()` and `eraseUserData()` go through `_reauthenticate`, which uses Google sign-in when no password is passed (Google accounts see no password field). The profile screen shows these in an ACCOUNT section above the logout button. Account deletion first deletes all the user's Firestore data (transactions, recurring, goals, debts, budgets, custom categories), then the `users` document, then the Auth account.
 
 ### Navigation
 
@@ -368,7 +370,7 @@ transition styles:
   `/transactions_history`, `/analytics` and `/profile` all return
   `MainShell(initialIndex: n)`. 160ms fade plus an 8px horizontal shift.
 - `_slideUpRoute` — the remaining pushed screens.
-- `_fadeRoute` — auth screens.
+- `_fadeRoute` — the setup screen.
 
 Adding a transaction is one tap from any main screen: the Activity FAB and
 Home's quick actions both open the add sheet. Home's quick-action row is
@@ -376,8 +378,8 @@ Income · Expense · Budget · Recurring · More; More opens a sheet with Saving
 goals, Debts and Wallets. Below the stat cards Home shows `FirstRunChecklist`
 (add a transaction, set a budget, pick a currency; `hasTransaction` from
 `allTransactions`, `hasBudget` from the overall limit, `hasCurrency` =
-`AuthProvider.currencyChosen`, the `currency_chosen` flag set only when the user
-picks one in Profile). It hides itself when done or dismissed
+`ProfileProvider.currencyChosen`, the `currency_chosen` flag set when the user
+picks one in setup or Profile). It hides itself when done or dismissed
 (`first_run_checklist_dismissed`).
 
 There is no side drawer. Home's **avatar** opens `/edit_profile`; every
@@ -393,18 +395,19 @@ Profile.
 
 | Route | Screen |
 |-------|--------|
-| `/splash_screen` | `CostlySplashScreen` — 2700ms brand build-up, then orbit / progress / status until init finishes; decides auth redirect |
+| `/splash_screen` | `CostlySplashScreen` — 2700ms brand build-up, then orbit / progress / status until init finishes; opens `MainShell` or, before the profile exists, `SetupScreen` |
+| `/setup` | `SetupScreen` — first run only; see Setup, Backup & Erase |
 | `/home_dashboard` | `MainShell` tab 0. Logo row (`assets/images/logo_light.png` / `logo_dark.png` by theme, decoded at display size via `cacheHeight`) with search (opens Activity search via `TransactionsHistoryScreen.searchRequested`), bell and avatar; greeting + `RotatingTip` card (`lib/widgets/rotating_tip.dart`): rotates the ranked insights from `buildInsights` every 7s in rank order, each a bold title plus message with the bulb tinted by tone (good `income`, watch `gold`, neutral `lavender`); a tap opens the insight's route (Analytics / Activity switch tabs). With no insights, it shows a random `kTips` entry instead. Old card fades up and out, the new one rises in, the bulb pops. It holds still while the tab is hidden, under reduced motion or with a screen reader, which gets a "Next insight" / "Next tip" action; balance hero card on the lavender wash (eye toggle persisted as `hide_balance`, This Week/Month/3 Months/Year dropdown, area chart with day/month axis); tinted income & expense stat cards with 5-month mini bars; first-run checklist; five quick actions in a card (Expense filled purple, Income green tint, Budget / Recurring / More neutral; More opens Savings goals / Debts / Wallets); budget card; recent activity card |
 | `/transactions_history` | `MainShell` tab 1. Title + subtitle, brand-tint All/Income/Expenses toggle (`SegmentedToggle.filled`: `primaryContainer` thumb, lavender label), summary card (month picker for the last 12 months + This/Last Month shortcut, both setting `TransactionProvider.selectedMonth`; Total Income / Total Expenses), day-grouped list with pinned headers (net green when positive) and each row its own card with a chevron (`TransactionTile.card`), morphing search, filter sheet, tag filter, bulk delete, FAB |
 | `/analytics` | `MainShell` tab 2. 3-tab analytics (brand-tint toggle with icons): Expenses / Income / Trends; calendar date-range pill right of the headline (title 3 : pill 2 flex, headline scales down to stay on one line) |
-| `/profile` | `MainShell` tab 3. Title + subtitle; profile card on a lavender wash with an animated aurora painted behind it (`_CardWaves`, one `CustomPainter` in a `RepaintBoundary`, looped every 12s by `_AnimatedCardWaves`: three drifting blobs in purple / indigo-400 / pink-400, seven swaying lines with a pulse of light running along each (glow = a wide faint stroke under a crisp one; no `MaskFilter.blur`, which cost a blur pass per line per frame), twelve seeded particles rising and twinkling; repaints from the controller, not a rebuild; paused while the tab is hidden, a still frame under reduced motion). The card's email and stat labels use `_cardInk` (foreground at 75%), not `textSecondary`: the aurora drops `textSecondary` below AA, 75% foreground holds ≥5.2:1 across the loop (72px avatar, Edit pill, tappable Transactions / Budgets / Goals counts with no dividers; labels shrink to fit rather than truncate); grouped rows with tinted 44px icon tiles and a subtitle each, any value (On/Off, Light, Rs (LKR)) right-aligned against the chevron; Money tools includes Categories; currency, appearance, account management |
+| `/profile` | `MainShell` tab 3. Title + subtitle; profile card on a lavender wash with an animated aurora painted behind it (`_CardWaves`, one `CustomPainter` in a `RepaintBoundary`, looped every 12s by `_AnimatedCardWaves`: three drifting blobs in purple / indigo-400 / pink-400, seven swaying lines with a pulse of light running along each (glow = a wide faint stroke under a crisp one; no `MaskFilter.blur`, which cost a blur pass per line per frame), twelve seeded particles rising and twinkling; repaints from the controller, not a rebuild; paused while the tab is hidden, a still frame under reduced motion). The card's email and stat labels use `_cardInk` (foreground at 75%), not `textSecondary`: the aurora drops `textSecondary` below AA, 75% foreground holds ≥5.2:1 across the loop (72px avatar, Edit pill, tappable Transactions / Budgets / Goals counts with no dividers; labels shrink to fit rather than truncate); grouped rows with tinted 44px icon tiles and a subtitle each, any value (On/Off, Light, Rs (LKR)) right-aligned against the chevron; Money tools includes Categories; currency, appearance, Your data (back up, restore, erase) |
 | `/budget_settings` | Title + subtitle; tinted overall card (ring, editable limit, status pill with icon + word, Spent / Left columns); one card per category with its limit field and a threshold bar |
 | `/recurring_transactions` | Monthly-impact summary card, filled All/Income/Expenses toggle, one card per template (Active/Paused pill with icon + word); add/edit form with tinted type toggle and a frequency toggle |
 | `/savings_goals` | "Savings goals" + subtitle; tinted summary card (saved / target / goals + overall bar); featured goal card with the 184px ring and milestone chip; other goals as card rows with tinted icon tiles and progress bars |
 | `/debts` | Summary card (I owe / Owed to me), filled three-way toggle (Owed by me / Owed to me / Pay later), debt cards whose due line always carries an icon + word (Overdue, Due soon, Due, Paid off), record payments |
 | `/categories` | `CategoriesScreen`, from Profile → Money tools: Expense/Income toggle, every category in one card. Built-ins take a new colour + icon only (name locked, transactions key on it), saved as a `custom_categories` doc with `builtIn: true` (`CategoryProvider.saveBuiltInStyle`); custom ones can be renamed (moves transactions) or deleted. `getCategoryColor` / `getCategoryIconByName` read the user's docs before the constants, and `withOverrides` merges them into `allExpenseCategories` / `allIncomeCategories` without an id, so Analytics and every tile follow. Lookup is by name, so restyling "Other" affects both types |
 | `/notification_settings` | Two grouped cards (Daily reminder, Alerts) of Profile-style rows: daily reminder + time, budget alerts, monthly report |
-| `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens: left-aligned title + subtitle, header **Scan** (camera receipt via `TransactionForm.scanRequested`; add sheets only, needs Cloudinary), two steps in one `TransactionForm` state. **Step 1:** tinted Expense/Income toggle, boxed amount card, Date menu and Details pills as two equal halves of one row (one line each; at large text the label shrinks to fit rather than truncate, and both share a height that grows with text size), inline "Add a note" field (the title, 100 chars), boxed keypad, Next. **Step 2:** summary chip (amount + note; tap goes back), five-column tinted category grid (or the split editor), the Wallet pill below it (2+ wallets only), Save with arrow. Back on step 2 returns to step 1; add and edit both open on step 1. Next preselects the category last used with the same note (`categoryForTitle`) unless the user already picked one |
+| `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens: left-aligned title + subtitle, header **Scan** (camera receipt via `TransactionForm.scanRequested`; add sheets only), two steps in one `TransactionForm` state. **Step 1:** tinted Expense/Income toggle, boxed amount card, Date menu and Details pills as two equal halves of one row (one line each; at large text the label shrinks to fit rather than truncate, and both share a height that grows with text size), inline "Add a note" field (the title, 100 chars), boxed keypad, Next. **Step 2:** summary chip (amount + note; tap goes back), five-column tinted category grid (or the split editor), the Wallet pill below it (2+ wallets only), Save with arrow. Back on step 2 returns to step 1; add and edit both open on step 1. Next preselects the category last used with the same note (`categoryForTitle`) unless the user already picked one |
 
 ### Analytics Screen (3 tabs)
 
@@ -446,46 +449,37 @@ Spec: `docs/superpowers/specs/2026-10-05-insight-engine-design.md`.
 
 `RecurringTransactionProvider.fetchAndProcess(userId)` is called from `HomeDashboard.initState()`. For each active template it books **every** missed due date (`RecurringTransactionModel.dueDatesUntil`), not just one, then advances `nextDueDate`; a template past `endDate` books what is left and deactivates. Each template's rows and its advanced `nextDueDate` go in **one batch** with deterministic ids `{templateId}_{yyyymmdd}` (`set`, so a retry or a second device rewrites the same docs instead of duplicating). It returns how many rows it created and Home merges them (`TransactionProvider.mergeBooked`) rather than refetching. Monthly templates keep an `anchorDay` so the 31st goes 31 Jan → 28 Feb → 31 Mar; older docs without it fall back to `nextDueDate.day`.
 
-### Offline Writes
+### Writes
 
-Firestore applies writes to its local cache at once but only completes the Future on server ack. Every service write (transactions, categories, budgets, recurring, goals, debts) goes through `committed()` in `database_service.dart`, which hands the write to the SDK instead of waiting, so saving works with no signal. A server rejection is published on `WriteFailures.notifier`; the root toaster in `main.dart` shows it and the UI reconciles, so a denied write is never silent. Auth and profile writes in `AuthService` still wait on purpose.
+Every service write goes through `committed()` in `database_service.dart`, which runs it against the database and, on failure, logs it, publishes on `WriteFailures.notifier` (the root toaster in `main.dart` shows it and the UI reconciles) and rethrows, so a caller never treats a failed write as saved. Screens with no error state of their own wrap the call in `attemptWrite` (`lib/utils/attempt_write.dart`), whose specific toast replaces the general one. Multi-row writes use one sembast transaction, so they land whole or not at all.
 
 ### App Lock
 
-Optional, off by default (`app_lock_enabled`). `AppLock` (`lib/services/app_lock_service.dart`, `local_auth`) holds the setting in a `ValueNotifier`; `AppLockGate` (`lib/widgets/app_lock_gate.dart`) sits in `MaterialApp.builder` and covers everything on launch and after `AppLock.grace` in the background (Profile → Lock after: immediately / 1 min default / 5 min; `app_lock_grace_seconds`). Pauses caused by the system prompt itself (`AppLock.prompting`) do not count. Turning the lock off also needs a passed check. While it is on, `MainActivity` sets `FLAG_SECURE` through the `costly/secure` channel, so Recents and screenshots show nothing. Unlock accepts fingerprint, face or the phone's screen lock. Android needs `MainActivity : FlutterFragmentActivity`, `USE_BIOMETRIC` and an AppCompat `LaunchTheme` parent — do not revert those.
+Optional, off by default (`app_lock_enabled`). `AppLock` (`lib/services/app_lock_service.dart`, `local_auth`) holds the setting in a `ValueNotifier`; `AppLockGate` (`lib/widgets/app_lock_gate.dart`) sits in `MaterialApp.builder` and covers everything on launch and after `AppLock.grace` in the background (Profile → Lock after: immediately / 1 min default / 5 min; `app_lock_grace_seconds`). Pauses caused by the system prompt itself (`AppLock.prompting`) do not count. Turning the lock off also needs a passed check. There is no way past the lock screen by design; if the phone's screen lock is removed, `AppLock.init` turns the lock off rather than trap the owner out. While it is on, `MainActivity` sets `FLAG_SECURE` through the `costly/secure` channel, so Recents and screenshots show nothing. Unlock accepts fingerprint, face or the phone's screen lock. Android needs `MainActivity : FlutterFragmentActivity`, `USE_BIOMETRIC` and an AppCompat `LaunchTheme` parent — do not revert those.
 
 ### Search & PDF Statement
 
 Activity search goes through `matchesQuery()` (`lib/utils/transaction_search.dart`): title, category, notes, `#tags`, and amounts as typed (`1500` finds 1500, 1500.50, 21500). Profile → **Export PDF statement** builds a statement with `buildStatementPdf()` (`lib/utils/statement_pdf.dart`, `pdf` package, Geist embedded for currency symbols), saves it to the documents folder and opens it with `open_file`.
 
-## Firebase Setup
-
-The app requires a configured Firebase project. `lib/firebase_options.dart` is auto-generated by FlutterFire CLI and must exist. Google Sign-In requires the debug keystore SHA-1 to be registered in Firebase console.
-
-## Cloudinary Setup
-
-Profile photo uploads use `--dart-define` at build time. See `cloudinary.defines.example` for the two required defines: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET` (an *unsigned* preset created in the Cloudinary console and restricted there). Never pass the API secret: it would be compiled into the public APK. Without the defines the app builds but uploads fail.
-
 ## Security Notes
 
-- `firestore.rules` is the only thing protecting user data (owner-only per document). Writes are also shape-checked (`validTx`, `validDebt`, …: string sizes, numeric amounts within ±1e12, ≤20 tags, each a string; `receiptUrl` / `profilePicUrl` must be `https://res.cloudinary.com/...`; transfers need two different wallets; dates, wallet/goal/debt flags and counts are type-checked); keep those limits above the app's input limits (`kMaxSingleLine` 100, `kMaxMultiLine` 500 in `AppTextField`, `kMaxTags` / `kMaxTagLength` in `TagInputField`) and extend the matching `valid*()` when a model gains a field.
-- Notifications with amounts use `NotificationVisibility.private`. Exported PDF statements are deleted on logout, erase and account deletion (`deleteStatements()` in `profile.dart`). Deploy with `firebase deploy --only firestore:rules`; add a `match` block for every new collection.
+- User data is protected by Android's app sandbox. The database file is not separately encrypted, so never claim it is. `firestore.rules` is deny-all, only to shut the old Firebase project; the app does not use it.
+- Notifications with amounts use `NotificationVisibility.private`. Exported PDF statements and backup zips are removed from the temp folder at every cold start (`deleteStatements()`) and after an erase or restore.
 - `android:allowBackup="false"` plus `dataExtractionRules` (`res/xml/data_extraction_rules.xml`, excludes everything from cloud backup and device transfer on Android 12+) and `usesCleartextTraffic="false"`.
 - Release signing: Gradle `release` config, env-only credentials with no defaults (CI fails when `COSTLY_KEYSTORE` or a password secret is missing). Release builds set `isMinifyEnabled` / `isShrinkResources` with keeps in `android/app/proguard-rules.pro`. CI actions are pinned to commit SHAs, secrets are scoped per step, and the keystore is deleted in an `always()` step.
-- App Check is not enabled yet. Turn it on with Play Integrity once the Play build is the only one in use; sideloaded APKs would fail attestation.
 - No self-update: Play forbids apps installing APKs, so `REQUEST_INSTALL_PACKAGES` is gone and updates come from Play (sideload users install the release APK by hand).
 - Reminders use `AndroidScheduleMode.inexactAllowWhileIdle`; `USE_EXACT_ALARM` is reserved by Play for alarm and calendar apps.
-- Privacy policy and the deletion-request page live in `docs/` (GitHub Pages) and are linked from Profile → About (`kPrivacyPolicyUrl`, `kDeleteAccountUrl`). `docs/play-store.md` is the launch checklist.
+- Privacy policy and the data-deletion page live in `docs/` (GitHub Pages); Profile → About links the policy (`kPrivacyPolicyUrl`). `docs/play-store.md` is the launch checklist.
 
 ## CI Notes
 
 - GitHub Actions workflow in `.github/workflows/github_release_on_tag.yml` — fires only on version tags
-- Required GitHub secrets: `DEBUG_KEYSTORE_BASE64`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET`. Also required (no defaults): `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD`.
+- Required GitHub secrets: `DEBUG_KEYSTORE_BASE64`. Also required (no defaults): `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD`.
 - The workflow only accepts tags shaped `vMAJOR[.MINOR[.PATCH]]`.
 - `versionCode` is set from Unix time (not `run_number`) to guarantee strictly increasing codes across re-tags
 - Package id is `com.sakithasamarathunga.costly` (Play refuses `com.example.*`; fixed after the first upload). The Play AAB is built with every ABI; the release APK is arm64-only (`--target-platform android-arm64 --split-debug-info=build/symbols`): ~22 MB instead of the old 63.5 MB fat APK. 32-bit-only phones and x86 emulators need a debug build (`flutter run`). The keystore is passed via `COSTLY_KEYSTORE` and the workflow verifies the APK's signer before publishing.
 - The launcher-icon source is `assets/source/newicon.png` (not bundled); the old 336px runtime copy `assets/images/newicon.png` was deleted. Regenerate launcher icons from the source file.
-- `tool/preview_main.dart` is a dev-only web harness (widgets/login/history/download dialog in light+dark with real fonts, no Firebase login): `flutter build web --target tool/preview_main.dart`.
+- `tool/preview_main.dart` is a dev-only web harness (widgets/setup/history/download dialog in light+dark with real fonts and fake data): `flutter build web --target tool/preview_main.dart`.
 
 ## All Features Implemented
 
@@ -504,4 +498,4 @@ All originally planned features are complete:
 | 9 | Dark Mode | `lib/providers/theme_provider.dart`, `lib/main.dart`, `lib/screens/profile.dart` |
 | 10 | Transaction Tags | `lib/models/transaction_model.dart`, `lib/widgets/tag_input_field.dart`, `lib/screens/add_expense.dart`, `lib/screens/add_income.dart`, `lib/screens/transactions_history.dart` |
 | 11 | Bulk Operations | `lib/screens/transactions_history.dart`, `lib/screens/income_list_screen.dart`, `lib/screens/expense_list_screen.dart` |
-| 12 | Password Change / Account Deletion | `lib/services/auth_service.dart`, `lib/providers/auth_provider.dart`, `lib/screens/profile.dart` |
+| 12 | Backup, Restore & Erase | `lib/services/backup_service.dart`, `lib/screens/data_actions.dart`, `lib/services/profile_service.dart` |

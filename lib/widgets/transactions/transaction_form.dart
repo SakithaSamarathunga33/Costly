@@ -51,7 +51,7 @@ class TransactionFormResult {
   final String notes;
   final List<String> tags;
 
-  /// A newly picked receipt photo, uploaded by the host on save.
+  /// A newly picked receipt photo, stored by the host on save.
   final XFile? receiptFile;
 
   /// The existing receipt link that is kept; null when there is none or the
@@ -80,7 +80,6 @@ class TransactionForm extends StatefulWidget {
     this.initial,
     this.lastDate,
     this.initialCategory,
-    this.receiptsEnabled = false,
     this.pickReceipt,
     this.wallets = const [],
     this.initialWalletId,
@@ -114,8 +113,6 @@ class TransactionForm extends StatefulWidget {
   final DateTime? lastDate;
   final String? initialCategory;
 
-  /// Shows the Receipt pill. False when the build has no Cloudinary settings.
-  final bool receiptsEnabled;
   final Future<XFile?> Function(ImageSource source)? pickReceipt;
 
   /// The account's wallets. The Wallet pill appears only with more than one.
@@ -224,7 +221,7 @@ class _TransactionFormState extends State<TransactionForm> {
   Future<void> _scan() async {
     if (!TransactionForm.scanRequested.value) return;
     TransactionForm.scanRequested.value = false;
-    if (!widget.receiptsEnabled || widget.pickReceipt == null) return;
+    if (widget.pickReceipt == null) return;
     final file = await widget.pickReceipt!(ImageSource.camera);
     if (file == null || !mounted) return;
     setState(() => _receiptFile = file);
@@ -684,14 +681,13 @@ class _TransactionFormState extends State<TransactionForm> {
                       setState(() => _tags = t);
                       setSheet(() {});
                     }),
-                if (widget.receiptsEnabled)
-                  _detailRow(ctx,
-                      icon: Symbols.receipt_long_rounded,
-                      label: 'Receipt',
-                      value: _hasReceipt ? 'Attached' : '', onTap: () async {
-                    await _receiptActions();
-                    if (ctx.mounted) setSheet(() {});
-                  }),
+                _detailRow(ctx,
+                    icon: Symbols.receipt_long_rounded,
+                    label: 'Receipt',
+                    value: _hasReceipt ? 'Attached' : '', onTap: () async {
+                  await _receiptActions();
+                  if (ctx.mounted) setSheet(() {});
+                }),
                 if (_canSplit)
                   _detailRow(ctx,
                       icon: Symbols.call_split_rounded,

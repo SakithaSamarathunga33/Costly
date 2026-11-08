@@ -99,23 +99,61 @@ class DebtProvider extends ChangeNotifier {
     await _syncReminders();
   }
 
+  /// Records a payment on an ordinary debt and moves the money: an expense
+  /// when I owe, income when it is owed to me, in the default wallet (a null
+  /// `walletId`). Capped at what remains. False, with nothing recorded, when
+  /// the transaction could not be added.
+  Future<bool> payDebt(DebtModel debt, double amount, String userId,
+      TransactionProvider transactions) async {
+    final applied =
+        amount < debt.remainingAmount ? amount : debt.remainingAmount;
+    if (applied <= 0) return false;
+    final iOwe = debt.debtType == 'owed_by_me';
+    final title =
+        '${iOwe ? 'Paid' : 'Received from'} ${debt.person} · ${debt.name}';
+    final add = iOwe ? transactions.addExpense : transactions.addIncome;
+    return _bookWithPayment(
+      debt,
+      applied,
+      () => add(
+        userId: userId,
+        title: title,
+        amount: applied,
+        category: 'Other',
+        date: DateTime.now(),
+      ),
+    );
+  }
+
   /// Books one installment: an expense in the plan's category dated today,
   /// then the matching payment on the plan. False, with nothing recorded,
   /// when the expense could not be added.
   Future<bool> bookInstallment(
-      DebtModel debt, String userId, TransactionProvider transactions) async {
+      DebtModel debt, String userId, TransactionProvider transactions) {
     final amount = debt.nextInstallmentAmount;
     final n = debt.paidInstallments + 1;
-    final added = await transactions.addExpense(
-      userId: userId,
-      title: '${debt.person} · ${debt.name} ($n/${debt.installments})',
-      amount: amount,
-      category: debt.category,
-      date: DateTime.now(),
+    return _bookWithPayment(
+      debt,
+      amount,
+      () => transactions.addExpense(
+        userId: userId,
+        title: '${debt.person} · ${debt.name} ($n/${debt.installments})',
+        amount: amount,
+        category: debt.category,
+        date: DateTime.now(),
+      ),
     );
-    if (!added) return false;
+  }
+
+  /// Records the payment before booking the money, so a failed payment (it
+  /// throws) leaves nothing booked and a retry cannot book the money twice.
+  /// A booking that fails takes the payment back off.
+  Future<bool> _bookWithPayment(
+      DebtModel debt, double amount, Future<bool> Function() book) async {
     await recordPayment(debt.id, amount);
-    return true;
+    final booked = await book();
+    if (!booked) await recordPayment(debt.id, -amount);
+    return booked;
   }
 
   Future<void> deleteDebt(String id) async {

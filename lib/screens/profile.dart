@@ -4,7 +4,6 @@ import '../utils/image_url.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -16,19 +15,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../providers/budget_provider.dart';
-import '../providers/category_provider.dart';
-import '../providers/debt_provider.dart';
-import '../providers/recurring_transaction_provider.dart';
 import '../providers/savings_goal_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/transaction_provider.dart';
-import '../providers/wallet_provider.dart';
 import '../services/app_lock_service.dart';
-import '../services/cloudinary_service.dart';
-import '../services/notification_service.dart';
-import '../services/session_cleanup.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -36,42 +28,11 @@ import '../utils/constants.dart';
 import '../utils/statement_pdf.dart';
 import '../utils/top_toast.dart';
 import '../widgets/app_animations.dart';
-import '../widgets/feedback/app_button.dart';
-import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/glass_bottom_nav.dart';
-import '../widgets/inputs/app_text_field.dart';
-import '../widgets/inputs/search_field.dart';
+import '../widgets/inputs/currency_list.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
+import 'data_actions.dart';
 import 'main_shell.dart';
-
-/// Everything an ended session leaves on the phone: every provider's data,
-/// exported statements, scheduled reminders (installment texts name debts) and
-/// Firestore's on-device cache (wiped on the next start). Reads the providers
-/// before the first await, so it is safe to call and then navigate.
-Future<void> wipeLocalSession(BuildContext context,
-    {bool keepDailyReminder = true}) async {
-  for (final clear in <VoidCallback>[
-    context.read<TransactionProvider>().clear,
-    context.read<CategoryProvider>().clear,
-    context.read<BudgetProvider>().clear,
-    context.read<DebtProvider>().clear,
-    context.read<SavingsGoalProvider>().clear,
-    context.read<RecurringTransactionProvider>().clear,
-    context.read<WalletProvider>().clear,
-  ]) {
-    clear();
-  }
-  await deleteStatements();
-  try {
-    final notifications = NotificationService();
-    await notifications.cancelAll();
-    // The daily "log your expenses" nudge is not account data.
-    if (keepDailyReminder) await notifications.restoreDailyReminder();
-  } catch (e) {
-    debugPrint('Reminder cleanup: $e');
-  }
-  await markFirestoreCacheForClearing();
-}
 
 class _Item {
   const _Item(this.icon, this.title, this.onTap,
@@ -100,7 +61,7 @@ class ProfileScreen extends StatelessWidget {
   // ── Photo ──────────────────────────────────────────────────────────────
 
   static void showPhotoOptions(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final authProvider = Provider.of<ProfileProvider>(context, listen: false);
     showAppBottomSheet<void>(
       context,
       title: 'Change Profile Picture',
@@ -109,7 +70,7 @@ class ProfileScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               onTap: () {
                 Navigator.pop(ctx);
-                _pickAndUploadImage(context, authProvider, source);
+                _pickAndSaveImage(context, authProvider, source);
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -140,180 +101,35 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  static void _pickAndUploadImage(BuildContext context,
-      AuthProvider authProvider, ImageSource source) async {
+  static void _pickAndSaveImage(BuildContext context,
+      ProfileProvider authProvider, ImageSource source) async {
+    final XFile? imageFile;
     try {
-      final cloudinary = CloudinaryService();
-      final imageFile = await cloudinary.pickImage(source: source);
-      if (imageFile == null) return;
-      if (!context.mounted) return;
-
-      unawaited(showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        barrierColor: context.colors.scrim,
-        builder: (ctx) => Center(
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: ctx.colors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.xl),
-              border: Border.all(color: ctx.colors.border),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 16),
-                Material(
-                  color: Colors.transparent,
-                  child: Text('Uploading photo...',
-                      style: AppTypography.labelLarge
-                          .copyWith(color: ctx.colors.textPrimary)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ));
-
-      final success = await authProvider.updateProfilePicture(imageFile);
-      if (!context.mounted) return;
-      Navigator.pop(context);
-      if (success) {
-        showTopToast(context, 'Profile picture updated!');
-      } else {
-        showTopToast(context, authProvider.error ?? 'Failed to upload image',
-            isError: true);
+      imageFile = await ImagePicker().pickImage(
+          source: source, maxWidth: 512, maxHeight: 512, imageQuality: 75);
+    } on PlatformException catch (e) {
+      debugPrint('Photo picker: $e');
+      if (context.mounted) {
+        showTopToast(context, "Couldn't open the photo picker", isError: true);
       }
-    } catch (e) {
-      if (!context.mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-      showTopToast(context, 'Error: ${e.toString()}', isError: true);
-    }
-  }
-
-  // ── Account ────────────────────────────────────────────────────────────
-
-  void _showChangePasswordSheet(
-      BuildContext context, AuthProvider authProvider) {
-    showAppBottomSheet<void>(
-      context,
-      title: 'Change Password',
-      child: _ChangePasswordForm(
-          authProvider: authProvider, parentContext: context),
-    );
-  }
-
-  /// Wipes every record but keeps the account. Providers that only the
-  /// dashboard boot-fetches (recurring, goals, debts, budget) are refreshed
-  /// here, otherwise their screens would keep showing erased rows.
-  Future<void> _showEraseDataDialog(
-      BuildContext context, AuthProvider authProvider) async {
-    final google = _isGoogleUser();
-    final passwordCtrl = TextEditingController();
-    final ok = await showConfirmDialog(
-      context,
-      title: 'Erase all data?',
-      message:
-          'Every transaction, budget, recurring entry, savings goal, debt and custom category will be permanently deleted. Your account stays, but this cannot be undone.',
-      confirmLabel: 'Erase',
-      destructive: true,
-      icon: Symbols.mop_rounded,
-      // Google accounts confirm in Google's own sign-in sheet instead.
-      content: google
-          ? null
-          : AppTextField(
-              label: 'Password',
-              controller: passwordCtrl,
-              hint: 'Enter your password to confirm',
-              obscureText: true,
-              showObscureToggle: true,
-            ),
-    );
-    final password = passwordCtrl.text;
-    passwordCtrl.dispose();
-    if (!ok || !context.mounted) return;
-
-    final userId = authProvider.userId;
-    final erased =
-        await authProvider.eraseAllData(password: google ? null : password);
-    if (!context.mounted) return;
-    if (!erased) {
-      showTopToast(context, authProvider.error ?? 'Failed to erase data',
-          isError: true);
       return;
     }
-    final budgets = context.read<BudgetProvider>();
-    final recurring = context.read<RecurringTransactionProvider>();
-    final goals = context.read<SavingsGoalProvider>();
-    final debts = context.read<DebtProvider>();
-    final wallets = context.read<WalletProvider>();
-    await wipeLocalSession(context);
-    // The providers catch their own fetch errors into `error`.
-    unawaited(budgets.fetchBudget(userId, DateTime.now()));
-    unawaited(recurring.fetchAndProcess(userId));
-    unawaited(goals.fetchGoals(userId));
-    unawaited(debts.fetchDebts(userId));
-    // Erase-all removed the wallets; fetch recreates the default.
-    unawaited(wallets.fetch(userId));
-    if (context.mounted) showTopToast(context, 'All data erased');
-  }
-
-  Future<void> _showDeleteAccountDialog(
-      BuildContext context, AuthProvider authProvider) async {
-    final google = _isGoogleUser();
-    final passwordCtrl = TextEditingController();
-    final ok = await showConfirmDialog(
-      context,
-      title: 'Delete account?',
-      message:
-          'This will permanently delete your account and all data. This cannot be undone.',
-      confirmLabel: 'Delete',
-      destructive: true,
-      icon: Symbols.delete_forever_rounded,
-      content: google
-          ? null
-          : AppTextField(
-              label: 'Password',
-              controller: passwordCtrl,
-              hint: 'Enter your password to confirm',
-              obscureText: true,
-              showObscureToggle: true,
-            ),
-    );
-    final password = passwordCtrl.text;
-    passwordCtrl.dispose();
-    if (!ok || !context.mounted) return;
-    final deleted =
-        await authProvider.deleteAccount(password: google ? null : password);
+    if (imageFile == null) return;
+    final success = await authProvider.updateProfilePicture(imageFile);
     if (!context.mounted) return;
-    if (deleted) {
-      // Navigate first; the sweep reads the providers before its first await.
-      final wipe = wipeLocalSession(context, keepDailyReminder: false);
-      Navigator.pushNamedAndRemoveUntil(context, '/login_screen', (_) => false);
-      await wipe;
-    } else {
-      showTopToast(context, authProvider.error ?? 'Failed to delete account',
-          isError: true);
-    }
-  }
-
-  bool _isGoogleUser() {
-    try {
-      final user = FirebaseAuth.instance.currentUser;
-      return user?.providerData.any((p) => p.providerId == 'google.com') ??
-          false;
-    } catch (_) {
-      return false; // Firebase not initialised (tests, preview harness)
-    }
+    showTopToast(
+        context,
+        success
+            ? 'Profile picture updated!'
+            : authProvider.error ?? "Couldn't save that photo",
+        isError: !success);
   }
 
   // ── Preferences ────────────────────────────────────────────────────────
 
   /// Pick a period, write the statement to the app's temp folder and
   /// open it; the viewer's own share button sends it on.
-  Future<void> _exportPdf(BuildContext context, AuthProvider auth,
+  Future<void> _exportPdf(BuildContext context, ProfileProvider auth,
       TransactionProvider txProvider) async {
     final now = DateTime.now();
     final range = await showDateRangePicker(
@@ -337,7 +153,7 @@ class ProfileScreen extends StatelessWidget {
         bold: await rootBundle.load('assets/fonts/Geist-Bold.ttf'),
       );
       // The temp folder, not documents: the OS may clear it, and
-      // deleteStatements() sweeps it on every start and sign-out.
+      // deleteStatements() sweeps it on every start.
       final dir = await getTemporaryDirectory();
       final fmt = DateFormat('yyyy-MM-dd');
       final stamp = '${fmt.format(range.start)}_${fmt.format(range.end)}';
@@ -563,11 +379,24 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _showCurrencyPicker(BuildContext context, AuthProvider authProvider) {
+  void _showCurrencyPicker(BuildContext context, ProfileProvider authProvider) {
     showAppBottomSheet<void>(
       context,
       title: 'Currency',
-      child: _CurrencyList(authProvider: authProvider, parentContext: context),
+      child: Builder(
+        builder: (sheet) => CurrencyList(
+          selected: authProvider.userCurrency,
+          onPick: (code) async {
+            Navigator.pop(sheet);
+            if (code == authProvider.userCurrency) return;
+            final ok = await authProvider.updateCurrency(code);
+            if (!context.mounted) return;
+            showTopToast(
+                context, ok ? 'Currency updated!' : 'Failed to update currency',
+                isError: !ok);
+          },
+        ),
+      ),
     );
   }
 
@@ -582,7 +411,7 @@ class ProfileScreen extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final colors = context.colors;
-    final authProvider = Provider.of<AuthProvider>(context);
+    final authProvider = Provider.of<ProfileProvider>(context);
     final txProvider = Provider.of<TransactionProvider>(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
     final name =
@@ -705,12 +534,6 @@ class ProfileScreen extends StatelessWidget {
               () => launchUrl(Uri.parse(kPrivacyPolicyUrl),
                   mode: LaunchMode.externalApplication),
               subtitle: 'How your data is handled'),
-          _Item(
-              Symbols.person_remove_rounded,
-              'Data deletion request page',
-              () => launchUrl(Uri.parse(kDeleteAccountUrl),
-                  mode: LaunchMode.externalApplication),
-              subtitle: 'Ask us to delete your data'),
           // Required by Flaticon's free licence for the category art.
           _Item(
               Symbols.palette_rounded,
@@ -721,19 +544,18 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
       (
-        'Account',
+        'Your data',
         [
-          if (!_isGoogleUser())
-            _Item(Symbols.lock_rounded, 'Change password',
-                () => _showChangePasswordSheet(context, authProvider),
-                subtitle: 'Update your sign-in password'),
+          _Item(Symbols.cloud_download_rounded, 'Back up data',
+              () => backUpData(context),
+              subtitle: 'Save one file to keep somewhere safe', tone: teal),
+          _Item(Symbols.settings_backup_restore_rounded,
+              'Restore from a backup', () => restoreData(context),
+              subtitle: 'Replace this phone\'s data with a backup file',
+              tone: colors.info),
           _Item(Symbols.mop_rounded, 'Erase all data',
-              () => _showEraseDataDialog(context, authProvider),
-              subtitle: 'Delete every record, keep the account',
-              destructive: true),
-          _Item(Symbols.delete_forever_rounded, 'Delete account',
-              () => _showDeleteAccountDialog(context, authProvider),
-              subtitle: 'Remove your account for good', destructive: true),
+              () => eraseAllData(context),
+              subtitle: 'Delete every record on this phone', destructive: true),
         ],
       ),
     ];
@@ -756,7 +578,7 @@ class ProfileScreen extends StatelessWidget {
                       Text('Profile',
                           style: AppTypography.screenTitle
                               .copyWith(color: colors.textPrimary)),
-                      Text('Manage your account and preferences',
+                      Text('Manage your profile and preferences',
                           style: AppTypography.bodyMedium
                               .copyWith(color: colors.textSecondary)),
                     ],
@@ -871,12 +693,7 @@ class ProfileScreen extends StatelessWidget {
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
-                                            [
-                                              if (authProvider
-                                                  .userEmail.isNotEmpty)
-                                                authProvider.userEmail,
-                                              if (_isGoogleUser()) 'Google',
-                                            ].join(' · '),
+                                            'Saved only on this phone',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: AppTypography.bodySmall
@@ -986,23 +803,6 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 18),
-                AppButton(
-                  label: authProvider.isLoading ? 'Logging out...' : 'Log Out',
-                  icon: Symbols.logout_rounded,
-                  variant: AppButtonVariant.outline,
-                  onPressed: authProvider.isLoading
-                      ? null
-                      : () async {
-                          // Providers are read before the first await.
-                          final wipe = wipeLocalSession(context);
-                          await authProvider.logout();
-                          await wipe;
-                          if (context.mounted) {
-                            Navigator.pushNamedAndRemoveUntil(
-                                context, '/login_screen', (route) => false);
-                          }
-                        },
-                ),
                 const SizedBox(height: 14),
                 Center(
                   child: FutureBuilder<PackageInfo>(
@@ -1123,187 +923,6 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ChangePasswordForm extends StatefulWidget {
-  const _ChangePasswordForm(
-      {required this.authProvider, required this.parentContext});
-
-  final AuthProvider authProvider;
-  final BuildContext parentContext;
-
-  @override
-  State<_ChangePasswordForm> createState() => _ChangePasswordFormState();
-}
-
-class _ChangePasswordFormState extends State<_ChangePasswordForm> {
-  final _current = TextEditingController();
-  final _new = TextEditingController();
-  final _confirm = TextEditingController();
-
-  @override
-  void dispose() {
-    _current.dispose();
-    _new.dispose();
-    _confirm.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_new.text != _confirm.text) {
-      showTopToast(context, 'Passwords do not match', isError: true);
-      return;
-    }
-    if (_new.text.length < 8) {
-      showTopToast(context, 'Password must be at least 8 characters',
-          isError: true);
-      return;
-    }
-    final parent = widget.parentContext;
-    final auth = widget.authProvider;
-    Navigator.pop(context);
-    final ok = await auth.changePassword(
-        currentPassword: _current.text, newPassword: _new.text);
-    if (!parent.mounted) return;
-    showTopToast(
-      parent,
-      ok
-          ? 'Password updated successfully'
-          : (auth.error ?? 'Failed to change password'),
-      isError: !ok,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        AppTextField(
-          label: 'Current password',
-          controller: _current,
-          prefixIcon: Symbols.lock_rounded,
-          obscureText: true,
-          showObscureToggle: true,
-        ),
-        const SizedBox(height: 16),
-        AppTextField(
-          label: 'New password',
-          controller: _new,
-          prefixIcon: Symbols.lock_rounded,
-          obscureText: true,
-          showObscureToggle: true,
-        ),
-        const SizedBox(height: 16),
-        AppTextField(
-          label: 'Confirm new password',
-          controller: _confirm,
-          prefixIcon: Symbols.lock_rounded,
-          obscureText: true,
-          showObscureToggle: true,
-        ),
-        const SizedBox(height: AppSpacing.xxl),
-        AppButton(label: 'Update Password', onPressed: _submit),
-      ],
-    );
-  }
-}
-
-class _CurrencyList extends StatefulWidget {
-  const _CurrencyList(
-      {required this.authProvider, required this.parentContext});
-
-  final AuthProvider authProvider;
-  final BuildContext parentContext;
-
-  @override
-  State<_CurrencyList> createState() => _CurrencyListState();
-}
-
-class _CurrencyListState extends State<_CurrencyList> {
-  final _searchCtrl = TextEditingController();
-  String _query = '';
-
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final q = _query.toLowerCase();
-    final items = kCurrencyOptions
-        .where((c) =>
-            q.isEmpty ||
-            (c['name'] ?? '').toLowerCase().contains(q) ||
-            (c['code'] ?? '').toLowerCase().contains(q))
-        .toList();
-    return Column(
-      children: [
-        SearchField(
-          controller: _searchCtrl,
-          hint: 'Search currency',
-          onChanged: (v) => setState(() => _query = v),
-        ),
-        const SizedBox(height: 8),
-        for (final c in items)
-          InkWell(
-            onTap: () async {
-              final parent = widget.parentContext;
-              final auth = widget.authProvider;
-              final selected = c['code'] == auth.userCurrency;
-              Navigator.pop(context);
-              if (selected) return;
-              final ok = await auth.updateCurrency(c['code'] ?? 'USD');
-              if (!parent.mounted) return;
-              showTopToast(parent,
-                  ok ? 'Currency updated!' : 'Failed to update currency',
-                  isError: !ok);
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: colors.border))),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                        color: colors.surfaceVariant,
-                        borderRadius: BorderRadius.circular(12)),
-                    child: Text(c['symbol'] ?? '\$',
-                        style: AppTypography.labelMedium.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textPrimary)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(c['name'] ?? '',
-                            style: AppTypography.labelMedium.copyWith(
-                                fontSize: 14, color: colors.textPrimary)),
-                        Text(c['code'] ?? '',
-                            style: AppTypography.bodySmall.copyWith(
-                                fontSize: 12, color: colors.textSecondary)),
-                      ],
-                    ),
-                  ),
-                  if (c['code'] == widget.authProvider.userCurrency)
-                    Icon(Symbols.check_rounded,
-                        size: 21, color: colors.lavender),
-                ],
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

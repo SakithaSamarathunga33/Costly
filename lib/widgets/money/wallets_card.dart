@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/auth_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/wallet_provider.dart';
 import '../../theme/app_colors.dart';
@@ -28,7 +28,7 @@ class WalletsCard extends StatelessWidget {
     final colors = context.colors;
     final wallets = context.watch<WalletProvider>();
     final tx = context.watch<TransactionProvider>();
-    final symbol = context.watch<AuthProvider>().currencySymbol;
+    final symbol = context.watch<ProfileProvider>().currencySymbol;
 
     return AppCard(
       padding: const EdgeInsets.fromLTRB(18, 14, 10, 8),

@@ -27,7 +27,8 @@ void main() {
     expect(cleared, isTrue);
   });
 
-  testWidgets('an untinted banner uses the brand container so its text reads AA',
+  testWidgets(
+      'an untinted banner uses the brand container so its text reads AA',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,

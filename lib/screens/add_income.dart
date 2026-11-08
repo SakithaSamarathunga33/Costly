@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../services/cloudinary_service.dart';
 import '../widgets/layout/sheet_screen.dart';
 import 'add_expense.dart';
 import '../widgets/transactions/transaction_form.dart';
@@ -14,7 +13,7 @@ class AddIncomeScreen extends StatelessWidget {
     return SheetScreen(
       title: 'Add Transaction',
       subtitle: 'Track your money, build a better tomorrow.',
-      action: CloudinaryService.isConfigured ? const ScanReceiptButton() : null,
+      action: const ScanReceiptButton(),
       child: TransactionFormHost(
         initialType: 'income',
         initialCategory: cat is String ? cat : null,

@@ -12,12 +12,6 @@
 # Deferred components reference Play Core, which the app does not bundle.
 -dontwarn com.google.android.play.core.**
 
-# Firebase (Auth, Firestore) and Google Sign-In / Play services
--keep class com.google.firebase.** { *; }
--dontwarn com.google.firebase.**
--keep class com.google.android.gms.** { *; }
--dontwarn com.google.android.gms.**
-
 # flutter_local_notifications: Gson-serialises its scheduled-notification models
 -keep class com.dexterous.flutterlocalnotifications.** { *; }
 -keepattributes Signature

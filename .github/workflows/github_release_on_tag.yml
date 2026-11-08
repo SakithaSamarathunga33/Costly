@@ -7,22 +7,15 @@
 #
 # Tag format: vMAJOR.MINOR.PATCH (e.g. v1.0.0, v1.2.3)
 #
-# IMPORTANT — Google Sign-In requires the APK to be signed with a keystore whose
-# SHA-1 is registered in Firebase. Set the GitHub secret DEBUG_KEYSTORE_BASE64
-# (base64-encoded debug.keystore) so CI uses the SAME signing key as your PC.
-# Without it every release would be signed with a different random key, breaking
-# Google login AND in-app updates, so the build now fails when the secret is missing.
+# IMPORTANT: set the GitHub secret DEBUG_KEYSTORE_BASE64 (base64-encoded keystore)
+# so every release is signed with the same key. Android refuses an update signed
+# with a different key, so the build fails when the secret is missing.
 #
 # Android updates require (1) a strictly higher versionCode than the installed app
 # and (2) the same signing key. Older workflows used +github.run_number only, so a
 # new tag could ship a *lower* versionCode than an install from an old run (Android
 # then reports a conflict). CI now sets versionCode from Unix time so each release
 # is strictly newer than prior sideloads.
-#
-# Cloudinary (profile photo uploads): set repository secrets
-# CLOUDINARY_CLOUD_NAME and CLOUDINARY_UPLOAD_PRESET (an *unsigned* preset; same names as
-# flutter --dart-define). Without them the APK builds but uploads fail. Never put the
-# Cloudinary API secret here: everything passed via --dart-define ships inside the APK.
 #
 # Signing secrets: COSTLY_STORE_PASSWORD, COSTLY_KEY_ALIAS and COSTLY_KEY_PASSWORD are
 # all required (no defaults); the build fails when one is missing. They are passed only
@@ -107,7 +100,7 @@ jobs:
             fi
           done
           if [ -z "${DEBUG_KEYSTORE_BASE64:-}" ]; then
-            echo "::error::DEBUG_KEYSTORE_BASE64 secret is not set. A random runner keystore would break Google Sign-In and in-app updates (each release gets a different signing key). Add the secret and re-run."
+            echo "::error::DEBUG_KEYSTORE_BASE64 secret is not set. A random runner keystore would break app updates (each release gets a different signing key). Add the secret and re-run."
             exit 1
           fi
           # Explicit path, read by android/app/build.gradle.kts. The default
@@ -163,8 +156,6 @@ jobs:
 
       - name: Build release APK
         env:
-          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
-          CLOUDINARY_UPLOAD_PRESET: ${{ secrets.CLOUDINARY_UPLOAD_PRESET }}
           COSTLY_STORE_PASSWORD: ${{ secrets.COSTLY_STORE_PASSWORD }}
           COSTLY_KEY_ALIAS: ${{ secrets.COSTLY_KEY_ALIAS }}
           COSTLY_KEY_PASSWORD: ${{ secrets.COSTLY_KEY_PASSWORD }}
@@ -175,17 +166,13 @@ jobs:
         run: |
           flutter build apk --release \
             --target-platform android-arm64 \
-            --split-debug-info=build/symbols \
-            --dart-define=CLOUDINARY_CLOUD_NAME="${CLOUDINARY_CLOUD_NAME}" \
-            --dart-define=CLOUDINARY_UPLOAD_PRESET="${CLOUDINARY_UPLOAD_PRESET}"
+            --split-debug-info=build/symbols
 
       - name: Build Play bundle
         # Non-blocking: if the bundle fails, the APK release still ships and the
         # release just lacks the .aab (action-gh-release skips missing files).
         continue-on-error: true
         env:
-          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
-          CLOUDINARY_UPLOAD_PRESET: ${{ secrets.CLOUDINARY_UPLOAD_PRESET }}
           COSTLY_STORE_PASSWORD: ${{ secrets.COSTLY_STORE_PASSWORD }}
           COSTLY_KEY_ALIAS: ${{ secrets.COSTLY_KEY_ALIAS }}
           COSTLY_KEY_PASSWORD: ${{ secrets.COSTLY_KEY_PASSWORD }}
@@ -193,9 +180,7 @@ jobs:
         # Signed with the same keystore, which is the Play upload key.
         run: |
           flutter build appbundle --release \
-            --split-debug-info=build/symbols \
-            --dart-define=CLOUDINARY_CLOUD_NAME="${CLOUDINARY_CLOUD_NAME}" \
-            --dart-define=CLOUDINARY_UPLOAD_PRESET="${CLOUDINARY_UPLOAD_PRESET}"
+            --split-debug-info=build/symbols
           cp build/app/outputs/bundle/release/app-release.aab \
             "Costly-${{ steps.tag.outputs.semver }}.aab"
 

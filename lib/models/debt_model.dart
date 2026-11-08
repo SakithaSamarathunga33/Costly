@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 /// Buy-now-pay-later providers offered as presets, shaped like categories so
 /// `CategorySelector` and `CategoryIcon` draw them. Name is also the `person`
 /// of the plan's debt row, so the existing cards and alerts read naturally.
@@ -121,17 +119,12 @@ class DebtModel {
       totalAmount: ((map['totalAmount'] ?? 0) as num).toDouble(),
       paidAmount: ((map['paidAmount'] ?? 0) as num).toDouble(),
       debtType: (map['debtType'] as String?) ?? 'owed_by_me',
-      dueDate: map['dueDate'] != null
-          ? (map['dueDate'] as Timestamp).toDate()
-          : null,
+      dueDate: DateTime.tryParse(map['dueDate']?.toString() ?? ''),
       notes: (map['notes'] as String?) ?? '',
-      createdAt: map['createdAt'] is Timestamp
-          ? (map['createdAt'] as Timestamp).toDate()
-          : DateTime.now(),
+      createdAt: DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
       installments: (map['installments'] as num?)?.toInt() ?? 0,
-      purchaseDate: map['purchaseDate'] is Timestamp
-          ? (map['purchaseDate'] as Timestamp).toDate()
-          : null,
+      purchaseDate: DateTime.tryParse(map['purchaseDate']?.toString() ?? ''),
       category: (map['category'] as String?) ?? 'Shopping',
     );
   }
@@ -143,12 +136,12 @@ class DebtModel {
         'totalAmount': totalAmount,
         'paidAmount': paidAmount,
         'debtType': debtType,
-        'dueDate': dueDate != null ? Timestamp.fromDate(dueDate!) : null,
+        'dueDate': dueDate?.toIso8601String(),
         'notes': notes,
-        'createdAt': Timestamp.fromDate(createdAt),
+        'createdAt': createdAt.toIso8601String(),
         if (installments > 0) 'installments': installments,
         if (purchaseDate != null)
-          'purchaseDate': Timestamp.fromDate(purchaseDate!),
+          'purchaseDate': purchaseDate!.toIso8601String(),
         if (installments > 0) 'category': category,
       };
 

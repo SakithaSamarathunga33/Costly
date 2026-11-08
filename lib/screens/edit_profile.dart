@@ -1,7 +1,7 @@
 import '../utils/image_url.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -23,7 +23,6 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   bool _isSaving = false;
   final _nameFocus = FocusNode();
@@ -32,16 +31,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
-    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final auth = Provider.of<ProfileProvider>(context, listen: false);
     _nameController.text = auth.userName;
-    _emailController.text = auth.userEmail;
     _phoneController.text = auth.userPhone;
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _emailController.dispose();
     _phoneController.dispose();
     _nameFocus.dispose();
     super.dispose();
@@ -59,7 +56,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     setState(() => _isSaving = true);
 
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final authProvider = Provider.of<ProfileProvider>(context, listen: false);
     final success = await authProvider.updateProfile(
       name: name,
       phone: phone.isNotEmpty ? phone : null,
@@ -82,7 +79,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final auth = Provider.of<AuthProvider>(context);
+    final auth = Provider.of<ProfileProvider>(context);
     final name = auth.userName.isNotEmpty ? auth.userName : 'User';
     final initials = name
         .trim()
@@ -183,15 +180,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 },
                 autofillHints: const [AutofillHints.name],
                 hint: 'Enter your full name'),
-            const SizedBox(height: 14),
-            AppTextField(
-              label: 'Email',
-              controller: _emailController,
-              prefixIcon: Symbols.lock_rounded,
-              enabled: false,
-              readOnly: true,
-              helperText: "Email can't be changed",
-            ),
             const SizedBox(height: 14),
             AppTextField(
               label: 'Phone',

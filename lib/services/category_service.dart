@@ -1,26 +1,14 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'database_service.dart';
 
-/// Service for managing custom user categories in Firestore.
+/// Service for managing custom user categories on the device.
 class CategoryService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
-  /// Get the custom categories collection for a user
-  CollectionReference _userCategories(String userId) {
-    return _firestore
-        .collection('users')
-        .doc(userId)
-        .collection('custom_categories');
-  }
+  final LocalStore _store = localStore('custom_categories');
 
   /// Fetch all custom categories for a user
   Future<List<Map<String, dynamic>>> getCustomCategories(String userId) async {
-    final snapshot = await _userCategories(userId).get();
-    return snapshot.docs.map((doc) {
-      final data = doc.data() as Map<String, dynamic>;
-      data['id'] = doc.id;
-      return data;
-    }).toList();
+    final records =
+        await _store.find(await LocalDb.db, finder: forUser(userId));
+    return records.map((r) => {...r.value, 'id': r.key}).toList();
   }
 
   /// Add a new custom category
@@ -32,18 +20,19 @@ class CategoryService {
     required String type, // 'expense' or 'income'
     bool builtIn = false, // restyles the built-in category of this name
   }) async {
-    final docRef = _userCategories(userId).doc();
-    await committed(docRef.set({
-      'name': name,
-      'icon': icon,
-      'color': color,
-      'type': type,
-      if (builtIn) 'builtIn': true,
-      'createdAt': FieldValue.serverTimestamp(),
-    }));
+    final id = newLocalId();
+    await committed((db) => _store.record(id).put(db, {
+          'userId': userId,
+          'name': name,
+          'icon': icon,
+          'color': color,
+          'type': type,
+          if (builtIn) 'builtIn': true,
+          'createdAt': DateTime.now().toIso8601String(),
+        }));
 
     return {
-      'id': docRef.id,
+      'id': id,
       'name': name,
       'icon': icon,
       'color': color,
@@ -54,7 +43,7 @@ class CategoryService {
 
   /// Delete a custom category
   Future<void> deleteCustomCategory(String userId, String categoryId) async {
-    await committed(_userCategories(userId).doc(categoryId).delete());
+    await committed((db) => _store.record(categoryId).delete(db));
   }
 
   /// Update a custom category
@@ -66,12 +55,12 @@ class CategoryService {
     required int color,
     required String type,
   }) async {
-    await committed(_userCategories(userId).doc(categoryId).update({
-      'name': name,
-      'icon': icon,
-      'color': color,
-      'type': type,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }));
+    await committed((db) => _store.record(categoryId).update(db, {
+          'name': name,
+          'icon': icon,
+          'color': color,
+          'type': type,
+          'updatedAt': DateTime.now().toIso8601String(),
+        }));
   }
 }
