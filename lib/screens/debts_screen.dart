@@ -97,7 +97,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         subtitle: switch (_tab) {
                           'owed_by_me' => 'Nothing you owe right now',
                           'owed_to_me' => 'Nobody owes you right now',
-                          _ => 'Koko, Mintpay and Payzy purchases go here',
+                          _ => 'Koko, Mintpay and Payzy purchases go here. '
+                              'Costly is not affiliated with them.',
                         },
                         actionLabel:
                             _tab == 'paylater' ? 'Add plan' : 'Add debt',
@@ -409,7 +410,6 @@ class _DebtCard extends StatelessWidget {
                   CategoryIcon(
                     icon: getCategoryIcon(p['icon'] as String),
                     color: Color(p['color'] as int),
-                    logoAsset: p['logo'] as String?,
                     size: 44,
                   )
                 else

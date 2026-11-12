@@ -40,13 +40,16 @@ Enabled with `gh api -X POST repos/SakithaSamarathunga33/Costly/pages` (branch `
 7. **Permissions declaration**: none of the sensitive ones remain. `POST_NOTIFICATIONS`, `USE_BIOMETRIC`, `RECEIVE_BOOT_COMPLETED` need no declaration.
 8. **Content rating** questionnaire: finance app, no user-generated content shared with others.
 9. Target audience: 18 and over (finance).
+10. **Financial features** declaration (App content): a personal budgeting / expense tracker. It offers no loans, credit, payments or trading; pay-later plans are only tracked.
+11. Store listing must not use the Koko, Mintpay or Payzy logos, or their names in the title or short description. Naming them in the full description as things you can track is fine, with "Costly is not affiliated with Koko, Mintpay or Payzy."
 
 ## 4. Upload
 
 1. Tag a release (`git tag v3.5.0 && git push origin v3.5.0`). CI attaches `Costly-3.5.0.aab` to the GitHub Release.
 2. Play Console → Testing → **Internal testing** → upload the `.aab`. Add yourself as a tester and install from the Play link to confirm setup, backup and restore, and notifications on a real device.
 3. Run the free **pre-launch report** from the internal test.
-4. Promote to production.
+4. **Closed testing:** a personal developer account created after November 2023 must run a closed test with at least 12 opted-in testers for 14 days in a row before it can apply for production access. Organisation accounts skip this.
+5. Apply for production access, then promote the release to production.
 
 ## Before the first production release (recommended)
 

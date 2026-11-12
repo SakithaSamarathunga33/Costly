@@ -4,7 +4,7 @@ title: Costly Privacy Policy
 
 # Costly Privacy Policy
 
-**Last updated: 8 November 2026**
+**Last updated: 12 November 2026**
 
 Costly is a personal finance app for Android, built and published by Sakitha Samarathunga, an independent solo developer ("I", "me"). This policy explains what the app does with your data.
 
@@ -37,6 +37,12 @@ Links in the app, such as this policy, open in your phone's browser.
 
 The backup file is not encrypted. Anyone who has it can read it, so keep it somewhere private.
 
+**Profile → Export PDF statement** works the same way: it creates a PDF of your transactions on your phone and opens it in your PDF viewer. Where it goes after that is up to you.
+
+## Home-screen widget
+
+If you add the Costly widget, it shows this month's spending and your balance on your home screen. While App lock is on, the widget hides these figures.
+
 ## If you lose your phone
 
 If your phone is lost or reset, or you uninstall Costly, your data is gone unless you saved a backup. Nobody can recover it for you.
@@ -47,13 +53,13 @@ If you turn on App lock, fingerprint or face unlock is handled entirely by your 
 
 ## Notifications
 
-If you turn them on, the app schedules reminders on your device (daily logging reminder, budget alerts, pay-later installment reminders). These are local notifications; no data leaves your phone for them.
+If you turn them on, the app schedules reminders on your device (daily logging reminder, budget alerts, a monthly spending summary, pay-later installment reminders). These are local notifications; no data leaves your phone for them.
 
 ## Deleting your data
 
 You are in control of it:
 
-- **Erase all data** in Profile deletes every record and receipt on your phone.
+- **Erase all data** in Profile deletes every financial record and receipt on your phone. Your name, phone number and profile photo stay until you change them or uninstall.
 - **Uninstalling Costly** deletes everything the app stored.
 - Backup files you saved yourself are yours to delete.
 

@@ -15,6 +15,10 @@ DebtModel plan({double paid = 0, int parts = 3, DateTime? bought}) => DebtModel(
     );
 
 void main() {
+  test('pay-later providers carry no brand logo (trademark policy)', () {
+    expect(kPayLaterProviders.where((p) => p.containsKey('logo')), isEmpty);
+  });
+
   test('installments split to the cent and the last one takes the remainder',
       () {
     final p = plan();

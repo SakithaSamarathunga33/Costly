@@ -2,26 +2,23 @@
 /// `CategorySelector` and `CategoryIcon` draw them. Name is also the `person`
 /// of the plan's debt row, so the existing cards and alerts read naturally.
 /// Colours are stored at their Midnight value like every category tone.
-/// `logo` is the provider's own mark (from its website), drawn in place of
-/// the glyph; `icon` stays as the fallback.
+/// No brand logos: Costly is not affiliated with these providers, and their
+/// marks are their trademarks, so each gets a generic glyph instead.
 const List<Map<String, dynamic>> kPayLaterProviders = [
   {
     'name': 'Koko',
     'icon': 'shopping_bag',
     'color': 0xFFF472B6, // pink-400
-    'logo': 'assets/images/paylater_koko.png',
   },
   {
     'name': 'Mintpay',
     'icon': 'payments',
     'color': 0xFF34D399, // emerald-400
-    'logo': 'assets/images/paylater_mintpay.png',
   },
   {
     'name': 'Payzy',
     'icon': 'bolt',
     'color': 0xFF60A5FA, // blue-400
-    'logo': 'assets/images/paylater_payzy.png',
   },
 ];
 

@@ -240,7 +240,11 @@ Every account has at least one wallet. `WalletProvider.fetch` creates a default 
 A plan is a `DebtModel` row with `installments` > 0, `purchaseDate` and
 `category`; `person` is the provider name. `kPayLaterProviders` is shaped
 like a category list (name, `kIconPool` icon, Midnight colour) so the form
-uses `CategorySelector` and the card `CategoryIcon`. No new collection. The Debts screen's third segment, **Pay later**, lists them; the
+uses `CategorySelector` and the card `CategoryIcon`. No brand logos: the
+providers' marks are their trademarks and Costly is not affiliated with them
+(Play's IP / impersonation policies), so each gets a generic glyph, the empty
+state says so, and `test/models/debt_model_test.dart` fails if a `logo` key
+returns. No new collection. The Debts screen's third segment, **Pay later**, lists them; the
 other two segments exclude them, and `totalOwedByMe` includes them.
 
 - Money moves only on **Mark paid**: `bookInstallment` (`debts_screen.dart`)

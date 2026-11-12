@@ -14,14 +14,12 @@ class CategoryOption {
     required this.iconKey,
     required this.colorValue,
     this.id,
-    this.logoAsset,
   });
 
   final String name;
   final String iconKey;
   final int colorValue;
   final String? id;
-  final String? logoAsset;
 
   bool get isCustom => id != null;
   IconData get icon => getCategoryIcon(iconKey);
@@ -32,7 +30,6 @@ class CategoryOption {
         iconKey: m['icon'] as String,
         colorValue: m['color'] as int,
         id: m['id'] as String?,
-        logoAsset: m['logo'] as String?,
       );
 }
 
@@ -76,7 +73,6 @@ class CategorySelector extends StatelessWidget {
         _Cell(
           icon: o.icon,
           tone: o.color,
-          logoAsset: o.logoAsset,
           label: o.name,
           active: o.name == selected,
           onTap: () {
@@ -154,7 +150,6 @@ class _Cell extends StatelessWidget {
     this.onLongPress,
     this.actions,
     this.dashed = false,
-    this.logoAsset,
     this.expand = false,
     this.tone,
   });
@@ -165,7 +160,6 @@ class _Cell extends StatelessWidget {
   final Map<CustomSemanticsAction, VoidCallback>? actions;
 
   final IconData icon;
-  final String? logoAsset;
   final String label;
   final bool active;
   final VoidCallback onTap;
@@ -221,7 +215,7 @@ class _Cell extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (expand && logoAsset == null)
+            if (expand)
               _gridTile(context)
             else
               // Scales .94 -> 1 into the tint as it becomes the selection.
@@ -235,37 +229,25 @@ class _Cell extends StatelessWidget {
                   width: 52,
                   height: 52,
                   decoration: BoxDecoration(
-                    color: active && logoAsset == null
+                    color: active
                         ? colors.primaryContainer
                         : colors.surfaceVariant,
                     borderRadius: BorderRadius.circular(AppRadius.md),
-                    // A logo keeps its own colours, so selection shows as a
-                    // ring around it instead of the gradient fill.
                     border: dashed
                         ? Border.all(color: colors.border, width: 1.5)
                         : active
                             ? Border.all(color: colors.lavender, width: 2)
                             : null,
                   ),
-                  child: logoAsset != null
-                      ? Padding(
-                          padding: EdgeInsets.all(active ? 2 : 0),
-                          child: ClipRRect(
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.md - 2),
-                            child: Image.asset(logoAsset!, fit: BoxFit.cover),
-                          ),
-                        )
-                      : Center(
-                          child: categoryArt(context, icon, 28) ??
-                              Icon(
-                                icon,
-                                size: 22,
-                                color: active
-                                    ? colors.lavender
-                                    : colors.textSecondary,
-                              ),
+                  child: Center(
+                    child: categoryArt(context, icon, 28) ??
+                        Icon(
+                          icon,
+                          size: 22,
+                          color:
+                              active ? colors.lavender : colors.textSecondary,
                         ),
+                  ),
                 ),
               ),
             SizedBox(height: expand ? 6 : 7),

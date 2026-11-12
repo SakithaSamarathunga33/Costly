@@ -12,7 +12,7 @@ Costly has no accounts and keeps everything on your phone, so you delete your da
 2. Under **Your data**, tap **Erase all data**.
 3. Confirm. If App lock is on, your phone asks for your fingerprint, face or screen lock; otherwise you type a word to confirm.
 
-This permanently deletes your transactions, categories, budgets, recurring templates, savings goals, debts, pay-later plans, wallets and receipt photos.
+This permanently deletes your transactions, categories, budgets, recurring templates, savings goals, debts, pay-later plans, wallets and receipt photos. Your profile (name, phone number and photo) stays so the app still opens; edit it in **Profile**, or uninstall to remove it.
 
 ## Remove the app
 
