@@ -2,7 +2,11 @@
 
 <img src="docs/readme_images/costly-banner.png" alt="Costly: Your Money. A Better Tomorrow. Track, plan, save, grow." width="100%"/>
 
+# Costly: a private, offline expense and budget tracker for Android
+
 **Personal finance that stays out of your way — know where your money goes.**
+
+[Website](https://costly.sakitha.com/) · [Download the APK](https://github.com/SakithaSamarathunga33/Costly/releases/latest) · [Privacy policy](https://costly.sakitha.com/privacy-policy) · [FAQ](#faq)
 
 [![Latest release](https://img.shields.io/github/v/release/SakithaSamarathunga33/Costly?label=release&color=5D3891)](https://github.com/SakithaSamarathunga33/Costly/releases/latest)
 [![Build](https://github.com/SakithaSamarathunga33/Costly/actions/workflows/github_release_on_tag.yml/badge.svg)](https://github.com/SakithaSamarathunga33/Costly/actions/workflows/github_release_on_tag.yml)
@@ -30,6 +34,7 @@
 - [Performance and app size](#performance-and-app-size)
 - [Troubleshooting](#troubleshooting)
 - [Roadmap](#roadmap)
+- [FAQ](#faq)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -412,6 +417,34 @@ Ideas, not commitments:
 - Crash reporting (the hook is in `reportError()`)
 - iOS release pipeline
 - Per-category budget alerts (today only the overall monthly budget notifies)
+
+---
+
+## FAQ
+
+### What is Costly?
+
+A free, open-source expense and budget tracker for Android. It records income and expenses, sets monthly budgets, tracks savings goals, debts and pay-later plans, books recurring payments and handles several wallets, all on your phone.
+
+### Does Costly need an account or the internet?
+
+No. There are no accounts and no servers, and the app doesn't have Android's internet permission. Everything you enter, including receipt photos, stays on your phone.
+
+### How do I install it?
+
+Download `Costly-<version>.apk` from the [latest release](https://github.com/SakithaSamarathunga33/Costly/releases/latest) and open it on an arm64 Android phone. See [Installing a release](#installing-a-release).
+
+### How do I move my data to a new phone?
+
+Profile → **Your data** → **Back up** saves everything to one zip file wherever you choose. On the new phone, pick **Restore from a backup** during setup.
+
+### Can I set budgets and get alerts?
+
+Yes. Set an overall monthly limit and per-category limits. Costly warns you at 80% of the monthly budget and again when it's exceeded, and can send a daily reminder to log your spending.
+
+### Is Costly free?
+
+Yes. It's open source under the MIT license, with no ads.
 
 ---
 
