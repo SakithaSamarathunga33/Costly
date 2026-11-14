@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Costly – Private, offline expense and budget tracker for Android</title>
+<meta name="description" content="Costly is a free, open-source expense and budget tracker for Android that keeps everything on your phone. No account, no internet permission. Budgets, savings goals, debts, recurring payments, wallets and analytics.">
+<link rel="canonical" href="https://costly.sakitha.com/">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0d0b14">
+<meta name="google-site-verification" content="cRe6Jcszg--j5XEtHzwo6krXsIGKoq43uAedqnX9Tg4" />
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Costly">
+<meta property="og:title" content="Costly – private, offline expense and budget tracker">
+<meta property="og:description" content="Track spending, budgets, savings goals and debts on your Android phone. No account, no internet permission, free and open source.">
+<meta property="og:url" content="https://costly.sakitha.com/">
+<meta property="og:image" content="https://costly.sakitha.com/site/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Costly – private, offline expense tracker">
+<meta name="twitter:description" content="Budgets, savings goals, debts and analytics that never leave your phone. Free and open source for Android.">
+<meta name="twitter:image" content="https://costly.sakitha.com/site/social-preview.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "MobileApplication",
+  "name": "Costly",
+  "description": "Private, offline expense and budget tracker for Android. Keeps all data on the phone with no account and no internet permission: budgets, savings goals, debts, pay-later plans, recurring payments, wallets and analytics.",
+  "applicationCategory": "FinanceApplication",
+  "operatingSystem": "Android",
+  "softwareVersion": "4.0.0",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://costly.sakitha.com/",
+  "downloadUrl": "https://github.com/SakithaSamarathunga33/Costly/releases/latest",
+  "codeRepository": "https://github.com/SakithaSamarathunga33/Costly",
+  "image": "https://costly.sakitha.com/site/costly-banner.jpg",
+  "screenshot": "https://costly.sakitha.com/site/home.jpg",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "Sakitha Samarathunga", "url": "https://github.com/SakithaSamarathunga33" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "What is Costly?",
+      "acceptedAnswer": { "@type": "Answer", "text": "A free, open-source expense and budget tracker for Android. It records income and expenses, sets monthly budgets, tracks savings goals, debts and pay-later plans, books recurring payments and handles several wallets, all on your phone." } },
+    { "@type": "Question", "name": "Does Costly need an account or the internet?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. There are no accounts and no servers, and the app doesn't have Android's internet permission. Everything you enter, including receipt photos, stays on your phone." } },
+    { "@type": "Question", "name": "How do I install Costly?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Download the Costly APK from the latest GitHub release and open it on an arm64 Android phone, allowing installs from your browser or file manager when Android asks." } },
+    { "@type": "Question", "name": "How do I move my Costly data to a new phone?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Profile → Your data → Back up saves everything to one zip file wherever you choose. On the new phone, pick Restore from a backup during setup." } },
+    { "@type": "Question", "name": "Can I set budgets and get alerts in Costly?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Set an overall monthly limit and per-category limits. Costly warns you at 80% of the monthly budget and again when it's exceeded, and can send a daily reminder to log your spending." } },
+    { "@type": "Question", "name": "Is Costly free?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is open source under the MIT license, with no ads." } }
+  ]
+}
+</script>
+
+<style>
+:root{
+  --bg:#0d0b14; --surface:#16131f; --line:#2a2538; --text:#f1eff6; --muted:#b0a9c2;
+  --accent:#b69cf2; --fill:#7046b8; --on-fill:#ffffff;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f7f6fa; --surface:#ffffff; --line:#e7e4ef; --text:#17141f; --muted:#5a5468;
+    --accent:#6a3fb3; --fill:#7046b8; --on-fill:#ffffff;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+header.top{display:flex;justify-content:space-between;align-items:center;padding:16px 0;gap:12px}
+header.top .brand{font-weight:700;color:var(--text);text-decoration:none}
+header.top nav a{margin-left:16px;text-decoration:none;color:var(--muted)}
+header.top nav a:hover{color:var(--text)}
+.hero{padding:36px 0 24px}
+.hero h1{font-size:clamp(28px,5vw,48px);line-height:1.12;margin:0 0 16px;letter-spacing:-.01em;text-wrap:balance}
+.hero h1 span{color:var(--accent)}
+.lead{font-size:clamp(17px,2.2vw,20px);color:var(--muted);max-width:760px;margin:0 0 24px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.btn{display:inline-block;padding:11px 18px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line)}
+.btn.primary{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
+.btn.ghost{color:var(--text);background:var(--surface)}
+.note{color:var(--muted);font-size:15px;margin:0 0 28px}
+img.banner{width:100%;height:auto;border-radius:14px;border:1px solid var(--line);display:block}
+section{padding:32px 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(22px,3vw,28px);margin:0 0 14px}
+section > p{max-width:760px}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.shots figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.shots img{width:100%;height:auto;display:block}
+.shots figcaption{padding:10px 14px;font-size:14px;color:var(--muted)}
+.shots figcaption b{color:var(--text)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.privacy{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+.privacy ul{margin:8px 0 0;padding-left:20px;color:var(--muted)}
+.privacy li{margin-bottom:6px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:600}
+details p{margin:10px 0 0;color:var(--muted)}
+footer{padding:28px 0 40px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+footer nav a{margin-right:16px}
+@media (max-width:560px){header.top nav a{margin-left:10px;font-size:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./">Costly</a>
+    <nav><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a><a href="https://github.com/SakithaSamarathunga33/Costly">GitHub</a></nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>The <span>expense and budget tracker</span> that keeps your money on your phone</h1>
+      <p class="lead">Costly tracks your spending, budgets, savings goals and debts without an account, a server or even internet access. Free and open source for Android.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/SakithaSamarathunga33/Costly/releases/latest">Download for Android</a>
+        <a class="btn ghost" href="https://github.com/SakithaSamarathunga33/Costly">View on GitHub</a>
+      </div>
+      <p class="note">Free APK from GitHub Releases, for 64-bit (arm64) Android phones.</p>
+      <img class="banner" src="site/costly-banner.jpg" width="1600" height="533" alt="Costly personal finance app: track, plan, save, grow">
+    </div>
+
+    <section aria-labelledby="screens">
+      <h2 id="screens">See where your money goes</h2>
+      <div class="shots">
+        <figure><img src="site/home.jpg" width="830" height="860" loading="lazy" alt="Costly home screen with monthly balance, income and expenses, quick actions and budget, in light and dark themes"><figcaption><b>Home</b>: balance, budget and recent activity</figcaption></figure>
+        <figure><img src="site/analytics.jpg" width="830" height="860" loading="lazy" alt="Costly analytics with a six-month spending chart and a category donut, in light and dark themes"><figcaption><b>Analytics</b>: six-month chart and categories</figcaption></figure>
+        <figure><img src="site/budget.jpg" width="830" height="860" loading="lazy" alt="Costly budget settings with a monthly limit and per-category limits, in light and dark themes"><figcaption><b>Budgets</b>: monthly and per-category limits</figcaption></figure>
+        <figure><img src="site/history.jpg" width="830" height="860" loading="lazy" alt="Costly transaction history grouped by day with filters and totals, in light and dark themes"><figcaption><b>History</b>: search, filters and daily totals</figcaption></figure>
+        <figure><img src="site/savings.jpg" width="830" height="860" loading="lazy" alt="Costly savings goals with progress rings, in light and dark themes"><figcaption><b>Savings goals</b>: targets and progress</figcaption></figure>
+        <figure><img src="site/debts.jpg" width="830" height="860" loading="lazy" alt="Costly debts and loans showing what you owe and what you're owed, in light and dark themes"><figcaption><b>Debts</b>: owed by you and owed to you</figcaption></figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="features">
+      <h2 id="features">Everything you need to manage money</h2>
+      <div class="grid">
+        <div class="card"><h3>Fast expense tracking</h3><p>A big keypad, your most-used categories first, tags, notes, receipt photos and split bills.</p></div>
+        <div class="card"><h3>Budgets with alerts</h3><p>An overall monthly budget plus category limits, with a warning at 80% and when you go over.</p></div>
+        <div class="card"><h3>Savings goals</h3><p>Set targets, add contributions and watch your progress.</p></div>
+        <div class="card"><h3>Debts and pay-later plans</h3><p>Track money you owe and are owed, plus installment plans with reminders before each due date.</p></div>
+        <div class="card"><h3>Recurring payments</h3><p>Daily, weekly or monthly templates that book themselves when you open the app.</p></div>
+        <div class="card"><h3>Wallets and transfers</h3><p>Any number of wallets with their own balances, and transfers that don't count as spending.</p></div>
+        <div class="card"><h3>Analytics and PDF statements</h3><p>Expense, income and trend charts, custom date ranges, and a PDF statement for any period.</p></div>
+        <div class="card"><h3>Home-screen widget</h3><p>This month's spend and your balance at a glance, with a + to add an expense.</p></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="privacy">
+      <h2 id="privacy">Private by design</h2>
+      <div class="privacy">
+        <p style="margin:0">Costly has no accounts and no servers, so there's nothing to sign up for and nothing to leak.</p>
+        <ul>
+          <li>No internet permission: the app can't send your data anywhere.</li>
+          <li>Records and receipt photos stay in the app's storage on your phone.</li>
+          <li>Optional app lock with fingerprint, face or your screen lock, which also hides the app in Recents and blocks screenshots.</li>
+          <li>Back up to one zip file you keep wherever you like, and restore it on a new phone.</li>
+        </ul>
+        <p style="margin:12px 0 0">Read the <a href="privacy-policy">privacy policy</a> or how to <a href="delete-account">delete your data</a>.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="faq">
+      <h2 id="faq">FAQ</h2>
+      <details open><summary>What is Costly?</summary>
+        <p>A free, open-source expense and budget tracker for Android. It records income and expenses, sets monthly budgets, tracks savings goals, debts and pay-later plans, books recurring payments and handles several wallets, all on your phone.</p></details>
+      <details><summary>Does Costly need an account or the internet?</summary>
+        <p>No. There are no accounts and no servers, and the app doesn't have Android's internet permission. Everything you enter, including receipt photos, stays on your phone.</p></details>
+      <details><summary>How do I install Costly?</summary>
+        <p>Download the Costly APK from the <a href="https://github.com/SakithaSamarathunga33/Costly/releases/latest">latest GitHub release</a> and open it on an arm64 Android phone, allowing installs from your browser or file manager when Android asks.</p></details>
+      <details><summary>How do I move my data to a new phone?</summary>
+        <p>Profile → Your data → Back up saves everything to one zip file wherever you choose. On the new phone, pick Restore from a backup during setup.</p></details>
+      <details><summary>Can I set budgets and get alerts?</summary>
+        <p>Yes. Set an overall monthly limit and per-category limits. Costly warns you at 80% of the monthly budget and again when it's exceeded, and can send a daily reminder to log your spending.</p></details>
+      <details><summary>Is Costly free?</summary>
+        <p>Yes. It is open source under the MIT license, with no ads.</p></details>
+    </section>
+  </main>
+
+  <footer>
+    <nav><a href="privacy-policy">Privacy policy</a><a href="delete-account">Delete your data</a><a href="https://github.com/SakithaSamarathunga33/Costly">Source code</a></nav>
+    <p>Costly is built by <a href="https://github.com/SakithaSamarathunga33">Sakitha Samarathunga</a> and released under the MIT license.</p>
+  </footer>
+</div>
+</body>
+</html>
