@@ -209,12 +209,17 @@ jobs:
             "Costly-${{ steps.tag.outputs.semver }}.apk"
           ls -la "Costly-${{ steps.tag.outputs.semver }}.apk"
 
+      # GitHub's generated notes list only merged PRs, so direct commits left the
+      # body as a bare changelog link. Build the notes from commit subjects.
+      - name: Write release notes
+        run: bash tool/release_notes.sh "${{ steps.tag.outputs.tag }}" "$GITHUB_REPOSITORY" > release-notes.md
+
       - name: Create GitHub Release and upload APK
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           name: Costly ${{ steps.tag.outputs.semver }}
-          generate_release_notes: true
+          body_path: release-notes.md
           files: |
             Costly-${{ steps.tag.outputs.semver }}.apk
             Costly-${{ steps.tag.outputs.semver }}.aab
