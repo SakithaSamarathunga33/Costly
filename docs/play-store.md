@@ -41,7 +41,7 @@ Enabled with `gh api -X POST repos/SakithaSamarathunga33/Costly/pages` (branch `
 8. **Content rating** questionnaire: finance app, no user-generated content shared with others.
 9. Target audience: 18 and over (finance).
 10. **Financial features** declaration (App content): a personal budgeting / expense tracker. It offers no loans, credit, payments or trading; pay-later plans are only tracked.
-11. Store listing must not use the Koko, Mintpay or Payzy logos, or their names in the title or short description. Naming them in the full description as things you can track is fine, with "Costly is not affiliated with Koko, Mintpay or Payzy."
+11. The app now shows the real Koko / Mintpay / Payzy and bank logos (owner's decision, accepting the trademark risk). Keep them out of the store screenshots, title and short description, and say "Costly is not affiliated with these banks or providers" in the full description. If a company complains, removing its logo is a one-line change in `kPayLaterProviders` / `kBankLogos`.
 
 ## 4. Upload
 
@@ -50,6 +50,15 @@ Enabled with `gh api -X POST repos/SakithaSamarathunga33/Costly/pages` (branch `
 3. Run the free **pre-launch report** from the internal test.
 4. **Closed testing:** a personal developer account created after November 2023 must run a closed test with at least 12 opted-in testers for 14 days in a row before it can apply for production access. Organisation accounts skip this.
 5. Apply for production access, then promote the release to production.
+
+## Later: bank SMS on Play
+
+The Play build (`--flavor play`) has no `READ_SMS`; only the GitHub APK reads bank SMS. To bring it to Play:
+
+1. Move the permission from `android/app/src/github/AndroidManifest.xml` into the Play build as well, and drop the CI check that rejects `READ_SMS` in the bundle.
+2. Play Console → App content → **Sensitive permissions → SMS and Call Log**: declare *SMS-based money management*, explain that SMS is core to tracking spending, and attach a short video of the opt-in switch, the permission prompt and the review inbox.
+3. Update the Data safety form: SMS is read and processed on the device only, not collected or shared.
+4. Expect a slower review; a rejection blocks the update, not the live app.
 
 ## Before the first production release (recommended)
 

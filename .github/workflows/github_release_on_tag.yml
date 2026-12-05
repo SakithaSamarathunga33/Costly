@@ -164,7 +164,7 @@ jobs:
         # emulators need a debug/`flutter run` build instead. --split-debug-info strips Dart
         # symbol tables from libapp.so (stack traces then need build/symbols; none is kept).
         run: |
-          flutter build apk --release \
+          flutter build apk --release --flavor github \
             --target-platform android-arm64 \
             --split-debug-info=build/symbols
 
@@ -179,10 +179,24 @@ jobs:
         # All ABIs: Play serves each device its own split, so size is not a concern.
         # Signed with the same keystore, which is the Play upload key.
         run: |
-          flutter build appbundle --release \
+          flutter build appbundle --release --flavor play \
             --split-debug-info=build/symbols
-          cp build/app/outputs/bundle/release/app-release.aab \
-            "Costly-${{ steps.tag.outputs.semver }}.aab"
+          AAB=build/app/outputs/bundle/playRelease/app-play-release.aab
+          # Play restricts the SMS permissions to approved apps; only the
+          # GitHub flavour may carry READ_SMS. The manifest is protobuf with
+          # plain strings. It must be non-empty, so a missing entry fails
+          # rather than passing. On a hit this step fails and the release
+          # ships without the .aab.
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml > play-manifest.bin
+          if [ ! -s play-manifest.bin ]; then
+            echo "::error::Could not read the Play bundle's manifest"
+            exit 1
+          fi
+          if grep -aqE 'android\.permission\.(READ|SEND|RECEIVE)_(SMS|MMS|WAP_PUSH)' play-manifest.bin; then
+            echo "::error::The Play bundle must not request SMS permissions"
+            exit 1
+          fi
+          cp "$AAB" "Costly-${{ steps.tag.outputs.semver }}.aab"
 
       - name: Verify APK signing key
         env:
@@ -194,7 +208,7 @@ jobs:
             -storepass:env COSTLY_STORE_PASSWORD \
             | grep -m1 "SHA1:" | sed 's/.*SHA1: //' | tr -d ':' | tr 'A-F' 'a-f')
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          ACTUAL=$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk \
+          ACTUAL=$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-github-release.apk \
             | grep -m1 "certificate SHA-1 digest" | sed 's/.*: //')
           echo "keystore SHA-1: $EXPECTED"
           echo "APK SHA-1:      $ACTUAL"
@@ -205,7 +219,7 @@ jobs:
 
       - name: Prepare APK for release
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk \
+          cp build/app/outputs/flutter-apk/app-github-release.apk \
             "Costly-${{ steps.tag.outputs.semver }}.apk"
           ls -la "Costly-${{ steps.tag.outputs.semver }}.apk"
 

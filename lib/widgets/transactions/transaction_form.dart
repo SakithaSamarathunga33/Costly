@@ -80,6 +80,7 @@ class TransactionForm extends StatefulWidget {
     this.initial,
     this.lastDate,
     this.initialCategory,
+    this.draft,
     this.pickReceipt,
     this.wallets = const [],
     this.initialWalletId,
@@ -112,6 +113,10 @@ class TransactionForm extends StatefulWidget {
   final TransactionModel? initial;
   final DateTime? lastDate;
   final String? initialCategory;
+
+  /// Title, amount, date and note for a new transaction (a bank SMS); the
+  /// form stays in add mode. Ignored when [initial] is set.
+  final TransactionModel? draft;
 
   final Future<XFile?> Function(ImageSource source)? pickReceipt;
 
@@ -172,16 +177,17 @@ class _TransactionFormState extends State<TransactionForm> {
   void initState() {
     super.initState();
     final initial = widget.initial;
-    _title = TextEditingController(text: initial?.title ?? '');
+    final seed = initial ?? widget.draft;
+    _title = TextEditingController(text: seed?.title ?? '');
     _amount = TextEditingController(
-        text: initial == null
+        text: seed == null || seed.amount <= 0
             ? ''
-            : (initial.amount == initial.amount.roundToDouble()
-                ? initial.amount.toStringAsFixed(0)
-                : initial.amount.toStringAsFixed(2)));
-    _notes = TextEditingController(text: initial?.notes ?? '');
+            : (seed.amount == seed.amount.roundToDouble()
+                ? seed.amount.toStringAsFixed(0)
+                : seed.amount.toStringAsFixed(2)));
+    _notes = TextEditingController(text: seed?.notes ?? '');
     _type = widget.initialType;
-    _date = initial?.date ?? DateTime.now();
+    _date = seed?.date ?? DateTime.now();
     _tags = List.of(initial?.tags ?? const <String>[]);
     _receiptUrl = initial?.receiptUrl;
     _walletId = widget.initialWalletId;

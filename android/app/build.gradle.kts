@@ -39,6 +39,17 @@ android {
         versionName = flutter.versionName
     }
 
+    // github: the sideloaded APK on GitHub Releases, which may read bank SMS
+    // (READ_SMS in src/github/AndroidManifest.xml). play: the Play Store
+    // bundle, with no SMS permission until Play approves the declaration.
+    // Same applicationId, so either can replace the other after an uninstall.
+    // Run with `flutter run --flavor github` (or play); Dart reads `appFlavor`.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") { dimension = "store" }
+        create("play") { dimension = "store" }
+    }
+
     signingConfigs {
         // CI (CI=true) restores the keystore and points COSTLY_KEYSTORE at it; all three
         // passwords/alias come from secrets and there are NO defaults, so a missing

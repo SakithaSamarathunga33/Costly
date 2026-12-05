@@ -1,0 +1,268 @@
+/// Reads Sri Lankan bank alert SMS into a transaction suggestion. Pure Dart:
+/// the text never leaves the phone and is never stored, only what this
+/// returns. Anything it is not sure about returns null, and every result
+/// still goes through the review inbox before it becomes a transaction.
+///
+/// The input is untrusted: anyone can send an SMS under a bank's sender id.
+/// So bodies are length-capped before any regex runs, and titles are capped
+/// and stripped of digit runs before they are kept.
+library;
+
+/// One parsed bank alert.
+class SmsTransaction {
+  const SmsTransaction({
+    required this.bank,
+    required this.type,
+    required this.amount,
+    required this.currency,
+    required this.title,
+    required this.date,
+    this.account,
+  });
+
+  /// Key in [kSmsBanks], e.g. `BOC`.
+  final String bank;
+
+  /// `expense` or `income`.
+  final String type;
+  final double amount;
+
+  /// ISO code as the bank wrote it (`LKR`, `USD`).
+  final String currency;
+
+  /// Merchant, payment reason, or the bank's own wording when it gives none.
+  final String title;
+  final DateTime date;
+
+  /// Last digits of the account, when the alert shows them.
+  final String? account;
+}
+
+/// Banks recognised by sender id: key → display name. The sender is matched
+/// on its letters only, so `PABC ALERTS` finds `PABC`.
+const Map<String, String> kSmsBanks = {
+  'BOC': 'Bank of Ceylon',
+  'HNB': 'HNB',
+  'PABC': 'Pan Asia Bank',
+  'COMBANK': 'Commercial Bank',
+  'SAMPATH': 'Sampath Bank',
+  'PEOPLES': "People's Bank",
+  'NSB': 'NSB',
+  'SEYLAN': 'Seylan Bank',
+  'NDB': 'NDB Bank',
+  'DFCC': 'DFCC Bank',
+  'NTB': 'Nations Trust Bank',
+  'HSBC': 'HSBC',
+  'SCB': 'Standard Chartered',
+  'CARGILLS': 'Cargills Bank',
+  'AMANA': 'Amana Bank',
+  'UNIONB': 'Union Bank',
+  'FRIMI': 'FriMi',
+};
+
+/// Other sender spellings for the same bank.
+const Map<String, String> _kSenderAliases = {
+  'PANASIA': 'PABC',
+  'PEOPLESBNK': 'PEOPLES',
+  'NATIONSTRUST': 'NTB',
+  'STANCHART': 'SCB',
+};
+
+/// Every sender prefix the inbox reads, so the native side can drop all
+/// other messages before they reach Dart.
+List<String> get kSmsSenderPrefixes =>
+    [...kSmsBanks.keys, ..._kSenderAliases.keys];
+
+/// Amounts outside this range are a misread, not a transaction.
+const double _kMaxAmount = 1e10;
+
+/// Real alerts are under 500 characters; longer ones are refused before a
+/// regex can backtrack on them.
+const int _kMaxBodyLength = 1000;
+
+const int _kMaxTitleLength = 60;
+
+String? bankForSender(String sender) {
+  final letters = sender.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+  if (letters.isEmpty || RegExp(r'^\d+$').hasMatch(letters)) return null;
+  for (final e in _kSenderAliases.entries) {
+    if (letters.startsWith(e.key)) return e.value;
+  }
+  for (final key in kSmsBanks.keys) {
+    if (letters.startsWith(key)) return key;
+  }
+  return null;
+}
+
+bool isBankSender(String sender) => bankForSender(sender) != null;
+
+// OTPs and PINs in their usual wordings. "OTP" alone is not enough: HNB
+// credits end with "DO NOT SHARE ACCOUNT DETAILS /OTP".
+final _otp = RegExp(
+    r'is your OTP|OTP is|\bOTP\b[:\s]*\d{4,8}\b|\b\d{4,8} as OTP\b|'
+    r'\bPIN\b|passcode|security code|one[- ]time password|verification code',
+    caseSensitive: false);
+
+SmsTransaction? parseBankSms(String sender, String body, DateTime receivedAt) {
+  final bank = bankForSender(sender);
+  if (bank == null || body.length > _kMaxBodyLength || _otp.hasMatch(body)) {
+    return null;
+  }
+  final t = _boc(bank, body, receivedAt) ??
+      _hnbAlert(bank, body) ??
+      _hnbCredit(bank, body) ??
+      _panAsia(bank, body, receivedAt) ??
+      _fallback(bank, body, receivedAt);
+  if (t == null || t.amount <= 0 || t.amount > _kMaxAmount) return null;
+  return t;
+}
+
+double _amount(String s) => double.tryParse(s.replaceAll(',', '')) ?? 0;
+
+String? _lastDigits(String s) {
+  final d = RegExp(r'\d+$').firstMatch(s)?.group(0);
+  if (d == null) return null;
+  return d.length > 4 ? d.substring(d.length - 4) : d;
+}
+
+// "POS/ATM Transaction Rs 100.00 From A/C No XXXXXXXXXX228. ..."
+final _bocRe =
+    RegExp(r'^(.+?)\s+Rs\.?\s*([\d,]+\.\d+)\s+(From|To)\s+A/C No\s*([X*\d]+)');
+
+SmsTransaction? _boc(String bank, String body, DateTime at) {
+  final m = _bocRe.firstMatch(body.trim());
+  if (m == null) return null;
+  final income = m.group(3) == 'To' || m.group(1)!.contains('Credit');
+  return SmsTransaction(
+    bank: bank,
+    type: income ? 'income' : 'expense',
+    amount: _amount(m.group(2)!),
+    currency: 'LKR',
+    title: _title(m.group(1)!, bank, income),
+    date: at,
+    account: _lastDigits(m.group(4)!),
+  );
+}
+
+// "HNB SMS ALERT:INTERNET, Account:1220***4891,Location:MOBITEL (PVT) LTD,
+// LK,Amount(Approx.):499.00 LKR,Av.Bal:...,Date:02.12.26,Time:14:44, ..."
+final _hnbAlertRe = RegExp(
+    r'SMS ALERT:.*?ccount:\s*([X*\d]+),\s*Location:(.*?),\s*[A-Z]{2},\s*'
+    r'Amount\(Approx\.\):\s*([\d,]+\.\d+)\s*([A-Z]{3}).*?'
+    r'Date:(\d\d)\.(\d\d)\.(\d\d),\s*Time:(\d\d):(\d\d)',
+    dotAll: true);
+
+SmsTransaction? _hnbAlert(String bank, String body) {
+  final m = _hnbAlertRe.firstMatch(body);
+  if (m == null) return null;
+  int g(int i) => int.parse(m.group(i)!);
+  return SmsTransaction(
+    bank: bank,
+    type: 'expense',
+    amount: _amount(m.group(3)!),
+    currency: m.group(4)!,
+    title: _title(m.group(2)!, bank, false),
+    date: DateTime(2000 + g(7), g(6), g(5), g(8), g(9)),
+    account: _lastDigits(m.group(1)!),
+  );
+}
+
+// "LKR 420.00 credited to Ac No:12202XXXXX91 on 02/12/26 13:30:23
+// Reason:carevan Bal:LKR 519.86 ..."
+final _hnbCreditRe = RegExp(
+    r'([A-Z]{3})\s*([\d,]+\.\d+)\s+(credited to|debited from)\s+Ac No:\s*'
+    r'([X*\d]+)\s+on\s+(\d\d)/(\d\d)/(\d\d)\s+(\d\d):(\d\d):(\d\d)'
+    r'(?:\s+Reason:\s*(.*?)\s+Bal:)?',
+    dotAll: true);
+
+SmsTransaction? _hnbCredit(String bank, String body) {
+  final m = _hnbCreditRe.firstMatch(body);
+  if (m == null) return null;
+  int g(int i) => int.parse(m.group(i)!);
+  final income = m.group(3) == 'credited to';
+  return SmsTransaction(
+    bank: bank,
+    type: income ? 'income' : 'expense',
+    amount: _amount(m.group(2)!),
+    currency: m.group(1)!,
+    title: _title(m.group(11) ?? '', bank, income),
+    date: DateTime(2000 + g(7), g(6), g(5), g(8), g(9), g(10)),
+    account: _lastDigits(m.group(4)!),
+  );
+}
+
+// "Yr A/C **2435 Debited  Rs. 1,380.00: [PRCR  CARAVAN FRESH - ... LK]
+// on 03-12 08:48:23"
+final _panAsiaRe = RegExp(
+    r'A/C\s*\*+(\d+)\s+(Debited|Credited)\s+Rs\.?\s*([\d,]+\.\d+):\s*'
+    r'\[(.*?)\]\s*on\s+(\d\d)-(\d\d)\s+(\d\d):(\d\d):(\d\d)',
+    dotAll: true);
+
+SmsTransaction? _panAsia(String bank, String body, DateTime at) {
+  final m = _panAsiaRe.firstMatch(body);
+  if (m == null) return null;
+  int g(int i) => int.parse(m.group(i)!);
+  // No year in the alert: a date after the SMS arrived is last year's.
+  var date = DateTime(at.year, g(6), g(5), g(7), g(8), g(9));
+  if (date.isAfter(at.add(const Duration(days: 1)))) {
+    date = DateTime(at.year - 1, g(6), g(5), g(7), g(8), g(9));
+  }
+  final merchant = m
+      .group(4)!
+      .replaceFirst(RegExp(r'^[A-Z]{3,5}\s{2,}'), '') // terminal code, PRCR
+      .replaceFirst(RegExp(r'\s+[A-Z]{2}$'), ''); // country, LK
+  final income = m.group(2) == 'Credited';
+  return SmsTransaction(
+    bank: bank,
+    type: income ? 'income' : 'expense',
+    amount: _amount(m.group(3)!),
+    currency: 'LKR',
+    title: _title(merchant, bank, income),
+    date: date,
+    account: _lastDigits(m.group(1)!),
+  );
+}
+
+final _anyAmount =
+    RegExp(r'(?:Rs\.?|LKR)\s*([\d,]+(?:\.\d{1,2})?)', caseSensitive: false);
+// Past-tense words only: "debit" or "credit" alone also appear in card
+// offers, dues and loan adverts.
+final _debitWord = RegExp(r'\bdebited\b|\bwithdrawn\b|\bpurchase\b|\bspent\b',
+    caseSensitive: false);
+final _creditWord =
+    RegExp(r'\bcredited\b|\bdeposited\b|\breceived\b', caseSensitive: false);
+final _notATransaction = RegExp(
+    r'credit card|\bdue\b|\boffer|\blimit\b|statement|\bloan\b|reward|'
+    r'cashback|\bwin\b',
+    caseSensitive: false);
+
+/// A known bank in a shape not parsed above: amount plus exactly one
+/// direction word, dated when the SMS arrived.
+SmsTransaction? _fallback(String bank, String body, DateTime at) {
+  final amount = _anyAmount.firstMatch(body);
+  if (amount == null || _notATransaction.hasMatch(body)) return null;
+  final debit = _debitWord.hasMatch(body);
+  final credit = _creditWord.hasMatch(body);
+  if (debit == credit) return null; // neither, or both: too unsure
+  return SmsTransaction(
+    bank: bank,
+    type: debit ? 'expense' : 'income',
+    amount: _amount(amount.group(1)!),
+    currency: 'LKR',
+    title: _title('', bank, !debit),
+    date: at,
+  );
+}
+
+/// A merchant or reason fit to keep: whitespace collapsed, at most 60
+/// characters, and never one with a digit run of 4+ (a code or an account
+/// number). Falls back to the bank's own wording.
+String _title(String raw, String bank, bool income) {
+  final t = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (t.isEmpty || RegExp(r'\d{4,}').hasMatch(t)) {
+    return '${kSmsBanks[bank]} ${income ? 'credit' : 'debit'}';
+  }
+  return t.length <= _kMaxTitleLength
+      ? t
+      : t.substring(0, _kMaxTitleLength).trimRight();
+}

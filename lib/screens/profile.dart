@@ -19,6 +19,7 @@ import '../providers/profile_provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/savings_goal_provider.dart';
 import '../providers/theme_provider.dart';
+import '../providers/sms_inbox_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../services/app_lock_service.dart';
 import '../theme/app_colors.dart';
@@ -413,6 +414,7 @@ class ProfileScreen extends StatelessWidget {
     final colors = context.colors;
     final authProvider = Provider.of<ProfileProvider>(context);
     final txProvider = Provider.of<TransactionProvider>(context);
+    final smsInbox = context.watch<SmsInboxProvider>();
     final themeProvider = Provider.of<ThemeProvider>(context);
     final name =
         authProvider.userName.isNotEmpty ? authProvider.userName : 'User';
@@ -462,6 +464,12 @@ class ProfileScreen extends StatelessWidget {
                   Navigator.pushNamed(context, '/debts', arguments: 'paylater'),
               subtitle: 'Track your buy now pay later accounts',
               tone: amber),
+          if (smsInbox.supported)
+            _Item(Symbols.sms_rounded, 'Bank SMS',
+                () => Navigator.pushNamed(context, '/sms_inbox'),
+                subtitle: 'Find transactions in your bank alerts',
+                value: smsInbox.enabled ? 'On' : 'Off',
+                tone: teal),
           _Item(Symbols.account_balance_wallet_rounded, 'Wallets',
               () => Navigator.pushNamed(context, '/wallets'),
               subtitle: 'Manage your accounts and wallets'),

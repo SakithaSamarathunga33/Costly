@@ -410,6 +410,7 @@ class _DebtCard extends StatelessWidget {
                   CategoryIcon(
                     icon: getCategoryIcon(p['icon'] as String),
                     color: Color(p['color'] as int),
+                    logoAsset: p['logo'] as String?,
                     size: 44,
                   )
                 else

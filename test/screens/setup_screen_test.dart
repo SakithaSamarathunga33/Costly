@@ -1,5 +1,6 @@
 import 'package:expense_tracker/providers/profile_provider.dart';
 import 'package:expense_tracker/providers/transaction_provider.dart';
+import 'package:expense_tracker/providers/sms_inbox_provider.dart';
 import 'package:expense_tracker/providers/wallet_provider.dart';
 import 'package:expense_tracker/screens/setup_screen.dart';
 import 'package:expense_tracker/services/database_service.dart';
@@ -28,6 +29,8 @@ void main() {
         ChangeNotifierProvider(create: (_) => ProfileProvider()),
         ChangeNotifierProvider(create: (_) => TransactionProvider()),
         ChangeNotifierProvider(create: (_) => WalletProvider()),
+        ChangeNotifierProvider(
+            create: (_) => SmsInboxProvider(supported: false)),
       ],
       child: MaterialApp(
         theme: AppTheme.dark,

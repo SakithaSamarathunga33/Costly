@@ -14,6 +14,7 @@ import 'providers/budget_provider.dart';
 import 'providers/recurring_transaction_provider.dart';
 import 'providers/savings_goal_provider.dart';
 import 'providers/debt_provider.dart';
+import 'providers/sms_inbox_provider.dart';
 import 'providers/wallet_provider.dart';
 import 'services/notification_service.dart';
 import 'screens/recurring_transactions_screen.dart';
@@ -39,6 +40,7 @@ import 'screens/income_list_screen.dart';
 import 'screens/expense_list_screen.dart';
 import 'screens/budget_settings.dart';
 import 'screens/transfer_sheet.dart';
+import 'screens/sms_inbox_screen.dart';
 import 'screens/wallets_screen.dart';
 import 'screens/categories_screen.dart';
 
@@ -88,6 +90,8 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
           initialTab: settings.arguments as String? ?? 'owed_by_me'));
     case '/wallets':
       return _slideUpRoute(const WalletsScreen());
+    case '/sms_inbox':
+      return _slideUpRoute(const SmsInboxScreen());
     case '/categories':
       return _slideUpRoute(const CategoriesScreen());
     case '/notification_settings':
@@ -348,6 +352,7 @@ class ExpenseTrackerApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => SavingsGoalProvider()),
         ChangeNotifierProvider(create: (_) => DebtProvider()),
         ChangeNotifierProvider(create: (_) => WalletProvider()),
+        ChangeNotifierProvider(create: (_) => SmsInboxProvider()..start()),
       ],
       child: HomeWidgetUpdater(
         child: Consumer<ThemeProvider>(

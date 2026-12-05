@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- GitHub APK only: read bank alert SMS for the opt-in "From SMS" inbox.
+         The Play build leaves this out (Play's SMS policy needs a declaration). -->
+    <uses-permission android:name="android.permission.READ_SMS"/>
+</manifest>

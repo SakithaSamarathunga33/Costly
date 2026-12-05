@@ -11,11 +11,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Flutter App (root)
 
 ```bash
-# Run on a connected device/emulator
-flutter run
+# Run on a connected device/emulator (a flavour is required: github has the
+# bank-SMS inbox, play is the Play Store build without READ_SMS)
+flutter run --flavor github
 
-# Build release APK
-flutter build apk --release
+# Build release APK (GitHub) / Play bundle
+flutter build apk --release --flavor github
+flutter build appbundle --release --flavor play
 
 # Run tests
 flutter test
@@ -50,6 +52,7 @@ Uses `provider` with `ChangeNotifier` providers registered at app root (`main.da
 - `SavingsGoalProvider` — savings goals with contribution tracking, store `savings_goals`
 - `DebtProvider` — debt/loan tracking (owed by me / owed to me), store `debts`
 - `WalletProvider` — the user's wallets, store `wallets`; creates the default wallet
+- `SmsInboxProvider` — the opt-in bank-SMS inbox (GitHub flavour only), store `sms_items`; `start()` scans at launch and on resume (see Bank SMS Inbox)
 
 `ThemeProvider` is initialized before `runApp()` in `main()` and passed into `ExpenseTrackerApp` as a constructor argument to avoid a flash-of-wrong-theme.
 
@@ -240,11 +243,11 @@ Every account has at least one wallet. `WalletProvider.fetch` creates a default 
 A plan is a `DebtModel` row with `installments` > 0, `purchaseDate` and
 `category`; `person` is the provider name. `kPayLaterProviders` is shaped
 like a category list (name, `kIconPool` icon, Midnight colour) so the form
-uses `CategorySelector` and the card `CategoryIcon`. No brand logos: the
-providers' marks are their trademarks and Costly is not affiliated with them
-(Play's IP / impersonation policies), so each gets a generic glyph, the empty
-state says so, and `test/models/debt_model_test.dart` fails if a `logo` key
-returns. No new collection. The Debts screen's third segment, **Pay later**, lists them; the
+uses `CategorySelector` and the card `CategoryIcon`. Each has a `logo` (the
+provider's own mark, `assets/images/paylater_*.png`) drawn in place of the
+glyph. They were removed in v4.0.1 for Play's IP / impersonation policies and
+restored on the owner's decision, accepting that risk; the empty state still
+says Costly is not affiliated with them. No new collection. The Debts screen's third segment, **Pay later**, lists them; the
 other two segments exclude them, and `totalOwedByMe` includes them.
 
 - Money moves only on **Mark paid**: `bookInstallment` (`debts_screen.dart`)
@@ -275,6 +278,59 @@ first, so a failed payment leaves nothing booked and a retry cannot book twice;
 if the transaction then fails the payment is taken back off and the sheet shows
 `TransactionProvider.error`. The amount is capped at `remainingAmount`. Payments made before this change
 were never booked and are not backfilled. Tests: `test/providers/debt_pay_debt_test.dart`.
+
+### Bank SMS Inbox (GitHub flavour only)
+
+Opt-in, off by default: Profile → **Bank SMS** opens `/sms_inbox`
+(`SmsInboxScreen`), whose switch asks for `READ_SMS`. Only the `github`
+product flavour declares it (`android/app/src/github/AndroidManifest.xml`);
+`play` has no SMS permission until Play approves the "SMS-based money
+management" declaration, and CI fails the bundle step if the Play AAB ever
+contains `READ_SMS`. Dart gates on `smsReadingSupported` (`appFlavor ==
+'github'`).
+
+- **Reading:** `MainActivity`'s `costly/sms` channel: `requestPermission` and
+  `readSince({since, prefixes})`, which queries the inbox off the main thread
+  and drops every sender not starting with a `kSmsSenderPrefixes` entry, so
+  people, app OTPs and promotions never reach Dart. A revoked permission
+  (`denied`) switches reading off. No
+  background receiver: `SmsInboxProvider.start()` scans at launch and on
+  every resume (`AppLifecycleListener`), from `sms_scanned_until`
+  (SharedPreferences; 30 days back the first time).
+- **Parsing:** `parseBankSms` (`lib/utils/sms_parser.dart`, pure Dart) knows
+  BOC, HNB (alert and credit) and Pan Asia (`PABC ALERTS`) formats, plus a
+  cautious fallback (known bank sender + amount + exactly one past-tense
+  debit or credit word, nothing like "credit card", "due" or "offer"). Anyone
+  can send an SMS under a bank's sender id, so the text is untrusted: bodies
+  over 1000 characters are refused before any regex (ReDoS), OTP / PIN
+  wordings are dropped, and `_title` caps titles at 60 characters and swaps
+  any with a 4+ digit run for "<bank> debit". `kSmsBanks` maps sender keys to names. New
+  formats: add a fixture from a real alert to `test/utils/sms_parser_test.dart`
+  first, with the account digits and balance changed.
+- **Inbox:** `sms_items` store (`SmsItem`, id `smsItemId` = arrival ms + an
+  FNV-1a hash of sender and text, so a rescan never duplicates, also after a
+  restore on another phone; status pending / added / ignored). `fromMap` is
+  strict (known bank, amount > 0, 3-letter currency, title ≤ 60, account ≤ 4
+  digits, id pattern) because restored backups are untrusted, and
+  `SmsInboxService.getAll` skips a bad record instead of failing. Only parsed fields are
+  kept, never the SMS text. Add opens `/add_expense` with `item.toDraft()` as
+  the route argument: `TransactionForm.draft` fills title, amount, date and
+  note without making it an edit. A charge in another currency leaves the
+  amount empty and notes "Charged USD 0.89". The sheet pops with its
+  `TransactionFormResult`; the inbox then marks the item added and remembers
+  the wallet per bank account (`sms_wallet_<bank>_<account>`). Swipe ignores
+  with Undo; the write happens in `confirmDismiss`, so a failed one snaps the
+  row back. `clear()` / `disable()` bump a generation so a scan already in
+  flight does not write afterwards, and a future-dated SMS never moves
+  `sms_scanned_until` past now. The list is `ListView.builder`. `alreadyBooked` flags a same-day, same-amount match. Add / ignore
+  run with the screen's context: a row's own is unmounted by the time they
+  finish. Home shows `SmsInboxCard` while items are pending.
+- **Logos:** `BankLogo` (`kBankLogos`, `assets/images/banks/`, the banks'
+  own site icons, fitted whole on white since many are wordmarks); banks
+  without a usable icon show their initials.
+- Tests: `test/utils/sms_parser_test.dart`,
+  `test/providers/sms_inbox_provider_test.dart`,
+  `test/screens/sms_inbox_screen_test.dart`.
 
 ### Transaction Tags
 
@@ -410,6 +466,7 @@ Profile.
 | `/savings_goals` | "Savings goals" + subtitle; tinted summary card (saved / target / goals + overall bar); featured goal card with the 184px ring and milestone chip; other goals as card rows with tinted icon tiles and progress bars |
 | `/debts` | Summary card (I owe / Owed to me), filled three-way toggle (Owed by me / Owed to me / Pay later), debt cards whose due line always carries an icon + word (Overdue, Due soon, Due, Paid off), record payments |
 | `/categories` | `CategoriesScreen`, from Profile → Money tools: Expense/Income toggle, every category in one card. Built-ins take a new colour + icon only (name locked, transactions key on it), saved as a `custom_categories` doc with `builtIn: true` (`CategoryProvider.saveBuiltInStyle`); custom ones can be renamed (moves transactions) or deleted. `getCategoryColor` / `getCategoryIconByName` read the user's docs before the constants, and `withOverrides` merges them into `allExpenseCategories` / `allIncomeCategories` without an id, so Analytics and every tile follow. Lookup is by name, so restyling "Other" affects both types |
+| `/sms_inbox` | `SmsInboxScreen`, from Profile → Money tools → **Bank SMS** (GitHub flavour only) and Home's `SmsInboxCard`: the Read bank SMS switch with what it reads, then one card per pending alert (bank logo, title, bank · account · time, signed amount, Add; swipe or screen-reader action to ignore with Undo) |
 | `/notification_settings` | Two grouped cards (Daily reminder, Alerts) of Profile-style rows: daily reminder + time, budget alerts, monthly report |
 | `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens: left-aligned title + subtitle, header **Scan** (camera receipt via `TransactionForm.scanRequested`; add sheets only), two steps in one `TransactionForm` state. **Step 1:** tinted Expense/Income toggle, boxed amount card, Date menu and Details pills as two equal halves of one row (one line each; at large text the label shrinks to fit rather than truncate, and both share a height that grows with text size), inline "Add a note" field (the title, 100 chars), boxed keypad, Next. **Step 2:** summary chip (amount + note; tap goes back), five-column tinted category grid (or the split editor), the Wallet pill below it (2+ wallets only), Save with arrow. Back on step 2 returns to step 1; add and edit both open on step 1. Next preselects the category last used with the same note (`categoryForTitle`) unless the user already picked one |
 
@@ -480,6 +537,7 @@ Activity search goes through `matchesQuery()` (`lib/utils/transaction_search.dar
 - GitHub Actions workflow in `.github/workflows/github_release_on_tag.yml` — fires only on version tags
 - Required GitHub secrets: `DEBUG_KEYSTORE_BASE64`. Also required (no defaults): `COSTLY_STORE_PASSWORD`, `COSTLY_KEY_ALIAS`, `COSTLY_KEY_PASSWORD`.
 - The workflow only accepts tags shaped `vMAJOR[.MINOR[.PATCH]]`.
+- Flavours: the release APK is `--flavor github` (`app-github-release.apk`, with the bank-SMS inbox); the AAB is `--flavor play` (`bundle/playRelease/app-play-release.aab`). The bundle step greps its manifest and fails if `READ_SMS` is present, so the release then ships without the `.aab`.
 - Release notes come from `tool/release_notes.sh` (commit subjects since the previous tag: `feat` → New, `fix` → Fixes, `perf` → Faster, `refactor` → Improvements; docs/ci/chore/test/merge commits are left out), passed as `body_path`. GitHub's generated notes only list merged PRs, so write commit subjects as user-facing sentences. Preview: `bash tool/release_notes.sh vX.Y.Z SakithaSamarathunga33/Costly`.
 - `versionCode` is set from Unix time (not `run_number`) to guarantee strictly increasing codes across re-tags
 - Package id is `com.sakithasamarathunga.costly` (Play refuses `com.example.*`; fixed after the first upload). The Play AAB is built with every ABI; the release APK is arm64-only (`--target-platform android-arm64 --split-debug-info=build/symbols`): ~22 MB instead of the old 63.5 MB fat APK. 32-bit-only phones and x86 emulators need a debug build (`flutter run`). The keystore is passed via `COSTLY_KEYSTORE` and the workflow verifies the APK's signer before publishing.

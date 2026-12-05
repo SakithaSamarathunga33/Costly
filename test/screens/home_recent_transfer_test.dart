@@ -1,5 +1,6 @@
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/models/wallet_model.dart';
+import 'package:expense_tracker/providers/sms_inbox_provider.dart';
 import 'package:expense_tracker/providers/profile_provider.dart';
 import 'package:expense_tracker/providers/budget_provider.dart';
 import 'package:expense_tracker/providers/category_provider.dart';
@@ -101,6 +102,8 @@ void main() {
         ChangeNotifierProvider(create: (_) => SavingsGoalProvider()),
         ChangeNotifierProvider(create: (_) => DebtProvider()),
         ChangeNotifierProvider.value(value: wallets),
+        ChangeNotifierProvider(
+            create: (_) => SmsInboxProvider(supported: false)),
       ],
       child: MaterialApp(theme: AppTheme.dark, home: const HomeDashboard()),
     ));

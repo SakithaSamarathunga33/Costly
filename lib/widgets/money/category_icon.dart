@@ -13,16 +13,27 @@ class CategoryIcon extends StatelessWidget {
     required this.icon,
     required this.color,
     this.size = 44,
+    this.logoAsset,
   });
 
   final IconData icon;
   final Color color;
   final double size;
 
+  /// A brand mark (pay-later providers) shown full-bleed instead of [icon].
+  final String? logoAsset;
+
   @override
   Widget build(BuildContext context) {
     // Radius tracks the box so 32 / 40 / 44 / 52 all read as the same shape.
     final radius = size * 0.318;
+    if (logoAsset != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.asset(logoAsset!,
+            width: size, height: size, fit: BoxFit.cover),
+      );
+    }
     final colors = context.colors;
     final tone = colors.categoryTone(color);
     return Container(

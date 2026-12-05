@@ -23,6 +23,7 @@ class TransactionFormHost extends StatefulWidget {
     this.initial,
     this.lastDate,
     this.initialCategory,
+    this.draft,
   });
 
   final String initialType;
@@ -33,6 +34,10 @@ class TransactionFormHost extends StatefulWidget {
   final TransactionModel? initial;
   final DateTime? lastDate;
   final String? initialCategory;
+
+  /// Starting values for a new transaction (from a bank SMS); unlike
+  /// [initial] it does not make this an edit.
+  final TransactionModel? draft;
 
   @override
   State<TransactionFormHost> createState() => _TransactionFormHostState();
@@ -78,9 +83,12 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
     // on the last-used wallet when it still exists, else the default.
     final lastKnown =
         _lastWalletId != null && walletProvider.byId(_lastWalletId) != null;
+    final draftWallet = widget.draft?.walletId;
     final initialWalletId = widget.initial != null
         ? widget.initial!.walletId ?? defaultId
-        : (lastKnown ? _lastWalletId : defaultId);
+        : draftWallet != null && walletProvider.byId(draftWallet) != null
+            ? draftWallet
+            : (lastKnown ? _lastWalletId : defaultId);
 
     return TransactionForm(
       initialType: widget.initialType,
@@ -90,6 +98,7 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
       initial: widget.initial,
       lastDate: widget.lastDate,
       initialCategory: widget.initialCategory,
+      draft: widget.draft,
       wallets: wallets,
       initialWalletId: initialWalletId,
       recentCategories: usageOrder(txProvider.allTransactions),

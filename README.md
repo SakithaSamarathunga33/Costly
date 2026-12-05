@@ -92,6 +92,7 @@ Light theme on the left, dark theme on the right of each pair. These are renders
 - **Analytics** with three tabs: *Expenses* (six-month bars, category donut, top categories with budget bars), *Income* (six-month bars, income vs expenses, income by source) and *Trends* (per-category six-month charts). A custom date range filters the totals.
 - **Wallets and transfers**: any number of wallets (a default **Main** wallet always exists), per-wallet balances with an opening balance, and transfers between wallets that never count as income or expense. Deleting a wallet moves its transactions and recurring templates to another one.
 - **Pay-later plans** (Koko, Mintpay, Payzy): installment plans on the Debts screen. Money moves only when you mark an installment paid, which books an expense in the plan's category; a reminder arrives two days before each due date.
+- **Bank SMS inbox** (GitHub APK only, off by default): finds transactions in BOC, HNB, Pan Asia and other bank alerts when you open the app, on the phone itself. Each one waits in a review list; one tap opens the add sheet already filled in. The Play Store build does not ask for SMS access.
 - **Receipts and split bills**: attach a receipt photo (kept on the phone) and split one bill across several categories; the parts stay linked so budgets and analytics need nothing special.
 - **Notifications**: a daily reminder at a time you choose, and **budget alerts**: adding an expense that takes the month's overall budget past 80% (warning) and again past 100% (exceeded) sends one notification each time the line is crossed. Both can be switched off in Notification settings.
 
@@ -274,11 +275,11 @@ No accounts or keys are needed: the app runs as soon as packages are installed.
 ### Run
 
 ```bash
-flutter run                        # connected device or emulator
+flutter run --flavor github        # connected device or emulator (play = no SMS inbox)
 flutter run -d windows             # desktop
 ```
 
-`flutter run` on an Android **emulator** builds every ABI, so x86 emulators work even though the release APK is arm64-only.
+`flutter run --flavor github` on an Android **emulator** builds every ABI, so x86 emulators work even though the release APK is arm64-only.
 
 ---
 
@@ -297,7 +298,8 @@ The app needs no keys or build settings. The only secrets are for signing releas
 ### Local build
 
 ```bash
-flutter build apk --release --target-platform android-arm64 --split-debug-info=build/symbols
+flutter build apk --release --flavor github --target-platform android-arm64 --split-debug-info=build/symbols
+flutter build appbundle --release --flavor play --split-debug-info=build/symbols
 # output: build/app/outputs/flutter-apk/app-release.apk
 ```
 
@@ -388,7 +390,7 @@ What remains is mostly Flutter's engine (~11 MB) and the compiled app (~6 MB).
 
 Runtime and start-up improvements: independent start-up tasks run in parallel; the splash loads data during its intro instead of after it, and a cold start reads the transactions collection once; `TransactionProvider` caches its month filter and totals per `version`, so rebuilds stop rescanning every row; screens use `context.select` for narrow reads; lists build lazily; avatars and receipts are resized (Cloudinary transform plus `ResizeImage`); Inter is bundled instead of fetched; release builds are minified and resource-shrunk.
 
-> The release APK contains native code for arm64 only. A 32-bit-only phone or an x86 emulator may still install it (a few small helper libraries ship for every ABI) but it will not start. Use `flutter run` (which builds every ABI) for those targets, or build without `--target-platform`.
+> The release APK contains native code for arm64 only. A 32-bit-only phone or an x86 emulator may still install it (a few small helper libraries ship for every ABI) but it will not start. Use `flutter run --flavor github` (which builds every ABI) for those targets, or build without `--target-platform`.
 
 ---
 

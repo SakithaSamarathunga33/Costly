@@ -12,6 +12,7 @@ import '../models/budget_model.dart';
 import '../models/debt_model.dart';
 import '../models/recurring_transaction_model.dart';
 import '../models/savings_goal_model.dart';
+import '../models/sms_item.dart';
 import '../models/transaction_model.dart';
 import '../models/user_model.dart';
 import '../models/wallet_model.dart';
@@ -224,6 +225,8 @@ class BackupService {
         value['icon'] as String;
         value['type'] as String;
         value['color'] as int;
+      case 'sms_items':
+        SmsItem.fromMap(value, id);
     }
     _checkDates(value);
     _checkNumbers(value);

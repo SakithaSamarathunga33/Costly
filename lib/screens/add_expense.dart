@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../providers/profile_provider.dart';
+import '../models/transaction_model.dart';
 import '../providers/budget_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../services/local_photos.dart';
@@ -87,7 +88,8 @@ class AddExpenseScreen extends StatelessWidget {
             ? '${r.split!.length} categories · ${_dayLabel(r.date)}'
             : '${r.category} · ${_dayLabel(r.date)}',
       );
-      if (context.mounted) Navigator.pop(context);
+      // The result tells a caller (the SMS inbox) that it was saved and where.
+      if (context.mounted) Navigator.pop(context, r);
     } else {
       showTopToast(context, txProvider.error ?? 'Failed to add transaction',
           isError: true);
@@ -122,14 +124,17 @@ class AddExpenseScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cat = ModalRoute.of(context)?.settings.arguments;
+    // A category name (Home's quick actions) or a draft from a bank SMS.
+    final arg = ModalRoute.of(context)?.settings.arguments;
+    final draft = arg is TransactionModel ? arg : null;
     return SheetScreen(
       title: 'Add Transaction',
       subtitle: 'Track your money, build a better tomorrow.',
       action: const ScanReceiptButton(),
       child: TransactionFormHost(
-        initialType: 'expense',
-        initialCategory: cat is String ? cat : null,
+        initialType: draft?.type ?? 'expense',
+        initialCategory: arg is String ? arg : null,
+        draft: draft,
         submitLabel: 'Save expense',
         allowTypeSwitch: true,
         onSubmit: submitNew,

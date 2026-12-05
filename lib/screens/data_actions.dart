@@ -14,6 +14,7 @@ import '../providers/recurring_transaction_provider.dart';
 import '../providers/savings_goal_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../providers/sms_inbox_provider.dart';
 import '../services/app_lock_service.dart';
 import '../services/backup_service.dart';
 import '../services/notification_service.dart';
@@ -39,6 +40,7 @@ Future<void> Function() _reloaderOf(BuildContext context) {
   final goals = context.read<SavingsGoalProvider>();
   final recurring = context.read<RecurringTransactionProvider>();
   final wallets = context.read<WalletProvider>();
+  final smsInbox = context.read<SmsInboxProvider>();
 
   return () async {
     for (final clear in <VoidCallback>[
@@ -49,6 +51,7 @@ Future<void> Function() _reloaderOf(BuildContext context) {
       goals.clear,
       recurring.clear,
       wallets.clear,
+      smsInbox.clear,
     ]) {
       clear();
     }
@@ -75,6 +78,7 @@ Future<void> Function() _reloaderOf(BuildContext context) {
       goals.fetchGoals(userId),
       // After an erase this recreates the default wallet.
       wallets.fetch(userId),
+      smsInbox.load(),
     ]);
   };
 }

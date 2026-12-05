@@ -22,6 +22,7 @@ const kLocalStoreNames = [
   'budgets',
   'wallets',
   'custom_categories',
+  'sms_items',
 ];
 
 typedef LocalStore = StoreRef<String, Map<String, Object?>>;

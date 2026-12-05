@@ -33,6 +33,7 @@ import '../widgets/money/money_text.dart';
 import '../widgets/money/stat_card.dart';
 import '../widgets/money/transaction_look.dart';
 import '../widgets/money/transaction_tile.dart';
+import '../widgets/money/sms_inbox_card.dart';
 import '../widgets/money/wallets_card.dart';
 import 'main_shell.dart';
 import 'transactions_history.dart';
@@ -378,6 +379,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                                 child: WalletsCard(),
                               )
                             : const SizedBox.shrink(),
+                        // Fixed slot too; empty unless bank SMS await review.
+                        const SmsInboxCard(),
                         FirstRunChecklist(
                           hasTransaction: txProvider.allTransactions.isNotEmpty,
                           hasBudget: overallBudget != null,

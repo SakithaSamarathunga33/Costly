@@ -51,6 +51,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/images/banks/
     - assets/icons/
   fonts:
     # Geist (SIL OFL 1.1) carries headings and every money figure; Inter
