@@ -30,12 +30,12 @@ void main() {
     expect(
         (image.image as ResizeImage).imageProvider,
         isA<AssetImage>()
-            .having((a) => a.assetName, 'asset', 'assets/icons/coffee.png'));
+            .having((a) => a.assetName, 'asset', 'assets/icons/coffee.webp'));
   });
 
   test('a glyph shared by two pool keys keeps the first key\'s art', () {
     // Material Symbols draws local_grocery_store with the shopping_cart glyph.
     expect(kIconArt[Symbols.shopping_cart_rounded],
-        'assets/icons/shopping_cart.png');
+        'assets/icons/shopping_cart.webp');
   });
 }

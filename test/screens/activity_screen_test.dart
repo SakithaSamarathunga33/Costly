@@ -1,0 +1,145 @@
+import 'package:expense_tracker/models/transaction_model.dart';
+import 'package:expense_tracker/models/wallet_model.dart';
+import 'package:expense_tracker/providers/category_provider.dart';
+import 'package:expense_tracker/providers/profile_provider.dart';
+import 'package:expense_tracker/providers/transaction_provider.dart';
+import 'package:expense_tracker/providers/wallet_provider.dart';
+import 'package:expense_tracker/screens/transactions_history.dart';
+import 'package:expense_tracker/services/transaction_service.dart';
+import 'package:expense_tracker/services/wallet_service.dart';
+import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/money/glass_stat_chip.dart';
+import 'package:flutter/material.dart';
+import 'dart:ui' show Tristate;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+class _FakeTx extends TransactionService {
+  var _next = 0;
+  @override
+  Future<TransactionModel> addTransaction({
+    required String userId,
+    required String title,
+    required double amount,
+    required String type,
+    required String category,
+    required DateTime date,
+    String notes = '',
+    List<String> tags = const [],
+    String? receiptUrl,
+    String? splitId,
+    String? walletId,
+    String? toWalletId,
+  }) async =>
+      TransactionModel(
+        id: 't${_next++}',
+        userId: userId,
+        title: title,
+        amount: amount,
+        type: type,
+        category: category,
+        date: date,
+        walletId: walletId,
+        toWalletId: toWalletId,
+      );
+}
+
+class _FakeWallets extends WalletService {
+  final stored = <WalletModel>[];
+  var _next = 0;
+  @override
+  Future<List<WalletModel>> getAll(String userId) async => List.of(stored);
+  @override
+  Future<WalletModel> add(WalletModel wallet) async {
+    final w = wallet.copyWith(id: 'w${_next++}');
+    stored.add(w);
+    return w;
+  }
+}
+
+void main() {
+  late TransactionProvider tx;
+  late WalletProvider w;
+
+  setUp(() async {
+    tx = TransactionProvider(service: _FakeTx());
+    w = WalletProvider(service: _FakeWallets());
+    await w.fetch('u1');
+    await w.add(
+        userId: 'u1',
+        name: 'Cash',
+        icon: 'payments',
+        color: 1,
+        openingBalance: 0);
+    final now = DateTime.now();
+    await tx.addIncome(
+        userId: 'u1',
+        title: 'Pay',
+        amount: 1000,
+        category: 'Salary',
+        date: now);
+    await tx.addExpense(
+        userId: 'u1', title: 'Tea', amount: 50, category: 'Food', date: now);
+    await tx.addTransfer(
+        userId: 'u1',
+        fromWalletId: w.defaultWallet.id,
+        toWalletId: w.wallets.last.id,
+        amount: 200,
+        date: now);
+  });
+
+  Future<void> pump(WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ProfileProvider()),
+        ChangeNotifierProvider(create: (_) => CategoryProvider()),
+        ChangeNotifierProvider.value(value: tx),
+        ChangeNotifierProvider.value(value: w),
+      ],
+      child: MaterialApp(
+          theme: AppTheme.dark, home: const TransactionsHistoryScreen()),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Finder chip(String label) => find.widgetWithText(GlassStatChip, label);
+
+  testWidgets('the chips show the month whatever type is shown',
+      (tester) async {
+    await pump(tester);
+    expect(find.text('+\$ 1,000'), findsOneWidget);
+    expect(find.text('−\$ 50'), findsOneWidget);
+
+    await tester.tap(find.text('Transfers'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('+\$ 1,000'), findsOneWidget, reason: 'not zeroed');
+    expect(find.text('−\$ 50'), findsOneWidget);
+    expect(find.text('Tea'), findsNothing);
+  });
+
+  testWidgets('a chip shows only its type; tapping it again shows all',
+      (tester) async {
+    await pump(tester);
+    await tester.tap(chip('Income'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Pay'), findsOneWidget);
+    expect(find.text('Tea'), findsNothing);
+    expect(find.text('−\$ 50'), findsOneWidget,
+        reason: 'other chip keeps its total');
+    expect(tester.getSemantics(chip('Income')).flagsCollection.isSelected,
+        Tristate.isTrue);
+
+    await tester.tap(chip('Income'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Tea'), findsOneWidget);
+  });
+
+  testWidgets('a day is one card with a sentence-case header', (tester) async {
+    await pump(tester);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.byType(DecoratedSliver), findsOneWidget);
+  });
+}

@@ -4,6 +4,19 @@ import '../models/wallet_model.dart';
 import '../services/wallet_service.dart';
 import '../utils/friendly_error.dart';
 
+/// Most wallets an account can hold, the default included: enough for cash,
+/// a few bank accounts and cards, and few enough that every picker and the
+/// Wallets screen stay one short list.
+const int kMaxWallets = 10;
+
+/// Thrown by [WalletProvider.add] at [kMaxWallets].
+class WalletLimitException implements Exception {
+  const WalletLimitException();
+
+  @override
+  String toString() => 'You can have up to $kMaxWallets wallets';
+}
+
 /// The account's wallets. Every account has at least one: the default,
 /// created on first fetch, which owns every row with no `walletId`.
 class WalletProvider extends ChangeNotifier {
@@ -21,6 +34,10 @@ class WalletProvider extends ChangeNotifier {
 
   /// More than the default: the wallet pill, filter and Home card appear.
   bool get hasMany => _wallets.length > 1;
+
+  /// Below [kMaxWallets]. A restored backup may hold more; nothing is
+  /// dropped, only adding stops.
+  bool get canAdd => _wallets.length < kMaxWallets;
 
   /// The default wallet, created by [fetch] when missing. Before that (or
   /// after a failed fetch) a placeholder with an empty id stands in, so a
@@ -105,6 +122,7 @@ class WalletProvider extends ChangeNotifier {
     String? bank,
     String? account,
   }) async {
+    if (!canAdd) throw const WalletLimitException();
     final saved = await _service.add(WalletModel(
       bank: bank,
       account: account,

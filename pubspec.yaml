@@ -52,6 +52,11 @@ flutter:
   assets:
     - assets/images/
     - assets/images/banks/
+    - assets/images/home/
+    # Shop logos are other brands' marks: GitHub APK only (see shop_logo.dart).
+    - path: assets/images/shops/
+      flavors:
+        - github
     - assets/icons/
   fonts:
     # Geist (SIL OFL 1.1) carries headings and every money figure; Inter

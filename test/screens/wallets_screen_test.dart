@@ -124,8 +124,15 @@ void main() {
     // Main: 1000 income − 200 out. Cash: 500 opening − 50 + 200 in.
     expect(find.text('\$ 800'), findsOneWidget);
     expect(find.text('\$ 650'), findsOneWidget);
-    // Total = 1,450.
-    expect(find.text('\$ 1,450'), findsOneWidget);
+    // Total = 1,450, the figure in the Aurora header.
+    expect(find.text('\$ 1,450 total balance'), findsOneWidget);
+    expect(find.bySemanticsLabel('Transfer'), findsOneWidget);
+    expect(find.text('2 of $kMaxWallets wallets'), findsOneWidget);
+
+    // A row of the grouped card still opens the editor.
+    await tester.tap(find.text('Cash'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit wallet'), findsOneWidget);
   });
 
   testWidgets('the Home card shows the same balances', (tester) async {
@@ -136,6 +143,86 @@ void main() {
     expect(find.text('\$ 800'), findsOneWidget);
     expect(find.text('\$ 650'), findsOneWidget);
     expect(find.text('Transfer'), findsOneWidget);
+  });
+
+  testWidgets('the Home card masks balances when the balance is hidden',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+        _app(tx, w, const Scaffold(body: WalletsCard(hidden: true))));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('\$ 800'), findsNothing);
+    expect(find.text('\$ 650'), findsNothing);
+    expect(find.text('\$ ••••'), findsNWidgets(2));
+  });
+
+  testWidgets('the Home card fits a 360px phone at 2x text', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_app(
+        tx,
+        w,
+        const MediaQuery(
+          data: MediaQueryData(
+              size: Size(360, 780), textScaler: TextScaler.linear(2)),
+          child: Scaffold(body: WalletsCard()),
+        )));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    expect(find.text('\$ 800'), findsOneWidget);
+  });
+
+  testWidgets('Home shows three wallets and a "more" tile past four',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final n in ['Card', 'Savings', 'Travel', 'Gifts']) {
+      await w.add(
+          userId: 'u1', name: n, icon: 'payments', color: 1, openingBalance: 0);
+    }
+    await tester.pumpWidget(_app(tx, w, const Scaffold(body: WalletsCard())));
+    await tester.pump(const Duration(seconds: 1));
+    // 6 wallets: Main, Cash, Card on Home, then "+3 more".
+    expect(find.text('Main'), findsOneWidget);
+    expect(find.text('Card'), findsOneWidget);
+    expect(find.text('Savings'), findsNothing);
+    expect(find.text('+3 more'), findsOneWidget);
+  });
+
+  testWidgets('four wallets all fit without a "more" tile', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final n in ['Card', 'Savings']) {
+      await w.add(
+          userId: 'u1', name: n, icon: 'payments', color: 1, openingBalance: 0);
+    }
+    await tester.pumpWidget(_app(tx, w, const Scaffold(body: WalletsCard())));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('more'), findsNothing);
+    expect(find.text('Savings'), findsOneWidget);
+  });
+
+  testWidgets('at the limit the Wallets screen says so instead of adding',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    while (w.canAdd) {
+      await w.add(
+          userId: 'u1',
+          name: 'W${w.wallets.length}',
+          icon: 'payments',
+          color: 1,
+          openingBalance: 0);
+    }
+    await tester.pumpWidget(_app(tx, w, const WalletsScreen()));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('$kMaxWallets of $kMaxWallets wallets'), findsOneWidget);
+    await tester.tap(find.byType(AppFab));
+    await tester.pump();
+    expect(find.text('New wallet'), findsNothing, reason: 'no editor opens');
+    expect(find.textContaining('up to $kMaxWallets wallets'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('the opening balance field accepts a minus sign', (tester) async {

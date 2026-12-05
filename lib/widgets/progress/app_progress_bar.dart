@@ -40,8 +40,11 @@ class AppProgressBar extends StatelessWidget {
           tween: Tween<double>(begin: 0, end: value.clamp(0.0, 1.0)),
           duration: AppMotion.of(context, AppMotion.cinematic),
           curve: AppMotion.standard,
+          // heightFactor 1: the fill has no child, so with the track's loose
+          // height it would collapse to 0px and never show.
           builder: (context, v, _) => FractionallySizedBox(
             widthFactor: v,
+            heightFactor: 1,
             child: TweenAnimationBuilder<Color?>(
               tween: ColorTween(end: color),
               duration: AppMotion.of(context, AppMotion.smooth),

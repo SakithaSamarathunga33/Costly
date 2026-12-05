@@ -25,11 +25,12 @@ import '../widgets/inputs/active_filter_banner.dart';
 import '../widgets/inputs/search_field.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_top_bar.dart';
+import '../widgets/layout/aurora_backdrop.dart';
+import '../widgets/money/glass_stat_chip.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/inputs/wallet_picker.dart';
 import '../widgets/transactions/transaction_filter_sheet.dart';
 import '../widgets/transactions/transaction_grouped_sliver.dart';
-import '../widgets/transactions/transaction_summary_strip.dart';
 import '../widgets/transactions/split_delete_dialog.dart';
 import 'main_shell.dart';
 
@@ -117,6 +118,10 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   List<TransactionModel> _memoList = const [];
   List<DayGroup> _memoGroups = const [];
 
+  /// Income and expense totals for the hero's chips: every filter but the
+  /// type, so picking Income or Transfers never zeroes the other figure.
+  ({double income, double expense}) _memoTotals = (income: 0, expense: 0);
+
   List<TransactionModel> _filtered(TransactionProvider p) {
     final wallets = context.read<WalletProvider>();
     final defaultId = wallets.wallets.isEmpty ? '' : wallets.defaultWallet.id;
@@ -132,16 +137,25 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     _memoTag = _tagFilter;
     _memoQuery = _query;
     _memoWallet = defaultId;
-    _memoList = _computeFiltered(p, defaultId);
+    _memoList = _computeFiltered(p, _filters, defaultId);
     _memoGroups = groupByDay(_memoList);
+    final all = _filters.typeIndex == 0
+        ? _memoList
+        : _computeFiltered(p, _filters.copyWith(typeIndex: 0), defaultId);
+    var income = 0.0, expense = 0.0;
+    for (final t in all) {
+      if (t.type == 'income') income += t.amount;
+      if (t.type == 'expense') expense += t.amount;
+    }
+    _memoTotals = (income: income, expense: expense);
     return _memoList;
   }
 
   List<TransactionModel> _computeFiltered(
-      TransactionProvider p, String defaultId) {
+      TransactionProvider p, TransactionFilters filters, String defaultId) {
     var list = applyTransactionFilters(
       p.transactions,
-      _filters,
+      filters,
       defaultWalletId: defaultId,
     );
     if (_tagFilter != null) {
@@ -266,12 +280,8 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
         context.select<ProfileProvider, String>((a) => a.currencySymbol);
     final customCats = Provider.of<CategoryProvider>(context).customCategories;
     final filtered = _filtered(txProvider);
-    final totalIn = filtered
-        .where((t) => t.type == 'income')
-        .fold(0.0, (s, t) => s + t.amount);
-    final totalOut = filtered
-        .where((t) => t.type == 'expense')
-        .fold(0.0, (s, t) => s + t.amount);
+    final totalIn = _memoTotals.income;
+    final totalOut = _memoTotals.expense;
     final loading = txProvider.isLoading && txProvider.transactions.isEmpty;
     final walletProvider = context.watch<WalletProvider>();
     final walletNames = {for (final w in walletProvider.wallets) w.id: w.name};
@@ -307,24 +317,46 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            // The only nav screen without an app bar of its own, so nothing
-            // else insets it out from under the status bar. The nav pill and
-            // FAB stay outside it — they position off the bottom edge.
-            SafeArea(
-              bottom: false,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
-                child: ScreenEntrance(
-                  beginOffset: const Offset(0, 0.04),
-                  child: CustomScrollView(
-                    slivers: [
-                      if (!_selectionActive) ...[
-                        SliverToBoxAdapter(child: _headerRow(txProvider)),
-                        if (!_searching) ...[
+            // The nav pill and FAB stay outside the scroll view; they position
+            // off the bottom edge.
+            ScreenEntrance(
+              beginOffset: const Offset(0, 0.04),
+              child: CustomScrollView(
+                slivers: [
+                  if (_selectionActive)
+                    const SliverToBoxAdapter(child: SizedBox(height: 12))
+                  else
+                    SliverToBoxAdapter(
+                      child: AuroraHero(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.gutter),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _headerRow(txProvider),
+                              if (_searching)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 14),
+                                  child: _searchSummary(filtered, symbol),
+                                )
+                              else
+                                _heroSummary(txProvider, totalIn, totalOut,
+                                    filtered.length, symbol),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.gutter),
+                    sliver: SliverMainAxisGroup(
+                      slivers: [
+                        if (!_selectionActive && !_searching)
                           SliverToBoxAdapter(
                             child: Padding(
-                              padding: const EdgeInsets.only(top: 16),
+                              padding: const EdgeInsets.only(bottom: 16),
                               child: SegmentedToggle<int>(
                                 height: 46,
                                 filled: true,
@@ -332,6 +364,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                                   SegmentOption(0, 'All'),
                                   SegmentOption(1, 'Income'),
                                   SegmentOption(2, 'Expenses'),
+                                  SegmentOption(3, 'Transfers'),
                                 ],
                                 value: _filters.typeIndex,
                                 onChanged: (i) => setState(() =>
@@ -339,29 +372,10 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                               ),
                             ),
                           ),
+                        if (_tagFilter != null && !_selectionActive)
                           SliverToBoxAdapter(
                             child: Padding(
-                              padding: const EdgeInsets.only(top: 16),
-                              child: TransactionSummaryStrip(
-                                income: totalIn,
-                                expense: totalOut,
-                                count: filtered.length,
-                                header: _monthHeader(txProvider),
-                                currencySymbol: symbol,
-                              ),
-                            ),
-                          ),
-                        ] else
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 16),
-                              child: _searchSummary(filtered, symbol),
-                            ),
-                          ),
-                        if (_tagFilter != null)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 12),
+                              padding: const EdgeInsets.only(bottom: 12),
                               child: ActiveFilterBanner(
                                 label: 'Filtered by #$_tagFilter',
                                 onClear: () =>
@@ -369,76 +383,77 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                               ),
                             ),
                           ),
-                      ],
-                      if (loading)
-                        SliverList.builder(
-                            itemCount: 6,
-                            itemBuilder: (_, __) => const SkeletonListTile())
-                      else if (filtered.isEmpty)
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Center(
-                            child: _hasFilters
-                                ? EmptyState(
-                                    icon: Symbols.search_rounded,
-                                    title: 'No matches.',
-                                    subtitle: _query.isEmpty
-                                        ? 'Nothing matches the filters\nyou have on right now.'
-                                        : 'Nothing matches "$_query".',
-                                    actionLabel: 'Clear filters',
-                                    onAction: _clearFilters,
-                                  )
-                                : EmptyState(
-                                    icon: Symbols.add_rounded,
-                                    title: 'No transactions yet.',
-                                    subtitle:
-                                        'Start tracking your first\nexpense or income.',
-                                    actionLabel: 'Add transaction',
-                                    onAction: () => Navigator.pushNamed(
-                                        context, '/add_expense'),
-                                  ),
+                        if (loading)
+                          SliverList.builder(
+                              itemCount: 6,
+                              itemBuilder: (_, __) => const SkeletonListTile())
+                        else if (filtered.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: _hasFilters
+                                  ? EmptyState(
+                                      icon: Symbols.search_rounded,
+                                      title: 'No matches.',
+                                      subtitle: _query.isEmpty
+                                          ? 'Nothing matches the filters\nyou have on right now.'
+                                          : 'Nothing matches "$_query".',
+                                      actionLabel: 'Clear filters',
+                                      onAction: _clearFilters,
+                                    )
+                                  : EmptyState(
+                                      icon: Symbols.add_rounded,
+                                      title: 'No transactions yet.',
+                                      subtitle:
+                                          'Start tracking your first\nexpense or income.',
+                                      actionLabel: 'Add transaction',
+                                      onAction: () => Navigator.pushNamed(
+                                          context, '/add_expense'),
+                                    ),
+                            ),
+                          )
+                        else
+                          ...transactionGroupSlivers(
+                            groups: _memoGroups,
+                            currencySymbol: symbol,
+                            customCategories: customCats,
+                            walletNames: walletNames,
+                            defaultWalletId: walletProvider.wallets.isEmpty
+                                ? ''
+                                : walletProvider.defaultWallet.id,
+                            selectedIds: _selectedIds,
+                            selectionMode: _selectionActive,
+                            useRelativeDayLabels:
+                                txProvider.isViewingCurrentMonth,
+                            onTap: (tx) => _selectionActive
+                                ? setState(() {
+                                    _selecting = true;
+                                    if (!_selectedIds.add(tx.id)) {
+                                      _selectedIds.remove(tx.id);
+                                    }
+                                  })
+                                : Navigator.pushNamed(
+                                    context, '/edit_transaction',
+                                    arguments: tx),
+                            onLongPress: (tx) => setState(() {
+                              _selecting = true;
+                              _selectedIds.add(tx.id);
+                            }),
+                            confirmSwipeDelete: (tx) =>
+                                _confirmSwipe(tx, txProvider),
+                            onSwipeDelete: (tx) =>
+                                _deleteSwiped(tx, txProvider),
+                            onTagTap: (tag) => setState(() =>
+                                _tagFilter = _tagFilter == tag ? null : tag),
                           ),
-                        )
-                      else
-                        ...transactionGroupSlivers(
-                          groups: _memoGroups,
-                          currencySymbol: symbol,
-                          customCategories: customCats,
-                          walletNames: walletNames,
-                          defaultWalletId: walletProvider.wallets.isEmpty
-                              ? ''
-                              : walletProvider.defaultWallet.id,
-                          selectedIds: _selectedIds,
-                          selectionMode: _selectionActive,
-                          useRelativeDayLabels:
-                              txProvider.isViewingCurrentMonth,
-                          onTap: (tx) => _selectionActive
-                              ? setState(() {
-                                  _selecting = true;
-                                  if (!_selectedIds.add(tx.id)) {
-                                    _selectedIds.remove(tx.id);
-                                  }
-                                })
-                              : Navigator.pushNamed(
-                                  context, '/edit_transaction',
-                                  arguments: tx),
-                          onLongPress: (tx) => setState(() {
-                            _selecting = true;
-                            _selectedIds.add(tx.id);
-                          }),
-                          confirmSwipeDelete: (tx) =>
-                              _confirmSwipe(tx, txProvider),
-                          onSwipeDelete: (tx) => _deleteSwiped(tx, txProvider),
-                          onTagTap: (tag) => setState(() =>
-                              _tagFilter = _tagFilter == tag ? null : tag),
-                        ),
-                      if (_searching && _recentSearches.isNotEmpty)
-                        SliverToBoxAdapter(child: _recentChips()),
-                      const SliverToBoxAdapter(
-                          child: SizedBox(height: kGlassNavClearance)),
-                    ],
+                        if (_searching && _recentSearches.isNotEmpty)
+                          SliverToBoxAdapter(child: _recentChips()),
+                        const SliverToBoxAdapter(
+                            child: SizedBox(height: kGlassNavClearance)),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
             if (!_selectionActive && !_searching)
@@ -476,6 +491,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                     CircleIconButton(
                       icon: Symbols.arrow_back_rounded,
                       label: 'Close search',
+                      glass: true,
                       onTap: () {
                         _rememberSearch(_query);
                         _search.clear();
@@ -499,7 +515,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
               )
             : Padding(
                 key: const ValueKey('title'),
-                padding: const EdgeInsets.only(top: 6, left: 4),
+                padding: const EdgeInsets.only(top: 6),
                 child: Row(
                   children: [
                     Expanded(
@@ -507,7 +523,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Transactions',
+                            'Activity',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.screenTitle
@@ -517,8 +533,10 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                             'All your income and expenses',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTypography.bodyMedium
-                                .copyWith(color: colors.textSecondary),
+                            // 75% ink, not textSecondary: AA on the aurora.
+                            style: AppTypography.bodyMedium.copyWith(
+                                color:
+                                    colors.textPrimary.withValues(alpha: 0.75)),
                           ),
                         ],
                       ),
@@ -526,12 +544,14 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                     CircleIconButton(
                       icon: Symbols.search_rounded,
                       label: 'Search transactions',
+                      glass: true,
                       onTap: () => setState(() => _searching = true),
                     ),
                     const SizedBox(width: 8),
                     CircleIconButton(
                       icon: Symbols.filter_list_rounded,
                       label: 'Filters',
+                      glass: true,
                       badge: _filters.isActive,
                       onTap: () => _openFilters(p),
                     ),
@@ -539,6 +559,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                     CircleIconButton(
                       icon: Symbols.checklist_rounded,
                       label: 'Select transactions',
+                      glass: true,
                       onTap: () => setState(() => _selecting = true),
                     ),
                   ],
@@ -555,8 +576,13 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
       constraints: const BoxConstraints(minHeight: 40),
       padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
       decoration: BoxDecoration(
-        color: colors.isDark ? colors.surfaceVariant : colors.surface,
+        // Frosted, like Home's chips: the pills sit on the aurora.
+        color: colors.surface.withValues(alpha: colors.isDark ? 0.32 : 0.6),
         borderRadius: BorderRadius.circular(AppRadius.full),
+        border: Border.all(
+            color: colors.isDark
+                ? Colors.white.withValues(alpha: 0.12)
+                : colors.border),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[
@@ -587,44 +613,105 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     final ago = (now.year - m.year) * 12 + now.month - m.month;
     final label = DateFormat('MMMM yyyy').format(m);
     // Wrap, not Row: both pills keep their natural width and the shortcut
-    // drops to its own line at large text.
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 8,
+    // drops to its own line at large text. Full width, or spaceBetween has
+    // no room to push the shortcut right.
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          PopupMenuButton<DateTime>(
+            tooltip: 'Month: $label',
+            position: PopupMenuPosition.under,
+            onSelected: p.setSelectedMonth,
+            itemBuilder: (_) => [
+              for (final d in months)
+                PopupMenuItem(
+                    value: d, child: Text(DateFormat('MMMM yyyy').format(d))),
+            ],
+            child: _pill(label,
+                icon: Symbols.calendar_month_rounded, ink: colors.textPrimary),
+          ),
+          PopupMenuButton<int>(
+            tooltip: 'Jump to month',
+            position: PopupMenuPosition.under,
+            onSelected: (i) => p.setSelectedMonth(months[i]),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 0, child: Text('This Month')),
+              PopupMenuItem(value: 1, child: Text('Last Month')),
+            ],
+            child: _pill(
+                switch (ago) {
+                  0 => 'This Month',
+                  1 => 'Last Month',
+                  _ => '$ago months ago',
+                },
+                ink: colors.lavender),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Month row, Income / Expenses chips and the net, on the aurora. The
+  /// totals follow every filter but the type; a chip tap shows only its
+  /// type, and a second tap shows all again.
+  Widget _heroSummary(TransactionProvider p, double totalIn, double totalOut,
+      int count, String symbol) {
+    final colors = context.colors;
+    final net = totalIn - totalOut;
+    String money(double v) =>
+        AppMoneyFormat.currency(symbol, v, decimalDigits: 0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PopupMenuButton<DateTime>(
-          tooltip: 'Month: $label',
-          position: PopupMenuPosition.under,
-          onSelected: p.setSelectedMonth,
-          itemBuilder: (_) => [
-            for (final d in months)
-              PopupMenuItem(
-                  value: d, child: Text(DateFormat('MMMM yyyy').format(d))),
-          ],
-          child: _pill(label,
-              icon: Symbols.calendar_month_rounded, ink: colors.textPrimary),
-        ),
-        PopupMenuButton<int>(
-          tooltip: 'Jump to month',
-          position: PopupMenuPosition.under,
-          onSelected: (i) => p.setSelectedMonth(months[i]),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 0, child: Text('This Month')),
-            PopupMenuItem(value: 1, child: Text('Last Month')),
-          ],
-          child: _pill(
-              switch (ago) {
-                0 => 'This Month',
-                1 => 'Last Month',
-                _ => '$ago months ago',
-              },
-              ink: colors.lavender),
+        const SizedBox(height: 16),
+        _monthHeader(p),
+        const SizedBox(height: 14),
+        LayoutBuilder(builder: (context, box) {
+          final half = (box.maxWidth - 10) / 2;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              GlassStatChip(
+                icon: Symbols.arrow_upward_rounded,
+                label: 'Income',
+                amount: '+${money(totalIn)}',
+                tone: colors.income,
+                minWidth: half,
+                selected: _filters.typeIndex == 1,
+                onTap: () => _toggleType(1),
+              ),
+              GlassStatChip(
+                icon: Symbols.arrow_downward_rounded,
+                label: 'Expenses',
+                amount: '−${money(totalOut)}',
+                tone: colors.expense,
+                minWidth: half,
+                selected: _filters.typeIndex == 2,
+                onTap: () => _toggleType(2),
+              ),
+            ],
+          );
+        }),
+        const SizedBox(height: 10),
+        Text(
+          'Net ${net < 0 ? '−' : '+'}${money(net.abs())} · '
+          '$count transaction${count == 1 ? '' : 's'}',
+          style: AppTypography.bodySmall.copyWith(
+              color: colors.textPrimary.withValues(alpha: 0.75),
+              fontFeatures: AppTypography.tabular),
         ),
       ],
     );
   }
+
+  void _toggleType(int type) => setState(() => _filters =
+      _filters.copyWith(typeIndex: _filters.typeIndex == type ? 0 : type));
 
   Widget _searchSummary(List<TransactionModel> results, String symbol) {
     final colors = context.colors;
@@ -664,9 +751,9 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('RECENT SEARCHES',
-              style: AppTypography.labelSmall
-                  .copyWith(letterSpacing: 1.2, color: colors.textSecondary)),
+          Text('Recent searches',
+              style: AppTypography.labelLarge
+                  .copyWith(color: colors.textSecondary)),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,

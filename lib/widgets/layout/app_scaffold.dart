@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../app_animations.dart';
+import 'aurora_backdrop.dart';
 
 /// Widest the page content gets before it centres (tablet, desktop, web).
 const double kContentMaxWidth = 720;
@@ -12,7 +13,13 @@ class AppScaffold extends StatelessWidget {
     this.topBar,
     this.bottomNav,
     this.padHorizontal = true,
+    this.aurora,
   });
+
+  /// The Aurora header (usually an `AuroraPageHeader`). When set it replaces
+  /// [topBar]: it sits in an `AuroraHero` that runs up under the status bar,
+  /// and [body] scrolls on the sheet below it.
+  final Widget? aurora;
 
   final Widget body;
   final PreferredSizeWidget? topBar;
@@ -23,6 +30,41 @@ class AppScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final side = width >= 600 ? 32.0 : 20.0;
+    final content = ScreenEntrance(
+      beginOffset: const Offset(0, 0.05),
+      duration: const Duration(milliseconds: 420),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
+          child: padHorizontal
+              ? Padding(
+                  padding: EdgeInsets.symmetric(horizontal: side), child: body)
+              : body,
+        ),
+      ),
+    );
+    if (aurora case final header?) {
+      // With the keyboard up the hero would leave a sliver for the fields
+      // being edited, so it steps aside (system back still works).
+      final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+      return Scaffold(
+        backgroundColor: context.colors.background,
+        body: typing
+            ? SafeArea(child: content)
+            : Column(
+                children: [
+                  AuroraHero(child: header),
+                  Expanded(
+                    // The hero takes the top inset; only the bottom one is
+                    // left.
+                    child: SafeArea(top: false, child: content),
+                  ),
+                ],
+              ),
+        bottomNavigationBar: bottomNav,
+      );
+    }
     return Scaffold(
       backgroundColor: context.colors.background,
       appBar: topBar,

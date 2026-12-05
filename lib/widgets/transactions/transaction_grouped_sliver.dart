@@ -9,12 +9,11 @@ import '../money/date_group_header.dart';
 import '../money/transaction_look.dart';
 import '../money/transaction_tile.dart';
 
-/// Day-grouped transaction slivers: a pinned header carrying the day's net,
-/// then its rows, each on its own card with a chevron.
+/// Day-grouped transaction slivers: one card per day (the Aurora theme), its
+/// header carrying the day's net, then its rows separated by hairlines.
 ///
-/// Returns the slivers rather than a single widget so the pinned headers are
-/// direct children of the viewport — that is what makes each new day's header
-/// push the previous one off the top.
+/// One [DecoratedSliver] per day around a lazy [SliverList.builder], so a
+/// long month still builds only the rows on screen.
 List<Widget> transactionGroupSlivers({
   required List<DayGroup> groups,
   required String currencySymbol,
@@ -35,37 +34,65 @@ List<Widget> transactionGroupSlivers({
   String defaultWalletId = '',
 }) {
   return [
-    for (final g in groups) ...[
-      SliverPersistentHeader(
-        pinned: true,
-        delegate: StickyDateHeader(
-          date: g.day,
-          net: g.net,
-          currencySymbol: currencySymbol,
-          useRelativeLabels: useRelativeDayLabels,
+    for (final g in groups)
+      SliverPadding(
+        padding: const EdgeInsets.only(bottom: 14),
+        sliver: _DayCard(
+          sliver: SliverList.builder(
+            // Row 0 is the day's header.
+            itemCount: g.items.length + 1,
+            itemBuilder: (context, i) => i == 0
+                ? DateGroupHeader(
+                    date: g.day,
+                    net: g.net,
+                    currencySymbol: currencySymbol,
+                    useRelativeLabels: useRelativeDayLabels,
+                  )
+                : _Row(
+                    tx: g.items[i - 1],
+                    last: i == g.items.length,
+                    currencySymbol: currencySymbol,
+                    customCategories: customCategories,
+                    selected: selectedIds.contains(g.items[i - 1].id),
+                    selectionMode: selectionMode,
+                    recurring: recurringTitles.contains(g.items[i - 1].title),
+                    onTap: onTap,
+                    onLongPress: onLongPress,
+                    onSwipeDelete: onSwipeDelete,
+                    confirmSwipeDelete: confirmSwipeDelete,
+                    onTagTap: onTagTap,
+                    walletNames: walletNames,
+                    defaultWalletId: defaultWalletId,
+                  ),
+          ),
         ),
       ),
-      SliverList.builder(
-        itemCount: g.items.length,
-        itemBuilder: (context, i) => _Row(
-          tx: g.items[i],
-          last: i == g.items.length - 1,
-          currencySymbol: currencySymbol,
-          customCategories: customCategories,
-          selected: selectedIds.contains(g.items[i].id),
-          selectionMode: selectionMode,
-          recurring: recurringTitles.contains(g.items[i].title),
-          onTap: onTap,
-          onLongPress: onLongPress,
-          onSwipeDelete: onSwipeDelete,
-          confirmSwipeDelete: confirmSwipeDelete,
-          onTagTap: onTagTap,
-          walletNames: walletNames,
-          defaultWalletId: defaultWalletId,
-        ),
-      ),
-    ],
   ];
+}
+
+/// The card a day's header and rows sit in: the app card surface, border
+/// and shadow. It does not clip; each swipeable row clips itself.
+class _DayCard extends StatelessWidget {
+  const _DayCard({required this.sliver});
+
+  final Widget sliver;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return DecoratedSliver(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: colors.border),
+        boxShadow: AppShadows.card(colors),
+      ),
+      sliver: SliverPadding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+        sliver: sliver,
+      ),
+    );
+  }
 }
 
 class _Row extends StatelessWidget {
@@ -127,9 +154,7 @@ class _Row extends StatelessWidget {
       recurring: recurring,
       split: tx.splitId != null,
       hasReceipt: tx.receiptUrl != null,
-      showDivider: false,
-      card: true,
-      radius: AppRadius.lg,
+      showDivider: !last,
       onTap: () => onTap(tx),
       onLongPress: () => onLongPress(tx),
       onTagTap: onTagTap,
@@ -139,28 +164,28 @@ class _Row extends StatelessWidget {
         if (ok) onSwipeDelete(tx);
       },
     );
-    final spaced = Padding(
-      padding: EdgeInsets.only(bottom: last ? 4 : 8),
-      child: tile,
-    );
-    if (selectionMode) return spaced;
-    return Dismissible(
-      key: ValueKey(tx.id),
-      direction: DismissDirection.endToStart,
-      confirmDismiss:
-          confirmSwipeDelete == null ? null : (_) => confirmSwipeDelete!(tx),
-      onDismissed: (_) => onSwipeDelete(tx),
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: AppSpacing.xxl),
-        margin: EdgeInsets.only(bottom: last ? 4 : 8),
-        decoration: BoxDecoration(
-          color: colors.danger.withValues(alpha: 0.22),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+    if (selectionMode) return tile;
+    // DecoratedSliver does not clip, and the tile is see-through: without
+    // this the row slides out over the card's edge mid-swipe.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Dismissible(
+        key: ValueKey(tx.id),
+        direction: DismissDirection.endToStart,
+        confirmDismiss:
+            confirmSwipeDelete == null ? null : (_) => confirmSwipeDelete!(tx),
+        onDismissed: (_) => onSwipeDelete(tx),
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: AppSpacing.xxl),
+          decoration: BoxDecoration(
+            color: colors.danger.withValues(alpha: 0.22),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Icon(Symbols.delete_rounded, color: colors.danger),
         ),
-        child: Icon(Symbols.delete_rounded, color: colors.danger),
+        child: tile,
       ),
-      child: spaced,
     );
   }
 }

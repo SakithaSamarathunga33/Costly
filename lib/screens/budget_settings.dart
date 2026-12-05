@@ -17,7 +17,7 @@ import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_scaffold.dart';
-import '../widgets/layout/app_top_bar.dart';
+import '../widgets/layout/aurora_page_header.dart';
 import '../widgets/money/category_icon.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/progress/app_progress_bar.dart';
@@ -132,6 +132,9 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     return (Symbols.check_circle_rounded, 'On track', colors.lavender);
   }
 
+  String _money(String symbol, double v) =>
+      AppMoneyFormat.currency(symbol, v, decimalDigits: 0);
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -149,6 +152,23 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
 
     return AppScaffold(
       padHorizontal: false,
+      // The key figure follows the limit as it is typed.
+      aurora: ListenableBuilder(
+        listenable: _overallCtrl,
+        builder: (context, _) {
+          final overall = _num(_overallCtrl);
+          final hasFigure = overall > 0 && !loadFailed;
+          final over = spent >= overall;
+          return AuroraPageHeader(
+            title: 'Budget',
+            subtitle: 'Set limits and track your spending',
+            figure: hasFigure
+                ? _money(symbol, over ? spent - overall : overall - spent)
+                : null,
+            figureCaption: over ? 'over budget' : 'left',
+          );
+        },
+      ),
       // Pinned so Save is always reachable without scrolling past nine categories.
       bottomNav: SafeArea(
         top: false,
@@ -169,83 +189,52 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
           final ratio = overall > 0 ? spent / overall : 0.0;
           final catSum =
               _catCtrls.values.fold<double>(0, (s, c) => s + _num(c));
-          final daysLeft =
-              DateTime(_month.year, _month.month + 1, 0).day - now.day;
+          // Days to go only mean something for the month in progress.
+          final isThisMonth =
+              _month.year == now.year && _month.month == now.month;
+          final daysLeft = isThisMonth
+              ? DateTime(_month.year, _month.month + 1, 0).day - now.day
+              : null;
           return ListView(
             padding: const EdgeInsets.fromLTRB(
-                AppSpacing.gutter, 6, AppSpacing.gutter, AppSpacing.xxxl),
+                AppSpacing.gutter, 4, AppSpacing.gutter, AppSpacing.xxxl),
             children: [
-              Row(
-                children: [
-                  CircleIconButton(
-                    icon: Symbols.arrow_back_rounded,
-                    label: 'Back',
-                    size: 40,
-                    iconSize: 18,
-                    onTap: () => Navigator.maybePop(context),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: _monthPill(context, canNext),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Budgets',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.screenTitle
-                            .copyWith(fontSize: 30, color: colors.textPrimary)),
-                    Text('Set limits and track your spending',
-                        style: AppTypography.bodyMedium
-                            .copyWith(color: colors.textSecondary)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              if (loadFailed)
+              if (loadFailed) ...[
+                _monthPill(context, canNext),
+                const SizedBox(height: 16),
                 ErrorState(
                   message: budgetState.error!,
                   onRetry: _loadMonth,
-                )
-              else ...[
-                _overallCard(context, symbol, spent, overall, ratio, daysLeft),
-                const SizedBox(height: 24),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    OverlineText('By category',
-                        style: AppTypography.labelSmall.copyWith(
-                            letterSpacing: 1.2, color: colors.textSecondary)),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: Text('Leave empty for no limit',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: AppTypography.bodySmall.copyWith(
-                              fontSize: 12, color: colors.textSecondary)),
-                    ),
-                  ],
                 ),
+              ] else ...[
+                _overallCard(
+                    context, symbol, spent, overall, ratio, daysLeft, canNext),
+                const SizedBox(height: 24),
+                const SectionHeader(label: 'By category'),
+                Text('Leave a limit empty for no limit',
+                    style: AppTypography.bodySmall
+                        .copyWith(color: colors.textSecondary)),
                 const SizedBox(height: 12),
-                for (final cat in cats)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _categoryCard(context, cat,
-                        spentByCat[cat['name'] as String] ?? 0, symbol),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (final (i, cat) in cats.indexed) ...[
+                        if (i > 0)
+                          Divider(
+                              height: 1,
+                              thickness: 1,
+                              indent: 16,
+                              endIndent: 16,
+                              color: colors.border),
+                        _categoryRow(context, cat,
+                            spentByCat[cat['name'] as String] ?? 0, symbol),
+                      ],
+                    ],
                   ),
+                ),
                 if (overall > 0 && catSum > overall) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 12),
                   _overAllocated(context, symbol, catSum),
                 ],
               ],
@@ -256,27 +245,17 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     );
   }
 
-  /// The tinted hero: ring, the editable monthly limit, status, then spent
-  /// and what is left side by side.
+  /// The month's card, as on the board: the ring with Spent and Left beside
+  /// it, the editable monthly limit with its status, then the month pill.
   Widget _overallCard(BuildContext context, String symbol, double spent,
-      double overall, double ratio, int daysLeft) {
+      double overall, double ratio, int? daysLeft, bool canNext) {
     final colors = context.colors;
     final hasLimit = overall > 0;
     final over = hasLimit && ratio >= 1;
     final (statusIcon, statusWord, statusInk) =
         _status(colors, ratio, hasLimit: hasLimit);
-    final moneyLarge = AppTypography.moneyStyle(MoneySize.headline)
-        .copyWith(fontSize: 28, color: colors.textPrimary);
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-            colors.primary.withValues(alpha: colors.isDark ? 0.12 : 0.06),
-            colors.surface),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.border),
-        boxShadow: AppShadows.card(colors),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -286,21 +265,23 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                 value: ratio,
                 size: 112,
                 gradient: [colors.primaryGradientEnd, colors.budgetTone(ratio)],
+                semanticLabel: hasLimit
+                    ? '${(ratio * 100).round()}% of the monthly budget used'
+                    : 'No monthly limit',
                 // Fixed ring, so large text scales down inside it.
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          hasLimit
-                              ? '${(ratio * 100).toStringAsFixed(1)}%'
-                              : '—',
+                          hasLimit ? '${(ratio * 100).round()}%' : '—',
                           maxLines: 1,
-                          style: AppTypography.titleLarge.copyWith(
-                              fontSize: 22, color: colors.textPrimary),
+                          style: AppTypography.moneyStyle(MoneySize.headline)
+                              .copyWith(
+                                  fontSize: 24, color: colors.textPrimary),
                         ),
                         Text('used',
                             maxLines: 1,
@@ -311,180 +292,151 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 18),
+              const SizedBox(width: 16),
+              Container(width: 1, height: 88, color: colors.border),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    OverlineText('Monthly budget',
-                        style: AppTypography.labelSmall.copyWith(
-                            letterSpacing: 1.2, color: colors.textSecondary)),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(symbol,
-                            style: AppTypography.moneyStyle(MoneySize.body)
-                                .copyWith(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: colors.textSecondary)),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: TextField(
-                            controller: _overallCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                  RegExp(r'[0-9.]'))
-                            ],
-                            cursorColor: colors.lavender,
-                            style: moneyLarge,
-                            decoration: InputDecoration(
-                              hintText: 'No limit',
-                              hintStyle: moneyLarge.copyWith(
-                                  color: colors.textDisabled),
-                              isCollapsed: true,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              filled: false,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        // Hints that the figure is editable; the field has no box.
-                        Icon(Symbols.edit_rounded,
-                            size: 16, color: colors.lavender),
-                      ],
-                    ),
+                    _figure(context, 'Spent', _money(symbol, spent),
+                        colors.textPrimary),
                     const SizedBox(height: 12),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: statusInk.withValues(
-                                alpha: colors.isDark ? 0.16 : 0.10),
-                            borderRadius: BorderRadius.circular(AppRadius.full),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(statusIcon, size: 14, color: statusInk),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(statusWord,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.labelMedium.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: statusInk)),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          hasLimit
-                              ? '$daysLeft days to go'
-                              : 'Set a limit to track this month',
-                          style: AppTypography.bodySmall
-                              .copyWith(color: colors.textSecondary),
-                        ),
-                      ],
-                    ),
+                    over
+                        ? _figure(context, 'Over by',
+                            _money(symbol, spent - overall), colors.danger)
+                        : _figure(
+                            context,
+                            'Left',
+                            hasLimit ? _money(symbol, overall - spent) : '—',
+                            colors.textPrimary),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 18),
-          Divider(height: 1, thickness: 1, color: colors.border),
           const SizedBox(height: 16),
+          Divider(height: 1, thickness: 1, color: colors.border),
+          const SizedBox(height: 14),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: _figure(
-                    context,
-                    'Spent',
-                    AppMoneyFormat.currency(symbol, spent, decimalDigits: 0),
-                    Symbols.receipt_long_rounded,
-                    colors.info,
-                    colors.textPrimary),
+                child: Text('Monthly limit',
+                    style: AppTypography.labelLarge.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary)),
               ),
               const SizedBox(width: 12),
-              Expanded(
-                child: over
-                    ? _figure(
-                        context,
-                        'Over by',
-                        AppMoneyFormat.currency(symbol, spent - overall,
-                            decimalDigits: 0),
-                        Symbols.trending_up_rounded,
-                        colors.danger,
-                        colors.danger)
-                    : _figure(
-                        context,
-                        'Left',
-                        hasLimit
-                            ? AppMoneyFormat.currency(symbol, overall - spent,
-                                decimalDigits: 0)
-                            : '—',
-                        Symbols.savings_rounded,
-                        colors.lavender,
-                        colors.textPrimary),
-              ),
+              _limitField(context, _overallCtrl, 'Monthly limit', width: 140),
             ],
           ),
+          const SizedBox(height: 10),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color:
+                      statusInk.withValues(alpha: colors.isDark ? 0.16 : 0.10),
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(statusIcon, size: 14, color: statusInk),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(statusWord,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelMedium.copyWith(
+                              fontWeight: FontWeight.w600, color: statusInk)),
+                    ),
+                  ],
+                ),
+              ),
+              if (!hasLimit)
+                Text('Set a limit to track this month',
+                    style: AppTypography.bodySmall
+                        .copyWith(color: colors.textSecondary))
+              else if (daysLeft != null)
+                Text('$daysLeft days to go',
+                    style: AppTypography.bodySmall
+                        .copyWith(color: colors.textSecondary)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _monthPill(context, canNext),
         ],
       ),
     );
   }
 
-  /// One stat column: tinted circle icon, label and the figure.
-  Widget _figure(BuildContext context, String label, String value,
-      IconData icon, Color tone, Color ink) {
+  /// One stat: label over the figure, which shrinks rather than wraps.
+  Widget _figure(BuildContext context, String label, String value, Color ink) {
     final colors = context.colors;
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: tone.withValues(alpha: colors.isDark ? 0.18 : 0.12),
-          ),
-          child: Icon(icon, size: 20, color: tone),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodySmall
-                      .copyWith(color: colors.textSecondary)),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(value,
-                    style: AppTypography.moneyStyle(MoneySize.headline)
-                        .copyWith(fontSize: 20, color: ink)),
-              ),
-            ],
-          ),
+        Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style:
+                AppTypography.bodySmall.copyWith(color: colors.textSecondary)),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value,
+              style: AppTypography.moneyStyle(MoneySize.headline)
+                  .copyWith(fontSize: 20, color: ink)),
         ),
       ],
+    );
+  }
+
+  /// A boxed amount field; empty means no limit.
+  Widget _limitField(
+      BuildContext context, TextEditingController ctrl, String label,
+      {double width = 112}) {
+    final colors = context.colors;
+    final fieldBorder = OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderSide: BorderSide(color: colors.border));
+    final style = AppTypography.moneyStyle(MoneySize.body)
+        .copyWith(fontSize: 14, color: colors.textPrimary);
+    return SizedBox(
+      width: width,
+      child: Semantics(
+        label: label,
+        child: TextField(
+          controller: ctrl,
+          textAlign: TextAlign.right,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+          ],
+          cursorColor: colors.lavender,
+          style: style,
+          decoration: InputDecoration(
+            hintText: 'No limit',
+            hintStyle: style.copyWith(color: colors.textDisabled),
+            isDense: true,
+            filled: true,
+            fillColor: colors.surfaceVariant,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+            border: fieldBorder,
+            enabledBorder: fieldBorder,
+            focusedBorder: fieldBorder.copyWith(
+                borderSide: BorderSide(color: colors.ring)),
+          ),
+        ),
+      ),
     );
   }
 
@@ -505,7 +457,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Category limits add up to ${AppMoneyFormat.currency(symbol, catSum, decimalDigits: 0)}, which is more than your monthly limit.',
+              'Category limits add up to ${_money(symbol, catSum)}, which is more than your monthly limit.',
               style:
                   AppTypography.bodySmall.copyWith(color: colors.textPrimary),
             ),
@@ -515,29 +467,29 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     );
   }
 
+  /// Full-width month pill: the month in the middle, arrows either side.
   Widget _monthPill(BuildContext context, bool canNext) {
     final colors = context.colors;
     return Container(
       // No fixed height: the 48dp arrows set it.
       padding: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: colors.surfaceVariant,
         borderRadius: BorderRadius.circular(AppRadius.full),
         border: Border.all(color: colors.border),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
           _arrow(context, Symbols.chevron_left_rounded, 'Previous month',
               () => _shiftMonth(-1)),
           Icon(Symbols.calendar_month_rounded,
-              size: 16, color: colors.lavender),
-          const SizedBox(width: 6),
-          Flexible(
+              size: 18, color: colors.lavender),
+          const SizedBox(width: 8),
+          Expanded(
             child: Text(DateFormat('MMMM yyyy').format(_month),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.labelMedium.copyWith(
+                style: AppTypography.labelLarge.copyWith(
                     fontWeight: FontWeight.w600, color: colors.textPrimary)),
           ),
           _arrow(context, Symbols.chevron_right_rounded, 'Next month',
@@ -555,31 +507,22 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
       onTap: onTap,
       radius: 24,
       child: Icon(icon,
-          size: 18,
+          size: 20,
           color: onTap == null ? colors.textDisabled : colors.textSecondary),
     );
   }
 
-  /// One category: icon, name, spent against its limit and an editable
-  /// limit, then a bar in the budget tone with a status line.
-  Widget _categoryCard(BuildContext context, Map<String, dynamic> cat,
+  /// One category row in the shared card: icon, name and status, spent over
+  /// the editable limit, then a bar in the budget tone.
+  Widget _categoryRow(BuildContext context, Map<String, dynamic> cat,
       double spent, String symbol) {
     final colors = context.colors;
     final name = cat['name'] as String;
     final ctrl = _ctrl(name);
     final limit = _num(ctrl);
     final ratio = limit > 0 ? spent / limit : 0.0;
-    final over = limit > 0 && ratio >= 1;
-    final near = limit > 0 && ratio >= 0.8 && !over;
-    final (statusIcon, _, statusInk) =
-        _status(colors, ratio, hasLimit: limit > 0);
-    String money(double v) =>
-        AppMoneyFormat.currency(symbol, v, decimalDigits: 0);
-    final fieldBorder = OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        borderSide: BorderSide(color: colors.border));
-    return AppCard(
-      padding: const EdgeInsets.all(14),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       child: Column(
         children: [
           Row(
@@ -587,7 +530,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
               CategoryIcon(
                   icon: getCategoryIcon(cat['icon'] as String),
                   color: Color(cat['color'] as int),
-                  size: 44),
+                  size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -600,87 +543,74 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                             fontWeight: FontWeight.w600,
                             color: colors.textPrimary)),
                     const SizedBox(height: 2),
-                    Text(
-                      limit > 0
-                          ? '${money(spent)} of ${money(limit)}'
-                          : spent > 0
-                              ? '${money(spent)} spent this month'
-                              : 'Nothing spent yet',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodySmall.copyWith(
-                          color: colors.textSecondary,
-                          fontFeatures: AppTypography.tabular),
-                    ),
+                    _rowStatus(context, spent, limit, ratio, symbol),
                   ],
                 ),
               ),
               const SizedBox(width: 10),
-              SizedBox(
-                width: 112,
-                child: TextField(
-                  controller: ctrl,
-                  textAlign: TextAlign.right,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
-                  ],
-                  cursorColor: colors.lavender,
-                  style: AppTypography.moneyStyle(MoneySize.body)
-                      .copyWith(fontSize: 14, color: colors.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'No limit',
-                    hintStyle: AppTypography.moneyStyle(MoneySize.body)
-                        .copyWith(fontSize: 14, color: colors.textDisabled),
-                    isDense: true,
-                    filled: true,
-                    fillColor: colors.surfaceVariant,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 13),
-                    border: fieldBorder,
-                    enabledBorder: fieldBorder,
-                    focusedBorder: fieldBorder.copyWith(
-                        borderSide: BorderSide(color: colors.ring)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  // As wide as the field: a big figure at 2x text shrinks
+                  // instead of squeezing the name.
+                  SizedBox(
+                    width: 112,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text('${_money(symbol, spent)} /',
+                          style: AppTypography.moneyStyle(MoneySize.body)
+                              .copyWith(
+                                  fontSize: 13, color: colors.textPrimary)),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 4),
+                  _limitField(context, ctrl, 'Limit for $name'),
+                ],
               ),
             ],
           ),
           if (limit > 0) ...[
-            const SizedBox(height: 14),
-            AppProgressBar(
-                value: ratio, color: budgetColor(colors, ratio), height: 6),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Icon(statusIcon, size: 14, color: statusInk),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    over
-                        ? 'Over by ${money(spent - limit)}'
-                        : near
-                            ? 'Near limit · ${money(limit - spent)} left'
-                            : 'On track · ${money(limit - spent)} left',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodySmall.copyWith(
-                        fontSize: 12,
-                        fontWeight:
-                            over || near ? FontWeight.w600 : FontWeight.w400,
-                        color: over || near ? statusInk : colors.textSecondary),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text('${(ratio * 100).round()}%',
-                    style: AppTypography.moneyStyle(MoneySize.body)
-                        .copyWith(fontSize: 13, color: colors.textPrimary)),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(left: 52),
+              child: AppProgressBar(
+                  value: ratio, color: budgetColor(colors, ratio), height: 6),
             ),
           ],
         ],
       ),
+    );
+  }
+
+  /// The line under a category name: its share, then the state in an icon
+  /// and a word once it nears or passes the limit, never colour alone.
+  Widget _rowStatus(BuildContext context, double spent, double limit,
+      double ratio, String symbol) {
+    final colors = context.colors;
+    final small = AppTypography.bodySmall.copyWith(
+        color: colors.textSecondary, fontFeatures: AppTypography.tabular);
+    if (limit <= 0) {
+      return Text(spent > 0 ? 'No limit' : 'Nothing spent yet', style: small);
+    }
+    final over = ratio >= 1;
+    final near = ratio >= 0.8 && !over;
+    final (statusIcon, _, statusInk) = _status(colors, ratio, hasLimit: true);
+    final pct = '${(ratio * 100).round()}%';
+    if (!over && !near) {
+      return Text('$pct · ${_money(symbol, limit - spent)} left', style: small);
+    }
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      runSpacing: 2,
+      children: [
+        Text('$pct ·', style: small),
+        Icon(statusIcon, size: 14, color: statusInk),
+        Text(over ? 'Over by ${_money(symbol, spent - limit)}' : 'Near limit',
+            style:
+                small.copyWith(fontWeight: FontWeight.w600, color: statusInk)),
+      ],
     );
   }
 }

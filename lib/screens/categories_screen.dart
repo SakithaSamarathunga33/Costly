@@ -17,7 +17,7 @@ import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/category_editor_sheet.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_scaffold.dart';
-import '../widgets/layout/app_top_bar.dart';
+import '../widgets/layout/aurora_page_header.dart';
 import '../widgets/money/category_icon.dart';
 
 /// Every category, built-in and custom. Built-ins take a new colour and icon
@@ -140,7 +140,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         : cats.allIncomeCategories;
 
     return AppScaffold(
-      topBar: AppTopBar.standard(
+      aurora: const AuroraPageHeader(
         title: 'Categories',
         subtitle: 'Edit names, colours and icons',
       ),
@@ -148,7 +148,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         fit: StackFit.expand,
         children: [
           ListView(
-            padding: const EdgeInsets.only(top: 6, bottom: kGlassNavClearance),
+            padding: const EdgeInsets.only(top: 4, bottom: kGlassNavClearance),
             children: [
               SegmentedToggle<String>(
                 filled: true,

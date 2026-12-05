@@ -129,8 +129,9 @@ String getCurrencySymbol(String code) {
   return '\$';
 }
 
-/// Colour artwork for every [kIconPool] glyph: Flaticon "Special / Flat"
-/// icons by Magnific (free licence, credited under Profile → About), 256px.
+/// Colour artwork for every [kIconPool] glyph: Costly's own soft-3D icon set
+/// (generated for the app, `docs/design/aurora-system/icons-sheet-alpha.png`),
+/// 256px WebP with alpha.
 /// Keyed by glyph so every widget handed a pool icon finds its art without
 /// the call site knowing; a glyph with no art keeps drawing as a glyph.
 /// First key wins: Material Symbols draws `local_grocery_store` with the
@@ -138,7 +139,7 @@ String getCurrencySymbol(String code) {
 final Map<IconData, String> kIconArt = () {
   final art = <IconData, String>{};
   for (final e in kIconPool.entries) {
-    art.putIfAbsent(e.value, () => 'assets/icons/${e.key}.png');
+    art.putIfAbsent(e.value, () => 'assets/icons/${e.key}.webp');
   }
   return art;
 }();

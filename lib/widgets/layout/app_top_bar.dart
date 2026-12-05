@@ -194,7 +194,12 @@ class CircleIconButton extends StatelessWidget {
     this.iconSize = 20,
     this.gradient = false,
     this.badge = false,
+    this.glass = false,
   });
+
+  /// Frosted fill for buttons sitting on artwork (Home's aurora): the glow
+  /// shows through instead of a solid disc covering it.
+  final bool glass;
 
   final IconData icon;
   final String label;
@@ -224,8 +229,18 @@ class CircleIconButton extends StatelessWidget {
             height: size,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: gradient ? colors.primary : colors.surfaceVariant,
-              border: gradient ? null : Border.all(color: colors.border),
+              color: gradient
+                  ? colors.primary
+                  : glass
+                      ? colors.surface
+                          .withValues(alpha: colors.isDark ? 0.32 : 0.6)
+                      : colors.surfaceVariant,
+              border: gradient
+                  ? null
+                  : Border.all(
+                      color: glass && colors.isDark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : colors.border),
             ),
             child: Icon(
               icon,

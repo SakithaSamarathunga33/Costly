@@ -4,11 +4,12 @@ import 'package:provider/provider.dart';
 
 import '../../providers/sms_inbox_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../layout/app_card.dart';
 import 'bank_logo.dart';
 
-/// Home's nudge when bank SMS are waiting to be reviewed. Nothing when SMS
+/// Home's one-line nudge when bank SMS are waiting to be reviewed. Nothing when SMS
 /// reading is off or the inbox is empty.
 class SmsInboxCard extends StatelessWidget {
   const SmsInboxCard({super.key});
@@ -22,9 +23,10 @@ class SmsInboxCard extends StatelessWidget {
     final banks = {for (final i in pending) i.bank}.take(3).toList();
     final n = pending.length;
     return Padding(
-      padding: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.only(top: 10),
       child: AppCard(
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+        radius: AppRadius.md,
         onTap: () => Navigator.pushNamed(context, '/sms_inbox'),
         child: Semantics(
           button: true,
@@ -34,29 +36,24 @@ class SmsInboxCard extends StatelessWidget {
           child: Row(
             children: [
               SizedBox(
-                width: 44 + (banks.length - 1) * 18,
-                height: 44,
+                width: 30 + (banks.length - 1) * 14,
+                height: 30,
                 child: Stack(children: [
                   for (var i = 0; i < banks.length; i++)
-                    Positioned(left: i * 18.0, child: BankLogo(bank: banks[i])),
+                    Positioned(
+                        left: i * 14.0,
+                        child: BankLogo(bank: banks[i], size: 30)),
                 ]),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('$n from bank SMS',
-                        style: AppTypography.titleMedium
-                            .copyWith(color: colors.textPrimary)),
-                    const SizedBox(height: 2),
-                    Text('Review and add them in one tap',
-                        style: AppTypography.bodySmall
-                            .copyWith(color: colors.textSecondary)),
-                  ],
-                ),
+                child: Text('$n from bank SMS to review',
+                    style: AppTypography.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: colors.textPrimary)),
               ),
-              Icon(Symbols.chevron_right_rounded, color: colors.textSecondary),
+              Icon(Symbols.chevron_right_rounded,
+                  size: 18, color: colors.textSecondary),
             ],
           ),
         ),

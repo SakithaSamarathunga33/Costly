@@ -7,7 +7,7 @@ import '../theme/app_typography.dart';
 import '../utils/top_toast.dart';
 import '../widgets/inputs/app_switch.dart';
 import '../widgets/layout/app_scaffold.dart';
-import '../widgets/layout/app_top_bar.dart';
+import '../widgets/layout/aurora_page_header.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class NotificationSettingsScreen extends StatefulWidget {
@@ -131,29 +131,28 @@ class _NotificationSettingsScreenState
     if (mounted) showTopToast(context, 'Reminder time updated');
   }
 
-  /// Profile-style settings row: tinted icon tile, title over a muted
+  /// Profile-style settings row: neutral icon tile, title over a muted
   /// subtitle, and [trailing] (a switch or a value) on the right.
   Widget _row(BuildContext context,
       {required IconData icon,
-      required Color tone,
       required String title,
       required String sub,
       required Widget trailing}) {
     final colors = context.colors;
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 68),
+      constraints: const BoxConstraints(minHeight: 64),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
-                color: tone.withValues(alpha: colors.isDark ? 0.16 : 0.10),
+                color: colors.surfaceVariant,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              child: Icon(icon, size: 22, color: tone),
+              child: Icon(icon, size: 20, color: colors.textPrimary),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -180,54 +179,15 @@ class _NotificationSettingsScreenState
   }
 
   // MergeSemantics so the switch is announced with its row's title.
-  Widget _switchRow(BuildContext context, IconData icon, Color tone,
-          String title, String sub, bool value, ValueChanged<bool> onChanged) =>
+  Widget _switchRow(BuildContext context, IconData icon, String title,
+          String sub, bool value, ValueChanged<bool> onChanged) =>
       MergeSemantics(
         child: _row(context,
             icon: icon,
-            tone: tone,
             title: title,
             sub: sub,
             trailing: AppSwitch(value: value, onChanged: onChanged)),
       );
-
-  Widget _group(BuildContext context, String caption, List<Widget> rows) {
-    final colors = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 6, bottom: 8),
-          child: Text(caption,
-              style: AppTypography.labelSmall
-                  .copyWith(letterSpacing: 1.2, color: colors.textSecondary)),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: colors.border),
-            boxShadow: AppShadows.card(colors),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (var i = 0; i < rows.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                      height: 1,
-                      thickness: 1,
-                      indent: 72,
-                      endIndent: 14,
-                      color: colors.border),
-                rows[i],
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -235,64 +195,80 @@ class _NotificationSettingsScreenState
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    final amber = colors.isDark ? colors.gold : const Color(0xFFD97706);
+    final rows = [
+      _switchRow(
+          context,
+          Symbols.notifications_active_rounded,
+          'Enable daily reminder',
+          "A gentle nudge to log today's spending",
+          _dailyReminder,
+          _toggleDailyReminder),
+      Opacity(
+        opacity: _dailyReminder ? 1 : 0.45,
+        child: InkWell(
+          onTap: _dailyReminder ? _pickTime : null,
+          child: _row(context,
+              icon: Symbols.schedule_rounded,
+              title: 'Reminder time',
+              sub: 'When the reminder arrives',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_reminderTime.format(context),
+                      style: AppTypography.bodyMedium
+                          .copyWith(color: colors.textSecondary)),
+                  const SizedBox(width: 6),
+                  Icon(Symbols.chevron_right_rounded,
+                      size: 20, color: colors.textSecondary),
+                ],
+              )),
+        ),
+      ),
+      _switchRow(
+          context,
+          Symbols.warning_rounded,
+          'Budget exceeded alerts',
+          'Get notified when you go over a limit',
+          _budgetAlerts,
+          _toggleAlerts),
+      _switchRow(
+          context,
+          Symbols.bar_chart_rounded,
+          'Monthly report',
+          "Last month's spending, when a new month starts",
+          _monthlyReport,
+          _toggleReport),
+    ];
     return AppScaffold(
-      topBar: const AppTopBar.standard(
+      aurora: const AuroraPageHeader(
           title: 'Notifications', subtitle: 'Transaction alerts and updates'),
       body: ListView(
-        padding: const EdgeInsets.only(top: 10, bottom: AppSpacing.xxxl),
+        padding: const EdgeInsets.only(top: 4, bottom: AppSpacing.xxxl),
         children: [
-          _group(context, 'DAILY REMINDER', [
-            _switchRow(
-                context,
-                Symbols.notifications_active_rounded,
-                colors.lavender,
-                'Enable daily reminder',
-                "A gentle nudge to log today's spending",
-                _dailyReminder,
-                _toggleDailyReminder),
-            Opacity(
-              opacity: _dailyReminder ? 1 : 0.45,
-              child: InkWell(
-                onTap: _dailyReminder ? _pickTime : null,
-                child: _row(context,
-                    icon: Symbols.schedule_rounded,
-                    tone: colors.info,
-                    title: 'Reminder time',
-                    sub: 'When the reminder arrives',
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_reminderTime.format(context),
-                            style: AppTypography.bodyMedium
-                                .copyWith(color: colors.textSecondary)),
-                        const SizedBox(width: 6),
-                        Icon(Symbols.chevron_right_rounded,
-                            size: 20, color: colors.textSecondary),
-                      ],
-                    )),
-              ),
+          // Every switch in one card, split by hairlines.
+          Container(
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: colors.border),
+              boxShadow: AppShadows.card(colors),
             ),
-          ]),
-          const SizedBox(height: 20),
-          _group(context, 'ALERTS', [
-            _switchRow(
-                context,
-                Symbols.warning_rounded,
-                amber,
-                'Budget exceeded alerts',
-                'Get notified when you go over a limit',
-                _budgetAlerts,
-                _toggleAlerts),
-            _switchRow(
-                context,
-                Symbols.bar_chart_rounded,
-                colors.info,
-                'Monthly report',
-                "Last month's spending, when a new month starts",
-                _monthlyReport,
-                _toggleReport),
-          ]),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < rows.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                        height: 1,
+                        thickness: 1,
+                        indent: 64,
+                        endIndent: 14,
+                        color: colors.border),
+                  rows[i],
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );

@@ -119,5 +119,19 @@ void main() {
     await pump(tester);
 
     expect(find.bySemanticsLabel('Step 1 of 3'), findsOneWidget);
+    await tapText(tester, 'Continue');
+    expect(find.bySemanticsLabel('Step 2 of 3'), findsOneWidget);
+  });
+
+  testWidgets('no step claims the backup is encrypted', (tester) async {
+    await pump(tester);
+
+    for (final next in ['Continue', 'I understand', null]) {
+      expect(find.textContaining(RegExp('encrypt', caseSensitive: false)),
+          findsNothing);
+      if (next != null) await tapText(tester, next);
+    }
+    expect(find.text('App lock'), findsOneWidget);
+    expect(find.text('Currency'), findsOneWidget);
   });
 }

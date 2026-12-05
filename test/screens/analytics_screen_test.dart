@@ -1,0 +1,179 @@
+import 'package:expense_tracker/widgets/charts/donut_chart.dart';
+import 'package:expense_tracker/widgets/charts/sparkline.dart';
+import 'package:expense_tracker/models/transaction_model.dart';
+import 'package:expense_tracker/providers/budget_provider.dart';
+import 'package:expense_tracker/providers/category_provider.dart';
+import 'package:expense_tracker/providers/profile_provider.dart';
+import 'package:expense_tracker/providers/transaction_provider.dart';
+import 'package:expense_tracker/screens/analytics.dart';
+import 'package:expense_tracker/services/transaction_service.dart';
+import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/layout/aurora_backdrop.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeTx extends TransactionService {
+  var _next = 0;
+  @override
+  Future<TransactionModel> addTransaction({
+    required String userId,
+    required String title,
+    required double amount,
+    required String type,
+    required String category,
+    required DateTime date,
+    String notes = '',
+    List<String> tags = const [],
+    String? receiptUrl,
+    String? splitId,
+    String? walletId,
+    String? toWalletId,
+  }) async =>
+      TransactionModel(
+        id: 't${_next++}',
+        userId: userId,
+        title: title,
+        amount: amount,
+        type: type,
+        category: category,
+        date: date,
+      );
+}
+
+void main() {
+  late TransactionProvider tx;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    tx = TransactionProvider(service: _FakeTx());
+    final now = DateTime.now();
+    await tx.addIncome(
+        userId: 'u1',
+        title: 'Pay',
+        amount: 1000,
+        category: 'Salary',
+        date: now);
+    await tx.addExpense(
+        userId: 'u1', title: 'Tea', amount: 50, category: 'Food', date: now);
+    await tx.addExpense(
+        userId: 'u1', title: 'Lunch', amount: 150, category: 'Food', date: now);
+  });
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> pump(WidgetTester tester,
+      {EdgeInsets padding = EdgeInsets.zero}) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: tx),
+        ChangeNotifierProvider(create: (_) => ProfileProvider()),
+        ChangeNotifierProvider(create: (_) => CategoryProvider()),
+        ChangeNotifierProvider(create: (_) => BudgetProvider()),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.dark,
+        home: MediaQuery(
+          data: MediaQueryData(size: const Size(390, 844), padding: padding),
+          child: const AnalyticsScreen(),
+        ),
+      ),
+    ));
+    await settle(tester);
+  }
+
+  testWidgets('the header sits on the aurora with the date-range pill',
+      (tester) async {
+    await pump(tester, padding: const EdgeInsets.only(top: 48));
+
+    expect(find.byType(AuroraHero), findsOneWidget);
+    expect(find.text('Analytics'), findsOneWidget);
+    expect(find.text('Your spending this month'), findsOneWidget);
+    final month = DateFormat('MMMM yyyy').format(tx.selectedMonth);
+    expect(find.bySemanticsLabel('Date range: $month'), findsOneWidget);
+    // Drawn under the status bar, but the title starts below it.
+    expect(
+        tester.getRect(find.text('Analytics')).top, greaterThanOrEqualTo(48));
+    // The tab toggle opens the sheet, below the hero.
+    expect(tester.getRect(find.text('Expenses')).top,
+        greaterThan(tester.getRect(find.byType(AuroraHero)).bottom - 40));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the Expenses tab follows the board: chart, donut + legend',
+      (tester) async {
+    await pump(tester);
+    // The total's caption names the period, as on the board.
+    expect(find.text('This month'), findsOneWidget);
+    // An area chart on the sheet, not the old bar-chart card.
+    expect(find.text('Spending trend'), findsNothing);
+    expect(find.byType(Sparkline), findsOneWidget);
+    // A smaller donut with a legend of the top categories beside it.
+    expect(find.byType(AppDonutChart), findsOneWidget);
+    expect(tester.getSize(find.byType(AppDonutChart)).width, lessThan(200));
+    expect(find.text('Food'), findsNWidgets(2), reason: 'legend + row');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a row shows its share when Percentage is on', (tester) async {
+    await pump(tester);
+    expect(find.textContaining('%'), findsNothing);
+    await tester.tap(find.text('Percentage'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('%'), findsWidgets);
+  });
+
+  testWidgets('category rows share one card and open in place', (tester) async {
+    await pump(tester);
+
+    await tester.scrollUntilVisible(find.text('Food').last, 200);
+    await settle(tester);
+    expect(find.text('2 transactions'), findsNothing);
+
+    await tester.tap(find.text('Food').last);
+    await settle(tester);
+
+    expect(find.text('2 transactions'), findsOneWidget);
+    expect(find.text('Lunch'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Income tab shows its total, the bars and sources',
+      (tester) async {
+    await pump(tester);
+
+    await tester.tap(find.text('Income'));
+    await settle(tester);
+
+    expect(find.text('Your income this month'), findsOneWidget);
+    expect(find.text('Income vs expenses'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Income by source'), 200);
+    expect(find.text('Income by source'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a Trends card opens its category on the Expenses tab',
+      (tester) async {
+    await pump(tester);
+
+    await tester.tap(find.text('Trends'));
+    await settle(tester);
+    expect(find.text('Category spending trends'), findsOneWidget);
+
+    await tester.tap(find.text('Food'));
+    await settle(tester);
+
+    expect(find.text('Your spending this month'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('2 transactions'), 200);
+    expect(find.text('2 transactions'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

@@ -93,4 +93,81 @@ void main() {
         .decoration! as BoxDecoration;
     expect(chip.color, AppColors.light().surface);
   });
+
+  group('AuroraBalance', () {
+    Future<void> pump(WidgetTester tester, {bool hidden = false}) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: AuroraBalance(
+            balance: 286450,
+            series: const [270000, 280000, 286450],
+            period: BalancePeriod.month,
+            onPeriodChanged: (_) {},
+            income: 145000,
+            expenses: 62380,
+            changePercent: 4.2,
+            currencySymbol: 'Rs',
+            hidden: hidden,
+            onToggleHidden: () {},
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('signs the income and expense chips and shows the change',
+        (tester) async {
+      await pump(tester);
+      expect(find.text('+Rs 145,000'), findsOneWidget);
+      expect(find.text('−Rs 62,380'), findsOneWidget);
+      expect(find.textContaining('+4.2%'), findsOneWidget);
+      expect(
+          find.bySemanticsLabel('Total balance, Rs 286,450'), findsOneWidget);
+    });
+
+    testWidgets('hiding the balance masks the chips and the change too',
+        (tester) async {
+      await pump(tester, hidden: true);
+      expect(find.textContaining('145,000'), findsNothing);
+      expect(find.textContaining('62,380'), findsNothing);
+      expect(find.textContaining('4.2%'), findsNothing);
+      expect(find.bySemanticsLabel('Total balance, hidden'), findsOneWidget);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('a 7-digit balance fits a 360px phone at ${scale}x text',
+          (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 780));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(MaterialApp(
+          theme: AppTheme.light,
+          home: MediaQuery(
+            data: MediaQueryData(
+                size: const Size(360, 780),
+                textScaler: TextScaler.linear(scale)),
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: AuroraBalance(
+                  balance: 12345678.9,
+                  series: const [1, 2, 3],
+                  period: BalancePeriod.quarter,
+                  onPeriodChanged: (_) {},
+                  income: 1450000,
+                  expenses: 6238000,
+                  changePercent: -11.4,
+                  currencySymbol: 'Rs',
+                  onToggleHidden: () {},
+                ),
+              ),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('+Rs 1,450,000'), findsOneWidget);
+        expect(find.text('−Rs 6,238,000'), findsOneWidget);
+      });
+    }
+  });
 }

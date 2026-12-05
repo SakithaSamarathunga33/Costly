@@ -5,9 +5,9 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import 'tappable.dart';
 
-/// Home quick action: a full-width r18 tile washed in [tone] with the glyph in
-/// [tone] (lavender by default) and a 13pt label.
-/// Presses 1 → .94 → 1 with a light impact.
+/// Home quick action: a 52px circle (neutral surface with a hairline, or a
+/// wash of [tone] when given) with the glyph and a 12pt label under it.
+/// Presses 1 → .96 → 1 with a light impact.
 class QuickActionButton extends StatefulWidget {
   const QuickActionButton({
     super.key,
@@ -36,7 +36,7 @@ class _QuickActionButtonState extends State<QuickActionButton>
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
     duration: AppMotion.fast,
-    lowerBound: 0.94,
+    lowerBound: 0.96,
     upperBound: 1.0,
     value: 1.0,
   );
@@ -72,13 +72,26 @@ class _QuickActionButtonState extends State<QuickActionButton>
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              height: 42,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
+                shape: BoxShape.circle,
                 color: widget.filled
                     ? colors.primary
-                    : tone.withValues(alpha: colors.isDark ? 0.13 : 0.11),
-                borderRadius: BorderRadius.circular(14),
+                    : widget.tone
+                            ?.withValues(alpha: colors.isDark ? 0.13 : 0.11) ??
+                        colors.surface
+                            .withValues(alpha: colors.isDark ? 0.6 : 1),
+                border: widget.filled ? null : Border.all(color: colors.border),
+                boxShadow: widget.filled
+                    ? [
+                        BoxShadow(
+                          color: colors.primary.withValues(alpha: 0.35),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ]
+                    : null,
               ),
               child: Center(
                   child: Icon(widget.icon,

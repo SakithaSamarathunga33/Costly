@@ -19,6 +19,7 @@ import 'package:expense_tracker/screens/add_expense.dart';
 import 'package:expense_tracker/screens/add_income.dart';
 import 'package:expense_tracker/screens/analytics.dart';
 import 'package:expense_tracker/screens/budget_settings.dart';
+import 'package:expense_tracker/screens/categories_screen.dart';
 import 'package:expense_tracker/screens/debts_screen.dart';
 import 'package:expense_tracker/screens/expense_list_screen.dart';
 import 'package:expense_tracker/screens/home_dashboard.dart';
@@ -33,8 +34,10 @@ import 'package:expense_tracker/screens/recurring_transactions_screen.dart';
 import 'package:expense_tracker/screens/splash_screen.dart';
 import 'package:expense_tracker/screens/profile.dart';
 import 'package:expense_tracker/screens/savings_goals_screen.dart';
+import 'package:expense_tracker/screens/sms_inbox_screen.dart';
 import 'package:expense_tracker/screens/transactions_history.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/layout/aurora_backdrop.dart';
 
 /// Lays each screen out in both themes and fails on any render exception.
 ///
@@ -96,6 +99,8 @@ void main() {
     'profile': () => const ProfileScreen(),
     'edit profile': () => const EditProfileScreen(),
     'notifications': () => const NotificationSettingsScreen(),
+    'categories': () => const CategoriesScreen(),
+    'sms inbox': () => const SmsInboxScreen(),
     'add expense': () => const AddExpenseScreen(),
     'add income': () => const AddIncomeScreen(),
     'setup': () => const SetupScreen(),
@@ -145,14 +150,20 @@ void main() {
     }
   }
 
-  testWidgets('the profile card paints its waves and shows whole stat labels',
+  testWidgets('profile sits on the aurora with whole stat labels',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 780));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_host(const ProfileScreen(), AppTheme.light, 1.0));
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.byKey(const ValueKey('profile-card-waves')), findsOneWidget);
+    // A tab: the aurora hero, with no back button.
+    expect(find.byType(AuroraHero), findsOneWidget);
+    expect(find.bySemanticsLabel('Back'), findsNothing);
+    // Sentence-case group titles, never the old uppercase captions.
+    expect(find.text('Money tools'), findsOneWidget);
+    expect(find.text('Preferences'), findsOneWidget);
+    expect(find.text('MONEY TOOLS'), findsNothing);
     // .first: the card comes before the settings rows of the same name.
     for (final label in ['Transactions', 'Budgets', 'Goals']) {
       final p = tester.renderObject<RenderParagraph>(find.text(label).first);
@@ -201,8 +212,8 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    // Transactions is the only nav screen with no app bar of its own, so it is
-    // the one that can slide under the notch if its SafeArea goes missing.
+    // Activity draws under the status bar (its aurora does), so its title must
+    // still start below the notch.
     const inset = 48.0;
     await tester.pumpWidget(MultiProvider(
       providers: _providers(),
@@ -216,8 +227,8 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(tester.getRect(find.text('Transactions')).top,
-        greaterThanOrEqualTo(inset));
+    expect(
+        tester.getRect(find.text('Activity')).top, greaterThanOrEqualTo(inset));
   });
 
   testWidgets('the splash builds its sequence and hands off', (tester) async {

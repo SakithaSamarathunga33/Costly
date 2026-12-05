@@ -4,7 +4,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../../utils/shops.dart';
 import 'category_icon.dart';
+import 'shop_logo.dart';
 import 'money_text.dart';
 
 /// Transaction row: 44px tinted squircle, 15/600 title with an optional repeat
@@ -124,6 +126,8 @@ class _TransactionTileState extends State<TransactionTile>
 
   @override
   Widget build(BuildContext context) {
+    final shop =
+        widget.type == MoneyType.transfer ? null : shopForTitle(widget.title);
     final colors = context.colors;
     // Soft red with "−" for expenses, green with "+" for income; transfers
     // move money between wallets, so they stay neutral.
@@ -177,7 +181,11 @@ class _TransactionTileState extends State<TransactionTile>
                   color: widget.selected
                       ? colors.primary.withValues(alpha: 0.18)
                       : Colors.transparent,
-                  borderRadius: BorderRadius.circular(widget.radius),
+                  // Rounded only for the selected tint: on the divider a
+                  // radius curls the line's ends up into a box outline.
+                  borderRadius: widget.selected
+                      ? BorderRadius.circular(widget.radius)
+                      : null,
                   border: widget.showDivider && !widget.selected
                       ? Border(
                           bottom: BorderSide(
@@ -200,7 +208,13 @@ class _TransactionTileState extends State<TransactionTile>
                         ),
                         const SizedBox(width: 12),
                       ],
-                      CategoryIcon(icon: widget.icon, color: widget.iconColor),
+                      // A row titled after a shop shows the shop; transfers
+                      // never do.
+                      if (shop != null)
+                        ShopLogo(shop: shop)
+                      else
+                        CategoryIcon(
+                            icon: widget.icon, color: widget.iconColor),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(

@@ -17,7 +17,9 @@ import '../widgets/inputs/app_text_field.dart';
 import '../widgets/inputs/currency_list.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/layout/app_scaffold.dart' show kContentMaxWidth;
-import '../widgets/layout/auth_header.dart';
+import '../widgets/layout/app_card.dart';
+import '../widgets/layout/app_top_bar.dart' show CircleIconButton;
+import '../widgets/layout/aurora_backdrop.dart';
 import 'data_actions.dart';
 
 const _kStepCount = 3;
@@ -160,7 +162,14 @@ class _SetupScreenState extends State<SetupScreen> {
         backgroundColor: colors.background,
         body: Stack(
           children: [
-            const AuthOrb(),
+            // The aurora artwork fills the top and fades into the page; its
+            // own foot is the background colour, so no seam shows.
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: AspectRatio(aspectRatio: 4 / 5, child: AuroraBackdrop()),
+            ),
             SafeArea(
               child: Center(
                 child: ConstrainedBox(
@@ -169,19 +178,18 @@ class _SetupScreenState extends State<SetupScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _TopBar(
-                          step: _step,
                           onBack: _step == 0 ? null : () => _goTo(_step - 1)),
                       Expanded(
                         child: SingleChildScrollView(
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
-                          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                           child: AnimatedSwitcher(
                             duration: AppMotion.of(context, AppMotion.normal),
                             switchInCurve: AppMotion.entrance,
                             switchOutCurve: AppMotion.standard,
                             layoutBuilder: (current, previous) => Stack(
-                              alignment: Alignment.topLeft,
+                              alignment: Alignment.topCenter,
                               children: [
                                 ...previous,
                                 if (current != null) current
@@ -202,8 +210,9 @@ class _SetupScreenState extends State<SetupScreen> {
                           ),
                         ),
                       ),
+                      _StepDots(step: _step),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: _actions(),
@@ -221,65 +230,70 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 }
 
+/// Frosted back button on the aurora; empty on the first step, at the same
+/// height so the content does not jump.
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.step, required this.onBack});
+  const _TopBar({required this.onBack});
+
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: SizedBox(
+          height: 48,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: onBack == null
+                ? null
+                : CircleIconButton(
+                    icon: Symbols.arrow_back_rounded,
+                    label: 'Back',
+                    glass: true,
+                    onTap: onBack,
+                  ),
+          ),
+        ),
+      );
+}
+
+/// The three step dots above the button; the current one is a lavender pill.
+class _StepDots extends StatelessWidget {
+  const _StepDots({required this.step});
 
   final int step;
-  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 24, 0),
+    return Semantics(
+      label: 'Step ${step + 1} of $_kStepCount',
+      excludeSemantics: true,
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          SizedBox(
-            width: 48,
-            height: 48,
-            child: onBack == null
-                ? null
-                : Tappable(
-                    label: 'Back',
-                    radius: AppRadius.full,
-                    onTap: onBack!,
-                    child: Center(
-                      child: Icon(Symbols.arrow_back_rounded,
-                          size: 24, color: colors.textPrimary),
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Semantics(
-              label: 'Step ${step + 1} of $_kStepCount',
-              excludeSemantics: true,
-              child: Row(
-                children: [
-                  for (var i = 0; i < _kStepCount; i++) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    Expanded(
-                      child: AnimatedContainer(
-                        duration: AppMotion.of(context, AppMotion.normal),
-                        curve: AppMotion.standard,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: i <= step ? colors.lavender : colors.border,
-                          borderRadius: BorderRadius.circular(AppRadius.full),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+          for (var i = 0; i < _kStepCount; i++)
+            AnimatedContainer(
+              duration: AppMotion.of(context, AppMotion.normal),
+              curve: AppMotion.standard,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              width: i == step ? 22 : 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: i == step
+                    ? colors.lavender
+                    : colors.textPrimary.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(AppRadius.full),
               ),
             ),
-          ),
         ],
       ),
     );
   }
 }
 
+/// Centred title and subtitle on the aurora: primary ink and 75% ink, never
+/// textSecondary, so both hold AA on the artwork.
 class _Heading extends StatelessWidget {
   const _Heading({required this.title, required this.subtitle});
 
@@ -290,19 +304,77 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const SizedBox(height: 12),
         Semantics(
           header: true,
           child: Text(title,
+              textAlign: TextAlign.center,
               style: AppTypography.displayLarge
-                  .copyWith(fontSize: 40, color: colors.textPrimary)),
+                  .copyWith(fontSize: 32, color: colors.textPrimary)),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Text(subtitle,
+            textAlign: TextAlign.center,
             style: AppTypography.bodyLarge.copyWith(
-                fontWeight: FontWeight.w400, color: colors.textSecondary)),
+                fontWeight: FontWeight.w400,
+                color: colors.textPrimary.withValues(alpha: 0.75))),
       ],
+    );
+  }
+}
+
+/// The step's emblem: a large lavender glyph on a frosted disc, standing in
+/// for the board's 3D illustration.
+class _Emblem extends StatelessWidget {
+  const _Emblem(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 28),
+      child: Center(
+        child: Container(
+          width: 104,
+          height: 104,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.surface.withValues(alpha: colors.isDark ? 0.32 : 0.6),
+            border: Border.all(
+                color: colors.isDark
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : colors.border),
+          ),
+          child: Icon(icon, size: 48, color: colors.lavender, fill: 1),
+        ),
+      ),
+    );
+  }
+}
+
+/// Related rows in one card with hairline dividers between them.
+class _Group extends StatelessWidget {
+  const _Group(this.children);
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
+            children[i],
+          ],
+        ],
+      ),
     );
   }
 }
@@ -319,7 +391,7 @@ class _Point extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(top: 24),
+      padding: const EdgeInsets.all(16),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -351,20 +423,22 @@ class _IntroStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AuthHeader(
+        _Heading(
           title: 'Your money stays on this phone',
           subtitle:
               'Everything you enter is saved on this device and nowhere else.',
         ),
-        SizedBox(height: 8),
-        _Point(Symbols.no_accounts_rounded, 'No account, no sign-in',
-            'Open the app and start. There is nothing to remember.'),
-        _Point(Symbols.cloud_off_rounded, 'Nothing goes to a server',
-            'Costly has no internet access, so your records stay here.'),
-        _Point(Symbols.photo_library_rounded, 'Photos stay here too',
-            'Receipts and your profile picture are kept with your records.'),
+        _Emblem(Symbols.smartphone_rounded),
+        _Group([
+          _Point(Symbols.no_accounts_rounded, 'No account, no sign-in',
+              'Open the app and start. There is nothing to remember.'),
+          _Point(Symbols.cloud_off_rounded, 'Nothing goes to a server',
+              'Costly has no internet access, so your records stay here.'),
+          _Point(Symbols.photo_library_rounded, 'Photos stay here too',
+              'Receipts and your profile picture are kept with your records.'),
+        ]),
       ],
     );
   }
@@ -376,20 +450,23 @@ class _BackupStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Heading(
           title: 'Keep a backup',
           subtitle:
               'If this phone is lost or reset, or Costly is uninstalled, your records are gone and nobody can get them back.',
         ),
-        SizedBox(height: 8),
-        _Point(Symbols.cloud_download_rounded, 'Save a backup file',
-            'Profile, then Back up data, makes one file with everything in it.'),
-        _Point(Symbols.folder_managed_rounded, 'Keep it somewhere safe',
-            'Google Drive, a computer, wherever you choose. That copy is yours to look after.'),
-        _Point(Symbols.settings_backup_restore_rounded, 'Restore it any time',
-            'On a new phone, open Costly and choose Restore from a backup.'),
+        // A box, not a padlock: the backup file is not encrypted.
+        _Emblem(Symbols.inventory_2_rounded),
+        _Group([
+          _Point(Symbols.cloud_download_rounded, 'Save a backup file',
+              'Profile, then Back up data, makes one file with everything in it.'),
+          _Point(Symbols.folder_managed_rounded, 'Keep it somewhere safe',
+              'Google Drive, a computer, wherever you choose. That copy is yours to look after.'),
+          _Point(Symbols.settings_backup_restore_rounded, 'Restore it any time',
+              'On a new phone, open Costly and choose Restore from a backup.'),
+        ]),
       ],
     );
   }
@@ -431,69 +508,76 @@ class _DetailsStep extends StatelessWidget {
           subtitle: 'These stay on this phone too. You can change them later.',
         ),
         const SizedBox(height: 28),
-        AppTextField(
-          label: 'Your name',
-          controller: nameController,
-          focusNode: nameFocus,
-          errorText: nameError,
-          onChanged: (_) => onNameChanged(),
-          prefixIcon: Symbols.person_rounded,
-          hint: 'What should we call you?',
-          autofillHints: const [AutofillHints.name],
-          textInputAction: TextInputAction.done,
-        ),
-        const SizedBox(height: 12),
-        Tappable(
-          label: 'Currency, ${option['name']}',
-          radius: AppRadius.sm,
-          onTap: onPickCurrency,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Currency', style: rowTitle),
-                      Text('Used for every amount in the app',
-                          style: rowDetail),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text('${option['symbol']} ($currency)',
-                      style: AppTypography.labelLarge
-                          .copyWith(color: colors.textPrimary)),
-                ),
-                Icon(Symbols.chevron_right_rounded,
-                    size: 22, color: colors.textSecondary),
-              ],
+        _Group([
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: AppTextField(
+              label: 'Your name',
+              controller: nameController,
+              focusNode: nameFocus,
+              errorText: nameError,
+              onChanged: (_) => onNameChanged(),
+              prefixIcon: Symbols.person_rounded,
+              hint: 'What should we call you?',
+              autofillHints: const [AutofillHints.name],
+              textInputAction: TextInputAction.done,
             ),
           ),
-        ),
-        ValueListenableBuilder<bool>(
-          valueListenable: AppLock.enabled,
-          builder: (_, locked, __) => MergeSemantics(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('App lock', style: rowTitle),
-                      Text('Ask for your fingerprint, face or screen lock',
-                          style: rowDetail),
-                    ],
+          Tappable(
+            label: 'Currency, ${option['name']}',
+            radius: 0,
+            onTap: onPickCurrency,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Currency', style: rowTitle),
+                        Text('Used for every amount in the app',
+                            style: rowDetail),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Switch(value: locked, onChanged: (_) => onToggleLock()),
-              ],
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text('${option['symbol']} ($currency)',
+                        style: AppTypography.labelLarge
+                            .copyWith(color: colors.textPrimary)),
+                  ),
+                  Icon(Symbols.chevron_right_rounded,
+                      size: 22, color: colors.textSecondary),
+                ],
+              ),
             ),
           ),
-        ),
+          ValueListenableBuilder<bool>(
+            valueListenable: AppLock.enabled,
+            builder: (_, locked, __) => MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('App lock', style: rowTitle),
+                          Text('Ask for your fingerprint, face or screen lock',
+                              style: rowDetail),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Switch(value: locked, onChanged: (_) => onToggleLock()),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ]),
       ],
     );
   }

@@ -26,6 +26,8 @@ import '../money/money_text.dart';
 import '../app_animations.dart';
 import '../tag_input_field.dart';
 import 'split_editor.dart';
+import 'shop_strip.dart';
+import '../../utils/shops.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 class TransactionFormResult {
@@ -163,6 +165,11 @@ class _TransactionFormState extends State<TransactionForm> {
   /// the first step, so it does not animate twice.
   bool _stepped = false;
   bool _categoryTouched = false;
+
+  /// The shop picked in the Shops row, or the one a title consisting only of
+  /// its name implies (set in initState). A note that merely mentions a shop
+  /// ("Lunch at KFC") selects nothing.
+  Shop? _shop;
   XFile? _receiptFile;
   String? _receiptUrl;
   bool _splitting = false;
@@ -179,6 +186,7 @@ class _TransactionFormState extends State<TransactionForm> {
     final initial = widget.initial;
     final seed = initial ?? widget.draft;
     _title = TextEditingController(text: seed?.title ?? '');
+    _shop = shopNamed(_title.text);
     _amount = TextEditingController(
         text: seed == null || seed.amount <= 0
             ? ''
@@ -317,6 +325,32 @@ class _TransactionFormState extends State<TransactionForm> {
       // re-enabled button during the exit animation would allow a duplicate submit.
       if (mounted && !ok) setState(() => _saving = false);
     }
+  }
+
+  /// A shop from the Shops row. It names the transaction only when there is
+  /// no note yet (or the note is just another shop's name): a typed note is
+  /// never overwritten. Its category is picked when this form offers it and
+  /// differs. Clearing always unpicks, and empties a title that was only the
+  /// shop's name.
+  void _pickShop(Shop? shop, List<CategoryOption> options) {
+    setState(() {
+      final previous = _shop;
+      _shop = shop;
+      if (shop == null) {
+        if (previous != null && shopNamed(_title.text) == previous) {
+          _title.clear();
+        }
+        return;
+      }
+      if (_title.text.trim().isEmpty || shopNamed(_title.text) != null) {
+        _title.text = shop.name;
+      }
+      if (shop.category != _category &&
+          options.any((o) => o.name == shop.category)) {
+        _category = shop.category;
+        _categoryTouched = true;
+      }
+    });
   }
 
   bool get _canSplit => _type == 'expense' && widget.initial == null;
@@ -945,6 +979,22 @@ class _TransactionFormState extends State<TransactionForm> {
     final categoryStep = <Widget>[
       _summaryChip(context, isIncome),
       const SizedBox(height: 16),
+      // One tap names a Sri Lankan shop and picks its category; expenses
+      // only, and not while the bill is being split.
+      if (!isIncome && !_splitting) ...[
+        Semantics(
+          header: true,
+          child: Text('Shops',
+              style: AppTypography.titleMedium
+                  .copyWith(color: colors.textPrimary)),
+        ),
+        const SizedBox(height: 8),
+        ShopStrip(
+          selected: _shop,
+          onSelected: (shop) => _pickShop(shop, options),
+        ),
+        const SizedBox(height: 16),
+      ],
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [

@@ -24,9 +24,8 @@ import '../widgets/inputs/date_field.dart';
 import '../widgets/inputs/filter_chip_row.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
-import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_scaffold.dart';
-import '../widgets/layout/app_top_bar.dart';
+import '../widgets/layout/aurora_page_header.dart';
 import '../widgets/money/category_icon.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/progress/app_progress_bar.dart';
@@ -57,9 +56,16 @@ class _DebtsScreenState extends State<DebtsScreen> {
         .toList();
 
     return AppScaffold(
-      topBar: const AppTopBar.standard(
+      aurora: AuroraPageHeader(
         title: 'Debts & loans',
-        subtitle: 'Track your debts and repayments',
+        // What the user still has to pay. Owed and owing are opposite
+        // directions, so they are never summed; the card below shows both.
+        // No figure until the debts are in: "0" would read as a real total.
+        figure: provider.isLoading && provider.debts.isEmpty
+            ? null
+            : AppMoneyFormat.currency(symbol, provider.totalOwedByMe,
+                decimalDigits: 0),
+        figureCaption: 'to pay',
       ),
       body: Stack(
         fit: StackFit.expand,
@@ -105,10 +111,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         onAction: () => _showAddSheet(context, auth.userId),
                       )
                     else
-                      for (final debt in list)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: _DebtCard(
+                      _GroupCard(children: [
+                        for (final debt in list)
+                          _DebtRow(
                             debt: debt,
                             symbol: symbol,
                             onPayment: () => debt.isPayLater
@@ -133,7 +138,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                               }
                             },
                           ),
-                        ),
+                      ]),
                   ],
                 ),
           Positioned(
@@ -196,8 +201,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
   }
 }
 
-/// "I owe" and "Owed to me" side by side, the Activity summary-card look.
-/// Each figure carries an arrow and a word, so it reads without colour.
+/// "I owe" and "Owed to me" side by side in one card. Each figure is named
+/// by its word, so it reads without colour.
 class _DebtSummary extends StatelessWidget {
   const _DebtSummary(
       {required this.owe, required this.owed, required this.symbol});
@@ -210,50 +215,32 @@ class _DebtSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
 
-    Widget figure(String label, double amount, Color tone, IconData icon) =>
-        Row(
+    // The word carries the direction; the money ink only repeats it.
+    Widget figure(String label, double amount, Color tone) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: tone.withValues(alpha: colors.isDark ? 0.18 : 0.12),
-              ),
-              child: Icon(icon, size: 20, color: tone),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodySmall
-                          .copyWith(color: colors.textSecondary)),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      AppMoneyFormat.currency(symbol, amount, decimalDigits: 0),
-                      style: AppTypography.moneyStyle(MoneySize.headline)
-                          .copyWith(fontSize: 20, color: colors.textPrimary),
-                    ),
-                  ),
-                ],
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodySmall
+                    .copyWith(color: colors.textSecondary)),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                AppMoneyFormat.currency(symbol, amount, decimalDigits: 0),
+                style: AppTypography.moneyStyle(MoneySize.headline)
+                    .copyWith(fontSize: 20, color: tone),
               ),
             ),
           ],
         );
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(
-            colors.primary.withValues(alpha: colors.isDark ? 0.10 : 0.05),
-            colors.surface),
+        color: colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: colors.border),
         boxShadow: AppShadows.card(colors),
@@ -267,13 +254,11 @@ class _DebtSummary extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: figure(
-                    'I owe', owe, colors.expense, Symbols.call_made_rounded),
+                child: figure('I owe', owe, colors.expense),
               ),
-              VerticalDivider(width: 20, thickness: 1, color: colors.border),
+              VerticalDivider(width: 28, thickness: 1, color: colors.border),
               Expanded(
-                child: figure('Owed to me', owed, colors.income,
-                    Symbols.call_received_rounded),
+                child: figure('Owed to me', owed, colors.income),
               ),
             ],
           ),
@@ -288,13 +273,53 @@ String _shortDate(DateTime d) =>
     DateFormat(d.year == DateTime.now().year ? 'd MMM' : 'd MMM yyyy')
         .format(d);
 
-class _DebtCard extends StatelessWidget {
+/// Rows in one card with hairline dividers (the Aurora list look).
+class _GroupCard extends StatelessWidget {
+  const _GroupCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: colors.border),
+        boxShadow: AppShadows.card(colors),
+      ),
+      clipBehavior: Clip.antiAlias,
+      // Ink of the rows' buttons paints here, above the card's fill.
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          children: [
+            for (final (i, row) in children.indexed) ...[
+              if (i > 0)
+                Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: 16,
+                    endIndent: 16,
+                    color: colors.border),
+              row,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One debt or pay-later plan as a row of the group card.
+class _DebtRow extends StatelessWidget {
   final DebtModel debt;
   final String symbol;
   final VoidCallback onPayment;
   final VoidCallback onDelete;
 
-  const _DebtCard({
+  const _DebtRow({
     required this.debt,
     required this.symbol,
     required this.onPayment,
@@ -397,7 +422,7 @@ class _DebtCard extends StatelessWidget {
           );
     // Large text: the action drops under the due line instead of squeezing it.
     final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
-    return AppCard(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
       child: SizedBox(
         width: double.infinity,
@@ -470,12 +495,10 @@ class _DebtCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(settled ? 'PAID' : 'LEFT',
+                      Text(settled ? 'paid' : 'left',
                           maxLines: 1,
-                          style: AppTypography.labelSmall.copyWith(
-                              fontSize: 10,
-                              letterSpacing: 1.0,
-                              color: colors.textSecondary)),
+                          style: AppTypography.bodySmall
+                              .copyWith(color: colors.textSecondary)),
                     ],
                   ),
                 ),

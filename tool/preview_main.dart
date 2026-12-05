@@ -42,7 +42,7 @@ import 'package:expense_tracker/widgets/money/transaction_tile.dart';
 import 'package:expense_tracker/widgets/progress/app_progress_bar.dart';
 import 'package:expense_tracker/widgets/progress/progress_bar_with_label.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_grouped_sliver.dart';
-import 'package:expense_tracker/widgets/transactions/transaction_summary_strip.dart';
+import 'package:expense_tracker/widgets/money/glass_stat_chip.dart';
 import 'preview_fakes.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -216,11 +216,18 @@ class _HistoryPage extends StatelessWidget {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: TransactionSummaryStrip(
-                        income: totalIn,
-                        expense: totalOut,
-                        count: txs.length,
-                        currencySymbol: 'Rs'),
+                    child: Wrap(spacing: 10, children: [
+                      GlassStatChip(
+                          icon: Symbols.arrow_upward_rounded,
+                          label: 'Income',
+                          amount: '+Rs ${totalIn.toStringAsFixed(0)}',
+                          tone: context.colors.income),
+                      GlassStatChip(
+                          icon: Symbols.arrow_downward_rounded,
+                          label: 'Expenses',
+                          amount: '−Rs ${totalOut.toStringAsFixed(0)}',
+                          tone: context.colors.expense),
+                    ]),
                   ),
                 ),
                 ...transactionGroupSlivers(

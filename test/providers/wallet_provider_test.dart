@@ -175,4 +175,41 @@ void main() {
     expect(p.defaultWallet.isDefault, isTrue);
     expect(p.byId(null), isNull);
   });
+
+  group('wallet limit', () {
+    Future<void> addN(int n) async {
+      for (var i = 0; i < n; i++) {
+        await p.add(
+            userId: 'u1',
+            name: 'W$i',
+            icon: 'payments',
+            color: 1,
+            openingBalance: 0);
+      }
+    }
+
+    test('adding stops at kMaxWallets, counting the default', () async {
+      await p.fetch('u1');
+      await addN(kMaxWallets - 1);
+      expect(p.wallets.length, kMaxWallets);
+      expect(p.canAdd, isFalse);
+      await expectLater(
+          p.add(
+              userId: 'u1',
+              name: 'One too many',
+              icon: 'payments',
+              color: 1,
+              openingBalance: 0),
+          throwsA(isA<WalletLimitException>()));
+      expect(service.stored.length, kMaxWallets, reason: 'nothing written');
+    });
+
+    test('deleting one makes room again', () async {
+      await p.fetch('u1');
+      await addN(kMaxWallets - 1);
+      await service.delete(p.wallets.last.id);
+      await p.fetch('u1');
+      expect(p.canAdd, isTrue);
+    });
+  });
 }

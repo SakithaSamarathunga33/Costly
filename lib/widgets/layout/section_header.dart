@@ -20,8 +20,9 @@ class OverlineText extends StatelessWidget {
       );
 }
 
-/// Section label: 12/600 uppercase with wide tracking, muted, plus an optional
-/// lavender text action on the right ("See all", "Edit", "Manage").
+/// Section title: Geist 17/600 in sentence case, primary ink, plus an optional
+/// lavender text action on the right ("See all", "Transfer"). Not uppercase
+/// with wide tracking: that read as generic next to the aurora hero.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -44,11 +45,11 @@ class SectionHeader extends StatelessWidget {
           child: Semantics(
             header: true,
             child: Text(
-              label.toUpperCase(),
+              label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTypography.labelSmall
-                  .copyWith(color: colors.textSecondary),
+              style:
+                  AppTypography.titleMedium.copyWith(color: colors.textPrimary),
             ),
           ),
         ),

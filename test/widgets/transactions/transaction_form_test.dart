@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:material_symbols_icons/symbols.dart';
 import 'dart:async';
 
@@ -1039,6 +1041,99 @@ void main() {
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.category, 'Food');
+    });
+  });
+
+  group('shops', () {
+    testWidgets('a shop tap fills the title and picks its category',
+        (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(onSubmit: (r) async {
+        got = r;
+        return true;
+      }));
+      await _keys(tester, '5');
+      await _next(tester);
+      await tester.tap(find.text('Dialog'));
+      await tester.pump();
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.title, 'Dialog');
+      expect(got!.category, 'Bills');
+    });
+
+    testWidgets('the Shops row is for expenses only', (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(
+          _host(allowTypeSwitch: true, onSubmit: (_) async => true));
+      await _keys(tester, '5');
+      await _next(tester);
+      expect(find.text('Shops'), findsOneWidget);
+      await _back(tester);
+      await tester.tap(find.text('Income'));
+      await tester.pumpAndSettle();
+      await _next(tester);
+      expect(find.text('Shops'), findsNothing);
+    });
+
+    testWidgets('a shop keeps a typed note and only picks the category',
+        (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(onSubmit: (r) async {
+        got = r;
+        return true;
+      }));
+      await _title(tester, 'Phone top-up for Amma');
+      await _keys(tester, '5');
+      await _next(tester);
+      await tester.tap(find.text('Dialog'));
+      await tester.pump();
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.title, 'Phone top-up for Amma');
+      expect(got!.category, 'Bills');
+    });
+
+    testWidgets('tapping the picked shop again clears it', (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(onSubmit: (r) async {
+        got = r;
+        return true;
+      }));
+      await _keys(tester, '5');
+      await _next(tester);
+      // The summary chip shows the title too, so tap the tile by its label.
+      await tester.tap(find.bySemanticsLabel('Dialog, shop'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Dialog, shop'));
+      await tester.pump();
+      expect(
+          tester
+              .getSemantics(find.bySemanticsLabel('Dialog, shop'))
+              .flagsCollection
+              .isSelected,
+          isNot(Tristate.isTrue));
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.title, isNot('Dialog'));
+    });
+
+    testWidgets('a note that only mentions a shop does not select it',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      await _title(tester, 'Lunch at KFC');
+      await _keys(tester, '5');
+      await _next(tester);
+      expect(
+          tester
+              .getSemantics(find.bySemanticsLabel('KFC, shop'))
+              .flagsCollection
+              .isSelected,
+          isNot(Tristate.isTrue));
     });
   });
 }

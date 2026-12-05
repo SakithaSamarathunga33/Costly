@@ -17,7 +17,10 @@ import 'layout/app_top_bar.dart';
 /// Header bell: opens the alert list, with a dot when something needs
 /// attention. Notification *settings* live in Profile, not here.
 class NotificationsBell extends StatelessWidget {
-  const NotificationsBell({super.key});
+  const NotificationsBell({super.key, this.glass = false});
+
+  /// See [CircleIconButton.glass].
+  final bool glass;
 
   static List<AppAlert> _alerts(BuildContext context) => buildAlerts(
         budgetOverall: context.read<BudgetProvider>().budget?.overall ?? 0,
@@ -50,6 +53,7 @@ class NotificationsBell extends StatelessWidget {
           CircleIconButton(
             icon: Symbols.notifications_rounded,
             label: 'Notifications',
+            glass: glass,
             onTap: () => _showSheet(context),
           ),
           if (count > 0)

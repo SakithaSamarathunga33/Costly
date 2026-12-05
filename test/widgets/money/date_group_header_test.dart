@@ -10,7 +10,7 @@ void main() {
       home:
           Scaffold(body: DateGroupHeader(date: DateTime(2026, 3, 14), net: -5)),
     ));
-    expect(find.text('14 MARCH'), findsOneWidget);
+    expect(find.text('14 March'), findsOneWidget);
     expect(find.text('− \$ 5'), findsOneWidget);
   });
 
@@ -19,7 +19,7 @@ void main() {
       theme: AppTheme.light,
       home: Scaffold(body: DateGroupHeader(date: DateTime.now(), net: 10)),
     ));
-    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
   });
 
   testWidgets('relative labels can be disabled', (tester) async {
@@ -29,7 +29,7 @@ void main() {
           body: DateGroupHeader(
               date: DateTime.now(), net: 10, useRelativeLabels: false)),
     ));
-    expect(find.text('TODAY'), findsNothing);
+    expect(find.text('Today'), findsNothing);
   });
 
   testWidgets('a balanced day shows no plus sign', (tester) async {

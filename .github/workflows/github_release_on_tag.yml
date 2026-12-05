@@ -196,6 +196,12 @@ jobs:
             echo "::error::The Play bundle must not request SMS permissions"
             exit 1
           fi
+          # Shop logos are other brands' marks and ship in the GitHub APK
+          # only (pubspec.yaml scopes the folder to the github flavour).
+          if unzip -l "$AAB" | grep -q 'assets/images/shops/'; then
+            echo "::error::The Play bundle must not contain shop logos"
+            exit 1
+          fi
           cp "$AAB" "Costly-${{ steps.tag.outputs.semver }}.aab"
 
       - name: Verify APK signing key

@@ -20,7 +20,7 @@ import '../widgets/feedback/tappable.dart';
 import '../widgets/glass_bottom_nav.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_scaffold.dart';
-import '../widgets/layout/app_top_bar.dart';
+import '../widgets/layout/aurora_page_header.dart';
 import '../widgets/money/bank_logo.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/transactions/transaction_form.dart'
@@ -86,67 +86,137 @@ class SmsInboxScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final inbox = context.watch<SmsInboxProvider>();
     final pending = inbox.pending;
-    final header = [
-      const _SwitchCard(),
-      if (inbox.error != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Text(inbox.error!,
-              style: AppTypography.bodySmall
-                  .copyWith(color: context.colors.danger)),
-        ),
-      if (inbox.enabled && pending.isEmpty)
-        const Padding(
-          padding: EdgeInsets.only(top: 32),
-          child: EmptyState(
-            icon: Symbols.done_all_rounded,
-            title: 'All caught up',
-            subtitle: 'New bank alerts appear here when you open Costly',
-          ),
-        ),
-      if (pending.length > 1)
-        Padding(
-          padding: const EdgeInsets.only(top: 18, left: 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text('${pending.length} to review',
-                    style: AppTypography.labelLarge
-                        .copyWith(color: context.colors.textSecondary)),
-              ),
-              TextButton.icon(
-                onPressed: () => _ignoreAll(context, pending.length),
-                icon: const Icon(Symbols.done_all_rounded, size: 18),
-                label: const Text('Ignore all'),
-              ),
-            ],
-          ),
-        ),
-    ];
     return AppScaffold(
-      topBar: const AppTopBar.standard(
+      aurora: const AuroraPageHeader(
         title: 'From bank SMS',
         subtitle: 'Transactions found in your bank alerts',
       ),
-      // Lazy: a flood of spoofed alerts must not build thousands of rows.
-      body: ListView.builder(
-        padding: const EdgeInsets.only(top: 6, bottom: kGlassNavClearance),
-        itemCount: header.length + pending.length,
-        itemBuilder: (_, i) {
-          if (i < header.length) return header[i];
-          final item = pending[i - header.length];
-          return Padding(
-            key: ValueKey(item.id),
-            padding: const EdgeInsets.only(top: 12),
-            child: _ItemRow(
-              item: item,
-              onAdd: () => _add(context, item),
-              onIgnore: () => _ignore(context, item),
+      body: CustomScrollView(
+        slivers: [
+          SliverList.list(children: [
+            const SizedBox(height: 4),
+            const _SwitchCard(),
+            if (inbox.error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(inbox.error!,
+                    style:
+                        AppTypography.bodySmall.copyWith(color: colors.danger)),
+              ),
+            if (inbox.enabled && pending.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 32),
+                child: EmptyState(
+                  icon: Symbols.done_all_rounded,
+                  title: 'All caught up',
+                  subtitle: 'New bank alerts appear here when you open Costly',
+                ),
+              ),
+          ]),
+          if (pending.isNotEmpty) ...[
+            const SliverToBoxAdapter(child: SizedBox(height: 18)),
+            // Every alert in one card. Lazy: a flood of spoofed alerts must
+            // not build thousands of rows.
+            DecoratedSliver(
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: colors.border),
+                boxShadow: AppShadows.card(colors),
+              ),
+              sliver: SliverList.builder(
+                // Row 0 is "N to review · Ignore all".
+                itemCount: pending.length + 1,
+                itemBuilder: (_, i) {
+                  if (i == 0) {
+                    return _ReviewHeader(
+                      count: pending.length,
+                      onIgnoreAll: () => _ignoreAll(context, pending.length),
+                    );
+                  }
+                  final item = pending[i - 1];
+                  return Column(
+                    key: ValueKey(item.id),
+                    children: [
+                      Divider(
+                          height: 1,
+                          thickness: 1,
+                          indent: i == 1 ? 0 : 70,
+                          endIndent: i == 1 ? 0 : 14,
+                          color: colors.border),
+                      _ItemRow(
+                        item: item,
+                        onAdd: () => _add(context, item),
+                        onIgnore: () => _ignore(context, item),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
-          );
-        },
+          ],
+          const SliverToBoxAdapter(child: SizedBox(height: kGlassNavClearance)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Top of the alerts card: how many wait, and Ignore all once there are two.
+class _ReviewHeader extends StatelessWidget {
+  const _ReviewHeader({required this.count, required this.onIgnoreAll});
+
+  final int count;
+  final VoidCallback onIgnoreAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final style = AppTypography.labelLarge
+        .copyWith(color: colors.textPrimary, fontWeight: FontWeight.w600);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        // At 2x text "Ignore all" drops to its own line; the dot travels
+        // with it, so it never sits alone at a line end.
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Semantics(
+                header: true, child: Text('$count to review', style: style)),
+            if (count > 1)
+              // Shrinks rather than overflows when even its own line is
+              // too narrow at 2x text.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ExcludeSemantics(
+                      child: Text('  ·  ',
+                          style: style.copyWith(color: colors.textSecondary)),
+                    ),
+                    Tappable(
+                      label: 'Ignore all',
+                      minSize: 44,
+                      radius: AppRadius.sm,
+                      onTap: onIgnoreAll,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text('Ignore all',
+                            style: style.copyWith(color: colors.lavender)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -230,98 +300,108 @@ class _ItemRow extends StatelessWidget {
     final when = DateFormat('d MMM, h:mm a').format(item.date);
     final account = item.account == null ? '' : ' ·••${item.account}';
 
-    return Dismissible(
-      key: ValueKey('dismiss_${item.id}'),
-      direction: DismissDirection.endToStart,
-      confirmDismiss: (_) => onIgnore(),
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 24),
-        decoration: BoxDecoration(
+    // DecoratedSliver does not clip: without this the row slides out over
+    // the card's edge mid-swipe.
+    return ClipRect(
+      child: Dismissible(
+        key: ValueKey('dismiss_${item.id}'),
+        direction: DismissDirection.endToStart,
+        confirmDismiss: (_) => onIgnore(),
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 24),
           color: colors.surfaceVariant,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Symbols.visibility_off_rounded, color: colors.textSecondary),
+            const SizedBox(width: 8),
+            Text('Ignore',
+                style: AppTypography.labelLarge
+                    .copyWith(color: colors.textSecondary)),
+          ]),
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Symbols.visibility_off_rounded, color: colors.textSecondary),
-          const SizedBox(width: 8),
-          Text('Ignore',
-              style: AppTypography.labelLarge
-                  .copyWith(color: colors.textSecondary)),
-        ]),
-      ),
-      child: AppCard(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
         child: Tappable(
           label: '${item.title}, ${MoneyText.spoken(
             income ? MoneyType.income : MoneyType.expense,
             item.amount,
             symbol,
-          )}, ${item.bankName}, $when. Add',
+          )}, ${item.bankName}, $when${duplicate ? ', looks already added' : ''}. Add',
           onTap: onAdd,
           customActions: {
             const CustomSemanticsAction(label: 'Ignore'): () => onIgnore(),
           },
-          child: Row(
-            children: [
-              BankLogo(bank: item.bank),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyLarge.copyWith(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text('${item.bankName}$account · $when',
-                        maxLines: 2,
-                        style: AppTypography.bodySmall
-                            .copyWith(color: colors.textSecondary)),
-                    if (duplicate)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Row(children: [
-                          Icon(Symbols.content_copy_rounded,
-                              size: 14, color: colors.gold),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text('Looks already added',
-                                style: AppTypography.labelSmall
-                                    .copyWith(color: colors.gold)),
-                          ),
-                        ]),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Big amounts at large text shrink instead of overflowing.
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * 0.38),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            child: Row(
+              children: [
+                BankLogo(bank: item.bank),
+                const SizedBox(width: 12),
+                Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      MoneyText(
-                        amount: item.amount,
-                        type: income ? MoneyType.income : MoneyType.expense,
-                        currencySymbol: symbol,
-                      ),
-                      const SizedBox(height: 4),
-                      Text('Add',
-                          style: AppTypography.labelLarge
-                              .copyWith(color: colors.lavender)),
+                      Text(item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyLarge.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Text('${item.bankName}$account · $when',
+                          maxLines: 2,
+                          style: AppTypography.bodySmall
+                              .copyWith(color: colors.textSecondary)),
+                      if (duplicate)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Row(children: [
+                            Icon(Symbols.content_copy_rounded,
+                                size: 14, color: colors.gold),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text('Looks already added',
+                                  style: AppTypography.labelSmall
+                                      .copyWith(color: colors.gold)),
+                            ),
+                          ]),
+                        ),
                     ],
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                // Big amounts at large text shrink instead of overflowing.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width * 0.38),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        MoneyText(
+                          amount: item.amount,
+                          type: income ? MoneyType.income : MoneyType.expense,
+                          currencySymbol: symbol,
+                        ),
+                        const SizedBox(height: 6),
+                        // Drawn only: the whole row is the Add target.
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: colors.primary,
+                            borderRadius: BorderRadius.circular(AppRadius.full),
+                          ),
+                          child: Text('Add',
+                              style: AppTypography.labelLarge
+                                  .copyWith(color: colors.onPrimary)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

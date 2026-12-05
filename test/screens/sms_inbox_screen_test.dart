@@ -136,9 +136,22 @@ void main() {
     expect(find.textContaining('Pan Asia Bank'), findsOneWidget);
   });
 
+  testWidgets('alerts sit in one card under "N to review · Ignore all"',
+      (tester) async {
+    await pumpScreen(tester);
+    expect(find.text('From bank SMS'), findsOneWidget);
+    expect(find.text('2 to review'), findsOneWidget);
+    expect(find.text('Ignore all'), findsOneWidget);
+    expect(find.text('Add'), findsNWidgets(2));
+    expect(find.byType(DecoratedSliver), findsOneWidget);
+  });
+
   testWidgets('Add opens the sheet with a draft and clears the row on save',
       (tester) async {
     await pumpScreen(tester);
+    // Below the fold under the taller Aurora header.
+    await tester.ensureVisible(find.text('CARAVAN FRESH - WELLAMPITIYA'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('CARAVAN FRESH - WELLAMPITIYA'));
     await tester.pumpAndSettle();
 
