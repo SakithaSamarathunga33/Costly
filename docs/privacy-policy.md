@@ -32,7 +32,8 @@ The version of Costly published on GitHub can find transactions in your bank's S
 
 - When you open the app, Costly reads only messages that arrived since it last looked (the first time, the last 30 days), and only from bank sender names such as BOC, HNB or Pan Asia Bank. Every other message, including those from people, is skipped before the app looks at it.
 - From a bank alert it keeps the amount, the place or reason, the date and the last digits of the account. It never stores the message text, and one-time passwords are ignored.
-- Nothing becomes a transaction until you tap **Add**, and nothing leaves your phone.
+- Nothing becomes a transaction until you tap **Add**, unless you also turn on **Add automatically to linked wallets**. Then an alert from a bank you linked to one of your wallets is added to that wallet, and the phone shows you a notification. Nothing leaves your phone either way.
+- You can link a wallet to a bank (and the last digits of its account) so it shows the bank's logo. That link stays on your phone with your other records.
 - Turn it off on the same screen, or remove the SMS permission in Android's settings at any time. Turning it off stops the reading; suggestions it already found stay until you add or ignore them, or erase your data.
 - These suggestions are part of a backup file you make, like your other records.
 

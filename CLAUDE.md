@@ -232,7 +232,7 @@ One 3x1 widget, resizable horizontally: this month's spend and the lifetime bala
 
 Every account has at least one wallet. `WalletProvider.fetch` creates a default **"Main"** wallet when there are none; it cannot be deleted and owns every row whose `walletId` is null (rows from before wallets existed). There is no backfill: null always means the default wallet.
 
-- **Model:** `wallets` collection (`WalletModel`: name, `icon` = a `kIconPool` key, `color`, `openingBalance`, `isDefault`). `TransactionModel.walletId`, `toWalletId`; `RecurringTransactionModel.walletId`.
+- **Model:** `wallets` collection (`WalletModel`: name, `icon` = a `kIconPool` key, `color`, `openingBalance`, `isDefault`, optional `bank` = a `kSmsBanks` key and `account` = 1-4 last digits; `fromMap` drops unknown banks, `copyWith` takes `WalletModel.keep` so `null` unlinks). `TransactionModel.walletId`, `toWalletId`; `RecurringTransactionModel.walletId`.
 - **Transfers:** one row, `type 'transfer'`, `walletId` = from, `toWalletId` = to, `category 'Transfer'`. Every income/expense total filters on type and ignores them; running balances use `TransactionModel.signedAmount` (income +, expense −, transfer 0). Shown with `MoneyType.transfer` (no sign). `/transfer` (`TransferSheet`) creates and edits them; `EditTransactionScreen` hands transfer rows to it.
 - **Balances:** `walletBalance()` (`lib/utils/wallet_balance.dart`) = opening + income − expenses − transfers out + transfers in. The app total is `lifetimeBalance + WalletProvider.totalOpeningBalance`; Home's hero, `balanceSeries`, `balanceChangePercent` and the home widget take `openingBalance`.
 - **UI:** the add/edit sheet's Wallet pill (step 2, under the category grid) and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) lists balances, adds and edits through the category editor sheet's optional amount field. Any wallet but the last can be deleted: its rows and recurring templates move to `WalletProvider.deleteTarget` (the default, or the oldest other wallet when the default itself goes, which is then promoted) via `TransactionProvider.moveWalletRows` and `RecurringTransactionProvider.moveWalletTemplates`; a transfer that folds onto one wallet is deleted. The default lives at the fixed doc id `{uid}_main`, and `fetch` demotes any extra default left by older data. Home shows `WalletsCard` when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
@@ -325,6 +325,33 @@ contains `READ_SMS`. Dart gates on `smsReadingSupported` (`appFlavor ==
   `sms_scanned_until` past now. The list is `ListView.builder`. `alreadyBooked` flags a same-day, same-amount match. Add / ignore
   run with the screen's context: a row's own is unmounted by the time they
   finish. Home shows `SmsInboxCard` while items are pending.
+- **Ignore all:** the list header's button (2+ pending) ignores every pending
+  item in one `setStatusMany` transaction; the toast's Undo is `restoreAll`.
+- **Wallet bank links:** the wallet editor (`showCategoryEditorSheet(...,
+  bankLinking: true)`) offers Cash / purse or a bank plus optional account
+  digits (kept only with 3+ digits, last 4 stored); picking a bank names an
+  unnamed wallet after it. Linked wallets draw `BankLogo` on the Wallets
+  screen, `WalletRow` (Home) and the wallet picker (`WalletOption.bank`).
+- **Auto-add** (opt-in, `SmsInboxProvider.setAutoAdd`, pref `sms_auto_since`
+  = when it was turned on): `SmsAutoAdder` (`lib/widgets/sms_auto_adder.dart`,
+  wraps the app in `main.dart` like `HomeWidgetUpdater`) books pending items
+  into their wallet with tag `#sms` (`kSmsAutoTag`) and one summary
+  notification (id 4). Rules in `lib/utils/sms_auto_add.dart`:
+  `walletForAlert` (same bank; account digits matched by suffix, 3+; an
+  alert without digits only for a bank's single wallet; ambiguous = none)
+  and `canAutoAdd` (pending, dated after `sms_auto_since`, `confident` i.e.
+  a known format not the fallback, home currency, ≤ `kAutoAddMaxAmount`
+  100,000, not `alreadyBooked` — which also counts same-day same-amount
+  transfers). Because anyone can send an SMS under a bank's sender id, it is
+  bounded: the amount ceiling, `kAutoAddDailyCap` 20 a day, every booking
+  tagged and announced. It waits while `SmsInboxProvider.loaded` is false
+  (`clear()` sets it, and `_reloaderOf` clears the inbox first) and while
+  transactions are loading, so an erase or restore never compares against an
+  empty list. It re-reads each item just before booking, stops at the first
+  failed write and retries after `kAutoAddRetryAfter`. The mark moves to now
+  on Undo of an ignore and when a wallet's bank link changes; `disable()` and
+  `clear()` turn auto-add off, so a backlog is never booked in bulk.
+  Tests: `test/utils/sms_auto_add_test.dart`, `test/widgets/sms_auto_adder_test.dart`.
 - **Logos:** `BankLogo` (`kBankLogos`, `assets/images/banks/`, the banks'
   own site icons, fitted whole on white since many are wordmarks); banks
   without a usable icon show their initials.
@@ -466,7 +493,7 @@ Profile.
 | `/savings_goals` | "Savings goals" + subtitle; tinted summary card (saved / target / goals + overall bar); featured goal card with the 184px ring and milestone chip; other goals as card rows with tinted icon tiles and progress bars |
 | `/debts` | Summary card (I owe / Owed to me), filled three-way toggle (Owed by me / Owed to me / Pay later), debt cards whose due line always carries an icon + word (Overdue, Due soon, Due, Paid off), record payments |
 | `/categories` | `CategoriesScreen`, from Profile → Money tools: Expense/Income toggle, every category in one card. Built-ins take a new colour + icon only (name locked, transactions key on it), saved as a `custom_categories` doc with `builtIn: true` (`CategoryProvider.saveBuiltInStyle`); custom ones can be renamed (moves transactions) or deleted. `getCategoryColor` / `getCategoryIconByName` read the user's docs before the constants, and `withOverrides` merges them into `allExpenseCategories` / `allIncomeCategories` without an id, so Analytics and every tile follow. Lookup is by name, so restyling "Other" affects both types |
-| `/sms_inbox` | `SmsInboxScreen`, from Profile → Money tools → **Bank SMS** (GitHub flavour only) and Home's `SmsInboxCard`: the Read bank SMS switch with what it reads, then one card per pending alert (bank logo, title, bank · account · time, signed amount, Add; swipe or screen-reader action to ignore with Undo) |
+| `/sms_inbox` | `SmsInboxScreen`, from Profile → Money tools → **Bank SMS** (GitHub flavour only) and Home's `SmsInboxCard`: the Read bank SMS switch with what it reads and, while on, the Add automatically to linked wallets switch (disabled until a wallet has a bank), an "N to review · Ignore all" header (2+ pending), then one card per pending alert (bank logo, title, bank · account · time, signed amount, Add; swipe or screen-reader action to ignore with Undo) |
 | `/notification_settings` | Two grouped cards (Daily reminder, Alerts) of Profile-style rows: daily reminder + time, budget alerts, monthly report |
 | `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens: left-aligned title + subtitle, header **Scan** (camera receipt via `TransactionForm.scanRequested`; add sheets only), two steps in one `TransactionForm` state. **Step 1:** tinted Expense/Income toggle, boxed amount card, Date menu and Details pills as two equal halves of one row (one line each; at large text the label shrinks to fit rather than truncate, and both share a height that grows with text size), inline "Add a note" field (the title, 100 chars), boxed keypad, Next. **Step 2:** summary chip (amount + note; tap goes back), five-column tinted category grid (or the split editor), the Wallet pill below it (2+ wallets only), Save with arrow. Back on step 2 returns to step 1; add and edit both open on step 1. Next preselects the category last used with the same note (`categoryForTitle`) unless the user already picked one |
 
