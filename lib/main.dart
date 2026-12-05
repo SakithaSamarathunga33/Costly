@@ -36,6 +36,7 @@ import 'services/transaction_service.dart';
 import 'utils/top_toast.dart';
 import 'widgets/app_lock_gate.dart';
 import 'widgets/home_widget_updater.dart';
+import 'widgets/sms_auto_adder.dart';
 import 'screens/income_list_screen.dart';
 import 'screens/expense_list_screen.dart';
 import 'screens/budget_settings.dart';
@@ -354,42 +355,44 @@ class ExpenseTrackerApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => WalletProvider()),
         ChangeNotifierProvider(create: (_) => SmsInboxProvider()..start()),
       ],
-      child: HomeWidgetUpdater(
-        child: Consumer<ThemeProvider>(
-          builder: (context, theme, _) => MaterialApp(
-            title: 'COSTLY',
-            debugShowCheckedModeBanner: false,
-            themeMode: theme.mode,
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            initialRoute: '/splash_screen',
-            onGenerateRoute: generateRoute,
-            // Honour the system font size (accessibility) but cap it so fixed-height
-            // rows, chips and the hero card cannot overflow at the extreme settings.
-            navigatorKey: _navigatorKey,
-            // The Overlay gives the write-failure toast somewhere to live
-            // above the navigator.
-            builder: (context, child) => Overlay(
-              initialEntries: [
-                OverlayEntry(
-                  builder: (_) => _WriteFailureToaster(
-                    child: ListenableBuilder(
-                      listenable:
-                          Listenable.merge([AppLock.enabled, AppLock.grace]),
-                      builder: (_, __) => AppLockGate(
-                        enabled: AppLock.enabled.value,
-                        authenticate: AppLock.authenticate,
-                        grace: AppLock.grace.value,
-                        child: MediaQuery.withClampedTextScaling(
-                          minScaleFactor: 1.0,
-                          maxScaleFactor: 2.0,
-                          child: child!,
+      child: SmsAutoAdder(
+        child: HomeWidgetUpdater(
+          child: Consumer<ThemeProvider>(
+            builder: (context, theme, _) => MaterialApp(
+              title: 'COSTLY',
+              debugShowCheckedModeBanner: false,
+              themeMode: theme.mode,
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              initialRoute: '/splash_screen',
+              onGenerateRoute: generateRoute,
+              // Honour the system font size (accessibility) but cap it so fixed-height
+              // rows, chips and the hero card cannot overflow at the extreme settings.
+              navigatorKey: _navigatorKey,
+              // The Overlay gives the write-failure toast somewhere to live
+              // above the navigator.
+              builder: (context, child) => Overlay(
+                initialEntries: [
+                  OverlayEntry(
+                    builder: (_) => _WriteFailureToaster(
+                      child: ListenableBuilder(
+                        listenable:
+                            Listenable.merge([AppLock.enabled, AppLock.grace]),
+                        builder: (_, __) => AppLockGate(
+                          enabled: AppLock.enabled.value,
+                          authenticate: AppLock.authenticate,
+                          grace: AppLock.grace.value,
+                          child: MediaQuery.withClampedTextScaling(
+                            minScaleFactor: 1.0,
+                            maxScaleFactor: 2.0,
+                            child: child!,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

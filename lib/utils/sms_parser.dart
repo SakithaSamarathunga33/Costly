@@ -1,7 +1,7 @@
 /// Reads Sri Lankan bank alert SMS into a transaction suggestion. Pure Dart:
 /// the text never leaves the phone and is never stored, only what this
 /// returns. Anything it is not sure about returns null, and every result
-/// still goes through the review inbox before it becomes a transaction.
+/// lands in the review inbox; only confident alerts may be auto-added.
 ///
 /// The input is untrusted: anyone can send an SMS under a bank's sender id.
 /// So bodies are length-capped before any regex runs, and titles are capped
@@ -18,6 +18,7 @@ class SmsTransaction {
     required this.title,
     required this.date,
     this.account,
+    this.confident = true,
   });
 
   /// Key in [kSmsBanks], e.g. `BOC`.
@@ -36,6 +37,10 @@ class SmsTransaction {
 
   /// Last digits of the account, when the alert shows them.
   final String? account;
+
+  /// Read from a known bank format, not guessed by the fallback. Only these
+  /// may be added to a wallet without the user's tap.
+  final bool confident;
 }
 
 /// Banks recognised by sender id: key → display name. The sender is matched
@@ -251,6 +256,7 @@ SmsTransaction? _fallback(String bank, String body, DateTime at) {
     currency: 'LKR',
     title: _title('', bank, !debit),
     date: at,
+    confident: false,
   );
 }
 

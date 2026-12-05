@@ -45,6 +45,53 @@ void main() {
     expect(result!.iconKey, 'restaurant');
   });
 
+  testWidgets('wallets can link a bank: name fills in, last 4 digits kept',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 3200);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    CategoryEditorResult? result;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () async => result = await showCategoryEditorSheet(
+                context,
+                title: 'New wallet',
+                submitLabel: 'Add wallet',
+                amountLabel: 'Opening balance',
+                bankLinking: true),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cash / purse'), findsOneWidget);
+    await tester.ensureVisible(find.text('Pan Asia Bank'));
+    await tester.tap(find.text('Pan Asia Bank'));
+    await tester.pumpAndSettle();
+    expect(find.text('Account ending (optional)'), findsOneWidget);
+    final account = find.byType(TextField).last; // name, balance, account
+    await tester.ensureVisible(account);
+    await tester.enterText(account, '0012-3456-2435');
+    await tester.pump();
+    await tester.tap(find.text('Add wallet'));
+    await tester.pumpAndSettle();
+
+    expect(result!.name, 'Pan Asia Bank', reason: 'empty name took the bank');
+    expect(result!.bank, 'PABC');
+    expect(result!.account, '2435');
+  });
+
+  testWidgets('categories never show the bank choice', (tester) async {
+    await openSheet(tester, (_) {});
+    expect(find.text('Cash / purse'), findsNothing);
+  });
+
   testWidgets('icon tiles fill their square cell instead of hugging the glyph',
       (tester) async {
     await openSheet(tester, (_) {});

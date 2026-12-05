@@ -102,8 +102,12 @@ class WalletProvider extends ChangeNotifier {
     required String icon,
     required int color,
     required double openingBalance,
+    String? bank,
+    String? account,
   }) async {
     final saved = await _service.add(WalletModel(
+      bank: bank,
+      account: account,
       id: '',
       userId: userId,
       name: name,

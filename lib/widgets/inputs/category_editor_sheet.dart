@@ -7,6 +7,8 @@ import '../category_icon_picker_grid.dart';
 import '../feedback/app_button.dart';
 import '../feedback/tappable.dart';
 import '../layout/app_bottom_sheet.dart';
+import '../../utils/sms_parser.dart' show kSmsBanks;
+import '../money/bank_logo.dart';
 import '../money/category_icon.dart';
 import 'app_text_field.dart';
 import 'custom_colour_sheet.dart';
@@ -17,10 +19,18 @@ class CategoryEditorResult {
       {required this.name,
       required this.iconKey,
       required this.colorValue,
-      this.amount});
+      this.amount,
+      this.bank,
+      this.account});
   final String name;
   final String iconKey;
   final int colorValue;
+
+  /// Only with `bankLinking` (wallets): a `kSmsBanks` key, null for cash.
+  final String? bank;
+
+  /// Last digits of the account (1-4), only with a [bank].
+  final String? account;
 
   /// Only when the sheet was opened with an `amountLabel` (wallets).
   final double? amount;
@@ -36,12 +46,17 @@ Future<CategoryEditorResult?> showCategoryEditorSheet(
   String? amountLabel,
   double? initialAmount,
   bool nameEditable = true,
+  bool bankLinking = false,
+  String? initialBank,
+  String? initialAccount,
 }) async {
   final draft = ValueNotifier<CategoryEditorResult>(CategoryEditorResult(
     name: initialName.trim(),
     iconKey: initialIconKey,
     colorValue: initialColorValue ?? kColorPool.first,
     amount: initialAmount,
+    bank: initialBank,
+    account: initialAccount,
   ));
   final result = await showAppBottomSheet<CategoryEditorResult>(
     context,
@@ -51,7 +66,8 @@ Future<CategoryEditorResult?> showCategoryEditorSheet(
         initialName: initialName,
         amountLabel: amountLabel,
         initialAmount: initialAmount,
-        nameEditable: nameEditable),
+        nameEditable: nameEditable,
+        bankLinking: bankLinking),
     action: ValueListenableBuilder<CategoryEditorResult>(
       valueListenable: draft,
       builder: (ctx, d, _) => AppButton(
@@ -70,7 +86,8 @@ class _CategoryEditorBody extends StatefulWidget {
       required this.initialName,
       this.amountLabel,
       this.initialAmount,
-      this.nameEditable = true});
+      this.nameEditable = true,
+      this.bankLinking = false});
 
   final ValueNotifier<CategoryEditorResult> draft;
   final String initialName;
@@ -78,6 +95,9 @@ class _CategoryEditorBody extends StatefulWidget {
   /// False for a built-in category: transactions key on its name.
   final bool nameEditable;
   final String? amountLabel;
+
+  /// Shows the Bank choice (cash or a bank, plus account digits): wallets.
+  final bool bankLinking;
   final double? initialAmount;
 
   @override
@@ -95,18 +115,23 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
               : widget.initialAmount!.toStringAsFixed(2)));
   late String _iconKey = widget.draft.value.iconKey;
   late int _colorValue = widget.draft.value.colorValue;
+  late String? _bank = widget.draft.value.bank;
+  late final TextEditingController _account =
+      TextEditingController(text: widget.draft.value.account ?? '');
 
   @override
   void initState() {
     super.initState();
     _name.addListener(_sync);
     _amount.addListener(_sync);
+    _account.addListener(_sync);
   }
 
   @override
   void dispose() {
     _name.dispose();
     _amount.dispose();
+    _account.dispose();
     super.dispose();
   }
 
@@ -119,6 +144,74 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
       amount: widget.amountLabel == null
           ? null
           : double.tryParse(_amount.text.trim()) ?? 0,
+      bank: _bank,
+      account: _bank == null ? null : _accountDigits(),
+    );
+  }
+
+  /// The last 4 digits typed, or null: only the end of a number is kept, and
+  /// fewer than 3 would match other accounts too, so they count as none.
+  String? _accountDigits() {
+    final d = _account.text.replaceAll(RegExp(r'\D'), '');
+    if (d.length < 3) return null;
+    return d.length > 4 ? d.substring(d.length - 4) : d;
+  }
+
+  void _pickBank(String? bank) {
+    // A new wallet named after its bank saves typing; a typed name stays.
+    if (bank != null && _name.text.trim().isEmpty) {
+      _name.text = kSmsBanks[bank]!;
+    }
+    _bank = bank;
+    _sync();
+  }
+
+  Widget _bankChoice(AppColors colors, String? bank) {
+    final selected = _bank == bank;
+    final label = bank == null ? 'Cash / purse' : kSmsBanks[bank]!;
+    return Tappable(
+      label: label,
+      selected: selected,
+      onTap: () => _pickBank(bank),
+      child: SizedBox(
+        width: 76,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                    color: selected ? colors.lavender : Colors.transparent,
+                    width: 2),
+              ),
+              child: bank == null
+                  ? Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceVariant,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(Symbols.payments_rounded,
+                          color: colors.textSecondary),
+                    )
+                  : BankLogo(bank: bank),
+            ),
+            const SizedBox(height: 4),
+            Text(label,
+                maxLines: 3,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodySmall.copyWith(
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color:
+                        selected ? colors.textPrimary : colors.textSecondary)),
+          ],
+        ),
+      ),
     );
   }
 
@@ -200,10 +293,13 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
           ),
           child: Row(
             children: [
-              CategoryIcon(
-                  icon: getCategoryIcon(_iconKey),
-                  color: Color(_colorValue),
-                  size: 56),
+              if (_bank case final bank?)
+                BankLogo(bank: bank, size: 56)
+              else
+                CategoryIcon(
+                    icon: getCategoryIcon(_iconKey),
+                    color: Color(_colorValue),
+                    size: 56),
               const SizedBox(width: AppSpacing.lg),
               Expanded(
                 child: Text(
@@ -237,6 +333,39 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
             keyboardType: const TextInputType.numberWithOptions(
                 decimal: true, signed: true),
           ),
+        ],
+        if (widget.bankLinking) ...[
+          const SizedBox(height: AppSpacing.lg),
+          Text('BANK',
+              semanticsLabel: 'Bank',
+              style: AppTypography.labelSmall
+                  .copyWith(letterSpacing: 1.2, color: colors.textSecondary)),
+          const SizedBox(height: 4),
+          Text(
+              'Shows the bank\'s logo, and lets its SMS alerts go to this '
+              'wallet.',
+              style: AppTypography.bodySmall
+                  .copyWith(color: colors.textSecondary)),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: 4,
+            runSpacing: 8,
+            children: [
+              _bankChoice(colors, null),
+              for (final bank in kSmsBanks.keys) _bankChoice(colors, bank),
+            ],
+          ),
+          if (_bank != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            AppTextField(
+              label: 'Account ending (optional)',
+              controller: _account,
+              hint: 'Last 4 digits, e.g. 2435',
+              helperText: 'At least 3 digits. Needed only if you have two '
+                  'accounts at this bank',
+              keyboardType: TextInputType.number,
+            ),
+          ],
         ],
         const SizedBox(height: AppSpacing.lg),
         Text('COLOR',

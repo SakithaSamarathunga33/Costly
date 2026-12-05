@@ -28,6 +28,8 @@ class WalletService {
           'color': wallet.color,
           'openingBalance': wallet.openingBalance,
           'isDefault': wallet.isDefault,
+          'bank': wallet.bank,
+          'account': wallet.account,
         }));
   }
 

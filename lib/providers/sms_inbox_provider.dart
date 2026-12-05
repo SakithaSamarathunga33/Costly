@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
@@ -47,7 +49,8 @@ Future<bool> _askPermission() async =>
 
 /// The opt-in "From SMS" inbox: reads bank alerts when the app opens, keeps
 /// what they parse to, and lets the user add or ignore each one. Nothing is
-/// ever added to the books without the user's tap.
+/// added without a tap unless the user turns on [autoAdd], and then only what
+/// `canAutoAdd` allows into a linked wallet (see `SmsAutoAdder`).
 class SmsInboxProvider extends ChangeNotifier {
   SmsInboxProvider({
     bool? supported,
@@ -61,6 +64,7 @@ class SmsInboxProvider extends ChangeNotifier {
 
   static const _enabledKey = 'sms_enabled';
   static const _scannedKey = 'sms_scanned_until';
+  static const _autoSinceKey = 'sms_auto_since';
   static const firstLookBack = Duration(days: 30);
 
   final bool supported;
@@ -70,6 +74,13 @@ class SmsInboxProvider extends ChangeNotifier {
 
   bool _enabled = false;
   bool get enabled => supported && _enabled;
+
+  /// When "Add automatically to linked wallets" was turned on; null while
+  /// off. Only alerts dated after it are added without a tap, so turning it
+  /// on never books the backlog (see `SmsAutoAdder`).
+  DateTime? _autoAddSince;
+  DateTime? get autoAddSince => _autoAddSince;
+  bool get autoAdd => _autoAddSince != null;
 
   /// True while Android's permission prompt is open; the switch waits.
   bool _requesting = false;
@@ -83,6 +94,12 @@ class SmsInboxProvider extends ChangeNotifier {
   String? get error => _error;
 
   bool _scanning = false;
+
+  /// False from [clear] until [load] has read the store again. The auto-adder
+  /// waits for it: during an erase or restore the providers reload one by one,
+  /// and booking then would compare alerts with an empty transaction list.
+  bool _loaded = false;
+  bool get loaded => _loaded;
 
   /// Bumped by [clear] and [disable], so a scan that started before them does
   /// not write its results afterwards.
@@ -113,7 +130,12 @@ class SmsInboxProvider extends ChangeNotifier {
     if (!supported) return;
     final prefs = await SharedPreferences.getInstance();
     _enabled = prefs.getBool(_enabledKey) ?? false;
+    final since = prefs.getInt(_autoSinceKey);
+    _autoAddSince =
+        since == null ? null : DateTime.fromMillisecondsSinceEpoch(since);
     await _reload();
+    _loaded = true;
+    notifyListeners();
   }
 
   /// Asks for the SMS permission and, when granted, turns reading on and
@@ -137,11 +159,15 @@ class SmsInboxProvider extends ChangeNotifier {
     return true;
   }
 
+  /// Also turns auto-add off: reading again later must not book the alerts
+  /// that piled up meanwhile.
   Future<void> disable() async {
     _generation++;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_enabledKey, false);
+    await prefs.remove(_autoSinceKey);
     _enabled = false;
+    _autoAddSince = null;
     notifyListeners();
   }
 
@@ -197,9 +223,52 @@ class SmsInboxProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setAutoAdd(bool on) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (on) {
+      // Whole milliseconds, as stored, so a restart reads the same moment.
+      final now = DateTime.fromMillisecondsSinceEpoch(
+          DateTime.now().millisecondsSinceEpoch);
+      await prefs.setInt(_autoSinceKey, now.millisecondsSinceEpoch);
+      _autoAddSince = now;
+    } else {
+      await prefs.remove(_autoSinceKey);
+      _autoAddSince = null;
+    }
+    notifyListeners();
+  }
+
+  /// Ignores every pending item, for someone who already entered them by
+  /// hand. Returns their ids so the toast's Undo can bring them back.
+  Future<List<String>> ignoreAll() async {
+    final ids = [for (final i in pending) i.id];
+    await _service.setStatusMany(ids, SmsStatus.ignored);
+    await _reload();
+    return ids;
+  }
+
+  Future<void> restoreAll(List<String> ids) async {
+    await _restampAutoAdd();
+    await _service.setStatusMany(ids, SmsStatus.pending);
+    await _reload();
+  }
+
   Future<void> markAdded(String id) => _setStatus(id, SmsStatus.added);
   Future<void> ignore(String id) => _setStatus(id, SmsStatus.ignored);
-  Future<void> restore(String id) => _setStatus(id, SmsStatus.pending);
+
+  Future<void> restore(String id) async {
+    await _restampAutoAdd();
+    await _setStatus(id, SmsStatus.pending);
+  }
+
+  /// Moves the auto-add mark to now (when on), so alerts the user brought
+  /// back with Undo, or ones that predate a newly linked wallet, are left for
+  /// a tap instead of booked at once.
+  Future<void> restampAutoAdd() => _restampAutoAdd();
+
+  Future<void> _restampAutoAdd() async {
+    if (autoAdd) await setAutoAdd(true);
+  }
 
   Future<void> _setStatus(String id, SmsStatus status) async {
     await _service.setStatus(id, status);
@@ -230,10 +299,16 @@ class SmsInboxProvider extends ChangeNotifier {
   }
 
   /// After an erase or restore the store has been replaced; forget it.
+  /// Also turns auto-add off and pauses it until [load]: an erased or
+  /// restored phone starts with it off.
   void clear() {
     _generation++;
     _items = const [];
     _error = null;
+    _loaded = false;
+    _autoAddSince = null;
+    unawaited(SharedPreferences.getInstance()
+        .then((prefs) => prefs.remove(_autoSinceKey)));
     notifyListeners();
   }
 }

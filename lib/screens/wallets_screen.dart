@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/wallet_model.dart';
 import '../providers/profile_provider.dart';
 import '../providers/recurring_transaction_provider.dart';
+import '../providers/sms_inbox_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
@@ -23,6 +24,7 @@ import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/category_editor_sheet.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/app_top_bar.dart';
+import '../widgets/money/bank_logo.dart';
 import '../widgets/money/wallets_card.dart';
 
 /// Every wallet with its balance, the total on top. Tap a row to edit it,
@@ -38,6 +40,7 @@ class WalletsScreen extends StatelessWidget {
       submitLabel: 'Add wallet',
       initialIconKey: 'account_balance',
       amountLabel: 'Opening balance',
+      bankLinking: true,
     );
     if (r == null || !context.mounted) return;
     await attemptWrite(
@@ -48,9 +51,15 @@ class WalletsScreen extends StatelessWidget {
             icon: r.iconKey,
             color: r.colorValue,
             openingBalance: r.amount ?? 0,
+            bank: r.bank,
+            account: r.account,
           ),
       failure: "Couldn't add the wallet",
     );
+    if (r.bank != null && context.mounted) {
+      // Alerts from before the link are left for a tap, not booked at once.
+      await context.read<SmsInboxProvider>().restampAutoAdd();
+    }
   }
 
   Future<void> _edit(BuildContext context, WalletModel w) async {
@@ -63,6 +72,9 @@ class WalletsScreen extends StatelessWidget {
       initialColorValue: w.color,
       amountLabel: 'Opening balance',
       initialAmount: w.openingBalance,
+      bankLinking: true,
+      initialBank: w.bank,
+      initialAccount: w.account,
     );
     if (r == null || !context.mounted) return;
     await attemptWrite(
@@ -72,9 +84,15 @@ class WalletsScreen extends StatelessWidget {
             icon: r.iconKey,
             color: r.colorValue,
             openingBalance: r.amount ?? w.openingBalance,
+            bank: r.bank,
+            account: r.account,
           )),
       failure: "Couldn't save the wallet",
     );
+    final relinked = r.bank != w.bank || r.account != w.account;
+    if (relinked && r.bank != null && context.mounted) {
+      await context.read<SmsInboxProvider>().restampAutoAdd();
+    }
   }
 
   Future<void> _delete(BuildContext context, WalletModel w) async {
@@ -210,6 +228,7 @@ class WalletsScreen extends StatelessWidget {
                         name: w.name,
                         iconKey: w.icon,
                         colorValue: w.color,
+                        bank: w.bank,
                         isDefault: w.isDefault,
                         balance: walletBalance(
                           walletId: w.id,
@@ -269,7 +288,11 @@ class _WalletCard extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onDelete,
+    this.bank,
   });
+
+  /// Linked bank (`kSmsBanks` key): its logo replaces the icon tile.
+  final String? bank;
 
   final String name;
   final String iconKey;
@@ -305,8 +328,11 @@ class _WalletCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
               child: Row(
                 children: [
-                  _tile(colors, getCategoryIcon(iconKey),
-                      colors.categoryTone(Color(colorValue))),
+                  if (bank case final b?)
+                    BankLogo(bank: b)
+                  else
+                    _tile(colors, getCategoryIcon(iconKey),
+                        colors.categoryTone(Color(colorValue))),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Wrap(

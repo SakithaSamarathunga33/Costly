@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../money/bank_logo.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -14,12 +15,16 @@ class WalletOption {
     required this.name,
     this.iconKey = 'account_balance',
     this.colorValue = 0xFF9B6BD6,
+    this.bank,
   });
 
   final String id;
   final String name;
   final String iconKey;
   final int colorValue;
+
+  /// Linked bank (`kSmsBanks` key): its logo replaces the icon.
+  final String? bank;
 }
 
 /// Bottom sheet listing [wallets]; resolves to the tapped id, or null.
@@ -44,20 +49,23 @@ Future<String?> showWalletPicker(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: colors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(11),
+                  if (w.bank case final bank?)
+                    BankLogo(bank: bank, size: 34)
+                  else
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceVariant,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(
+                        kIconPool[w.iconKey] ??
+                            Symbols.account_balance_wallet_rounded,
+                        size: 17,
+                        color: colors.categoryTone(Color(w.colorValue)),
+                      ),
                     ),
-                    child: Icon(
-                      kIconPool[w.iconKey] ??
-                          Symbols.account_balance_wallet_rounded,
-                      size: 17,
-                      color: colors.categoryTone(Color(w.colorValue)),
-                    ),
-                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(w.name,

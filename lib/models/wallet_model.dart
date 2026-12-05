@@ -1,3 +1,5 @@
+import '../utils/sms_parser.dart' show kSmsBanks;
+
 /// A place money sits: cash, a bank account, a card.
 class WalletModel {
   const WalletModel({
@@ -9,7 +11,12 @@ class WalletModel {
     this.openingBalance = 0,
     this.isDefault = false,
     required this.createdAt,
+    this.bank,
+    this.account,
   });
+
+  /// Default for [copyWith]'s `bank` / `account`, so `null` can mean "unlink".
+  static const Object keep = Object();
 
   final String id;
   final String userId;
@@ -28,6 +35,13 @@ class WalletModel {
   final bool isDefault;
   final DateTime createdAt;
 
+  /// The bank this wallet is (a `kSmsBanks` key), drawn as its logo; null for
+  /// cash or anything else. Bank SMS alerts can be added to it automatically.
+  final String? bank;
+
+  /// Last digits of the account, to tell two accounts at one bank apart.
+  final String? account;
+
   factory WalletModel.fromMap(Map<String, dynamic> map, String id) =>
       WalletModel(
         id: id,
@@ -39,6 +53,16 @@ class WalletModel {
         isDefault: (map['isDefault'] as bool?) ?? false,
         createdAt: DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
             DateTime.now(),
+        // Unknown banks (a hand-made backup, a bank since removed) read as
+        // none, so nothing is ever matched against them.
+        bank: switch (map['bank']) {
+          final String b when kSmsBanks.containsKey(b) => b,
+          _ => null,
+        },
+        account: switch (map['account']) {
+          final String a when RegExp(r'^\d{1,4}$').hasMatch(a) => a,
+          _ => null,
+        },
       );
 
   Map<String, dynamic> toMap() => {
@@ -49,6 +73,8 @@ class WalletModel {
         'openingBalance': openingBalance,
         'isDefault': isDefault,
         'createdAt': createdAt.toIso8601String(),
+        if (bank != null) 'bank': bank,
+        if (account != null) 'account': account,
       };
 
   WalletModel copyWith({
@@ -58,6 +84,8 @@ class WalletModel {
     int? color,
     double? openingBalance,
     bool? isDefault,
+    Object? bank = keep,
+    Object? account = keep,
   }) =>
       WalletModel(
         id: id ?? this.id,
@@ -68,5 +96,7 @@ class WalletModel {
         openingBalance: openingBalance ?? this.openingBalance,
         isDefault: isDefault ?? this.isDefault,
         createdAt: createdAt,
+        bank: identical(bank, keep) ? this.bank : bank as String?,
+        account: identical(account, keep) ? this.account : account as String?,
       );
 }

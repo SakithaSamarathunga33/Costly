@@ -22,6 +22,7 @@ class SmsItem {
     required this.date,
     this.account,
     this.status = SmsStatus.pending,
+    this.confident = false,
   });
 
   factory SmsItem.fromParsed(
@@ -35,6 +36,7 @@ class SmsItem {
         title: t.title,
         date: t.date,
         account: t.account,
+        confident: t.confident,
       );
 
   final String id;
@@ -50,6 +52,9 @@ class SmsItem {
   final DateTime date;
   final String? account;
   final SmsStatus status;
+
+  /// Parsed from a known bank format (see [SmsTransaction.confident]).
+  final bool confident;
 
   String get bankName => kSmsBanks[bank] ?? bank;
 
@@ -90,6 +95,7 @@ class SmsItem {
       date: date,
       account: account as String?,
       status: status,
+      confident: map['confident'] == true,
     );
   }
 
@@ -103,6 +109,7 @@ class SmsItem {
         'date': date.toIso8601String(),
         if (account != null) 'account': account,
         'status': status.name,
+        'confident': confident,
       };
 
   /// The add sheet's starting values. A charge in another currency than the
@@ -138,9 +145,11 @@ String smsItemId(String sender, String body, DateTime receivedAt) {
 }
 
 /// True when a transaction of the same type and amount is already booked on
-/// the same day, so the inbox can say it may be a duplicate.
+/// the same day, so the inbox can say it may be a duplicate. A transfer of
+/// that amount counts too: a "credited" alert is often the other end of a
+/// transfer the user entered between their own wallets.
 bool alreadyBooked(SmsItem item, Iterable<TransactionModel> transactions) =>
     transactions.any((t) =>
-        t.type == item.type &&
+        (t.type == item.type || t.type == 'transfer') &&
         (t.amount - item.amount).abs() < 0.005 &&
         DateUtils.isSameDay(t.date, item.date));

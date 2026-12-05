@@ -268,6 +268,78 @@ void main() {
     expect(p.pending.map((i) => i.bank), ['BOC', 'HNB']);
   });
 
+  test('ignore all clears the backlog and can be undone in one go', () async {
+    final p = make();
+    await p.load();
+    await p.enable();
+    expect(p.pending, hasLength(2));
+
+    final ids = await p.ignoreAll();
+    expect(p.pending, isEmpty);
+    expect(ids, hasLength(2));
+
+    await p.restoreAll(ids);
+    expect(p.pending, hasLength(2));
+  });
+
+  test('auto-add remembers when it was turned on, and forgets when off',
+      () async {
+    final p = make();
+    await p.load();
+    expect(p.autoAddSince, isNull);
+
+    final before = DateTime.fromMillisecondsSinceEpoch(
+        DateTime.now().millisecondsSinceEpoch);
+    await p.setAutoAdd(true);
+    expect(p.autoAdd, isTrue);
+    expect(p.autoAddSince!.isBefore(before), isFalse);
+
+    final again = make();
+    await again.load();
+    expect(again.autoAddSince, p.autoAddSince, reason: 'survives a restart');
+
+    await again.setAutoAdd(false);
+    expect(again.autoAdd, isFalse);
+    expect(again.autoAddSince, isNull);
+  });
+
+  test('turning reading off, or an erase, also turns auto-add off', () async {
+    final p = make();
+    await p.load();
+    await p.enable();
+    await p.setAutoAdd(true);
+    await p.disable();
+    expect(p.autoAdd, isFalse);
+
+    await p.enable();
+    await p.setAutoAdd(true);
+    p.clear();
+    expect(p.autoAdd, isFalse);
+    expect(p.loaded, isFalse, reason: 'paused until the store is reloaded');
+    await p.load();
+    expect(p.loaded, isTrue);
+  });
+
+  test('undoing an ignore moves the auto-add mark to now', () async {
+    final p = make();
+    await p.load();
+    await p.enable();
+    await p.setAutoAdd(true);
+    final first = p.autoAddSince!;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    final ids = await p.ignoreAll();
+    await p.restoreAll(ids);
+    expect(p.autoAddSince!.isAfter(first), isTrue,
+        reason: 'restored alerts are older, so they wait for a tap');
+
+    final one = p.pending.first.id;
+    await p.ignore(one);
+    final second = p.autoAddSince!;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await p.restore(one);
+    expect(p.autoAddSince!.isAfter(second), isTrue);
+  });
+
   test('SmsItem round-trips through its stored map', () {
     final item = SmsItem(
       id: 'sms_9_0000abcd',

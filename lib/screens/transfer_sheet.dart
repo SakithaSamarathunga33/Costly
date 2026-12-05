@@ -79,7 +79,11 @@ class _TransferSheetState extends State<TransferSheet> {
       wallets: [
         for (final w in wallets.wallets)
           WalletOption(
-              id: w.id, name: w.name, iconKey: w.icon, colorValue: w.color),
+              id: w.id,
+              name: w.name,
+              iconKey: w.icon,
+              colorValue: w.color,
+              bank: w.bank),
       ],
       selectedId: current,
     );

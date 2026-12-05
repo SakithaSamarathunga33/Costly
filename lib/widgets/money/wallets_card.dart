@@ -11,6 +11,7 @@ import '../layout/section_header.dart';
 import '../../utils/constants.dart';
 import '../../utils/wallet_balance.dart';
 import '../layout/app_card.dart';
+import 'bank_logo.dart';
 import 'category_icon.dart';
 import 'money_text.dart';
 
@@ -55,6 +56,7 @@ class WalletsCard extends StatelessWidget {
               name: w.name,
               iconKey: w.icon,
               colorValue: w.color,
+              bank: w.bank,
               isDefault: w.isDefault,
               balance: walletBalance(
                 walletId: w.id,
@@ -79,11 +81,15 @@ class WalletRow extends StatelessWidget {
     required this.isDefault,
     required this.balance,
     required this.currencySymbol,
+    this.bank,
   });
 
   final String name;
   final String iconKey;
   final int colorValue;
+
+  /// Linked bank (`kSmsBanks` key): its logo replaces the icon.
+  final String? bank;
   final bool isDefault;
   final double balance;
   final String currencySymbol;
@@ -95,10 +101,13 @@ class WalletRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          CategoryIcon(
-              icon: getCategoryIcon(iconKey),
-              color: Color(colorValue),
-              size: 34),
+          if (bank case final b?)
+            BankLogo(bank: b, size: 34)
+          else
+            CategoryIcon(
+                icon: getCategoryIcon(iconKey),
+                color: Color(colorValue),
+                size: 34),
           const SizedBox(width: 12),
           Expanded(
             child: Wrap(

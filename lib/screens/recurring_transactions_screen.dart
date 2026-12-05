@@ -774,7 +774,8 @@ class _RecurringFormState extends State<_RecurringForm> {
                             id: w.id,
                             name: w.name,
                             iconKey: w.icon,
-                            colorValue: w.color),
+                            colorValue: w.color,
+                            bank: w.bank),
                     ],
                     selectedId: _walletId ?? walletProvider.defaultWallet.id);
                 if (picked != null) setState(() => _walletId = picked);

@@ -44,6 +44,9 @@ Future<void> Function() _reloaderOf(BuildContext context) {
 
   return () async {
     for (final clear in <VoidCallback>[
+      // First: it pauses the SMS auto-adder until the inbox is reloaded, so
+      // nothing is booked while the other providers are half reloaded.
+      smsInbox.clear,
       transactions.clear,
       categories.clear,
       budgets.clear,
@@ -51,7 +54,6 @@ Future<void> Function() _reloaderOf(BuildContext context) {
       goals.clear,
       recurring.clear,
       wallets.clear,
-      smsInbox.clear,
     ]) {
       clear();
     }

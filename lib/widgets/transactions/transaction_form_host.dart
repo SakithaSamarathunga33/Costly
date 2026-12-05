@@ -75,7 +75,11 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
     final wallets = [
       for (final w in walletProvider.wallets)
         WalletOption(
-            id: w.id, name: w.name, iconKey: w.icon, colorValue: w.color),
+            id: w.id,
+            name: w.name,
+            iconKey: w.icon,
+            colorValue: w.color,
+            bank: w.bank),
     ];
     final defaultId =
         walletProvider.wallets.isEmpty ? null : walletProvider.defaultWallet.id;

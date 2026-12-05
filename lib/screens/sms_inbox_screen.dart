@@ -8,11 +8,13 @@ import '../models/sms_item.dart';
 import '../providers/profile_provider.dart';
 import '../providers/sms_inbox_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/attempt_write.dart';
 import '../utils/top_toast.dart';
+import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/feedback/tappable.dart';
 import '../widgets/glass_bottom_nav.dart';
@@ -59,6 +61,29 @@ class SmsInboxScreen extends StatelessWidget {
     return ok;
   }
 
+  /// For someone who already entered these by hand: clears the backlog so
+  /// only alerts arriving from now on show up. One Undo brings all back.
+  Future<void> _ignoreAll(BuildContext context, int count) async {
+    final inbox = context.read<SmsInboxProvider>();
+    final sure = await showConfirmDialog(
+      context,
+      title: 'Ignore all $count?',
+      message: 'Use this if you already added these yourself. New bank '
+          'alerts will still show up here.',
+      confirmLabel: 'Ignore all',
+      icon: Symbols.done_all_rounded,
+    );
+    if (!sure || !context.mounted) return;
+    var ids = const <String>[];
+    final ok = await attemptWrite(
+        context, () async => ids = await inbox.ignoreAll(),
+        failure: "Couldn't ignore them");
+    if (ok && context.mounted) {
+      showTopToast(context, 'Ignored ${ids.length}',
+          kind: ToastKind.info, onUndo: () => inbox.restoreAll(ids));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final inbox = context.watch<SmsInboxProvider>();
@@ -79,6 +104,24 @@ class SmsInboxScreen extends StatelessWidget {
             icon: Symbols.done_all_rounded,
             title: 'All caught up',
             subtitle: 'New bank alerts appear here when you open Costly',
+          ),
+        ),
+      if (pending.length > 1)
+        Padding(
+          padding: const EdgeInsets.only(top: 18, left: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('${pending.length} to review',
+                    style: AppTypography.labelLarge
+                        .copyWith(color: context.colors.textSecondary)),
+              ),
+              TextButton.icon(
+                onPressed: () => _ignoreAll(context, pending.length),
+                icon: const Icon(Symbols.done_all_rounded, size: 18),
+                label: const Text('Ignore all'),
+              ),
+            ],
           ),
         ),
     ];
@@ -154,11 +197,12 @@ class _SwitchCard extends StatelessWidget {
               'When you open Costly it looks for alerts from banks such as '
               'BOC, HNB and Pan Asia. Messages never leave this phone, and '
               'only the amount, place and date are kept. Nothing is added '
-              'until you tap Add.',
+              'until you tap Add, unless you turn on adding below.',
               style: AppTypography.bodySmall
                   .copyWith(color: colors.textSecondary, height: 1.4),
             ),
           ),
+          if (inbox.enabled) const _AutoAddSection(),
         ],
       ),
     );
@@ -280,6 +324,76 @@ class _ItemRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Add automatically to linked wallets": off by default. Explains what it
+/// books and what still waits here, and points to Wallets when no wallet is
+/// linked to a bank yet (then the switch would do nothing).
+class _AutoAddSection extends StatelessWidget {
+  const _AutoAddSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final inbox = context.watch<SmsInboxProvider>();
+    final linked = context
+        .watch<WalletProvider>()
+        .wallets
+        .where((w) => w.bank != null)
+        .toList();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Divider(color: colors.border, height: 1),
+          const SizedBox(height: 4),
+          MergeSemantics(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('Add automatically to linked wallets',
+                      style: AppTypography.bodyLarge.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600)),
+                ),
+                Switch(
+                  value: inbox.autoAdd,
+                  // Nothing to add to until a wallet is linked to a bank.
+                  onChanged: linked.isEmpty && !inbox.autoAdd
+                      ? null
+                      : (on) => inbox.setAutoAdd(on),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Text(
+              linked.isEmpty
+                  ? 'No wallet is linked to a bank yet. Edit a wallet and pick '
+                      'its bank to use this.'
+                  : 'New alerts from ${linked.map((w) => w.name).join(', ')} '
+                      'are added to that wallet as they arrive, tagged #sms, '
+                      'and you get a notification. Alerts from before you '
+                      'turned this on, over Rs 100,000, in another currency, '
+                      'or that look already added still wait here. SMS can '
+                      'be faked, so check #sms in Activity now and then.',
+              style: AppTypography.bodySmall
+                  .copyWith(color: colors.textSecondary, height: 1.4),
+            ),
+          ),
+          if (linked.isEmpty)
+            TextButton.icon(
+              onPressed: () => Navigator.pushNamed(context, '/wallets'),
+              icon:
+                  const Icon(Symbols.account_balance_wallet_rounded, size: 18),
+              label: const Text('Link a wallet'),
+            ),
+        ],
       ),
     );
   }

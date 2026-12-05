@@ -215,7 +215,11 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
       wallets: [
         for (final w in context.read<WalletProvider>().wallets)
           WalletOption(
-              id: w.id, name: w.name, iconKey: w.icon, colorValue: w.color),
+              id: w.id,
+              name: w.name,
+              iconKey: w.icon,
+              colorValue: w.color,
+              bank: w.bank),
       ],
     );
     if (result != null && mounted) setState(() => _filters = result);

@@ -39,4 +39,14 @@ class SmsInboxService {
     await committed(
         (db) => _store.record(id).update(db, {'status': status.name}));
   }
+
+  /// [setStatus] for many items in one transaction (Ignore all, its Undo).
+  Future<void> setStatusMany(List<String> ids, SmsStatus status) async {
+    if (ids.isEmpty) return;
+    await committed((db) => db.transaction((txn) async {
+          for (final id in ids) {
+            await _store.record(id).update(txn, {'status': status.name});
+          }
+        }));
+  }
 }

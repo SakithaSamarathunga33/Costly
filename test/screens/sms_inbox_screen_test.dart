@@ -3,6 +3,7 @@ import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/providers/profile_provider.dart';
 import 'package:expense_tracker/providers/sms_inbox_provider.dart';
 import 'package:expense_tracker/providers/transaction_provider.dart';
+import 'package:expense_tracker/providers/wallet_provider.dart';
 import 'package:expense_tracker/screens/sms_inbox_screen.dart';
 import 'package:expense_tracker/services/sms_inbox_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
@@ -27,6 +28,13 @@ class _MemoryInbox extends SmsInboxService {
   }
 
   @override
+  Future<void> setStatusMany(List<String> ids, SmsStatus status) async {
+    for (final id in ids) {
+      await setStatus(id, status);
+    }
+  }
+
+  @override
   Future<void> setStatus(String id, SmsStatus status) async {
     final i = items[id]!;
     items[id] = SmsItem(
@@ -39,6 +47,7 @@ class _MemoryInbox extends SmsInboxService {
       date: i.date,
       account: i.account,
       status: status,
+      confident: i.confident,
     );
   }
 }
@@ -73,11 +82,16 @@ void main() {
     await inbox.scan();
     pushedDraft = null;
 
+    // A phone-sized screen, so the rows sit below the switch card in view.
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ProfileProvider()),
         ChangeNotifierProvider(create: (_) => TransactionProvider()),
         ChangeNotifierProvider.value(value: inbox),
+        ChangeNotifierProvider(create: (_) => WalletProvider()),
       ],
       child: MediaQuery(
         data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
@@ -165,6 +179,29 @@ void main() {
         SmsStatus.ignored);
     expect(find.text('Undo'), findsOneWidget, reason: 'toast survives the row');
     await tester.pump(const Duration(seconds: 6)); // let the toast go
+  });
+
+  testWidgets('ignore all clears the list after a confirm, with Undo',
+      (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.text('Ignore all'));
+    await tester.pumpAndSettle();
+    // The confirm sheet's button, drawn after (above) the list's.
+    await tester.tap(find.text('Ignore all').last);
+    // Not pumpAndSettle: the Undo toast animates for seconds.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(inbox.pending, isEmpty);
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('the auto-add switch says when no wallet is linked yet',
+      (tester) async {
+    await pumpScreen(tester);
+    expect(find.text('Add automatically to linked wallets'), findsOneWidget);
+    expect(find.text('Link a wallet'), findsOneWidget);
   });
 
   testWidgets('no overflow at 2x text, even with a six-figure amount',
