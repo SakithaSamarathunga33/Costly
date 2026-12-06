@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:expense_tracker/models/sms_item.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/models/user_model.dart';
@@ -79,6 +81,7 @@ class _Wallets extends WalletService {
 
 class _MemoryInbox extends SmsInboxService {
   final items = <String, SmsItem>{};
+  var failStatus = false;
 
   @override
   Future<List<SmsItem>> getAll() async => items.values.toList();
@@ -99,6 +102,7 @@ class _MemoryInbox extends SmsInboxService {
 
   @override
   Future<void> setStatus(String id, SmsStatus status) async {
+    if (failStatus) throw Exception('disk full');
     final i = items[id]!;
     items[id] = SmsItem(
       id: i.id,
@@ -125,6 +129,8 @@ class _Setup {
   final TransactionProvider tx;
   final WalletProvider wallets;
   final notified = <int>[];
+  var canNotify = true;
+  var permissionAsks = 0;
 }
 
 /// Two Pan Asia alerts (linked wallet) and one BOC alert (no wallet), all
@@ -190,6 +196,10 @@ Future<void> _pumpAdder(WidgetTester tester, _Setup s) async {
     ],
     child: SmsAutoAdder(
       notify: (n) async => s.notified.add(n),
+      canNotify: () async {
+        s.permissionAsks++;
+        return s.canNotify;
+      },
       child: const SizedBox(),
     ),
   ));
@@ -228,6 +238,28 @@ void main() {
     expect(s.notified, isEmpty);
   });
 
+  testWidgets('a failed mark still announces what was booked', (tester) async {
+    final s = await _setUp(tester);
+    s.store.failStatus = true;
+    await _pumpAdder(tester, s);
+
+    expect(s.txService.added, isNotEmpty);
+    expect(s.notified, [s.txService.added.length],
+        reason: 'booked rows must never go unannounced');
+  });
+
+  testWidgets('without notification permission nothing is booked silently',
+      (tester) async {
+    final s = await _setUp(tester);
+    s.canNotify = false;
+    await _pumpAdder(tester, s);
+
+    expect(s.permissionAsks, greaterThan(0));
+    expect(s.txService.attempts, 0);
+    expect(s.inbox.pending, hasLength(3), reason: 'left for a tap');
+    expect(s.notified, isEmpty);
+  });
+
   testWidgets('the daily cap holds the rest for review', (tester) async {
     final today = DateUtils.dateOnly(DateTime.now()).toIso8601String();
     final s = await _setUp(tester, prefs: {
@@ -243,7 +275,7 @@ void main() {
   testWidgets('nothing is booked while the inbox is paused for a reload',
       (tester) async {
     final s = await _setUp(tester);
-    s.inbox.clear(); // as an erase or restore does first
+    unawaited(s.inbox.clear()); // as an erase or restore does first
     await _pumpAdder(tester, s);
     expect(s.txService.attempts, 0);
   });

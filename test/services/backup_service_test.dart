@@ -302,6 +302,155 @@ void main() {
         .listSync()
         .whereType<Directory>()
         .map((d) => d.uri.pathSegments.where((s) => s.isNotEmpty).last);
-    expect(folders, ['receipts']);
+    // Both photo folders (avatars empty), and no restore-staging.
+    expect(folders, unorderedEquals(['avatars', 'receipts']));
+  });
+
+  group('transaction rows are checked for a type and sign', () {
+    Map<String, Object?> typed(String type, Object amount) =>
+        row(amount: amount)..['type'] = type;
+
+    test('an unknown type is damage', () async {
+      await expectLater(
+          backup.restore(await zipOf(
+              validManifest(transactions: {'t1': typed('refund', 5)}))),
+          throwsA(isA<BackupException>()));
+    });
+
+    test('a negative amount is damage', () async {
+      await expectLater(
+          backup.restore(await zipOf(
+              validManifest(transactions: {'t1': typed('expense', -5)}))),
+          throwsA(isA<BackupException>()));
+    });
+
+    test('income, expense, transfer and a zero amount are fine', () async {
+      final file = await zipOf(validManifest(transactions: {
+        't1': typed('income', 5),
+        't2': typed('expense', 0),
+        't3': typed('transfer', 7),
+      }));
+
+      await backup.restore(file);
+
+      expect(await transactions.getTransactions(kLocalUserId), hasLength(3));
+    });
+  });
+
+  test('a manifest over 16 MB is refused before it is parsed', () async {
+    final big = List<int>.filled(17 * 1024 * 1024, 32);
+    final archive = Archive()
+      ..addFile(ArchiveFile(kBackupManifestName, big.length, big));
+    final file = File('${work.path}/big.zip');
+    await file.writeAsBytes(ZipEncoder().encode(archive));
+
+    await expectLater(backup.restore(file), throwsA(isA<BackupException>()));
+  });
+
+  group('crash safety of the photo move', () {
+    test('a restore that dies after the records swapped finishes at start-up',
+        () async {
+      await addPhoto('receipts/old.jpg', [1]);
+      // What a killed restore leaves: records swapped, marker set, photos
+      // still waiting in staging.
+      await LocalPhotos.staging.create(recursive: true);
+      await File('${LocalPhotos.staging.path}/receipts/new.jpg')
+          .create(recursive: true);
+      await File('${LocalPhotos.staging.path}/receipts/new.jpg')
+          .writeAsBytes([9]);
+      final db = await LocalDb.db;
+      await db.transaction(LocalPhotos.markRestorePending);
+
+      await LocalPhotos.init();
+
+      expect(await LocalPhotos.fileOf('receipts/new.jpg').readAsBytes(), [9]);
+      expect(await LocalPhotos.fileOf('receipts/old.jpg').exists(), isFalse);
+      expect(await LocalPhotos.staging.exists(), isFalse);
+      expect(await LocalPhotos.hasRestorePending(), isFalse);
+    });
+
+    test('staging without a marker is a restore that never committed',
+        () async {
+      await addPhoto('receipts/keep.jpg', [1]);
+      await File('${LocalPhotos.staging.path}/receipts/new.jpg')
+          .create(recursive: true);
+
+      await LocalPhotos.init();
+
+      expect(await LocalPhotos.fileOf('receipts/keep.jpg').exists(), isTrue);
+      expect(await LocalPhotos.staging.exists(), isFalse);
+    });
+
+    test(
+        'a restore that died after receipts moved in keeps them when '
+        'recovery runs', () async {
+      // New phone, no photos before. Receipts already moved in, avatars still
+      // in staging, marker set.
+      await File('${LocalPhotos.staging.path}/avatars/me.jpg')
+          .create(recursive: true);
+      await File('${LocalPhotos.staging.path}/avatars/me.jpg')
+          .writeAsBytes([5]);
+      await addPhoto('receipts/restored.jpg', [7]);
+      final db = await LocalDb.db;
+      await db.transaction(LocalPhotos.markRestorePending);
+
+      await LocalPhotos.init();
+
+      expect(
+          await LocalPhotos.fileOf('receipts/restored.jpg').readAsBytes(), [7]);
+      expect(await LocalPhotos.fileOf('avatars/me.jpg').readAsBytes(), [5]);
+      expect(await LocalPhotos.hasRestorePending(), isFalse);
+      expect(await LocalPhotos.staging.exists(), isFalse);
+    });
+
+    test('recovery runs again over a half-moved staging folder', () async {
+      // Receipts swapped (old ones aside in previous-receipts), avatars not.
+      await addPhoto('receipts/restored.jpg', [7]);
+      await File('${LocalPhotos.staging.path}/previous-receipts/old.jpg')
+          .create(recursive: true);
+      await File('${LocalPhotos.staging.path}/avatars/me.jpg')
+          .create(recursive: true);
+      final db = await LocalDb.db;
+      await db.transaction(LocalPhotos.markRestorePending);
+
+      await LocalPhotos.init();
+
+      expect(
+          await LocalPhotos.fileOf('receipts/restored.jpg').exists(), isTrue);
+      expect(await LocalPhotos.fileOf('avatars/me.jpg').exists(), isTrue);
+      expect(await LocalPhotos.hasRestorePending(), isFalse);
+    });
+
+    test('a backup with no photos still empties the photo folders', () async {
+      await addPhoto('receipts/old.jpg', [1]);
+      await backup.restore(await zipOf(validManifest()));
+      expect(await LocalPhotos.fileOf('receipts/old.jpg').exists(), isFalse);
+    });
+
+    test('a finished restore leaves no marker', () async {
+      await backup.restore(await zipOf(validManifest()));
+
+      expect(await LocalPhotos.hasRestorePending(), isFalse);
+    });
+
+    test(
+        'a photo move that throws something odd still reports, never loses '
+        'the records', () async {
+      final odd = BackupService(
+          workDir: work, movePhotos: (_) async => throw StateError('odd'));
+      await addExpense('Old');
+      final file =
+          await zipOf(validManifest(transactions: {'t1': row()}), extra: {
+        'receipts/a.jpg': [1]
+      });
+
+      final photosOk = await odd.restore(file);
+
+      expect(photosOk, isFalse);
+      expect((await transactions.getTransactions(kLocalUserId)).single.title,
+          'Tea');
+      expect(await LocalPhotos.hasRestorePending(), isFalse);
+      expect(await LocalPhotos.staging.exists(), isFalse);
+    });
   });
 }

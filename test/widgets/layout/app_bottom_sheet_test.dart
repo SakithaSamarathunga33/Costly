@@ -38,4 +38,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, 'done');
   });
+
+  testWidgets('the sheet title is a heading for screen readers',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showAppBottomSheet<void>(context,
+                title: 'Sheet title', child: const Text('body')),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.text('Sheet title')),
+        isSemantics(isHeader: true));
+    handle.dispose();
+  });
 }

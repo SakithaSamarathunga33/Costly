@@ -49,6 +49,7 @@ Future<CategoryEditorResult?> showCategoryEditorSheet(
   bool bankLinking = false,
   String? initialBank,
   String? initialAccount,
+  bool Function(String name)? nameTaken,
 }) async {
   final draft = ValueNotifier<CategoryEditorResult>(CategoryEditorResult(
     name: initialName.trim(),
@@ -67,12 +68,15 @@ Future<CategoryEditorResult?> showCategoryEditorSheet(
         amountLabel: amountLabel,
         initialAmount: initialAmount,
         nameEditable: nameEditable,
-        bankLinking: bankLinking),
+        bankLinking: bankLinking,
+        nameTaken: nameTaken),
     action: ValueListenableBuilder<CategoryEditorResult>(
       valueListenable: draft,
       builder: (ctx, d, _) => AppButton(
         label: submitLabel,
-        onPressed: d.name.isEmpty ? null : () => Navigator.of(ctx).pop(d),
+        onPressed: d.name.isEmpty || (nameTaken?.call(d.name) ?? false)
+            ? null
+            : () => Navigator.of(ctx).pop(d),
       ),
     ),
   );
@@ -87,7 +91,12 @@ class _CategoryEditorBody extends StatefulWidget {
       this.amountLabel,
       this.initialAmount,
       this.nameEditable = true,
-      this.bankLinking = false});
+      this.bankLinking = false,
+      this.nameTaken});
+
+  /// True when the typed name is already a category: shown inline, and the
+  /// sheet's Save stays off.
+  final bool Function(String name)? nameTaken;
 
   final ValueNotifier<CategoryEditorResult> draft;
   final String initialName;
@@ -322,6 +331,9 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
               label: 'Name',
               controller: _name,
               hint: 'Category name',
+              errorText: widget.nameTaken?.call(name) ?? false
+                  ? 'You already have a category with this name'
+                  : null,
               autofocus: true),
         ],
         if (widget.amountLabel != null) ...[

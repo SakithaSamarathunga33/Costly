@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:expense_tracker/models/sms_item.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/providers/sms_inbox_provider.dart';
@@ -9,8 +11,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _boc =
     'POS/ATM Transaction Rs 100.00 From A/C No XXXXXXXXXX123. Balance available Rs 296.93 - Thank you for banking with BOC';
-const _hnb =
-    'LKR 420.00 credited to Ac No:12202XXXXX22 on 02/12/26 13:30:23 Reason:carevan Bal:LKR 519.86';
+
+/// An HNB credit stating [at] as its own time (a body date far from the SMS's
+/// arrival is not believed, so it must follow the clock).
+String _hnb(DateTime at) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return 'LKR 420.00 credited to Ac No:12202XXXXX22 on '
+      '${two(at.day)}/${two(at.month)}/${two(at.year % 100)} '
+      '${two(at.hour)}:${two(at.minute)}:${two(at.second)} '
+      'Reason:carevan Bal:LKR 519.86';
+}
 
 void main() {
   late List<RawSms> inbox;
@@ -35,7 +45,8 @@ void main() {
     final now = DateTime.now();
     inbox = [
       RawSms('BOC', _boc, now.subtract(const Duration(hours: 2))),
-      RawSms('HNB', _hnb, now.subtract(const Duration(hours: 1))),
+      RawSms('HNB', _hnb(now.subtract(const Duration(hours: 3))),
+          now.subtract(const Duration(hours: 1))),
       RawSms('Dialog', 'Your bill is Rs 900.00', now),
       RawSms('HNB', '723412 is your OTP for LKR 499.00', now),
     ];
@@ -61,7 +72,7 @@ void main() {
 
     final lookBack = DateTime.now().difference(askedSince.single).inDays;
     expect(lookBack, 30);
-    // Sorted by the transaction's own date: HNB's alert says 2 Dec.
+    // Sorted by the transaction's own date: HNB's alert says 3 hours ago.
     expect(p.pending.map((i) => i.bank), ['BOC', 'HNB'],
         reason: 'newest first');
     expect(p.pending.last.type, 'income');
@@ -119,7 +130,7 @@ void main() {
     await p.scan();
     expect(askedSince.length, reads);
 
-    p.clear();
+    await p.clear();
     expect(p.pending, isEmpty);
   });
 
@@ -198,7 +209,7 @@ void main() {
     p = SmsInboxProvider(
       supported: true,
       reader: (since) async {
-        p.clear(); // the user erased while the phone was being read
+        unawaited(p.clear()); // erased while the phone was being read
         return inbox;
       },
       requestPermission: () async => true,
@@ -303,6 +314,29 @@ void main() {
     expect(again.autoAddSince, isNull);
   });
 
+  test(
+      'auto-add asks for notifications when turned on, and stays off if '
+      'they are refused', () async {
+    final p = make();
+    await p.load();
+    var asked = 0;
+
+    final refused = await p.turnOnAutoAdd(askNotifications: () async {
+      asked++;
+      return false;
+    });
+    expect(refused, isFalse);
+    expect(p.autoAdd, isFalse);
+
+    final granted = await p.turnOnAutoAdd(askNotifications: () async {
+      asked++;
+      return true;
+    });
+    expect(granted, isTrue);
+    expect(p.autoAdd, isTrue);
+    expect(asked, 2);
+  });
+
   test('turning reading off, or an erase, also turns auto-add off', () async {
     final p = make();
     await p.load();
@@ -313,11 +347,24 @@ void main() {
 
     await p.enable();
     await p.setAutoAdd(true);
-    p.clear();
+    await p.clear();
     expect(p.autoAdd, isFalse);
     expect(p.loaded, isFalse, reason: 'paused until the store is reloaded');
     await p.load();
     expect(p.loaded, isTrue);
+  });
+
+  test('clear() has dropped the stored auto-add mark by the time it returns',
+      () async {
+    final p = make();
+    await p.load();
+    await p.enable();
+    await p.setAutoAdd(true);
+    await p.clear();
+    expect(p.autoAdd, isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey('sms_auto_since'), isFalse,
+        reason: 'else the next load() turns auto-add back on');
   });
 
   test('undoing an ignore moves the auto-add mark to now', () async {

@@ -70,7 +70,7 @@ class DebtProvider extends ChangeNotifier {
       userId: userId,
       name: name,
       person: person,
-      totalAmount: totalAmount,
+      totalAmount: _cents(totalAmount),
       debtType: debtType,
       dueDate: dueDate,
       notes: notes,
@@ -86,17 +86,24 @@ class DebtProvider extends ChangeNotifier {
     return saved;
   }
 
-  Future<void> recordPayment(String debtId, double amount) async {
+  static double _cents(double v) => (v * 100).round() / 100;
+
+  /// Adds [amount] (negative takes one back) to what is paid, to the cent.
+  /// False, with nothing written, when no debt has [debtId].
+  Future<bool> recordPayment(String debtId, double amount) async {
     final idx = _debts.indexWhere((d) => d.id == debtId);
-    if (idx == -1) return;
-    final updated = _debts[idx].copyWith(
-      paidAmount:
-          (_debts[idx].paidAmount + amount).clamp(0, _debts[idx].totalAmount),
+    if (idx == -1) return false;
+    final debt = _debts[idx];
+    final updated = debt.copyWith(
+      paidAmount: _cents(debt.paidAmount + amount)
+          .clamp(0, debt.totalAmount)
+          .toDouble(),
     );
     await _service.update(updated);
     _debts[idx] = updated;
     notifyListeners();
     await _syncReminders();
+    return true;
   }
 
   /// Records a payment on an ordinary debt and moves the money: an expense
@@ -150,7 +157,7 @@ class DebtProvider extends ChangeNotifier {
   /// A booking that fails takes the payment back off.
   Future<bool> _bookWithPayment(
       DebtModel debt, double amount, Future<bool> Function() book) async {
-    await recordPayment(debt.id, amount);
+    if (!await recordPayment(debt.id, amount)) return false;
     final booked = await book();
     if (!booked) await recordPayment(debt.id, -amount);
     return booked;

@@ -35,6 +35,24 @@ class AppLock {
   /// app, and that pause must not count as leaving it.
   static bool prompting = false;
 
+  /// Whether the phone has a screen lock or biometrics to pass. Swapped in
+  /// tests.
+  @visibleForTesting
+  static Future<bool> Function() deviceSupported = defaultDeviceSupported;
+  static Future<bool> defaultDeviceSupported() => _auth.isDeviceSupported();
+
+  /// The stored setting could not be read. Lock, unless the phone has nothing
+  /// that could unlock it (the lock can only have been turned on with one).
+  static Future<void> failClosed() async {
+    enabled.value = true;
+    try {
+      if (!await deviceSupported()) enabled.value = false;
+    } catch (e) {
+      debugPrint('App lock support check: $e');
+    }
+    await _syncSecure();
+  }
+
   static Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     enabled.value = prefs.getBool(_key) ?? false;
@@ -44,7 +62,7 @@ class AppLock {
     // lock off rather than trap the owner out of their own data.
     if (enabled.value) {
       try {
-        if (!await _auth.isDeviceSupported()) {
+        if (!await deviceSupported()) {
           enabled.value = false;
           await prefs.setBool(_key, false);
         }

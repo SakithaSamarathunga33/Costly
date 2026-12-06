@@ -124,4 +124,65 @@ void main() {
     expect(await receipt.exists(), isFalse);
     expect(await ProfileService().load(), isA<UserModel>());
   });
+
+  group('a profile that will not load', () {
+    test('is reported as a failure, not as "no profile yet"', () async {
+      final service = _FlakyProfileService()..failing = true;
+      final provider = ProfileProvider(service: service);
+
+      await provider.initialize();
+
+      expect(provider.loadFailed, isTrue);
+      expect(provider.isSetUp, isFalse);
+      expect(provider.error, isNotNull);
+    });
+
+    test('a fresh install is not a failure', () async {
+      final provider = ProfileProvider();
+      await provider.initialize();
+      expect(provider.loadFailed, isFalse);
+    });
+
+    test('setup refuses to overwrite a profile that could not be read',
+        () async {
+      final service = _FlakyProfileService()..failing = true;
+      final provider = ProfileProvider(service: service);
+      await provider.initialize();
+
+      final ok = await provider.completeSetup(name: 'Sam', currency: 'LKR');
+
+      expect(ok, isFalse);
+      expect(service.saved, isEmpty);
+    });
+
+    test('initialising again after the disk recovers loads the profile',
+        () async {
+      final service = _FlakyProfileService()..failing = true;
+      final provider = ProfileProvider(service: service);
+      await provider.initialize();
+      service.failing = false;
+      service.stored = UserModel(id: kLocalUserId, name: 'Real');
+
+      await provider.initialize();
+
+      expect(provider.loadFailed, isFalse);
+      expect(provider.isSetUp, isTrue);
+      expect(provider.userName, 'Real');
+    });
+  });
+}
+
+class _FlakyProfileService extends ProfileService {
+  bool failing = false;
+  UserModel? stored;
+  final saved = <UserModel>[];
+
+  @override
+  Future<UserModel?> load() async {
+    if (failing) throw Exception('disk');
+    return stored;
+  }
+
+  @override
+  Future<void> save(UserModel user) async => saved.add(user);
 }

@@ -7,6 +7,7 @@ import '../../providers/profile_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/wallet_provider.dart';
+import '../../utils/category_dependents.dart';
 import '../../utils/category_order.dart';
 import '../../utils/top_toast.dart';
 import '../inputs/category_selector.dart';
@@ -128,6 +129,7 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
         type: type,
       ),
       onUpdateCategory: (type, option, r) async {
+        final shared = cats.nameTaken(option.name, type, exceptId: option.id);
         final ok = await cats.updateCustomCategory(
           userId: auth.userId,
           categoryId: option.id!,
@@ -135,20 +137,25 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
           icon: r.iconKey,
           color: r.colorValue,
           type: type,
+          keepRelated: shared,
         );
-        if (ok && option.name != r.name) {
+        if (ok && !shared && option.name != r.name) {
           await txProvider.renameCategoryInTransactions(
             userId: auth.userId,
             oldCategory: option.name,
             newCategory: r.name,
             type: type,
           );
+          if (mounted) await reloadCategoryDependents(this.context);
         }
         return ok;
       },
       onDeleteCategory: (type, option) async {
-        final deleted = await txProvider.deleteTransactionsByCategory(
-            auth.userId, option.name, type);
+        // An old duplicate name: its rows belong to the other category too.
+        final shared = cats.nameTaken(option.name, type, exceptId: option.id);
+        final deleted = shared ||
+            await txProvider.deleteTransactionsByCategory(
+                auth.userId, option.name, type);
         if (!deleted) {
           if (mounted) {
             showTopToast(
@@ -157,8 +164,10 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
           }
           return false;
         }
-        return cats.deleteCustomCategory(
-            userId: auth.userId, categoryId: option.id!);
+        final ok = await cats.deleteCustomCategory(
+            userId: auth.userId, categoryId: option.id!, keepRelated: shared);
+        if (ok && mounted) await reloadCategoryDependents(this.context);
+        return ok;
       },
       onSubmit: (result) async {
         final ok = await widget.onSubmit(context, result);

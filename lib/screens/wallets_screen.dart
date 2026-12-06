@@ -114,12 +114,21 @@ class WalletsScreen extends StatelessWidget {
     final rows =
         tx.rowCountForWallet(w.id, defaultId: wallets.defaultWallet.id) +
             recurring.templateCountForWallet(w.id);
+    // Mirrors TransactionProvider.moveWalletRows: a transfer between the two
+    // wallets would run from one to itself, so it is deleted, not moved.
+    final folded = tx.allTransactions
+        .where((t) =>
+            t.isTransfer &&
+            {t.walletId, t.toWalletId}.containsAll([w.id, target.id]))
+        .length;
     final ok = await showConfirmDialog(
       context,
       title: 'Delete "${w.name}"?',
       message: rows == 0
           ? 'Its opening balance goes with it.'
-          : 'Its $rows transaction${rows == 1 ? '' : 's'} and templates move to "${target.name}". Its opening balance goes with it.',
+          : 'Its $rows transaction${rows == 1 ? '' : 's'} and templates move to "${target.name}". '
+              '${folded == 0 ? '' : '$folded transfer${folded == 1 ? '' : 's'} between them will be deleted. '}'
+              'Its opening balance goes with it.',
       confirmLabel: 'Delete',
       destructive: true,
     );

@@ -42,6 +42,10 @@ class AppTheme {
       textTheme: AppTypography.textTheme(brightness),
       extensions: [c],
       splashFactory: InkSparkle.splashFactory,
+      // InkWell rows (and AppCard) only get Material's faint default focus
+      // overlay; the brand ring colour makes keyboard focus visible.
+      focusColor: c.ring.withValues(alpha: c.isDark ? 0.28 : 0.20),
+      hoverColor: c.ring.withValues(alpha: 0.08),
       // Material Symbols is a variable font. Its defaults (weight 400 at
       // optical size 48) render thin and loose at the 20-24px the app draws
       // icons at, so set the axes once here instead of per icon.

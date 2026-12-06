@@ -1,6 +1,7 @@
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/models/wallet_model.dart';
 import 'package:expense_tracker/providers/profile_provider.dart';
+import 'package:expense_tracker/providers/recurring_transaction_provider.dart';
 import 'package:expense_tracker/providers/transaction_provider.dart';
 import 'package:expense_tracker/providers/wallet_provider.dart';
 import 'package:expense_tracker/screens/wallets_screen.dart';
@@ -133,6 +134,31 @@ void main() {
     await tester.tap(find.text('Cash'));
     await tester.pumpAndSettle();
     expect(find.text('Edit wallet'), findsOneWidget);
+  });
+
+  testWidgets('deleting a wallet warns how many transfers will be deleted',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ProfileProvider()),
+        ChangeNotifierProvider.value(value: tx),
+        ChangeNotifierProvider.value(value: w),
+        ChangeNotifierProvider(create: (_) => RecurringTransactionProvider()),
+      ],
+      child: MaterialApp(theme: AppTheme.dark, home: const WalletsScreen()),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.bySemanticsLabel('Delete Cash'));
+    await tester.pumpAndSettle();
+
+    // The Main -> Cash transfer folds onto one wallet and goes.
+    expect(find.textContaining('1 transfer between them will be deleted'),
+        findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('the Home card shows the same balances', (tester) async {

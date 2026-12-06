@@ -191,7 +191,9 @@ class _SetupScreenState extends State<SetupScreen> {
                             layoutBuilder: (current, previous) => Stack(
                               alignment: Alignment.topCenter,
                               children: [
-                                ...previous,
+                                // The outgoing step fades out silently.
+                                for (final old in previous)
+                                  ExcludeSemantics(child: old),
                                 if (current != null) current
                               ],
                             ),
@@ -306,8 +308,10 @@ class _Heading extends StatelessWidget {
     return Column(
       children: [
         const SizedBox(height: 12),
+        // A live region, so a screen reader announces each new step's title.
         Semantics(
           header: true,
+          liveRegion: true,
           child: Text(title,
               textAlign: TextAlign.center,
               style: AppTypography.displayLarge

@@ -67,11 +67,14 @@ class DebtModel {
     this.category = 'Shopping',
   });
 
+  /// Left to pay, to the cent: float sums such as 218.31 + 672.37 never leave
+  /// a 1e-13 sliver behind.
   double get remainingAmount =>
-      (totalAmount - paidAmount).clamp(0, double.infinity);
+      ((totalAmount - paidAmount) * 100).round().clamp(0, 1 << 52) / 100;
   double get progressPercent =>
       totalAmount > 0 ? (paidAmount / totalAmount * 100).clamp(0, 100) : 0;
-  bool get isSettled => paidAmount >= totalAmount;
+  // Half a cent of slack: money is cents, doubles are not.
+  bool get isSettled => paidAmount >= totalAmount - 0.005;
 
   // ── Pay-later ─────────────────────────────────────────────────────────────
 
@@ -82,11 +85,15 @@ class DebtModel {
   double get installmentAmount =>
       installments > 0 ? (totalAmount / installments * 100).round() / 100 : 0;
 
-  int get paidInstallments => installments == 0
-      ? 0
-      : isSettled
-          ? installments
-          : (paidAmount / installmentAmount).floor().clamp(0, installments);
+  /// Whole installments covered by [paidAmount]. Counted in cents: dividing
+  /// doubles gave 2.999... for 3 parts of 3999.88 and re-showed the third.
+  int get paidInstallments {
+    if (installments == 0) return 0;
+    if (isSettled) return installments;
+    final part = (installmentAmount * 100).round();
+    if (part <= 0) return 0;
+    return ((paidAmount * 100).round() ~/ part).clamp(0, installments);
+  }
 
   /// What the next "Mark paid" books: the equal part, or the remainder on the
   /// final installment.

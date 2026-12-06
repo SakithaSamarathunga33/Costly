@@ -409,8 +409,11 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
         borderSide: BorderSide(color: colors.border));
     final style = AppTypography.moneyStyle(MoneySize.body)
         .copyWith(fontSize: 14, color: colors.textPrimary);
+    // Grows with the text so a long figure is not clipped at 2x.
+    final grow =
+        (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.6);
     return SizedBox(
-      width: width,
+      width: width * grow,
       child: Semantics(
         label: label,
         child: TextField(
@@ -554,7 +557,9 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                   // As wide as the field: a big figure at 2x text shrinks
                   // instead of squeezing the name.
                   SizedBox(
-                    width: 112,
+                    width: 112 *
+                        (MediaQuery.textScalerOf(context).scale(14) / 14)
+                            .clamp(1.0, 1.6),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,

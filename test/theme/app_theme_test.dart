@@ -50,4 +50,17 @@ void main() {
     expect(dark.surfaceContainerHighest, AppColors.dark().border);
     expect(dark.surfaceContainerHighest, isNot(dark.surfaceContainerLow));
   });
+
+  testWidgets('keyboard focus and hover are visible on every InkWell row',
+      (tester) async {
+    for (final (theme, colors) in [
+      (AppTheme.light, AppColors.light()),
+      (AppTheme.dark, AppColors.dark()),
+    ]) {
+      expect(theme.focusColor.a, greaterThanOrEqualTo(0.15));
+      expect(theme.focusColor.withValues(alpha: 1), colors.ring);
+      expect(theme.hoverColor.a, greaterThan(0));
+      expect(theme.hoverColor.withValues(alpha: 1), colors.ring);
+    }
+  });
 }

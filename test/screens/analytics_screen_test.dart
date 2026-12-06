@@ -176,4 +176,40 @@ void main() {
     expect(find.text('2 transactions'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'the trend compares this month so far with the same days of '
+      'last month', (tester) async {
+    tx = TransactionProvider(
+        service: _FakeTx(), clock: () => DateTime(2026, 9, 6));
+    for (final (title, amount, date) in [
+      ('Rent share', 100.0, DateTime(2026, 9, 2)),
+      ('Early Aug', 100.0, DateTime(2026, 8, 3)),
+      ('Late Aug', 800.0, DateTime(2026, 8, 20)),
+    ]) {
+      await tx.addExpense(
+          userId: 'u1',
+          title: title,
+          amount: amount,
+          category: 'Food',
+          date: date);
+    }
+
+    await pump(tester);
+
+    expect(find.text('+0.0%'), findsOneWidget,
+        reason: '100 so far vs 100 over days 1-6, not vs the whole 900');
+    expect(find.text('from last month'), findsOneWidget);
+  });
+
+  testWidgets('opening the date range picker never asserts', (tester) async {
+    await pump(tester);
+
+    await tester
+        .tap(find.text(DateFormat('MMMM yyyy').format(tx.selectedMonth)));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(DateRangePickerDialog), findsOneWidget);
+  });
 }

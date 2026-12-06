@@ -183,33 +183,36 @@ List<Map<String, dynamic>> withOverrides(List<Map<String, dynamic>> builtIns,
   ];
 }
 
+/// Built-in categories by name, for O(1) lookups: expense wins over income
+/// where both have the name ("Other"), as when the lists were scanned in order.
+final Map<String, Map<String, dynamic>> _builtInByName = {
+  for (final c in [...kIncomeCategories, ...kExpenseCategories])
+    c['name'] as String: c,
+};
+
+/// The category [name] resolves to: the user's docs first, so a restyled
+/// built-in (a `builtIn: true` doc of the same name) wins over the constant.
+Map<String, dynamic>? _categoryNamed(
+    String name, List<Map<String, dynamic>> customCategories) {
+  for (final cat in customCategories) {
+    if (cat['name'] == name) return cat;
+  }
+  return _builtInByName[name];
+}
+
 // Helper to get category color. The user's docs come first so a restyled
 // built-in (a `builtIn: true` doc of the same name) wins over the constant.
 Color getCategoryColor(String category,
     [List<Map<String, dynamic>> customCategories = const []]) {
-  for (var cat in [
-    ...customCategories,
-    ...kExpenseCategories,
-    ...kIncomeCategories,
-  ]) {
-    if (cat['name'] == category) {
-      return Color(cat['color'] as int);
-    }
-  }
-  return const Color(0xFF9893B3);
+  final cat = _categoryNamed(category, customCategories);
+  return cat == null ? const Color(0xFF9893B3) : Color(cat['color'] as int);
 }
 
 // Helper to get category icon by category name (checks built-in + optional custom list)
 IconData getCategoryIconByName(String category,
     [List<Map<String, dynamic>> customCategories = const []]) {
-  for (var cat in [
-    ...customCategories,
-    ...kExpenseCategories,
-    ...kIncomeCategories,
-  ]) {
-    if (cat['name'] == category) {
-      return getCategoryIcon(cat['icon'] as String);
-    }
-  }
-  return Symbols.more_horiz_rounded;
+  final cat = _categoryNamed(category, customCategories);
+  return cat == null
+      ? Symbols.more_horiz_rounded
+      : getCategoryIcon(cat['icon'] as String);
 }

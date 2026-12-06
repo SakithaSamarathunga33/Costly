@@ -40,6 +40,14 @@ class BudgetProvider extends ChangeNotifier {
     }
   }
 
+  /// Re-reads the month on screen after a category rename or delete changed
+  /// its limits on disk. Nothing to do before the first fetch.
+  Future<void> reload(String userId) async {
+    final b = _budget;
+    if (b == null) return;
+    await fetchBudget(userId, DateTime(b.year, b.month));
+  }
+
   Future<void> saveBudget({
     required String userId,
     required DateTime month,

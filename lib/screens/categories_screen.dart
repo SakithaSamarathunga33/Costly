@@ -8,6 +8,7 @@ import '../providers/transaction_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../utils/category_dependents.dart';
 import '../utils/constants.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_fab.dart';
@@ -40,31 +41,40 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final uid = context.read<ProfileProvider>().userId;
-      if (uid.isNotEmpty) {
-        context.read<CategoryProvider>().fetchCustomCategories(uid);
-      }
+      if (uid.isEmpty) return;
+      final cats = context.read<CategoryProvider>();
+      cats.fetchCustomCategories(uid).then((_) {
+        if (mounted && cats.error != null) {
+          showTopToast(context, cats.error!, isError: true);
+        }
+      });
     });
   }
 
   Future<void> _add() async {
-    final r = await showCategoryEditorSheet(context);
+    final cats = context.read<CategoryProvider>();
+    final r = await showCategoryEditorSheet(context,
+        nameTaken: (n) => cats.nameTaken(n, _type));
     if (r == null || !mounted) return;
-    final ok = await context.read<CategoryProvider>().addCustomCategory(
+    final ok = await cats.addCustomCategory(
         userId: context.read<ProfileProvider>().userId,
         name: r.name,
         icon: r.iconKey,
         color: r.colorValue,
         type: _type);
     if (mounted && !ok) {
-      showTopToast(context, 'Failed to add category', isError: true);
+      showTopToast(context, cats.error ?? 'Failed to add category',
+          isError: true);
     }
   }
 
   Future<void> _edit(Map<String, dynamic> c) async {
     final custom = c['id'] != null;
     final name = c['name'] as String;
+    final cats = context.read<CategoryProvider>();
     final r = await showCategoryEditorSheet(
       context,
+      nameTaken: (n) => cats.nameTaken(n, _type, exceptId: c['id'] as String?),
       title: 'Edit $name',
       submitLabel: 'Save category',
       initialName: name,
@@ -74,8 +84,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
     if (r == null || !mounted) return;
     final uid = context.read<ProfileProvider>().userId;
-    final cats = context.read<CategoryProvider>();
     final tx = context.read<TransactionProvider>();
+    // An old duplicate name: its rows belong to the other category too, so a
+    // rename takes only the category itself.
+    final shared =
+        custom && cats.nameTaken(name, _type, exceptId: c['id'] as String?);
     final ok = custom
         ? await cats.updateCustomCategory(
             userId: uid,
@@ -83,19 +96,22 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             name: r.name,
             icon: r.iconKey,
             color: r.colorValue,
-            type: _type)
+            type: _type,
+            keepRelated: shared)
         : await cats.saveBuiltInStyle(
             userId: uid,
             name: name,
             icon: r.iconKey,
             color: r.colorValue,
             type: _type);
-    if (ok && custom && r.name != name) {
+    if (ok && custom && !shared && r.name != name) {
       await tx.renameCategoryInTransactions(
           userId: uid, oldCategory: name, newCategory: r.name, type: _type);
+      if (mounted) await reloadCategoryDependents(context);
     }
     if (!mounted) return;
-    showTopToast(context, ok ? 'Category updated' : 'Failed to update category',
+    showTopToast(context,
+        ok ? 'Category updated' : cats.error ?? 'Failed to update category',
         isError: !ok);
   }
 
@@ -104,24 +120,35 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final tx = context.read<TransactionProvider>();
     final cats = context.read<CategoryProvider>();
     final uid = context.read<ProfileProvider>().userId;
+    // Saved before names had to be unique: rows with this name belong to the
+    // other category too, so only the duplicate goes.
+    final shared = cats.nameTaken(name, _type, exceptId: c['id'] as String?);
     final n = tx.allTransactions
         .where((t) => t.type == _type && t.category == name)
         .length;
     final confirmed = await showConfirmDialog(
       context,
       title: 'Delete category?',
-      message: 'Delete "$name": ${switch (n) {
-        0 => 'no transactions use it',
-        1 => '1 transaction will be deleted with it',
-        _ => '$n transactions will be deleted with it',
-      }}. This cannot be undone.',
+      message: shared
+          ? 'Delete this duplicate "$name"? Its transactions, budget limit, '
+              'recurring templates and plans stay with the other "$name".'
+          : 'Delete "$name": ${switch (n) {
+              0 => 'no transactions use it',
+              1 => '1 transaction will be deleted with it',
+              _ => '$n transactions will be deleted with it',
+            }}. Its budget limit is removed, and recurring templates and pay-later '
+              'plans that use it move to Other. This cannot be undone.',
       confirmLabel: 'Delete',
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    final ok = await tx.deleteTransactionsByCategory(uid, name, _type) &&
-        await cats.deleteCustomCategory(
-            userId: uid, categoryId: c['id'] as String);
+    final ok =
+        (shared || await tx.deleteTransactionsByCategory(uid, name, _type)) &&
+            await cats.deleteCustomCategory(
+                userId: uid,
+                categoryId: c['id'] as String,
+                keepRelated: shared);
+    if (ok && mounted) await reloadCategoryDependents(context);
     if (!mounted) return;
     showTopToast(
         context,

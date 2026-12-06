@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:expense_tracker/theme/app_colors.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/glass_bottom_nav.dart';
 import 'package:expense_tracker/widgets/inputs/amount_input.dart';
 import 'package:expense_tracker/widgets/money/balance_hero_card.dart';
 import 'package:expense_tracker/widgets/money/money_text.dart';
-import 'package:expense_tracker/widgets/money/stat_card.dart';
 import 'package:expense_tracker/widgets/money/transaction_tile.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -29,63 +27,24 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
-    testWidgets('hero card at 2x ($mode)', (tester) async {
+    testWidgets('home balance at 2x ($mode)', (tester) async {
       await pump(
         tester,
         () => SingleChildScrollView(
           padding: const EdgeInsets.all(20),
-          child: BalanceHeroCard(
+          child: AuroraBalance(
             balance: 1234567.89,
             series: const [800, 900, 1100, 1250.5],
             period: BalancePeriod.month,
             onPeriodChanged: (_) {},
+            income: 1234567.5,
+            expenses: 987654.25,
             changePercent: 8.4,
             changeCaption: 'over 3 months',
             currencySymbol: 'Rs',
+            onToggleHidden: () {},
           ),
         ),
-      );
-    });
-
-    testWidgets('stat cards at 2x ($mode)', (tester) async {
-      await pump(
-        tester,
-        () => Builder(builder: (context) {
-          final colors = context.colors;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: StatCard(
-                      label: 'Income',
-                      amount: 1234567.5,
-                      currencySymbol: 'Rs',
-                      tone: colors.income,
-                      icon: Symbols.south_west_rounded,
-                      deltaPercent: 12.5,
-                      deltaCaption: 'vs Sep',
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: StatCard(
-                      label: 'Expenses',
-                      amount: 987654.25,
-                      currencySymbol: 'Rs',
-                      tone: colors.expense,
-                      icon: Symbols.north_east_rounded,
-                      deltaPercent: -3.2,
-                      deltaCaption: 'vs Sep',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
       );
     });
 

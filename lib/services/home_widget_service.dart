@@ -22,14 +22,23 @@ class HomeWidgetSync {
   final Future<void> Function(String key, String? value) _save;
   final Future<void> Function() _refresh;
 
+  /// What the widget was last given; providers notify on every month switch
+  /// and edit, and most of those leave these figures as they were.
+  String? _lastSent;
+
   Future<void> push({WidgetFigures? figures, required bool locked}) async {
     final show = figures != null && !locked;
+    final key = locked
+        ? 'locked'
+        : '${figures?.month}|${figures?.spent}|${figures?.balance}';
+    if (key == _lastSent) return;
     await _save(
         'state', locked ? 'locked' : (figures == null ? 'signed_out' : 'ok'));
     await _save('month', show ? figures.month : null);
     await _save('spent', show ? figures.spent : null);
     await _save('balance', show ? figures.balance : null);
     await _refresh();
+    _lastSent = key; // only after it worked, so a failure is retried
   }
 }
 
@@ -55,11 +64,15 @@ WidgetPush? decideWidgetPush({
   required bool authBusy,
   required bool txBusy,
   required bool txLoaded,
+  bool txFailed = false,
   required WidgetFigures Function() figures,
 }) {
   if (locked) return const WidgetPush(null, true, true);
   if (authBusy) return null;
   if (!loggedIn) return const WidgetPush(null, false, true);
+  // Nothing loaded (say a refetch after an erase failed): the widget's last
+  // figures are stale, so take them down rather than leave them up.
+  if (txFailed) return const WidgetPush(null, false, true);
   if (txBusy || !txLoaded) return null;
   return WidgetPush(figures(), false, false);
 }

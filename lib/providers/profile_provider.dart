@@ -11,12 +11,16 @@ import '../utils/friendly_error.dart';
 /// The person using this install. There are no accounts or passwords: the
 /// profile is created by the setup screens and lives on the phone.
 class ProfileProvider extends ChangeNotifier {
-  final ProfileService _service = ProfileService();
+  ProfileProvider({ProfileService? service})
+      : _service = service ?? ProfileService();
+
+  final ProfileService _service;
 
   UserModel? _user;
   bool _isLoading = false;
   String? _error;
   bool _isInitialized = false;
+  bool _loadFailed = false;
 
   UserModel? get user => _user;
   bool get isLoading => _isLoading;
@@ -25,6 +29,11 @@ class ProfileProvider extends ChangeNotifier {
   /// False until the setup screens have saved a profile.
   bool get isSetUp => _user != null;
   bool get isInitialized => _isInitialized;
+
+  /// True when the saved profile could not be read (the database would not
+  /// open). Not the same as a fresh install: [isSetUp] is false in both, but
+  /// only a fresh install may run setup. Setup would overwrite the real profile.
+  bool get loadFailed => _loadFailed;
   String get userId => _user?.id ?? '';
   String get userName => _user?.name ?? 'User';
   String? get userProfilePicUrl => _user?.profilePicUrl;
@@ -42,6 +51,8 @@ class ProfileProvider extends ChangeNotifier {
   /// Loads the saved profile, if setup has been done.
   Future<void> initialize() async {
     _isLoading = true;
+    _error = null;
+    _loadFailed = false;
     notifyListeners();
 
     try {
@@ -54,6 +65,8 @@ class ProfileProvider extends ChangeNotifier {
     try {
       _user = await _service.load();
     } catch (e) {
+      debugPrint('Profile load: $e');
+      _loadFailed = true;
       _error = friendlyError(e, "Couldn't load your profile");
     } finally {
       _isLoading = false;
@@ -86,6 +99,10 @@ class ProfileProvider extends ChangeNotifier {
     required String currency,
   }) =>
       _run(() async {
+        if (_loadFailed) {
+          throw Exception(
+              "Your saved profile couldn't be read. Restart Costly and try again");
+        }
         if (name.trim().isEmpty) throw Exception('Enter your name');
         final user =
             UserModel(id: kLocalUserId, name: name.trim(), currency: currency);

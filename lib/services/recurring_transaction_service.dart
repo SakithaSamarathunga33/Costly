@@ -38,6 +38,15 @@ class RecurringTransactionService {
     await committed((db) => _store.record(model.id).put(db, model.toMap()));
   }
 
+  /// Saves several templates in one transaction: all of them or none.
+  Future<void> updateAll(List<RecurringTransactionModel> models) async {
+    await committed((db) => db.transaction((txn) async {
+          for (final m in models) {
+            await _store.record(m.id).put(txn, m.toMap());
+          }
+        }));
+  }
+
   /// Books [rows] (ids from [RecurringTransactionModel.rowId]) and saves the
   /// advanced [template] in one transaction, so `nextDueDate` can never move
   /// without its rows.

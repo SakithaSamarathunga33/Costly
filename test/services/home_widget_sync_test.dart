@@ -46,6 +46,47 @@ void main() {
     expect(saved['balance'], isNull);
   });
 
+  test('an unchanged push is skipped, a changed one goes out', () async {
+    await sync.push(figures: figures, locked: false);
+    await sync.push(figures: figures, locked: false);
+    await sync.push(
+        figures: const WidgetFigures('September', 'Rs 42,300', 'Rs 118,000'),
+        locked: false);
+    expect(refreshes, 1, reason: 'five platform calls only on a change');
+
+    await sync.push(
+        figures: const WidgetFigures('September', 'Rs 43,000', 'Rs 118,000'),
+        locked: false);
+    expect(refreshes, 2);
+    expect(saved['spent'], 'Rs 43,000');
+
+    // Lock, then the same figures again: the widget must show them again.
+    await sync.push(figures: figures, locked: true);
+    await sync.push(figures: figures, locked: true);
+    expect(refreshes, 3);
+    await sync.push(
+        figures: const WidgetFigures('September', 'Rs 43,000', 'Rs 118,000'),
+        locked: false);
+    expect(refreshes, 4);
+    expect(saved['state'], 'ok');
+  });
+
+  test('a failed push is retried, not remembered as sent', () async {
+    var fail = true;
+    final flaky = HomeWidgetSync(
+      save: (k, v) async => saved[k] = v,
+      refresh: () async {
+        refreshes++;
+        if (fail) throw Exception('widget gone');
+      },
+    );
+    await expectLater(
+        flaky.push(figures: figures, locked: false), throwsException);
+    fail = false;
+    await flaky.push(figures: figures, locked: false);
+    expect(refreshes, 2);
+  });
+
   group('decideWidgetPush', () {
     WidgetPush? decide({
       bool locked = false,
@@ -53,6 +94,7 @@ void main() {
       bool authBusy = false,
       bool txBusy = false,
       bool txLoaded = true,
+      bool txFailed = false,
     }) =>
         decideWidgetPush(
           locked: locked,
@@ -60,8 +102,17 @@ void main() {
           authBusy: authBusy,
           txBusy: txBusy,
           txLoaded: txLoaded,
+          txFailed: txFailed,
           figures: () => figures,
         );
+
+    test('a failed fetch (say after an erase) hides the old figures at once',
+        () {
+      final p = decide(txLoaded: false, txFailed: true);
+      expect(p, isNotNull);
+      expect(p!.figures, isNull);
+      expect(p.immediate, isTrue);
+    });
 
     test('app lock hides the figures at once, even mid-startup', () {
       final p = decide(locked: true, authBusy: true, txBusy: true);

@@ -176,6 +176,8 @@ void main() {
 
   testWidgets('backing out of the sheet keeps the row', (tester) async {
     await pumpScreen(tester);
+    await tester.ensureVisible(find.text('POS/ATM Transaction'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('POS/ATM Transaction'));
     await tester.pumpAndSettle();
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
@@ -185,6 +187,8 @@ void main() {
 
   testWidgets('swipe ignores a row', (tester) async {
     await pumpScreen(tester);
+    await tester.ensureVisible(find.text('POS/ATM Transaction'));
+    await tester.pumpAndSettle();
     await tester.drag(find.text('POS/ATM Transaction'), const Offset(-600, 0));
     await tester.pumpAndSettle();
     expect(find.text('POS/ATM Transaction'), findsNothing);

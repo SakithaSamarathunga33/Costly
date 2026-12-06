@@ -13,6 +13,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/attempt_write.dart';
+import '../utils/sms_auto_add.dart';
+import '../services/notification_service.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
@@ -89,6 +91,8 @@ class SmsInboxScreen extends StatelessWidget {
     final colors = context.colors;
     final inbox = context.watch<SmsInboxProvider>();
     final pending = inbox.pending;
+    // One lookup set per change of the transactions, shared by every row.
+    final booked = bookedIndexOf(context.watch<TransactionProvider>());
     return AppScaffold(
       aurora: const AuroraPageHeader(
         title: 'From bank SMS',
@@ -149,6 +153,7 @@ class SmsInboxScreen extends StatelessWidget {
                           color: colors.border),
                       _ItemRow(
                         item: item,
+                        duplicate: booked.contains(item),
                         onAdd: () => _add(context, item),
                         onIgnore: () => _ignore(context, item),
                       ),
@@ -280,10 +285,17 @@ class _SwitchCard extends StatelessWidget {
 }
 
 class _ItemRow extends StatelessWidget {
-  const _ItemRow(
-      {required this.item, required this.onAdd, required this.onIgnore});
+  const _ItemRow({
+    required this.item,
+    required this.duplicate,
+    required this.onAdd,
+    required this.onIgnore,
+  });
 
   final SmsItem item;
+
+  /// Looks already entered by hand (same type, day and amount).
+  final bool duplicate;
   final VoidCallback onAdd;
   final Future<bool> Function() onIgnore;
 
@@ -291,8 +303,6 @@ class _ItemRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final profile = context.watch<ProfileProvider>();
-    final duplicate = alreadyBooked(
-        item, context.watch<TransactionProvider>().allTransactions);
     final symbol = item.currency == profile.userCurrency
         ? profile.currencySymbol
         : '${item.currency} ';
@@ -419,6 +429,9 @@ class _AutoAddSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final inbox = context.watch<SmsInboxProvider>();
+    final profile = context.watch<ProfileProvider>();
+    final limit = '${profile.userCurrency} '
+        '${NumberFormat.decimalPattern().format(autoAddCeiling(profile.userCurrency))}';
     final linked = context
         .watch<WalletProvider>()
         .wallets
@@ -445,7 +458,19 @@ class _AutoAddSection extends StatelessWidget {
                   // Nothing to add to until a wallet is linked to a bank.
                   onChanged: linked.isEmpty && !inbox.autoAdd
                       ? null
-                      : (on) => inbox.setAutoAdd(on),
+                      : (on) async {
+                          if (!on) return inbox.setAutoAdd(false);
+                          final ok = await inbox.turnOnAutoAdd(
+                              askNotifications:
+                                  NotificationService().requestPermission);
+                          if (!ok && context.mounted) {
+                            showTopToast(
+                                context,
+                                'Allow notifications for Costly first: '
+                                'each automatic booking is announced',
+                                isError: true);
+                          }
+                        },
                 ),
               ],
             ),
@@ -459,7 +484,7 @@ class _AutoAddSection extends StatelessWidget {
                   : 'New alerts from ${linked.map((w) => w.name).join(', ')} '
                       'are added to that wallet as they arrive, tagged #sms, '
                       'and you get a notification. Alerts from before you '
-                      'turned this on, over Rs 100,000, in another currency, '
+                      'turned this on, over $limit, in another currency, '
                       'or that look already added still wait here. SMS can '
                       'be faked, so check #sms in Activity now and then.',
               style: AppTypography.bodySmall

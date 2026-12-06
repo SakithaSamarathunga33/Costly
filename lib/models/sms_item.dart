@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart' show DateUtils;
-
 import '../services/database_service.dart' show kLocalUserId;
 import '../utils/sms_parser.dart';
 import 'transaction_model.dart';
@@ -75,6 +73,7 @@ class SmsItem {
         bank is String &&
         kSmsBanks.containsKey(bank) &&
         amount is num &&
+        amount.isFinite &&
         amount > 0 &&
         currency is String &&
         RegExp(r'^[A-Z]{3}$').hasMatch(currency) &&
@@ -149,7 +148,27 @@ String smsItemId(String sender, String body, DateTime receivedAt) {
 /// that amount counts too: a "credited" alert is often the other end of a
 /// transfer the user entered between their own wallets.
 bool alreadyBooked(SmsItem item, Iterable<TransactionModel> transactions) =>
-    transactions.any((t) =>
-        (t.type == item.type || t.type == 'transfer') &&
-        (t.amount - item.amount).abs() < 0.005 &&
-        DateUtils.isSameDay(t.date, item.date));
+    BookedIndex(transactions).contains(item);
+
+/// [alreadyBooked] for many alerts at once: one pass over the transactions,
+/// then each lookup is a set hit instead of a scan of every row.
+class BookedIndex {
+  BookedIndex(Iterable<TransactionModel> transactions) {
+    for (final t in transactions) {
+      if (t.type == 'transfer') {
+        _keys.add(_key('expense', t.date, t.amount));
+        _keys.add(_key('income', t.date, t.amount));
+      } else {
+        _keys.add(_key(t.type, t.date, t.amount));
+      }
+    }
+  }
+
+  final _keys = <String>{};
+
+  bool contains(SmsItem item) =>
+      _keys.contains(_key(item.type, item.date, item.amount));
+
+  static String _key(String type, DateTime day, double amount) =>
+      '$type|${day.year}-${day.month}-${day.day}|${(amount * 100).round()}';
+}

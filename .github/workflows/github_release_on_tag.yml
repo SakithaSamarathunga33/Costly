@@ -56,6 +56,9 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          # Nothing later pushes or fetches: the release action uses GITHUB_TOKEN
+          # from its own env, and release_notes.sh only reads local history.
+          persist-credentials: false
           ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
       - name: Parse tag
@@ -153,6 +156,14 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      # A red analyzer or test suite must stop the release before anything is
+      # built, signed or published. Infos (style hints) do not block.
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
 
       - name: Build release APK
         env:

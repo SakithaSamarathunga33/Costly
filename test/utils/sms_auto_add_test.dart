@@ -107,16 +107,26 @@ void main() {
 
   group('canAutoAdd', () {
     final since = DateTime(2026, 12, 5, 8);
+    final now = DateTime(2026, 12, 6, 10);
 
     bool can(SmsItem i, {List<TransactionModel> booked = const []}) =>
-        canAutoAdd(i, since: since, homeCurrency: 'LKR', booked: booked);
+        canAutoAdd(i,
+            since: since,
+            homeCurrency: 'LKR',
+            booked: BookedIndex(booked),
+            now: now);
 
     test('a confident home-currency alert after the switch qualifies', () {
       expect(can(alert()), isTrue);
     });
 
     test('off, older than the switch, fallback, foreign or handled: no', () {
-      expect(canAutoAdd(alert(), since: null, homeCurrency: 'LKR', booked: []),
+      expect(
+          canAutoAdd(alert(),
+              since: null,
+              homeCurrency: 'LKR',
+              booked: BookedIndex(const []),
+              now: now),
           isFalse);
       expect(can(alert(date: DateTime(2026, 12, 4))), isFalse);
       expect(can(alert(confident: false)), isFalse);
@@ -129,13 +139,45 @@ void main() {
         id: 'sms_1_0000abcd',
         bank: 'PABC',
         type: 'expense',
-        amount: kAutoAddMaxAmount + 1,
+        amount: autoAddCeiling('LKR') + 1,
         currency: 'LKR',
         title: 'Big',
         date: DateTime(2026, 12, 5, 9),
         confident: true,
       );
       expect(can(big), isFalse);
+    });
+
+    test('an alert dated in the future waits for review', () {
+      // A spoofed alert stating 2099 must not be booked in 2099.
+      expect(can(alert(date: DateTime(2099, 1, 1))), isFalse);
+      expect(can(alert(date: now.add(const Duration(days: 2)))), isFalse);
+      // Clock skew of under a day is fine.
+      expect(can(alert(date: now.add(const Duration(hours: 5)))), isTrue);
+    });
+
+    test('the ceiling follows the currency', () {
+      SmsItem usd(double amount) => SmsItem(
+            id: 'sms_1_0000abcd',
+            bank: 'HNB',
+            type: 'expense',
+            amount: amount,
+            currency: 'USD',
+            title: 'Shop',
+            date: DateTime(2026, 12, 5, 9),
+            confident: true,
+          );
+      bool canUsd(double a) => canAutoAdd(usd(a),
+          since: since,
+          homeCurrency: 'USD',
+          booked: BookedIndex(const []),
+          now: now);
+      expect(canUsd(400), isTrue);
+      expect(canUsd(600), isFalse, reason: '100,000 USD is not a daily buy');
+      expect(autoAddCeiling('LKR'), 100000);
+      expect(autoAddCeiling('INR'), lessThan(100000));
+      expect(autoAddCeiling('???'), lessThanOrEqualTo(500),
+          reason: 'unknown currencies get the cautious default');
     });
 
     test('a hand-entered transfer of the same amount counts as entered', () {
@@ -162,6 +204,35 @@ void main() {
         date: DateTime(2026, 12, 5, 18),
       );
       expect(can(alert(), booked: [manual]), isFalse);
+    });
+  });
+
+  group('BookedIndex', () {
+    TransactionModel tx(String type, double amount, DateTime date) =>
+        TransactionModel(
+          id: 't',
+          userId: 'local',
+          title: 'x',
+          amount: amount,
+          type: type,
+          category: 'Other',
+          date: date,
+        );
+
+    test('matches type, day and cents like alreadyBooked', () {
+      final item = alert();
+      final day = DateTime(2026, 12, 5, 20);
+      expect(BookedIndex([tx('expense', 1380, day)]).contains(item), isTrue);
+      expect(
+          BookedIndex([tx('expense', 1380.004, day)]).contains(item), isTrue);
+      expect(BookedIndex([tx('expense', 1380.5, day)]).contains(item), isFalse);
+      expect(BookedIndex([tx('income', 1380, day)]).contains(item), isFalse);
+      expect(
+          BookedIndex([tx('expense', 1380, DateTime(2026, 12, 6))])
+              .contains(item),
+          isFalse);
+      expect(BookedIndex([tx('transfer', 1380, day)]).contains(item), isTrue);
+      expect(BookedIndex(const []).contains(item), isFalse);
     });
   });
 

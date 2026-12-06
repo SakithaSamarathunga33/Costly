@@ -126,8 +126,10 @@ class _TransactionTileState extends State<TransactionTile>
 
   @override
   Widget build(BuildContext context) {
+    // Only spending shows a shop: "Daraz refund" is income, not a purchase.
     final shop =
-        widget.type == MoneyType.transfer ? null : shopForTitle(widget.title);
+        widget.type == MoneyType.expense ? shopForTitle(widget.title) : null;
+    final shownTags = widget.tags.take(2).toList();
     final colors = context.colors;
     // Soft red with "−" for expenses, green with "+" for income; transfers
     // move money between wallets, so they stay neutral.
@@ -145,7 +147,8 @@ class _TransactionTileState extends State<TransactionTile>
           '${MoneyText.spoken(widget.type, widget.amount, widget.currencySymbol)}'
           '${widget.recurring ? ', recurring' : ''}'
           '${widget.split ? ', split' : ''}'
-          '${widget.hasReceipt ? ', has receipt' : ''}',
+          '${widget.hasReceipt ? ', has receipt' : ''}'
+          '${shownTags.isEmpty ? '' : ', tags ${shownTags.map((t) => '#$t').join(' ')}'}',
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
       customSemanticsActions: {
@@ -153,6 +156,12 @@ class _TransactionTileState extends State<TransactionTile>
           const CustomSemanticsAction(label: 'Select'): widget.onSelect!,
         if (widget.onDelete != null && !widget.selectionMode)
           const CustomSemanticsAction(label: 'Delete'): widget.onDelete!,
+        // The chips are visual only (the row hides its children from
+        // assistive tech), so each tag gets an action instead.
+        if (widget.onTagTap != null)
+          for (final t in shownTags)
+            CustomSemanticsAction(label: 'Filter by #$t'): () =>
+                widget.onTagTap!(t),
       },
       excludeSemantics: true,
       child: InkWell(
@@ -208,8 +217,7 @@ class _TransactionTileState extends State<TransactionTile>
                         ),
                         const SizedBox(width: 12),
                       ],
-                      // A row titled after a shop shows the shop; transfers
-                      // never do.
+                      // An expense titled after a shop shows the shop.
                       if (shop != null)
                         ShopLogo(shop: shop)
                       else
@@ -269,7 +277,7 @@ class _TransactionTileState extends State<TransactionTile>
                                   style: AppTypography.bodySmall
                                       .copyWith(color: colors.textSecondary),
                                 ),
-                                for (final t in widget.tags.take(2))
+                                for (final t in shownTags)
                                   Padding(
                                     padding: const EdgeInsets.only(left: 6),
                                     child: GestureDetector(

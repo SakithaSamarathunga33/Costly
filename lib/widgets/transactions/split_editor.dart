@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
+import '../../utils/money_input.dart';
 import '../../utils/split.dart';
 import '../inputs/app_text_field.dart';
 import '../inputs/category_selector.dart';
@@ -17,7 +18,12 @@ class SplitEditor extends StatefulWidget {
     required this.options,
     required this.currencySymbol,
     required this.onChanged,
+    this.initialParts = const [],
   });
+
+  /// Parts typed before (the form keeps them while the user steps back to
+  /// the amount), so returning here does not start over.
+  final List<SplitPart> initialParts;
 
   final double total;
   final List<CategoryOption> options;
@@ -29,22 +35,30 @@ class SplitEditor extends StatefulWidget {
 }
 
 class _Row {
-  _Row(this.category);
+  _Row(this.category, [double amount = 0])
+      : amount = moneyController(amount <= 0 ? '' : _text(amount));
   String category;
-  final amount = TextEditingController();
+  final TextEditingController amount;
+
+  static String _text(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 }
 
 class _SplitEditorState extends State<SplitEditor> {
-  late final List<_Row> _rows = [
-    for (var i = 0; i < 2; i++)
-      _Row(widget.options.isEmpty
-          ? ''
-          : widget.options[i < widget.options.length ? i : 0].name),
-  ];
+  late final List<_Row> _rows = widget.initialParts.length >= 2
+      ? [for (final p in widget.initialParts) _Row(p.category, p.amount)]
+      : [
+          for (var i = 0; i < 2; i++)
+            _Row(widget.options.isEmpty
+                ? ''
+                : widget.options[i < widget.options.length ? i : 0].name),
+        ];
 
+  /// Whole cents, so the saved parts always add up the way they read.
   List<SplitPart> get _parts => [
         for (final r in _rows)
-          SplitPart(r.category, double.tryParse(r.amount.text.trim()) ?? 0),
+          SplitPart(
+              r.category, toCents(double.tryParse(r.amount.text.trim()) ?? 0)),
       ];
 
   @override

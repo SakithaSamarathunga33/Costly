@@ -19,6 +19,7 @@ import '../widgets/app_animations.dart';
 import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
+import '../widgets/feedback/load_error_state.dart';
 import '../widgets/feedback/skeleton_loader.dart';
 import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/active_filter_banner.dart';
@@ -387,6 +388,18 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                           SliverList.builder(
                               itemCount: 6,
                               itemBuilder: (_, __) => const SkeletonListTile())
+                        else if (txProvider.loadFailed)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: LoadErrorState(
+                                title: "Couldn't load your transactions",
+                                message: 'Your records have not changed.',
+                                onRetry: () => txProvider.fetchTransactions(
+                                    context.read<ProfileProvider>().userId),
+                              ),
+                            ),
+                          )
                         else if (filtered.isEmpty)
                           SliverFillRemaining(
                             hasScrollBody: false,
@@ -522,12 +535,15 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Activity',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.screenTitle
-                                .copyWith(color: colors.textPrimary),
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'Activity',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.screenTitle
+                                  .copyWith(color: colors.textPrimary),
+                            ),
                           ),
                           Text(
                             'All your income and expenses',
@@ -550,7 +566,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                     const SizedBox(width: 8),
                     CircleIconButton(
                       icon: Symbols.filter_list_rounded,
-                      label: 'Filters',
+                      label: _filters.isActive ? 'Filters, active' : 'Filters',
                       glass: true,
                       badge: _filters.isActive,
                       onTap: () => _openFilters(p),
@@ -573,7 +589,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   Widget _pill(String text, {IconData? icon, required Color ink}) {
     final colors = context.colors;
     return Container(
-      constraints: const BoxConstraints(minHeight: 40),
+      constraints: const BoxConstraints(minHeight: 44),
       padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
       decoration: BoxDecoration(
         // Frosted, like Home's chips: the pills sit on the aurora.
@@ -716,18 +732,18 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   Widget _searchSummary(List<TransactionModel> results, String symbol) {
     final colors = context.colors;
     final total = results.fold(0.0, (s, t) => s + t.amount);
+    // 75% ink, not textSecondary: AA on the aurora.
+    final onAurora = colors.textPrimary.withValues(alpha: 0.75);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text('${results.length} result${results.length == 1 ? '' : 's'}',
-              style: AppTypography.bodySmall
-                  .copyWith(color: colors.textSecondary)),
+              style: AppTypography.bodySmall.copyWith(color: onAurora)),
           RichText(
             text: TextSpan(
-              style:
-                  AppTypography.bodySmall.copyWith(color: colors.textSecondary),
+              style: AppTypography.bodySmall.copyWith(color: onAurora),
               children: [
                 TextSpan(
                   text:

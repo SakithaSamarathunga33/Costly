@@ -95,6 +95,13 @@ class _DayCard extends StatelessWidget {
   }
 }
 
+// One DateFormat per clock style, not one per visible row.
+final _timeFormats = <String, DateFormat>{};
+
+DateFormat _timeFormat(bool use24Hour) => _timeFormats.putIfAbsent(
+    '${Intl.defaultLocale}|$use24Hour',
+    () => DateFormat(use24Hour ? 'HH:mm' : 'h:mm a'));
+
 class _Row extends StatelessWidget {
   const _Row({
     required this.tx,
@@ -131,8 +138,7 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final time = DateFormat(
-            MediaQuery.alwaysUse24HourFormatOf(context) ? 'HH:mm' : 'h:mm a')
+    final time = _timeFormat(MediaQuery.alwaysUse24HourFormatOf(context))
         .format(tx.date);
     String wallet(String? id) => walletNames[id ?? defaultWalletId] ?? 'Wallet';
     final subtitle = tx.isTransfer

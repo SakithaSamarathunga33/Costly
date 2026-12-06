@@ -45,6 +45,41 @@ void main() {
     expect(result!.iconKey, 'restaurant');
   });
 
+  testWidgets('a taken name shows an error and keeps Save off', (tester) async {
+    CategoryEditorResult? result;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () async => result = await showCategoryEditorSheet(
+                context,
+                nameTaken: (n) => n.toLowerCase() == 'food'),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'FOOD');
+    await tester.pump();
+    expect(find.text('You already have a category with this name'),
+        findsOneWidget);
+    await tester.tap(find.text('Add category'));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+
+    await tester.enterText(find.byType(TextField), 'Pets');
+    await tester.pump();
+    expect(
+        find.text('You already have a category with this name'), findsNothing);
+    await tester.tap(find.text('Add category'));
+    await tester.pumpAndSettle();
+    expect(result!.name, 'Pets');
+  });
+
   testWidgets('wallets can link a bank: name fills in, last 4 digits kept',
       (tester) async {
     tester.view.physicalSize = const Size(1080, 3200);

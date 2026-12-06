@@ -88,8 +88,8 @@ class WriteFailures {
 Future<T> committed<T>(Future<T> Function(Database db) write) async {
   try {
     return await write(await LocalDb.db);
-  } catch (e) {
-    debugPrint('Local write failed: $e');
+  } catch (e, stack) {
+    debugPrint('Local write failed: $e\n$stack');
     WriteFailures.report(e);
     rethrow;
   }

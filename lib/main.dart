@@ -261,6 +261,32 @@ void installErrorHandling() {
   }
 }
 
+/// Runs one start-up task so its failure cannot stop the app from opening.
+/// The error is logged with its stack; [onFailure] picks the safe default.
+/// True when the task finished.
+@visibleForTesting
+Future<bool> guardedInit(String name, Future<void> Function() task,
+    {FutureOr<void> Function()? onFailure}) async {
+  try {
+    await task();
+    return true;
+  } catch (e, stack) {
+    reportError(e, stack, source: 'startup:$name');
+    await onFailure?.call();
+    return false;
+  }
+}
+
+/// Runs [task], and once more if it throws (a busy plugin at cold start).
+@visibleForTesting
+Future<void> retryOnce(Future<void> Function() task) async {
+  try {
+    await task();
+  } catch (_) {
+    await task();
+  }
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   installErrorHandling();
@@ -269,16 +295,23 @@ void main() async {
   // styles the app never uses would be bundled whole.
   MaterialSymbolsBase.forceCompileTimeTreeShaking();
   final themeProvider = ThemeProvider();
-  // Independent start-up work runs together instead of one after another.
+  // Independent start-up work runs together instead of one after another,
+  // each guarded: one failing must not leave the app without a window.
   await Future.wait([
-    LocalPhotos.init(),
-    NotificationService().init(),
-    themeProvider.init(),
-    AppLock.init(),
+    guardedInit('photos', LocalPhotos.init),
+    guardedInit('notifications', NotificationService().init),
+    guardedInit('theme', themeProvider.init),
+    // Fail closed: if the stored lock setting cannot be read (twice), the app
+    // stays behind the lock rather than opening to anyone.
+    guardedInit('app lock', () => retryOnce(AppLock.init),
+        onFailure: AppLock.failClosed),
   ]);
   unawaited(deleteStatements());
-  unawaited(TransactionService().sweepOrphanReceipts());
   runApp(ExpenseTrackerApp(themeProvider: themeProvider));
+  // After the first frame: the sweep reads receipts from the database, which
+  // the splash has no need to wait for.
+  WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(TransactionService().sweepOrphanReceipts()));
 }
 
 final _navigatorKey = GlobalKey<NavigatorState>();

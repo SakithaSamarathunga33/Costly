@@ -142,4 +142,72 @@ void main() {
     expect(find.text('Today'), findsOneWidget);
     expect(find.byType(DecoratedSliver), findsOneWidget);
   });
+
+  testWidgets('a failed load shows Retry, not "No transactions yet"',
+      (tester) async {
+    final failing = TransactionProvider(service: _FailingFetch());
+    await failing.fetchTransactions('u1');
+    tx = failing;
+
+    await pump(tester);
+
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('No transactions yet.'), findsNothing);
+  });
+
+  testWidgets('the Filters button is plain while no filter is on',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+
+    expect(find.bySemanticsLabel('Filters'), findsOneWidget);
+    expect(find.bySemanticsLabel('Filters, active'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('the Filters button says when filters are active',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.binding.setSurfaceSize(const Size(390, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ProfileProvider()),
+        ChangeNotifierProvider(create: (_) => CategoryProvider()),
+        ChangeNotifierProvider.value(value: tx),
+        ChangeNotifierProvider.value(value: w),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.dark,
+        onGenerateRoute: (_) => MaterialPageRoute<void>(
+          settings: const RouteSettings(name: '/', arguments: 'Food'),
+          builder: (_) => const TransactionsHistoryScreen(),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.bySemanticsLabel('Filters, active'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('the title is a header and the month pills are 44 tall',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+
+    expect(tester.getSemantics(find.text('Activity')).flagsCollection.isHeader,
+        isTrue);
+    final pill = find
+        .ancestor(of: find.text('This Month'), matching: find.byType(Container))
+        .first;
+    expect(tester.getSize(pill).height, greaterThanOrEqualTo(44));
+    handle.dispose();
+  });
+}
+
+class _FailingFetch extends TransactionService {
+  @override
+  Future<List<TransactionModel>> getTransactions(String userId) async =>
+      throw Exception('disk');
 }

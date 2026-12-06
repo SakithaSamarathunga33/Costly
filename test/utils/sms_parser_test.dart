@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 // balances changed.
 final received = DateTime(2026, 12, 5, 7, 3);
 
-SmsTransaction? parse(String sender, String body) =>
-    parseBankSms(sender, body, received);
+SmsTransaction? parse(String sender, String body, [DateTime? at]) =>
+    parseBankSms(sender, body, at ?? received);
 
 void main() {
   group('BOC', () {
@@ -40,8 +40,10 @@ void main() {
 
   group('HNB', () {
     test('internet purchase keeps merchant, date and time', () {
-      final t = parse('HNB',
-          'HNB SMS ALERT:INTERNET, Account:1220***1111,Location:MOBITEL (PVT) LTD, LK,Amount(Approx.):499.00 LKR,Av.Bal:20.86 LKR,Date:02.12.26,Time:14:44, Hot Line:0112462462')!;
+      final t = parse(
+          'HNB',
+          'HNB SMS ALERT:INTERNET, Account:1220***1111,Location:MOBITEL (PVT) LTD, LK,Amount(Approx.):499.00 LKR,Av.Bal:20.86 LKR,Date:02.12.26,Time:14:44, Hot Line:0112462462',
+          DateTime(2026, 12, 2, 14, 45))!;
       expect(t.bank, 'HNB');
       expect(t.type, 'expense');
       expect(t.amount, 499.0);
@@ -51,24 +53,72 @@ void main() {
     });
 
     test('purchase with padded location and a foreign currency', () {
-      final t = parse('HNB',
-          'HNB SMS ALERT: PURCHASE, Debit account:1220***1111,Location:SHAKTHI          ,\nLK,Amount(Approx.):500.00 LKR,Av.Bal:404.13 LKR,Date:28.11.26,Time:15:44, Hot Line:0112462462')!;
+      final t = parse(
+          'HNB',
+          'HNB SMS ALERT: PURCHASE, Debit account:1220***1111,Location:SHAKTHI          ,\nLK,Amount(Approx.):500.00 LKR,Av.Bal:404.13 LKR,Date:28.11.26,Time:15:44, Hot Line:0112462462',
+          DateTime(2026, 11, 28, 15, 45))!;
       expect(t.title, 'SHAKTHI');
       expect(t.date, DateTime(2026, 11, 28, 15, 44));
 
-      final usd = parse('HNB',
-          'HNB SMS ALERT:INTERNET, Account:1220***1111,Location:upg*paymentico.com, CY,Amount(Approx.):0.89 USD,Av.Bal:95.77 LKR,Date:28.11.26,Time:23:17, Hot Line:0112462462')!;
+      final usd = parse(
+          'HNB',
+          'HNB SMS ALERT:INTERNET, Account:1220***1111,Location:upg*paymentico.com, CY,Amount(Approx.):0.89 USD,Av.Bal:95.77 LKR,Date:28.11.26,Time:23:17, Hot Line:0112462462',
+          DateTime(2026, 11, 28, 23, 18))!;
       expect(usd.currency, 'USD');
       expect(usd.amount, 0.89);
     });
 
     test('credit is income with the reason as title', () {
-      final t = parse('HNB',
-          'LKR 420.00 credited to Ac No:12202XXXXX22 on 02/12/26 13:30:23 Reason:carevan Bal:LKR 519.86 Protect from scams *DO NOT SHARE ACCOUNT DETAILS /OTP* Hotline 0112462462')!;
+      final t = parse(
+          'HNB',
+          'LKR 420.00 credited to Ac No:12202XXXXX22 on 02/12/26 13:30:23 Reason:carevan Bal:LKR 519.86 Protect from scams *DO NOT SHARE ACCOUNT DETAILS /OTP* Hotline 0112462462',
+          DateTime(2026, 12, 2, 13, 31))!;
       expect(t.type, 'income');
       expect(t.amount, 420.0);
       expect(t.title, 'carevan');
       expect(t.date, DateTime(2026, 12, 2, 13, 30, 23));
+    });
+
+    const hnbAlert =
+        'HNB SMS ALERT:INTERNET, Account:1220***1111,Location:MOBITEL (PVT) LTD, LK,Amount(Approx.):499.00 LKR,Av.Bal:20.86 LKR,Date:DATE,Time:14:44, Hot Line:0112462462';
+    const hnbCredit =
+        'LKR 420.00 credited to Ac No:12202XXXXX22 on DATE 13:30:23 Reason:carevan Bal:LKR 519.86';
+
+    test('a body date far from the arrival time is not trusted', () {
+      // A spoofed "HNB" alert dated 2099 must not be booked in 2099.
+      final alert =
+          parse('HNB', hnbAlert.replaceFirst('DATE', '02.12.99'), received)!;
+      expect(alert.confident, isFalse);
+      expect(alert.date, received);
+      final credit =
+          parse('HNB', hnbCredit.replaceFirst('DATE', '02/12/99'), received)!;
+      expect(credit.confident, isFalse);
+      expect(credit.date, received);
+      // Also when it is only days off.
+      final old = parse('HNB', hnbAlert.replaceFirst('DATE', '25.11.26'))!;
+      expect(old.confident, isFalse);
+      expect(old.date, received);
+    });
+
+    test('a body date within a day of arrival stays confident', () {
+      final t = parse('HNB', hnbAlert.replaceFirst('DATE', '04.12.26'))!;
+      expect(t.confident, isTrue);
+      expect(t.date, DateTime(2026, 12, 4, 14, 44));
+    });
+
+    test('an impossible month or day never rolls over into another date', () {
+      for (final bad in ['45.13.26', '31.02.26', '00.12.26', '02.00.26']) {
+        final t = parse('HNB', hnbAlert.replaceFirst('DATE', bad));
+        expect(t?.confident ?? false, isFalse, reason: bad);
+        expect(t == null || t.date == received, isTrue, reason: bad);
+      }
+      final c = parse('HNB', hnbCredit.replaceFirst('DATE', '45/13/26'));
+      expect(c?.confident ?? false, isFalse);
+      expect(c == null || c.date == received, isTrue);
+      final pa = parse('PABC ALERTS',
+          'Yr A/C **5555 Debited  Rs. 15.00: [SHOP] on 45-13 13:12:39');
+      expect(pa?.confident ?? false, isFalse);
+      expect(pa == null || pa.date == received, isTrue);
     });
 
     test('OTP and card-added messages are ignored', () {

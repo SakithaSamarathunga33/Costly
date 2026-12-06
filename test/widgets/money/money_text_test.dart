@@ -70,4 +70,14 @@ void main() {
     expect(find.text('Rs 200'), findsOneWidget);
     expect(MoneyText.spoken(MoneyType.transfer, 200, 'Rs'), 'transfer Rs 200');
   });
+
+  test('currency() keeps symbol and digit choices apart across calls', () {
+    expect(AppMoneyFormat.currency('Rs', 1850), 'Rs 1,850');
+    expect(
+        AppMoneyFormat.currency('Rs', 1850, decimalDigits: 2), 'Rs 1,850.00');
+    expect(AppMoneyFormat.currency('Rs', 18.5), 'Rs 18.50');
+    expect(AppMoneyFormat.currency('\$', 1850), '\$ 1,850');
+    expect(AppMoneyFormat.currency('Rs', 1850), 'Rs 1,850');
+    expect(AppMoneyFormat.grouped(1234567), '1,234,567');
+  });
 }

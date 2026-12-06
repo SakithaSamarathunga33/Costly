@@ -134,4 +134,24 @@ void main() {
     expect(find.text('App lock'), findsOneWidget);
     expect(find.text('Currency'), findsOneWidget);
   });
+
+  testWidgets('a new step title is a live region and the old one is silent',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    // Mid-transition: both steps are on screen.
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(find.text('Your money stays on this phone'), findsOneWidget);
+    expect(
+        find.bySemanticsLabel('Your money stays on this phone'), findsNothing);
+
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.text('Keep a backup')),
+        isSemantics(isHeader: true, isLiveRegion: true));
+    handle.dispose();
+  });
 }

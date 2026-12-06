@@ -43,10 +43,11 @@ Future<void> Function() _reloaderOf(BuildContext context) {
   final smsInbox = context.read<SmsInboxProvider>();
 
   return () async {
+    // First: it pauses the SMS auto-adder until the inbox is reloaded, so
+    // nothing is booked while the other providers are half reloaded. Awaited
+    // so its stored auto-add mark is gone before anything reloads.
+    await smsInbox.clear();
     for (final clear in <VoidCallback>[
-      // First: it pauses the SMS auto-adder until the inbox is reloaded, so
-      // nothing is booked while the other providers are half reloaded.
-      smsInbox.clear,
       transactions.clear,
       categories.clear,
       budgets.clear,
@@ -82,8 +83,18 @@ Future<void> Function() _reloaderOf(BuildContext context) {
       wallets.fetch(userId),
       smsInbox.load(),
     ]);
+    // The providers swallow their fetch errors, which would leave an empty
+    // Home that looks like the restored account is empty.
+    if (profile.loadFailed || transactions.loadFailed) {
+      throw StateError("Couldn't read the data back after it changed");
+    }
   };
 }
+
+/// Passes when App Lock is off, or when the phone's check passes. Back up,
+/// Restore and Erase all hold the whole ledger, so each asks.
+Future<bool> _passedLock(String reason) async =>
+    !AppLock.enabled.value || await AppLock.authenticate(reason: reason);
 
 /// Owns its controller so it lives as long as the sheet, including the
 /// closing animation that runs after the dialog's Future has completed.
@@ -150,9 +161,32 @@ Future<void> eraseAllData(BuildContext context) async {
     }
     return;
   }
-  await reload();
-  if (context.mounted) showTopToast(context, 'All data erased');
+  var refreshed = true;
+  try {
+    await reload();
+  } catch (e) {
+    debugPrint('Erase reload: $e');
+    refreshed = false;
+  }
+  if (context.mounted) {
+    showTopToast(
+        context,
+        refreshed
+            ? 'All data erased'
+            : 'All data erased. Restart Costly to refresh every screen',
+        isError: !refreshed);
+  }
 }
+
+/// The toast for the share sheet's result: nothing when it was dismissed, a
+/// nudge to check when the phone cannot tell whether it went anywhere.
+@visibleForTesting
+String? backupShareMessage(ShareResultStatus status) => switch (status) {
+      ShareResultStatus.success => 'Backup saved',
+      ShareResultStatus.unavailable =>
+        "The backup was shared, but this phone can't confirm it. Check it saved",
+      ShareResultStatus.dismissed => null,
+    };
 
 /// Builds the backup zip and hands it to the system share sheet, so the user
 /// chooses where it goes. Nothing is sent anywhere without that choice.
@@ -166,21 +200,77 @@ Future<void> backUpData(BuildContext context) async {
     icon: Symbols.cloud_download_rounded,
   );
   if (!ok || !context.mounted) return;
+  if (!await _passedLock('Back up your data')) {
+    if (context.mounted) {
+      showTopToast(context, 'Nothing was backed up', isError: true);
+    }
+    return;
+  }
   try {
     final file = await BackupService().createBackup();
     final result = await SharePlus.instance.share(ShareParams(
       title: 'Costly backup',
       files: [XFile(file.path, mimeType: 'application/zip')],
     ));
-    if (context.mounted && result.status == ShareResultStatus.success) {
-      showTopToast(context, 'Backup saved');
-    }
+    final message = backupShareMessage(result.status);
+    if (context.mounted && message != null) showTopToast(context, message);
   } catch (e) {
     debugPrint('Backup: $e');
     if (context.mounted) {
       showTopToast(context, "Couldn't make the backup", isError: true);
     }
   }
+}
+
+/// What a restore did once its records were in.
+class RestoreReport {
+  const RestoreReport({
+    required this.photosRestored,
+    required this.refreshFailed,
+  });
+
+  final bool photosRestored;
+
+  /// The data is restored but the app could not read all of it back.
+  final bool refreshFailed;
+
+  String get message => !photosRestored
+      ? 'Records restored, but the photos could not be'
+      : refreshFailed
+          ? 'Backup restored. Restart Costly if any screen looks out of date'
+          : 'Backup restored';
+
+  bool get isError => !photosRestored || refreshFailed;
+}
+
+/// Restores [file], then reads everything back. [BackupService.restore]
+/// throws only when nothing changed; once it returns the data has been
+/// replaced, so [reload] and [refreshProfile] always run and their failures
+/// only soften the report: the person must not be told "couldn't restore"
+/// about data that was restored.
+@visibleForTesting
+Future<RestoreReport> applyRestore(
+  BackupService backup,
+  File file, {
+  required Future<void> Function() reload,
+  required Future<bool> Function() refreshProfile,
+}) async {
+  final photosRestored = await backup.restore(file);
+  var refreshFailed = false;
+  try {
+    await reload();
+  } catch (e) {
+    debugPrint('Restore reload: $e');
+    refreshFailed = true;
+  }
+  try {
+    if (!await refreshProfile()) refreshFailed = true;
+  } catch (e) {
+    debugPrint('Restore profile refresh: $e');
+    refreshFailed = true;
+  }
+  return RestoreReport(
+      photosRestored: photosRestored, refreshFailed: refreshFailed);
 }
 
 /// Lets the user pick a backup file and replaces this install with it. True
@@ -202,22 +292,26 @@ Future<bool> restoreData(BuildContext context,
     );
     if (!ok || !context.mounted) return false;
   }
+  if (!await _passedLock('Restore from a backup')) {
+    if (context.mounted) {
+      showTopToast(context, 'Nothing was restored', isError: true);
+    }
+    return false;
+  }
   try {
     final picked = await FilePicker.pickFiles();
     if (picked.isEmpty) return false;
     final path = picked.single.path;
     if (path == null) throw const BackupException("Couldn't open that file");
-    final photosRestored = await BackupService().restore(File(path));
-    await reload();
-    // A restored profile already has the currency its owner picked.
-    await profile.updateCurrency(profile.userCurrency);
+    final report = await applyRestore(
+      BackupService(),
+      File(path),
+      reload: reload,
+      // A restored profile already has the currency its owner picked.
+      refreshProfile: () => profile.updateCurrency(profile.userCurrency),
+    );
     if (context.mounted) {
-      showTopToast(
-          context,
-          photosRestored
-              ? 'Backup restored'
-              : 'Records restored, but the photos could not be',
-          isError: !photosRestored);
+      showTopToast(context, report.message, isError: report.isError);
     }
     return true;
   } on BackupException catch (e) {

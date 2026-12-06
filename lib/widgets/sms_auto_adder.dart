@@ -18,7 +18,7 @@ import '../utils/sms_auto_add.dart';
 const kSmsAutoTag = 'sms';
 
 /// At most this many bookings a day without a tap; the rest wait for review.
-/// With [kAutoAddMaxAmount] it bounds what forged SMS could do.
+/// With [autoAddCeiling] it bounds what forged SMS could do.
 const int kAutoAddDailyCap = 20;
 
 /// After a failed write, wait this long before trying again, so a full or
@@ -30,6 +30,10 @@ const Duration kAutoAddRetryAfter = Duration(minutes: 1);
 const int kAutoAddNotificationId = 4;
 
 typedef AutoAddNotifier = Future<void> Function(int count);
+
+/// Whether the user can be told about a booking (Android 13+ drops
+/// notifications until permission is granted; asking is a no-op after that).
+typedef NotificationGate = Future<bool> Function();
 
 Future<void> _notifyBooked(int count) => NotificationService().showInstant(
       id: kAutoAddNotificationId,
@@ -47,9 +51,14 @@ Future<void> _notifyBooked(int count) => NotificationService().showInstant(
 /// transactions change. What it books is decided by `canAutoAdd` and
 /// `walletForAlert`; anything else stays in the inbox for review.
 class SmsAutoAdder extends StatefulWidget {
-  const SmsAutoAdder({super.key, required this.child, this.notify});
+  const SmsAutoAdder(
+      {super.key, required this.child, this.notify, this.canNotify});
 
   final Widget child;
+
+  /// Asked before the first booking of a pass. "Every booking is announced"
+  /// is what bounds forged SMS, so while this says no, alerts wait for a tap.
+  final NotificationGate? canNotify;
 
   /// Tells the user what was booked; a local notification by default.
   final AutoAddNotifier? notify;
@@ -128,53 +137,70 @@ class _SmsAutoAdderState extends State<SmsAutoAdder> {
     var bookedToday =
         prefs.getString(_dayKey) == today ? prefs.getInt(_countKey) ?? 0 : 0;
     var booked = 0;
-    final ids = [for (final i in _inbox.pending) i.id];
-    for (final id in ids) {
-      if (!mounted || !_ready || bookedToday >= kAutoAddDailyCap) break;
-      // Re-read each item just before booking: the user may have ignored it
-      // while this pass waited, and rows booked a moment ago must count.
-      final item = _inbox.pending.where((i) => i.id == id).firstOrNull;
-      if (item == null ||
-          !canAutoAdd(item,
-              since: _inbox.autoAddSince,
-              homeCurrency: _profile.userCurrency,
-              booked: _tx.allTransactions)) {
-        continue;
+    var mayBook = false; // notification permission, asked once, when needed
+    try {
+      for (final id in [for (final i in _inbox.pending) i.id]) {
+        if (!mounted || !_ready || bookedToday >= kAutoAddDailyCap) break;
+        // Re-read each item just before booking: the user may have ignored it
+        // while this pass waited, and rows booked a moment ago must count.
+        final item = _inbox.pending.where((i) => i.id == id).firstOrNull;
+        if (item == null ||
+            !canAutoAdd(item,
+                since: _inbox.autoAddSince,
+                homeCurrency: _profile.userCurrency,
+                booked: bookedIndexOf(_tx))) {
+          continue;
+        }
+        final wallet = walletForAlert(item, _wallets.wallets);
+        if (wallet == null) continue;
+        if (!mayBook) {
+          // Checked, never asked: the prompt belongs to turning auto-add on.
+          mayBook = await (widget.canNotify ??
+              NotificationService().notificationsAllowed)();
+          if (!mayBook) {
+            // Nobody would hear about the booking: leave it for a tap.
+            _retryAfter = DateTime.now().add(kAutoAddRetryAfter);
+            break;
+          }
+        }
+        final category =
+            categoryForTitle(_tx.allTransactions, item.type, item.title) ??
+                'Other';
+        final add = item.type == 'income' ? _tx.addIncome : _tx.addExpense;
+        final ok = await add(
+          userId: _profile.userId,
+          title: item.title,
+          amount: item.amount,
+          category: category,
+          date: item.date,
+          tags: const [kSmsAutoTag],
+          walletId: wallet.id,
+        );
+        if (!ok) {
+          // Stop here and leave the item pending; retry later, not now.
+          _retryAfter = DateTime.now().add(kAutoAddRetryAfter);
+          break;
+        }
+        booked++;
+        bookedToday++;
+        await prefs.setString(_dayKey, today);
+        await prefs.setInt(_countKey, bookedToday);
+        // If this write fails, the row is booked and the item still pending:
+        // "already entered" (same day, same amount) keeps it from booking
+        // again.
+        await _inbox.markAdded(item.id);
       }
-      final wallet = walletForAlert(item, _wallets.wallets);
-      if (wallet == null) continue;
-      final category =
-          categoryForTitle(_tx.allTransactions, item.type, item.title) ??
-              'Other';
-      final add = item.type == 'income' ? _tx.addIncome : _tx.addExpense;
-      final ok = await add(
-        userId: _profile.userId,
-        title: item.title,
-        amount: item.amount,
-        category: category,
-        date: item.date,
-        tags: const [kSmsAutoTag],
-        walletId: wallet.id,
-      );
-      if (!ok) {
-        // Stop here and leave the item pending; retry later, not now.
-        _retryAfter = DateTime.now().add(kAutoAddRetryAfter);
-        break;
-      }
-      booked++;
-      bookedToday++;
-      await prefs.setString(_dayKey, today);
-      await prefs.setInt(_countKey, bookedToday);
-      // If this write fails, the row is booked and the item still pending:
-      // "already entered" (same day, same amount) keeps it from booking again.
-      await _inbox.markAdded(item.id);
+    } finally {
+      // Whatever got booked is announced, even when a later write threw.
+      if (booked > 0) await _announce(booked);
     }
-    if (booked > 0) {
-      try {
-        await (widget.notify ?? _notifyBooked)(booked);
-      } on Exception catch (e) {
-        debugPrint('SMS auto-add notification: $e');
-      }
+  }
+
+  Future<void> _announce(int booked) async {
+    try {
+      await (widget.notify ?? _notifyBooked)(booked);
+    } on Exception catch (e) {
+      debugPrint('SMS auto-add notification: $e');
     }
   }
 

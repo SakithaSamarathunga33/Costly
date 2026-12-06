@@ -5,7 +5,10 @@ import '../utils/friendly_error.dart';
 
 /// Provider for managing custom user categories.
 class CategoryProvider extends ChangeNotifier {
-  final CategoryService _categoryService = CategoryService();
+  CategoryProvider({CategoryService? service})
+      : _categoryService = service ?? CategoryService();
+
+  final CategoryService _categoryService;
 
   List<Map<String, dynamic>> _customCategories = [];
   bool _isLoading = false;
@@ -39,7 +42,26 @@ class CategoryProvider extends ChangeNotifier {
         ...customIncomeCategories,
       ];
 
-  /// Fetch custom categories from Firestore
+  /// True when [name] (trimmed, any case) is already a category of [type],
+  /// built-in or custom. [exceptId] is the custom category being edited, so
+  /// keeping or re-casing its own name is fine.
+  bool nameTaken(String name, String type, {String? exceptId}) {
+    final wanted = name.trim().toLowerCase();
+    if (wanted.isEmpty) return false;
+    final all = type == 'income' ? allIncomeCategories : allExpenseCategories;
+    return all.any((c) =>
+        (exceptId == null || c['id'] != exceptId) &&
+        (c['name'] as String).trim().toLowerCase() == wanted);
+  }
+
+  bool _refuseTaken(String name, String type, {String? exceptId}) {
+    if (!nameTaken(name, type, exceptId: exceptId)) return false;
+    _error = 'A category called "${name.trim()}" already exists';
+    notifyListeners();
+    return true;
+  }
+
+  /// Fetch custom categories from the device
   Future<void> fetchCustomCategories(String userId) async {
     _isLoading = true;
     _error = null;
@@ -65,6 +87,7 @@ class CategoryProvider extends ChangeNotifier {
     required String type,
     bool builtIn = false,
   }) async {
+    if (!builtIn && _refuseTaken(name, type)) return false;
     try {
       final category = await _categoryService.addCustomCategory(
         userId: userId,
@@ -118,9 +141,11 @@ class CategoryProvider extends ChangeNotifier {
   Future<bool> deleteCustomCategory({
     required String userId,
     required String categoryId,
+    bool keepRelated = false,
   }) async {
     try {
-      await _categoryService.deleteCustomCategory(userId, categoryId);
+      await _categoryService.deleteCustomCategory(userId, categoryId,
+          keepRelated: keepRelated);
       _customCategories.removeWhere((c) => c['id'] == categoryId);
       notifyListeners();
       return true;
@@ -140,7 +165,13 @@ class CategoryProvider extends ChangeNotifier {
     required String icon,
     required int color,
     required String type,
+    bool keepRelated = false,
   }) async {
+    final existing = _customCategories.where((c) => c['id'] == categoryId);
+    final restyle = existing.isNotEmpty && existing.first['builtIn'] == true;
+    if (!restyle && _refuseTaken(name, type, exceptId: categoryId)) {
+      return false;
+    }
     try {
       await _categoryService.updateCustomCategory(
         userId: userId,
@@ -149,6 +180,7 @@ class CategoryProvider extends ChangeNotifier {
         icon: icon,
         color: color,
         type: type,
+        keepRelated: keepRelated,
       );
 
       final index = _customCategories.indexWhere((c) => c['id'] == categoryId);

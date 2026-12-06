@@ -15,12 +15,14 @@ import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../models/transaction_model.dart';
 import '../services/notification_service.dart';
+import '../utils/top_toast.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/notifications_bell.dart';
 import '../widgets/feedback/empty_state.dart';
+import '../widgets/feedback/load_error_state.dart';
 import '../widgets/feedback/quick_action_button.dart';
 import '../widgets/feedback/skeleton_loader.dart';
 import '../widgets/glass_bottom_nav.dart';
@@ -63,7 +65,38 @@ class HomeDashboard extends StatefulWidget {
 // it ever needs to run once per shell instead.
 String? _bootFetchedUserId;
 
-class _HomeDashboardState extends State<HomeDashboard> {
+/// What Home does once on open, after the list is loaded: book what recurring
+/// templates have fallen due, merge those rows in, then send the monthly
+/// report. The report comes last: rows booked on the first open of a month
+/// are last month's bills and belong in it. A failed booking is handed to
+/// [onRecurringError]; nothing here throws.
+@visibleForTesting
+Future<void> runHomeBoot({
+  required Future<void> load,
+  required RecurringTransactionProvider recurring,
+  required TransactionProvider transactions,
+  required String userId,
+  required Future<void> Function(List<TransactionModel> all) report,
+  required void Function(String message) onRecurringError,
+}) async {
+  try {
+    await load;
+    final created = await recurring.fetchAndProcess(userId);
+    if (created > 0) transactions.mergeBooked(recurring.lastBooked);
+    final problem = recurring.error;
+    if (problem != null) onRecurringError(problem);
+  } catch (e) {
+    debugPrint('Recurring: $e');
+  }
+  try {
+    await report(transactions.allTransactions);
+  } catch (e) {
+    debugPrint('Monthly report: $e');
+  }
+}
+
+class _HomeDashboardState extends State<HomeDashboard>
+    with WidgetsBindingObserver {
   BalancePeriod _period = BalancePeriod.month;
 
   /// Eye toggle on the balance card, remembered across launches.
@@ -95,6 +128,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadHideBalance();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -110,26 +144,31 @@ class _HomeDashboardState extends State<HomeDashboard> {
         final load = txProvider.hasLoaded
             ? Future<void>.value()
             : txProvider.fetchTransactions(authProvider.userId);
-        load.then((_) {
-          return NotificationService().showMonthlyReport(
-            transactions: txProvider.allTransactions,
-            currencySymbol: authProvider.currencySymbol,
-          );
-        }).catchError((Object e) => debugPrint('Monthly report: $e'));
         // The providers catch their own fetch errors into `error`.
         unawaited(Provider.of<CategoryProvider>(context, listen: false)
             .fetchCustomCategories(authProvider.userId));
         unawaited(Provider.of<BudgetProvider>(context, listen: false)
             .fetchBudget(authProvider.userId, DateTime.now()));
-        // Rows it books are merged into the list (by id, after any fetch in
-        // flight) rather than refetching the whole collection.
-        final recurring =
-            Provider.of<RecurringTransactionProvider>(context, listen: false);
-        recurring.fetchAndProcess(authProvider.userId).then((created) async {
-          if (created == 0) return;
-          await load;
-          txProvider.mergeBooked(recurring.lastBooked);
-        }).catchError((Object e) => debugPrint('Recurring: $e'));
+        // Rows recurring books are merged into the list (by id) rather than
+        // refetching the whole collection; the monthly report follows them.
+        unawaited(runHomeBoot(
+          load: load,
+          recurring:
+              Provider.of<RecurringTransactionProvider>(context, listen: false),
+          transactions: txProvider,
+          userId: authProvider.userId,
+          // An unread list would make last month look empty.
+          report: (all) async {
+            if (!txProvider.hasLoaded) return;
+            await NotificationService().showMonthlyReport(
+              transactions: all,
+              currencySymbol: authProvider.currencySymbol,
+            );
+          },
+          onRecurringError: (message) {
+            if (mounted) showTopToast(context, message, isError: true);
+          },
+        ));
         unawaited(Provider.of<SavingsGoalProvider>(context, listen: false)
             .fetchGoals(authProvider.userId));
         unawaited(Provider.of<DebtProvider>(context, listen: false).fetchDebts(
@@ -143,6 +182,28 @@ class _HomeDashboardState extends State<HomeDashboard> {
             .ensureLoaded(authProvider.userId));
       }
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Home stays alive in the shell, so a rollover while the app sat in the
+  /// background is caught here: the month in view moves on, with its budget.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    final tx = context.read<TransactionProvider>();
+    final before = tx.selectedMonth;
+    tx.syncToCurrentMonth();
+    final auth = context.read<ProfileProvider>();
+    if (tx.selectedMonth != before && auth.isSetUp) {
+      unawaited(context
+          .read<BudgetProvider>()
+          .fetchBudget(auth.userId, DateTime.now()));
+    }
   }
 
   /// Savings goals, Debts and Wallets: too many for the quick-action row.
@@ -195,13 +256,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
     return 'Good evening,';
   }
 
+  static final _timeFormat = DateFormat('h:mm a');
+  static final _dayFormat = DateFormat('EEE, d MMM');
+
   String _rowSubtitle(DateTime date, String category) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(date.year, date.month, date.day);
     final recent =
         day == today || day == today.subtract(const Duration(days: 1));
-    return '$category · ${DateFormat(recent ? 'h:mm a' : 'EEE, d MMM').format(date)}';
+    return '$category · ${(recent ? _timeFormat : _dayFormat).format(date)}';
   }
 
   @override
@@ -237,6 +301,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         .map((p) => p[0].toUpperCase())
         .join();
     final booting = txProvider.isLoading && txProvider.transactions.isEmpty;
+    final loadFailed = txProvider.loadFailed;
     final recent = txProvider.recentTransactions;
 
     if (booting) {
@@ -272,7 +337,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                         openingBalance: opening),
                     period: _period,
                     onPeriodChanged: (p) => setState(() => _period = p),
-                    hidden: _hideBalance,
+                    // Rs 0 would be a lie while nothing could be read.
+                    hidden: _hideBalance || loadFailed,
                     onToggleHidden: _toggleHideBalance,
                     income: txProvider.totalIncome,
                     expenses: txProvider.totalExpenses,
@@ -301,16 +367,18 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _quickActions(context),
-                  FirstRunChecklist(
-                    hasTransaction: txProvider.allTransactions.isNotEmpty,
-                    hasBudget: overallBudget != null,
-                    hasCurrency: currencyChosen,
-                    onAddTransaction: () =>
-                        Navigator.pushNamed(context, '/add_expense'),
-                    onSetBudget: () =>
-                        Navigator.pushNamed(context, '/budget_settings'),
-                    onPickCurrency: () => _openTab(3, '/profile'),
-                  ),
+                  loadFailed
+                      ? const SizedBox.shrink()
+                      : FirstRunChecklist(
+                          hasTransaction: txProvider.allTransactions.isNotEmpty,
+                          hasBudget: overallBudget != null,
+                          hasCurrency: currencyChosen,
+                          onAddTransaction: () =>
+                              Navigator.pushNamed(context, '/add_expense'),
+                          onSetBudget: () =>
+                              Navigator.pushNamed(context, '/budget_settings'),
+                          onPickCurrency: () => _openTab(3, '/profile'),
+                        ),
                   // Fixed slots below keep the child count constant, so
                   // the stagger does not replay when data loads in.
                   hasManyWallets
@@ -331,7 +399,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   Padding(
                     padding: const EdgeInsets.only(top: _section),
                     child: _recent(context, recent, currencySymbol, customCats,
-                        walletProvider),
+                        walletProvider,
+                        loadFailed: loadFailed),
                   ),
                 ],
               ),
@@ -401,8 +470,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
     List<TransactionModel> recent,
     String currencySymbol,
     List<Map<String, dynamic>> customCats,
-    WalletProvider walletProvider,
-  ) {
+    WalletProvider walletProvider, {
+    bool loadFailed = false,
+  }) {
     final colors = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -413,7 +483,20 @@ class _HomeDashboardState extends State<HomeDashboard> {
           onTrailingTap: () => _openTab(1, '/transactions_history'),
         ),
         const SizedBox(height: 2),
-        if (recent.isEmpty)
+        if (loadFailed)
+          Center(
+            child: LoadErrorState(
+              title: "Couldn't load your transactions",
+              message: 'Your records have not changed.',
+              onRetry: () {
+                final auth = context.read<ProfileProvider>();
+                context
+                    .read<TransactionProvider>()
+                    .fetchTransactions(auth.userId);
+              },
+            ),
+          )
+        else if (recent.isEmpty)
           EmptyState(
             icon: Symbols.add_rounded,
             title: 'No transactions yet.',

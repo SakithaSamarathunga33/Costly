@@ -34,6 +34,15 @@ class NotificationService {
     _initialized = true;
   }
 
+  /// Whether notifications can show right now, without asking. Unknown
+  /// platforms (tests) count as allowed.
+  Future<bool> notificationsAllowed() async {
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return true;
+    return await android.areNotificationsEnabled() ?? false;
+  }
+
   Future<bool> requestPermission() async {
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
@@ -174,53 +183,51 @@ class NotificationService {
 
   // ── Pay-later installment reminders ───────────────────────────────────────
 
-  /// Re-schedules every pending installment reminder from the current plans
-  /// and clears the ones already paid. Idempotent, so it runs after every
-  /// fetch, add, payment and delete.
+  /// What the last successful [syncInstallmentReminders] left scheduled
+  /// (see [InstallmentPlan.key]); null when unknown.
+  String? _lastReminderSync;
+
+  /// Brings the pending installment reminders in line with the current plans.
+  /// Idempotent, so it runs after every fetch, add, payment and delete; a
+  /// call that would change nothing since the last one returns at once.
+  /// Scheduling an id again replaces it, so only reminders that must no
+  /// longer exist (paid, or already past) are cancelled.
   Future<void> syncInstallmentReminders(
     List<DebtModel> debts, {
     required String currencySymbol,
   }) async {
-    final now = DateTime.now();
-    var asked = false;
-    for (final d in debts.where((d) => d.isPayLater)) {
-      for (var i = 0; i < d.installments && i < kMaxReminderInstallments; i++) {
-        final id = installmentReminderId(d.id, i);
-        await _plugin.cancel(id: id);
-        if (i < d.paidInstallments) continue;
-        final at = installmentReminderTime(d.installmentDue(i));
-        if (!at.isAfter(now)) continue;
-        if (!asked) {
-          asked = true;
-          if (!await requestPermission()) return;
-        }
-        final amount = i == d.installments - 1
-            ? d.totalAmount - d.installmentAmount * i
-            : d.installmentAmount;
-        await _plugin.zonedSchedule(
-          id: id,
-          title: '${d.person} payment due in 2 days',
-          body:
-              '${d.name} · $currencySymbol ${amount.toStringAsFixed(2)} (${i + 1} of ${d.installments})',
-          scheduledDate: at,
-          notificationDetails: const NotificationDetails(
-            android: AndroidNotificationDetails(
-              'costly_general',
-              'General',
-              channelDescription: 'General Costly notifications',
-              importance: Importance.high,
-              priority: Priority.high,
-              visibility: NotificationVisibility.private,
-            ),
-            iOS: DarwinNotificationDetails(),
-          ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        );
-      }
+    final plan =
+        planInstallmentReminders(debts, DateTime.now(), currencySymbol);
+    if (plan.key == _lastReminderSync) return;
+    for (final id in plan.cancel) {
+      await _plugin.cancel(id: id);
     }
+    if (plan.schedule.isNotEmpty && !await requestPermission()) return;
+    for (final r in plan.schedule) {
+      await _plugin.zonedSchedule(
+        id: r.id,
+        title: r.title,
+        body: r.body,
+        scheduledDate: r.at,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'costly_general',
+            'General',
+            channelDescription: 'General Costly notifications',
+            importance: Importance.high,
+            priority: Priority.high,
+            visibility: NotificationVisibility.private,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    }
+    _lastReminderSync = plan.key;
   }
 
   Future<void> cancelInstallmentReminders(DebtModel d) async {
+    _lastReminderSync = null;
     for (var i = 0; i < d.installments && i < kMaxReminderInstallments; i++) {
       await _plugin.cancel(id: installmentReminderId(d.id, i));
     }
@@ -229,6 +236,7 @@ class NotificationService {
   // ── Cancel all ────────────────────────────────────────────────────────────
 
   Future<void> cancelAll() async {
+    _lastReminderSync = null;
     await _plugin.cancelAll();
   }
 }
@@ -252,6 +260,62 @@ tz.TZDateTime nextDailyReminder(DateTime now, int hour, int minute) {
 /// 09:00 on the phone's clock, two days before [due].
 tz.TZDateTime installmentReminderTime(DateTime due) =>
     tz.TZDateTime.from(DateTime(due.year, due.month, due.day - 2, 9), tz.UTC);
+
+/// One installment reminder to schedule.
+class InstallmentReminder {
+  const InstallmentReminder(this.id, this.at, this.title, this.body);
+  final int id;
+  final tz.TZDateTime at;
+  final String title;
+  final String body;
+}
+
+/// What [NotificationService.syncInstallmentReminders] must do: [cancel]
+/// reminders that should no longer exist, [schedule] the ones still ahead.
+class InstallmentPlan {
+  const InstallmentPlan(this.cancel, this.schedule);
+  final List<int> cancel;
+  final List<InstallmentReminder> schedule;
+
+  /// Same key, same notifications: lets a repeat sync do nothing.
+  String get key => '${cancel.join(',')}|'
+      '${schedule.map((r) => '${r.id}@${r.at.millisecondsSinceEpoch}:${r.body}').join(';')}';
+}
+
+/// Works out the reminders for every pay-later plan in [debts]. Pure, so it
+/// can be tested and compared without touching the notification plugin.
+InstallmentPlan planInstallmentReminders(
+  List<DebtModel> debts,
+  DateTime now,
+  String currencySymbol,
+) {
+  final cancel = <int>[];
+  final schedule = <InstallmentReminder>[];
+  for (final d in debts.where((d) => d.isPayLater)) {
+    final paid = d.paidInstallments;
+    final part = (d.installmentAmount * 100).round();
+    for (var i = 0; i < d.installments && i < kMaxReminderInstallments; i++) {
+      final id = installmentReminderId(d.id, i);
+      final at = installmentReminderTime(d.installmentDue(i));
+      if (i < paid || !at.isAfter(now)) {
+        cancel.add(id);
+        continue;
+      }
+      // Cents, so the last part's remainder carries no float sliver.
+      final cents = i == d.installments - 1
+          ? (d.totalAmount * 100).round() - part * i
+          : part;
+      schedule.add(InstallmentReminder(
+        id,
+        at,
+        '${d.person} payment due in 2 days',
+        '${d.name} · $currencySymbol ${(cents / 100).toStringAsFixed(2)} '
+            '(${i + 1} of ${d.installments})',
+      ));
+    }
+  }
+  return InstallmentPlan(cancel, schedule);
+}
 
 /// Installments per plan that get a reminder. Each plan owns a block of this
 /// many ids, so installment ids never run into the next plan's block.

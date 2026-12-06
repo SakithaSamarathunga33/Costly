@@ -306,6 +306,43 @@ void main() {
     await _flushToast(tester);
   });
 
+  testWidgets('a new category cannot reuse a name, in any case',
+      (tester) async {
+    await _tall(tester);
+    var created = 0;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: TransactionForm(
+          initialType: 'expense',
+          submitLabel: 'Save Expense',
+          currencySymbol: '\$',
+          categoriesFor: _cats,
+          onCreateCategory: (t, r) async {
+            created++;
+            return true;
+          },
+          onUpdateCategory: (t, o, r) async => true,
+          onDeleteCategory: (t, o) async => true,
+          onSubmit: (r) async => true,
+        ),
+      ),
+    ));
+    await _keys(tester, '5');
+    await _next(tester);
+    await tester.tap(find.text('New').first);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, ' bills ');
+    await tester.pump();
+
+    expect(find.text('You already have a category with this name'),
+        findsOneWidget);
+    await tester.tap(find.text('Add category'));
+    await tester.pumpAndSettle();
+    expect(created, 0);
+  });
+
   testWidgets('Manage lists custom categories with edit and delete rows',
       (tester) async {
     await _tall(tester);
@@ -588,6 +625,57 @@ void main() {
       expect(got!.split!.map((p) => p.amount), [3500, 1500]);
       expect(got!.split!.map((p) => p.category), ['Food', 'Bills']);
       expect(got!.category, 'Food');
+      await _flushToast(tester);
+    });
+
+    testWidgets('typed parts survive going back to step 1 and returning',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (r) async => true));
+      await _title(tester, 'Keells');
+      await _keys(tester, '5000');
+      await _openDetails(tester);
+      await tester.tap(find.text('Split this bill'));
+      await tester.pumpAndSettle();
+      await _next(tester);
+      await tester.enterText(
+          find.byKey(const ValueKey('split-amount-0')), '3500');
+      await tester.enterText(
+          find.byKey(const ValueKey('split-amount-1')), '1000');
+      await tester.pump();
+
+      await _back(tester);
+      await _next(tester);
+
+      expect(find.text('3500'), findsOneWidget);
+      expect(find.text('1000'), findsOneWidget);
+      expect(find.text('\$ 500 left to assign'), findsOneWidget);
+    });
+
+    testWidgets('a part keeps at most two decimals', (tester) async {
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(onSubmit: (r) async {
+        got = r;
+        return true;
+      }));
+      await _keys(tester, '100');
+      await _openDetails(tester);
+      await tester.tap(find.text('Split this bill'));
+      await tester.pumpAndSettle();
+      await _next(tester);
+
+      await tester.enterText(
+          find.byKey(const ValueKey('split-amount-0')), '33.339');
+      await tester.enterText(
+          find.byKey(const ValueKey('split-amount-1')), '66.671');
+      await tester.pump();
+
+      expect(find.text('33.33'), findsOneWidget);
+      expect(find.text('66.67'), findsOneWidget);
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.split!.map((p) => p.amount), [33.33, 66.67]);
       await _flushToast(tester);
     });
 

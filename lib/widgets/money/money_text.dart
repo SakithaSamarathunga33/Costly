@@ -74,11 +74,22 @@ class AppMoneyFormat {
     return '$sign${abs.toStringAsFixed(0)}';
   }
 
+  // A NumberFormat parses its pattern on construction, and a list of rows
+  // asked for one per figure: keep one per (symbol, digits).
+  static final _formats = <(String, int), NumberFormat>{};
+
   /// Whole amounts render without decimals ("Rs 1,850"), fractional ones with two.
-  static String currency(String symbol, double value, {int? decimalDigits}) =>
-      NumberFormat.currency(
-        symbol: '$symbol ',
-        decimalDigits:
-            decimalDigits ?? (value == value.roundToDouble() ? 0 : 2),
-      ).format(value);
+  static String currency(String symbol, double value, {int? decimalDigits}) {
+    final digits = decimalDigits ?? (value == value.roundToDouble() ? 0 : 2);
+    return (_formats[(symbol, digits)] ??= NumberFormat.currency(
+      symbol: '$symbol ',
+      decimalDigits: digits,
+    ))
+        .format(value);
+  }
+
+  static final _grouped = NumberFormat('#,##0');
+
+  /// A whole number with thousands separators ("1,234,567").
+  static String grouped(int value) => _grouped.format(value);
 }

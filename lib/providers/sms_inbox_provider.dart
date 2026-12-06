@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
@@ -223,6 +221,16 @@ class SmsInboxProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Turns auto-add on only once notifications are allowed: every automatic
+  /// booking is announced, so without them nothing would be. Asked here, when
+  /// the user acts, never during a scan. False when they were refused.
+  Future<bool> turnOnAutoAdd(
+      {required Future<bool> Function() askNotifications}) async {
+    if (!await askNotifications()) return false;
+    await setAutoAdd(true);
+    return true;
+  }
+
   Future<void> setAutoAdd(bool on) async {
     final prefs = await SharedPreferences.getInstance();
     if (on) {
@@ -300,15 +308,21 @@ class SmsInboxProvider extends ChangeNotifier {
 
   /// After an erase or restore the store has been replaced; forget it.
   /// Also turns auto-add off and pauses it until [load]: an erased or
-  /// restored phone starts with it off.
-  void clear() {
+  /// restored phone starts with it off. Everything in memory is reset before
+  /// the first await, so callers that do not wait are still safe; waiting
+  /// also guarantees the stored mark is gone.
+  Future<void> clear() async {
     _generation++;
     _items = const [];
     _error = null;
     _loaded = false;
     _autoAddSince = null;
-    unawaited(SharedPreferences.getInstance()
-        .then((prefs) => prefs.remove(_autoSinceKey)));
     notifyListeners();
+    try {
+      await (await SharedPreferences.getInstance()).remove(_autoSinceKey);
+    } on Exception catch (e) {
+      // In-memory auto-add is already off; only a restart could bring it back.
+      debugPrint('SMS inbox: could not clear the auto-add mark: $e');
+    }
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -114,12 +116,15 @@ class AddExpenseScreen extends StatelessWidget {
     final after = spent / limit * 100;
     final before = (spent - r.amount) / limit * 100;
     if (crossedBudgetThreshold(before, after) == null) return;
-    NotificationService().showBudgetAlert(
-      percent: after,
-      currencySymbol: auth.currencySymbol,
-      spent: spent,
-      limit: limit,
-    );
+    // Fire and forget, but a failure is logged rather than lost.
+    unawaited(NotificationService()
+        .showBudgetAlert(
+          percent: after,
+          currencySymbol: auth.currencySymbol,
+          spent: spent,
+          limit: limit,
+        )
+        .catchError((Object e) => debugPrint('Budget alert: $e')));
   }
 
   @override

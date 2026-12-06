@@ -28,6 +28,10 @@ import '../widgets/money/financial_amount.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/progress/app_progress_bar.dart';
 
+part 'analytics/expenses_tab.dart';
+part 'analytics/income_tab.dart';
+part 'analytics/trends_tab.dart';
+
 enum _Tab { expenses, income, trends }
 
 class AnalyticsScreen extends StatefulWidget {
@@ -44,25 +48,35 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   /// Donut centre: the total (false) or the top category's share (true).
   bool _percent = false;
 
+  /// `setState` for the tab extensions in the part files, which may not call
+  /// the protected member directly.
+  void _update(VoidCallback change) => setState(change);
+
   Future<void> _pickDateRange(TransactionProvider txProvider) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final monthEnd = DateTime(
+        txProvider.selectedMonth.year, txProvider.selectedMonth.month + 1, 0);
+    // The picker asserts when the range reaches past lastDate, and this
+    // month's end is still ahead of today.
     final initial = txProvider.customDateRange ??
         DateTimeRange(
           start: txProvider.selectedMonth,
-          end: DateTime(txProvider.selectedMonth.year,
-              txProvider.selectedMonth.month + 1, 0),
+          end: monthEnd.isAfter(today) ? today : monthEnd,
         );
     final picked = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
+      lastDate: today,
       initialDateRange: initial,
     );
     if (picked != null) txProvider.setCustomDateRange(picked);
   }
 
-  /// Arrow, signed percentage and "from last month". Green when the number
-  /// moved the good way, red when it moved the bad way; the arrow and sign
-  /// carry the direction without colour.
+  /// Arrow, signed percentage and "from last month". [before] is like for
+  /// like (`previousMonthTotal`): the same days of last month while this
+  /// month is still running. Green when the number moved the good way, red
+  /// when it moved the bad way; the arrow and sign carry the direction
+  /// without colour.
   Widget? _trendChip(BuildContext context, double now, double before,
       {required bool upIsGood}) {
     if (before <= 0) return null;
@@ -109,7 +123,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final rangeLabel = hasRange
         ? '${DateFormat('d MMM').format(tx.customDateRange!.start)} – ${DateFormat('d MMM').format(tx.customDateRange!.end)}'
         : DateFormat('MMMM yyyy').format(tx.selectedMonth);
-    final prev = DateTime(tx.selectedMonth.year, tx.selectedMonth.month - 1, 1);
     final period = hasRange ? 'in this range' : 'this month';
     final subtitle = switch (_tab) {
       _Tab.expenses => 'Your spending $period',
@@ -185,10 +198,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   child: KeyedSubtree(
                     key: ValueKey(_tab),
                     child: switch (_tab) {
-                      _Tab.expenses => _expensesTab(context, tx, budget,
-                          customCats, money, prev, hasRange),
-                      _Tab.income => _incomeTab(
-                          context, tx, customCats, money, prev, hasRange),
+                      _Tab.expenses => _expensesTab(
+                          context, tx, budget, customCats, money, hasRange),
+                      _Tab.income =>
+                        _incomeTab(context, tx, customCats, money, hasRange),
                       _Tab.trends => _trendsTab(context, tx, customCats, money),
                     },
                   ),
@@ -425,529 +438,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             ],
           ],
         ),
-      ),
-    );
-  }
-
-  // ── Expenses ────────────────────────────────────────────────────────────
-
-  Widget _expensesTab(
-    BuildContext context,
-    TransactionProvider tx,
-    BudgetProvider budget,
-    List<Map<String, dynamic>> customCats,
-    String Function(double) money,
-    DateTime prev,
-    bool hasRange,
-  ) {
-    final total = tx.filteredTotalExpenses;
-    final byCat = tx.filteredExpensesByCategory;
-    final sorted = byCat.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final counts = <String, int>{};
-    for (final t in tx.filteredTransactions.where((t) => t.type == 'expense')) {
-      counts[t.category] = (counts[t.category] ?? 0) + 1;
-    }
-    if (sorted.isEmpty &&
-        total == 0 &&
-        tx.rollingSixMonthExpenseTotals.every((v) => v == 0)) {
-      return const EmptyState(
-        icon: Symbols.pie_chart_rounded,
-        title: 'No expense data',
-        subtitle: 'Add an expense to see where\nyour money goes.',
-      );
-    }
-    final trend = hasRange
-        ? null
-        : _trendChip(context, total, tx.totalForMonth(prev, 'expense'),
-            upIsGood: false);
-    final top = sorted.isEmpty ? null : sorted.first;
-    final topShare =
-        top == null || total <= 0 ? 0 : (top.value / total * 100).round();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _figure(context, total, _period(tx, hasRange),
-            income: false, trend: trend),
-        const SizedBox(height: 20),
-        _trendArea(context, tx.rollingSixMonthExpenseTotals,
-            tx.rollingSixMonthLabels, 'Spending', money),
-        if (sorted.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          SegmentedToggle<bool>(
-            height: 44,
-            filled: true,
-            options: const [
-              SegmentOption(false, 'Amount'),
-              SegmentOption(true, 'Percentage'),
-            ],
-            value: _percent,
-            onChanged: (v) => setState(() => _percent = v),
-          ),
-          const SizedBox(height: 18),
-          _donutWithLegend(context, sorted, customCats, money,
-              centerTitle: _percent ? '$topShare%' : money(total),
-              centerCaption: _percent ? top!.key : 'Total spent'),
-          const SizedBox(height: 20),
-          _group(context, [
-            for (final e in sorted)
-              _categoryRow(context, e.key, e.value, counts[e.key] ?? 0, total,
-                  budget, customCats, money, tx),
-          ]),
-        ],
-      ],
-    );
-  }
-
-  /// One category row of a [_group]: icon, name, amount, share and a bar in
-  /// its tone. Tapping opens it in place: count, budget use and the three biggest entries.
-  Widget _categoryRow(
-    BuildContext context,
-    String name,
-    double amount,
-    int n,
-    double total,
-    BudgetProvider budget,
-    List<Map<String, dynamic>> customCats,
-    String Function(double) money,
-    TransactionProvider tx, {
-    String type = 'expense',
-  }) {
-    final colors = context.colors;
-    final stored = getCategoryColor(name, customCats);
-    final tone = colors.categoryTone(stored);
-    final open = _expandedCategory == name;
-    final share = total <= 0 ? 0.0 : amount / total;
-    // Budgets are spending limits; income sources have none.
-    final limit = type == 'expense' ? budget.categoryLimit(name) : 0.0;
-    final top = open
-        ? (tx.filteredTransactions
-            .where((t) => t.type == type && t.category == name)
-            .toList()
-          ..sort((a, b) => b.amount.compareTo(a.amount)))
-        : const <TransactionModel>[];
-    return Semantics(
-      expanded: open,
-      child: InkWell(
-        onTap: () => setState(() => _expandedCategory = open ? null : name),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CategoryIcon(
-                      icon: getCategoryIconByName(name, customCats),
-                      color: stored,
-                      size: 44),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // The board's row: the name over its bar, the
-                        // figure on the right (the share in Percentage mode).
-                        Row(children: [
-                          Expanded(
-                            child: Text(name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.labelLarge
-                                    .copyWith(color: colors.textPrimary)),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                              _percent
-                                  ? '${(share * 100).round()}%'
-                                  : money(amount),
-                              style: AppTypography.moneyStyle(MoneySize.body)
-                                  .copyWith(
-                                      fontSize: 15, color: colors.textPrimary)),
-                        ]),
-                        const SizedBox(height: 8),
-                        AppProgressBar(value: share, color: tone, height: 6),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  AnimatedRotation(
-                    turns: open ? 0.25 : 0,
-                    duration: AppMotion.of(context, AppMotion.fast),
-                    child: Icon(Symbols.chevron_right_rounded,
-                        size: 20, color: colors.textSecondary),
-                  ),
-                ],
-              ),
-              if (open) ...[
-                const SizedBox(height: 12),
-                Text(
-                  '$n transaction${n == 1 ? '' : 's'}'
-                  '${limit > 0 ? ' · ${(amount / limit * 100).round()}% of its ${money(limit)} limit' : ''}',
-                  style: AppTypography.bodySmall
-                      .copyWith(color: colors.textSecondary),
-                ),
-                if (limit > 0) ...[
-                  const SizedBox(height: 8),
-                  AppProgressBar(
-                      value: amount / limit,
-                      color: budgetColor(colors, amount / limit),
-                      height: 6),
-                ],
-                const SizedBox(height: 10),
-                for (final t in top.take(3))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8, right: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(t.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodyMedium
-                                  .copyWith(color: colors.textSecondary)),
-                        ),
-                        Text(money(t.amount),
-                            style: AppTypography.moneyStyle(MoneySize.body)
-                                .copyWith(
-                                    fontWeight: FontWeight.w500,
-                                    color: colors.textPrimary)),
-                      ],
-                    ),
-                  ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ── Income ──────────────────────────────────────────────────────────────
-
-  Widget _incomeTab(
-    BuildContext context,
-    TransactionProvider tx,
-    List<Map<String, dynamic>> customCats,
-    String Function(double) money,
-    DateTime prev,
-    bool hasRange,
-  ) {
-    final colors = context.colors;
-    final income = tx.filteredTotalIncome;
-    final expense = tx.filteredTotalExpenses;
-    final net = income - expense;
-    final sources = tx.filteredIncomeByCategory.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final inc6 = tx.rollingSixMonthIncomeTotals;
-    final exp6 = tx.rollingSixMonthExpenseTotals;
-    final max6 = [...inc6, ...exp6].fold<double>(0, (m, v) => v > m ? v : m);
-    if (income == 0 && sources.isEmpty && inc6.every((v) => v == 0)) {
-      return const EmptyState(
-        icon: Symbols.savings_rounded,
-        title: 'No income data',
-        subtitle: 'Record income to see where\nit comes from.',
-      );
-    }
-    final trend = hasRange
-        ? null
-        : _trendChip(context, income, tx.totalForMonth(prev, 'income'),
-            upIsGood: true);
-
-    final counts = <String, int>{};
-    for (final t in tx.filteredTransactions.where((t) => t.type == 'income')) {
-      counts[t.category] = (counts[t.category] ?? 0) + 1;
-    }
-    final budget = Provider.of<BudgetProvider>(context, listen: false);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _figure(context, income, _period(tx, hasRange),
-            income: true, trend: trend),
-        const SizedBox(height: 20),
-        _trendArea(context, inc6, tx.rollingSixMonthLabels, 'Income', money),
-        if (sources.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          _donutWithLegend(context, sources, customCats, money,
-              centerTitle: money(income), centerCaption: 'Total income'),
-        ],
-        const SizedBox(height: 20),
-        AppCard(
-          radius: 26,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: Text('Income vs expenses',
-                        style: AppTypography.labelLarge
-                            .copyWith(color: colors.textPrimary)),
-                  ),
-                  Text(
-                    'Net ${net >= 0 ? '+' : '−'} ${money(net.abs())}',
-                    style: AppTypography.moneyStyle(MoneySize.body).copyWith(
-                        fontSize: 13,
-                        color: net >= 0 ? colors.income : colors.textPrimary),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                height: 130,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (var i = 0; i < inc6.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            SizedBox(
-                              height: 100,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Expanded(
-                                      child: _bar(context, inc6[i], max6,
-                                          colors.income)),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                      child: _bar(context, exp6[i], max6,
-                                          colors.expense)),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              tx.rollingSixMonthLabels[i],
-                              style: AppTypography.bodySmall.copyWith(
-                                  fontSize: 12, color: colors.textSecondary),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  _legend(context, colors.income, 'Income'),
-                  const SizedBox(width: 16),
-                  _legend(context, colors.expense, 'Expenses'),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (sources.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          const SectionHeader(label: 'Income by source'),
-          const SizedBox(height: 12),
-          _group(context, [
-            for (final e in sources)
-              _categoryRow(context, e.key, e.value, counts[e.key] ?? 0, income,
-                  budget, customCats, money, tx,
-                  type: 'income'),
-          ]),
-        ],
-      ],
-    );
-  }
-
-  Widget _bar(BuildContext context, double v, double max, Color color) => Align(
-        alignment: Alignment.bottomCenter,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(
-              begin: 4, end: max <= 0 ? 4 : (v / max * 100).clamp(4.0, 100.0)),
-          duration: AppMotion.of(context, AppMotion.premium),
-          curve: AppMotion.standard,
-          builder: (context, h, _) => Container(
-            height: h,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(6),
-            ),
-          ),
-        ),
-      );
-
-  Widget _legend(BuildContext context, Color color, String label) => Row(
-        children: [
-          Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 8),
-          Text(label,
-              style: AppTypography.bodySmall
-                  .copyWith(color: context.colors.textSecondary)),
-        ],
-      );
-
-  // ── Trends ──────────────────────────────────────────────────────────────
-
-  Widget _trendsTab(
-    BuildContext context,
-    TransactionProvider tx,
-    List<Map<String, dynamic>> customCats,
-    String Function(double) money,
-  ) {
-    final colors = context.colors;
-    final trends = tx.categoryTrends.entries.toList()
-      ..sort((a, b) => b.value.last.compareTo(a.value.last));
-    if (trends.isEmpty) {
-      return const EmptyState(
-        icon: Symbols.show_chart_rounded,
-        title: 'No spending data yet',
-        subtitle: 'Category history appears once\nyou add expenses.',
-      );
-    }
-    // 1 column on a phone, 2 on a tablet, 3 on desktop.
-    final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1024 ? 3 : (width >= 600 ? 2 : 1);
-
-    final cards = [
-      for (final e in trends)
-        _trendCard(context, e.key, e.value, customCats, money,
-            tx.rollingSixMonthLabels),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SectionHeader(label: 'Category spending trends'),
-        const SizedBox(height: 4),
-        Text('Compare your spending over the last 6 months',
-            style:
-                AppTypography.bodySmall.copyWith(color: colors.textSecondary)),
-        const SizedBox(height: 16),
-        if (columns == 1)
-          for (final c in cards)
-            Padding(padding: const EdgeInsets.only(bottom: 12), child: c)
-        else
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final c in cards)
-                SizedBox(
-                  width: (width - AppSpacing.gutter * 2 - 12 * (columns - 1)) /
-                      columns,
-                  child: c,
-                ),
-            ],
-          ),
-      ],
-    );
-  }
-
-  /// Icon, name, this month's figure and its change against the six-month
-  /// average on the left; six bars in the category's tone on the right.
-  /// Tapping opens the category on the Expenses tab.
-  Widget _trendCard(
-    BuildContext context,
-    String name,
-    List<double> series,
-    List<Map<String, dynamic>> customCats,
-    String Function(double) money,
-    List<String> labels,
-  ) {
-    final colors = context.colors;
-    final stored = getCategoryColor(name, customCats);
-    final color = colors.categoryTone(stored);
-    final now = series.last;
-    final avg = series.reduce((a, b) => a + b) / series.length;
-    final pct = avg > 0 ? ((now - avg) / avg * 100).round() : null;
-    final up = (pct ?? 0) > 0;
-    final tone = up ? colors.expense : colors.income;
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
-      onTap: () => setState(() {
-        _tab = _Tab.expenses;
-        _expandedCategory = name;
-      }),
-      child: Row(
-        children: [
-          CategoryIcon(
-              icon: getCategoryIconByName(name, customCats),
-              color: stored,
-              size: 44),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 5,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.labelLarge
-                        .copyWith(color: colors.textPrimary)),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(money(now),
-                      style: AppTypography.moneyStyle(MoneySize.headline)
-                          .copyWith(fontSize: 20, color: colors.textPrimary)),
-                ),
-                if (pct != null) ...[
-                  const SizedBox(height: 6),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    runSpacing: 2,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: tone.withValues(
-                              alpha: colors.isDark ? 0.18 : 0.10),
-                          borderRadius: BorderRadius.circular(AppRadius.full),
-                        ),
-                        child: Text(
-                          '${up ? '▲ +' : '▼ −'}${pct.abs()}%',
-                          style: AppTypography.bodySmall.copyWith(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: tone,
-                              fontFeatures: AppTypography.tabular),
-                        ),
-                      ),
-                      Text('vs 6-month avg',
-                          style: AppTypography.bodySmall.copyWith(
-                              fontSize: 12, color: colors.textSecondary)),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 5,
-            child: SizedBox(
-              height: 78,
-              child: MonthBars(
-                values: series,
-                labels: labels,
-                color: color,
-                gap: 5,
-                ramp: true,
-                gradientHighlight: false,
-              ),
-            ),
-          ),
-          Icon(Symbols.chevron_right_rounded,
-              size: 20, color: colors.textSecondary),
-        ],
       ),
     );
   }

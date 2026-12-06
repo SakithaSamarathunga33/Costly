@@ -39,6 +39,7 @@ class WalletsCard extends StatelessWidget {
     final wallets = context.watch<WalletProvider>().wallets;
     final tx = context.watch<TransactionProvider>();
     final symbol = context.watch<ProfileProvider>().currencySymbol;
+    final balances = walletBalances(wallets, tx.allTransactions);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,12 +81,7 @@ class WalletsCard extends StatelessWidget {
                             ? '$symbol ••••'
                             : walletMoney(
                                 symbol,
-                                walletBalance(
-                                  walletId: w.id,
-                                  isDefault: w.isDefault,
-                                  openingBalance: w.openingBalance,
-                                  txs: tx.allTransactions,
-                                ),
+                                balances[w.id] ?? w.openingBalance,
                                 // Whole rupees: the tile's text column is under 100px.
                                 decimalDigits: 0,
                               ),

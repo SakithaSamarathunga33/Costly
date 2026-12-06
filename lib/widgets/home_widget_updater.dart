@@ -76,6 +76,7 @@ class _HomeWidgetUpdaterState extends State<HomeWidgetUpdater> {
       authBusy: !_auth.isInitialized || _auth.isLoading,
       txBusy: _tx.isLoading,
       txLoaded: _tx.hasLoaded,
+      txFailed: _tx.loadFailed,
       figures: () => widgetFigures(
           _tx.allTransactions, DateTime.now(), _auth.currencySymbol,
           openingBalance: _wallets.totalOpeningBalance),

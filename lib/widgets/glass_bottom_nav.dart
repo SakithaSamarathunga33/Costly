@@ -90,17 +90,33 @@ class _GlassBottomNavState extends State<GlassBottomNav>
     super.dispose();
   }
 
-  /// Width of the expanded pill: 16 + icon 20 + gap 8 + label + 16.
-  double _pillWidth(BuildContext context, String label) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w600),
-      ),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    return 16 + 20 + 8 + painter.width + 16;
+  /// Width of the expanded pill (16 + icon 20 + gap 8 + label + 16) and the
+  /// scaler its label uses. When the pill would not fit beside the other
+  /// three icons (2x text on a narrow phone) the label scales down to the room
+  /// there is instead of pushing the last tab out of the bar.
+  (double, TextScaler) _pillFit(
+      BuildContext context, String label, double barWidth) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final style =
+        AppTypography.labelMedium.copyWith(fontWeight: FontWeight.w600);
+    double measure(TextScaler s) => (TextPainter(
+          text: TextSpan(text: label, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: s,
+        )..layout())
+            .width;
+    const chrome = 16 + 20 + 8 + 16;
+    final labelWidth = measure(scaler);
+    final room = barWidth -
+        GlassBottomNav._hPad * 2 -
+        GlassBottomNav._iconBox * (GlassBottomNav.tabs.length - 1) -
+        chrome;
+    if (labelWidth <= room || labelWidth == 0) {
+      return (chrome + labelWidth, scaler);
+    }
+    final shrink = TextScaler.linear(
+        scaler.scale(10) / 10 * (room / labelWidth).clamp(0.3, 1.0));
+    return (chrome + measure(shrink), shrink);
   }
 
   /// Left edge of every tab when [active] is the selected one, plus each width.
@@ -138,10 +154,11 @@ class _GlassBottomNavState extends State<GlassBottomNav>
           constraints: const BoxConstraints(maxWidth: 420),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final pillWidths = [
+              final fits = [
                 for (final t in GlassBottomNav.tabs)
-                  _pillWidth(context, t.label),
+                  _pillFit(context, t.label, constraints.maxWidth),
               ];
+              final pillWidths = [for (final f in fits) f.$1];
               final (fromLefts, fromWidths) =
                   _layout(constraints.maxWidth, pillWidths, _from);
               final (toLefts, toWidths) = _layout(
@@ -172,101 +189,112 @@ class _GlassBottomNavState extends State<GlassBottomNav>
                     goingRight ? GlassBottomNav._lead : GlassBottomNav._trail,
                   );
 
-                  return SizedBox(
-                    height: GlassBottomNav._barHeight,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        // Glow of the pill spilling under the bar. A BoxShadow
-                        // rather than an ImageFiltered twin: the shadow blur is
-                        // a cheap analytic mask, the twin re-rasterised a full
-                        // gaussian every frame the pill moved.
-                        Positioned(
-                          left: left,
-                          right: right,
-                          top: 16,
-                          height: GlassBottomNav._itemHeight,
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(23),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: colors.primary.withValues(
-                                        alpha: colors.isDark ? 0.18 : 0.10),
-                                    blurRadius: 36,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadius.nav),
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                            child: Container(
-                              height: GlassBottomNav._barHeight,
-                              decoration: BoxDecoration(
-                                color: colors.glassSurface,
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.nav),
-                                border: Border.all(color: colors.glassStroke),
-                                boxShadow: AppShadows.floating(colors),
-                              ),
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  _Pill(
-                                    left: left,
-                                    right: right,
-                                    progress: t,
-                                    colors: colors,
-                                  ),
-                                  if (!reduced && t < 1)
-                                    _Ripple(
-                                      center: toLefts[widget.currentIndex] +
-                                          toWidths[widget.currentIndex] / 2,
-                                      progress: t,
-                                      color: colors.lavender,
-                                    ),
-                                  for (var i = 0;
-                                      i < GlassBottomNav.tabs.length;
-                                      i++)
-                                    Positioned(
-                                      left: fromLefts[i] +
-                                          (toLefts[i] - fromLefts[i]) *
-                                              GlassBottomNav._ease.transform(t),
-                                      top: (GlassBottomNav._barHeight -
-                                              GlassBottomNav._itemHeight) /
-                                          2,
-                                      width: fromWidths[i] +
-                                          (toWidths[i] - fromWidths[i]) *
-                                              GlassBottomNav._ease.transform(t),
-                                      height: GlassBottomNav._itemHeight,
-                                      child: _Tab(
-                                        index: i,
-                                        active: i == widget.currentIndex,
-                                        // 0 while the pill is still arriving, 1
-                                        // once it has: drives the label reveal
-                                        // and the glyph pop.
-                                        progress: i == widget.currentIndex
-                                            ? t
-                                            : (i == _from ? 1 - t : 0),
-                                        justArrived: i == widget.currentIndex &&
-                                            !reduced,
-                                        colors: colors,
-                                        onSelect: widget.onSelect,
+                  return Semantics(
+                      container: true,
+                      explicitChildNodes: true,
+                      label: 'Main navigation',
+                      child: SizedBox(
+                        height: GlassBottomNav._barHeight,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            // Glow of the pill spilling under the bar. A BoxShadow
+                            // rather than an ImageFiltered twin: the shadow blur is
+                            // a cheap analytic mask, the twin re-rasterised a full
+                            // gaussian every frame the pill moved.
+                            Positioned(
+                              left: left,
+                              right: right,
+                              top: 16,
+                              height: GlassBottomNav._itemHeight,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(23),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: colors.primary.withValues(
+                                            alpha: colors.isDark ? 0.18 : 0.10),
+                                        blurRadius: 36,
                                       ),
-                                    ),
-                                ],
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                            ClipRRect(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.nav),
+                              child: BackdropFilter(
+                                filter:
+                                    ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                                child: Container(
+                                  height: GlassBottomNav._barHeight,
+                                  decoration: BoxDecoration(
+                                    color: colors.glassSurface,
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadius.nav),
+                                    border:
+                                        Border.all(color: colors.glassStroke),
+                                    boxShadow: AppShadows.floating(colors),
+                                  ),
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      _Pill(
+                                        left: left,
+                                        right: right,
+                                        progress: t,
+                                        colors: colors,
+                                      ),
+                                      if (!reduced && t < 1)
+                                        _Ripple(
+                                          center: toLefts[widget.currentIndex] +
+                                              toWidths[widget.currentIndex] / 2,
+                                          progress: t,
+                                          color: colors.lavender,
+                                        ),
+                                      for (var i = 0;
+                                          i < GlassBottomNav.tabs.length;
+                                          i++)
+                                        Positioned(
+                                          left: fromLefts[i] +
+                                              (toLefts[i] - fromLefts[i]) *
+                                                  GlassBottomNav._ease
+                                                      .transform(t),
+                                          top: (GlassBottomNav._barHeight -
+                                                  GlassBottomNav._itemHeight) /
+                                              2,
+                                          width: fromWidths[i] +
+                                              (toWidths[i] - fromWidths[i]) *
+                                                  GlassBottomNav._ease
+                                                      .transform(t),
+                                          height: GlassBottomNav._itemHeight,
+                                          child: _Tab(
+                                            index: i,
+                                            active: i == widget.currentIndex,
+                                            // 0 while the pill is still arriving, 1
+                                            // once it has: drives the label reveal
+                                            // and the glyph pop.
+                                            progress: i == widget.currentIndex
+                                                ? t
+                                                : (i == _from ? 1 - t : 0),
+                                            justArrived:
+                                                i == widget.currentIndex &&
+                                                    !reduced,
+                                            colors: colors,
+                                            labelScaler: fits[i].$2,
+                                            onSelect: widget.onSelect,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
+                      ));
                 },
               );
             },
@@ -385,6 +413,7 @@ class _Tab extends StatelessWidget {
     required this.progress,
     required this.justArrived,
     required this.colors,
+    required this.labelScaler,
     required this.onSelect,
   });
 
@@ -395,6 +424,7 @@ class _Tab extends StatelessWidget {
   final double progress;
   final bool justArrived;
   final AppColors colors;
+  final TextScaler labelScaler;
   final ValueChanged<int> onSelect;
 
   /// scale 1 → .72 → 1.14 → 1, the design's `navPop`.
@@ -415,7 +445,8 @@ class _Tab extends StatelessWidget {
       selected: active,
       label: tab.label,
       radius: 24,
-      onTap: active ? null : () => onSelect(index),
+      // Enabled when active too (a no-op) so it is not announced as disabled.
+      onTap: active ? () {} : () => onSelect(index),
       child: ClipRect(
         // The box width and the label reveal run on different curves, so
         // mid-flight the content can be wider than the box. Clip it and let it
@@ -456,6 +487,7 @@ class _Tab extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.clip,
                         softWrap: false,
+                        textScaler: labelScaler,
                         style: AppTypography.labelMedium.copyWith(
                           fontWeight: FontWeight.w600,
                           color: colors.lavender,

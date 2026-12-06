@@ -50,48 +50,51 @@ class _CurrencyListState extends State<CurrencyList> {
         ),
         const SizedBox(height: 8),
         for (final c in items)
-          InkWell(
-            onTap: () => widget.onPick(c['code'] ?? 'USD'),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: colors.border))),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                        color: colors.surfaceVariant,
-                        borderRadius: BorderRadius.circular(12)),
-                    child: Text(c['symbol'] ?? '\$',
-                        style: AppTypography.labelMedium.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textPrimary)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(c['name'] ?? '',
+          Semantics(
+              button: true,
+              selected: c['code'] == widget.selected,
+              child: InkWell(
+                onTap: () => widget.onPick(c['code'] ?? 'USD'),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: colors.border))),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                            color: colors.surfaceVariant,
+                            borderRadius: BorderRadius.circular(12)),
+                        child: Text(c['symbol'] ?? '\$',
                             style: AppTypography.labelMedium.copyWith(
-                                fontSize: 14, color: colors.textPrimary)),
-                        Text(c['code'] ?? '',
-                            style: AppTypography.bodySmall.copyWith(
-                                fontSize: 12, color: colors.textSecondary)),
-                      ],
-                    ),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(c['name'] ?? '',
+                                style: AppTypography.labelMedium.copyWith(
+                                    fontSize: 14, color: colors.textPrimary)),
+                            Text(c['code'] ?? '',
+                                style: AppTypography.bodySmall.copyWith(
+                                    fontSize: 12, color: colors.textSecondary)),
+                          ],
+                        ),
+                      ),
+                      if (c['code'] == widget.selected)
+                        Icon(Symbols.check_rounded,
+                            size: 21, color: colors.lavender),
+                    ],
                   ),
-                  if (c['code'] == widget.selected)
-                    Icon(Symbols.check_rounded,
-                        size: 21, color: colors.lavender),
-                ],
-              ),
-            ),
-          ),
+                ),
+              )),
       ],
     );
   }

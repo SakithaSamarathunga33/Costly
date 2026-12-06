@@ -30,4 +30,16 @@ void main() {
     expect(
         withOverrides(kIncomeCategories, [food], 'income'), kIncomeCategories);
   });
+
+  test('lookups find income built-ins, the first user doc, and a fallback', () {
+    expect(getCategoryColor('Salary'), const Color(0xFF34D399));
+    expect(getCategoryIconByName('Salary'), getCategoryIcon('payments'));
+    final second = {...food, 'color': 0xFF111111};
+    expect(getCategoryColor('Food', [food, second]), const Color(0xFF60A5FA));
+    expect(getCategoryColor('Nope'), const Color(0xFF9893B3));
+    expect(getCategoryIconByName('Nope'), getCategoryIcon('missing'));
+    // A custom doc that shares no built-in name resolves on its own.
+    final mine = {'name': 'Pets', 'icon': 'coffee', 'color': 0xFF222222};
+    expect(getCategoryColor('Pets', [mine]), const Color(0xFF222222));
+  });
 }

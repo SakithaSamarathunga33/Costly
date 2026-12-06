@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_colors.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/money/money_text.dart';
+import 'package:expense_tracker/widgets/money/shop_logo.dart';
 import 'package:expense_tracker/widgets/money/transaction_tile.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -107,5 +109,56 @@ void main() {
     expect(
         tester.widgetList<Text>(find.byType(Text)).map((t) => t.style?.color),
         isNot(contains(colors.expense)));
+  });
+
+  testWidgets('tags are spoken and each has a Filter action', (tester) async {
+    final handle = tester.ensureSemantics();
+    final tapped = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: TransactionTile(
+          title: 'Lunch',
+          subtitle: 'Food · Today',
+          amount: 10,
+          type: MoneyType.expense,
+          icon: Symbols.fastfood_rounded,
+          iconColor: Colors.orange,
+          tags: const ['food', 'work', 'extra'],
+          onTagTap: tapped.add,
+        ),
+      ),
+    ));
+    final node = tester.getSemantics(find.byType(TransactionTile));
+    expect(node.label, contains('tags #food #work'));
+    final data = node.getSemanticsData();
+    final actions = data.customSemanticsActionIds!
+        .map(CustomSemanticsAction.getAction)
+        .map((a) => a!.label)
+        .toList();
+    expect(actions, containsAll(['Filter by #food', 'Filter by #work']));
+    expect(actions, isNot(contains('Filter by #extra')));
+    handle.dispose();
+  });
+
+  testWidgets('a shop logo shows for an expense but not for income',
+      (tester) async {
+    Future<void> pump(MoneyType type) => tester.pumpWidget(MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: TransactionTile(
+              title: 'Daraz',
+              subtitle: 'Shopping · Today',
+              amount: 10,
+              type: type,
+              icon: Symbols.fastfood_rounded,
+              iconColor: Colors.orange,
+            ),
+          ),
+        ));
+    await pump(MoneyType.expense);
+    expect(find.byType(ShopLogo), findsOneWidget);
+    await pump(MoneyType.income);
+    expect(find.byType(ShopLogo), findsNothing);
   });
 }

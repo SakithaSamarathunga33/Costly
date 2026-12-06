@@ -211,8 +211,9 @@ class FakeTransactions extends ChangeNotifier implements TransactionProvider {
         i++;
       }
       add('Salary', 'Salary', 'income', 82000.0 + m * 1500, m, 1);
-      if (m.isEven)
+      if (m.isEven) {
         add('Freelance', 'Freelance', 'income', 14000.0 + m * 900, m, 12);
+      }
     }
   }
 

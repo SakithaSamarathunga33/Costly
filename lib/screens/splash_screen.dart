@@ -10,6 +10,7 @@ import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../widgets/brand_mark.dart';
+import '../widgets/feedback/load_error_state.dart';
 import 'main_shell.dart';
 import 'setup_screen.dart';
 
@@ -74,6 +75,10 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
   Timer? _msgTimer;
   bool _reduced = false;
 
+  /// The saved profile could not be read. The splash stops here with a Retry
+  /// instead of handing off: setup would overwrite the real profile.
+  bool _failed = false;
+
   /// Nothing can be shorter than the build-up plus a beat on the first status
   /// line, or the sequence reads as a flicker on a fast connection.
   static const _minVisible = Duration(milliseconds: 2900);
@@ -92,9 +97,6 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
 
   Future<void> _start() async {
     if (!mounted) return;
-    final auth = Provider.of<ProfileProvider>(context, listen: false);
-    final tx = Provider.of<TransactionProvider>(context, listen: false);
-
     if (_reduced) {
       _intro.value = 1;
     } else {
@@ -108,6 +110,15 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
       });
     }
 
+    await _loadAndEnter(
+        _reduced ? const Duration(milliseconds: 300) : _minVisible);
+  }
+
+  /// Loads what Home needs, then hands off. A profile that cannot be read
+  /// stops on [LoadErrorState]; Retry runs this again.
+  Future<void> _loadAndEnter(Duration minVisible) async {
+    final auth = Provider.of<ProfileProvider>(context, listen: false);
+    final tx = Provider.of<TransactionProvider>(context, listen: false);
     final wallets = Provider.of<WalletProvider>(context, listen: false);
     Future<void> load() async {
       await auth.initialize();
@@ -121,13 +132,14 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
       }
     }
 
-    await Future.wait([
-      load(),
-      Future<void>.delayed(
-          _reduced ? const Duration(milliseconds: 300) : _minVisible),
-    ]);
+    await Future.wait([load(), Future<void>.delayed(minVisible)]);
     if (!mounted) return;
 
+    if (auth.loadFailed) {
+      _msgTimer?.cancel();
+      setState(() => _failed = true);
+      return;
+    }
     _msgTimer?.cancel();
     setState(() => _msg = _messages.length - 1);
 
@@ -141,6 +153,11 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
       _handoffRoute(CostlySplashScreen.handoffTarget(isSetUp: auth.isSetUp)),
       (_) => false,
     );
+  }
+
+  void _retry() {
+    setState(() => _failed = false);
+    unawaited(_loadAndEnter(Duration.zero));
   }
 
   /// The incoming screen fades up from .97 over 700ms, which is the second half
@@ -230,9 +247,9 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
                 glow3: _phase(500, 1200, _out),
                 orbit: _phase(850, 700, _out),
                 particles: _phase(600, 1400, _out),
-                spark: _phase(1300, 1000, _io),
-                sparkFade: _phase(1300, 400, _out),
-                sparkDot: _phase(2250, 450, _out),
+                spark: _failed ? 0 : _phase(1300, 1000, _io),
+                sparkFade: _failed ? 0 : _phase(1300, 400, _out),
+                sparkDot: _failed ? 0 : _phase(2250, 450, _out),
                 ambient: _ambient.value,
                 exit: _exit.value,
                 reduced: _reduced,
@@ -248,10 +265,24 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
           animation: Listenable.merge([_intro, _exit]),
           builder: (context, _) => _logoBlock(colors, sy),
         ),
-        AnimatedBuilder(
-          animation: Listenable.merge([_intro, _dot]),
-          builder: (context, _) => _bottomBlock(colors, sy),
-        ),
+        if (_failed)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(
+              child: LoadErrorState(
+                title: "Couldn't open your data",
+                message: 'Nothing was changed. Try again, or restart Costly.',
+                onRetry: _retry,
+              ),
+            ),
+          )
+        else
+          AnimatedBuilder(
+            animation: Listenable.merge([_intro, _dot]),
+            builder: (context, _) => _bottomBlock(colors, sy),
+          ),
       ],
     );
   }

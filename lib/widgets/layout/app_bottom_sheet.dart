@@ -131,11 +131,14 @@ class AppSheetSurface extends StatelessWidget {
                         ? CrossAxisAlignment.center
                         : CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        title!,
-                        textAlign: centerTitle ? TextAlign.center : null,
-                        style: AppTypography.titleLarge
-                            .copyWith(color: colors.textPrimary),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          title!,
+                          textAlign: centerTitle ? TextAlign.center : null,
+                          style: AppTypography.titleLarge
+                              .copyWith(color: colors.textPrimary),
+                        ),
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 4),

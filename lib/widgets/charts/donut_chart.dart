@@ -78,27 +78,33 @@ class _AppDonutChartState extends State<AppDonutChart>
               ),
               child: child,
             ),
+            // Shrinks to the hole inside the ring: a long total or 2x text
+            // would otherwise run over the segments.
             child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    widget.centerTitle,
-                    style: AppTypography.titleLarge.copyWith(
-                      fontSize: 24,
-                      color: colors.textPrimary,
-                      fontFeatures: AppTypography.tabular,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    widget.centerCaption,
-                    style: AppTypography.bodySmall
-                        .copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
+                child: SizedBox(
+                    width: (widget.size - 2 * widget.strokeWidth) * 0.9,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            widget.centerTitle,
+                            style: AppTypography.titleLarge.copyWith(
+                              fontSize: 24,
+                              color: colors.textPrimary,
+                              fontFeatures: AppTypography.tabular,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.centerCaption,
+                            style: AppTypography.bodySmall
+                                .copyWith(color: colors.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ))),
           ),
         ),
       ),

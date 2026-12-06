@@ -87,4 +87,65 @@ void main() {
 
     expect(picked, [2]);
   });
+
+  testWidgets('at 2x text on a 360dp phone every tab fits and is hittable',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final picked = <int>[];
+    for (var active = 0; active < 4; active++) {
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(2),
+          ),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Stack(children: [
+            GlassBottomNav(currentIndex: active, onSelect: picked.add),
+          ]),
+        ),
+      ));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull, reason: 'tab $active');
+      // Everything stays inside the bar: nothing is pushed off the screen.
+      for (final icon in [
+        Symbols.home_rounded,
+        Symbols.receipt_long_rounded,
+        Symbols.pie_chart_rounded,
+        Symbols.person_rounded,
+      ]) {
+        final r = tester.getRect(find.byIcon(icon));
+        expect(r.left, greaterThanOrEqualTo(18));
+        expect(r.right, lessThanOrEqualTo(342));
+      }
+      // The active label is clipped to the bar too.
+      final label = GlassBottomNav.tabs[active].label;
+      expect(tester.getRect(find.text(label)).right, lessThanOrEqualTo(342));
+    }
+    // Profile is active in the last pass; Home must still be reachable.
+    await tester.tap(find.byIcon(Symbols.home_rounded));
+    expect(picked, [0]);
+  });
+
+  testWidgets('the active tab stays enabled and selected for assistive tech',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: Stack(children: [
+          GlassBottomNav(currentIndex: 1, onSelect: (_) {}),
+        ]),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+    final node = tester.getSemantics(find.bySemanticsLabel('Activity'));
+    expect(node, isSemantics(isSelected: true, isEnabled: true));
+    expect(find.bySemanticsLabel('Main navigation'), findsOneWidget);
+    handle.dispose();
+  });
 }

@@ -174,7 +174,9 @@ class TransactionService {
   /// start-up, long after any Undo has expired. Never throws.
   Future<void> sweepOrphanReceipts() async {
     try {
-      final records = await _transactions.find(await LocalDb.db);
+      // Only rows with a photo can keep one alive.
+      final records = await _transactions.find(await LocalDb.db,
+          finder: Finder(filter: Filter.notNull('receiptUrl')));
       await LocalPhotos.deleteUnreferenced(
         kReceiptsFolder,
         records.map((r) => r.value['receiptUrl']).whereType<String>().toSet(),

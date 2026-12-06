@@ -113,4 +113,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the limit fields grow with the text size', (tester) async {
+    await pumpScreen(tester);
+    final normal = tester.getSize(find.byType(TextField).first).width;
+    final normalRow = tester.getSize(find.byType(TextField).last).width;
+    await pumpScreen(tester, textScale: 2);
+    expect(tester.getSize(find.byType(TextField).first).width,
+        greaterThan(normal));
+    expect(tester.getSize(find.byType(TextField).last).width,
+        greaterThan(normalRow));
+    expect(tester.takeException(), isNull);
+  });
 }

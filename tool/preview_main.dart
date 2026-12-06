@@ -268,11 +268,13 @@ class _KitPage extends StatelessWidget {
         Text('Sakitha',
             style: AppTypography.titleLarge.copyWith(color: c.textPrimary)),
         const SizedBox(height: 16),
-        BalanceHeroCard(
+        AuroraBalance(
           balance: 12450.75,
           series: const [9800, 10400, 11100, 10900, 11800, 12450.75],
           period: BalancePeriod.month,
           onPeriodChanged: (_) {},
+          income: 82000,
+          expenses: 31200,
           changePercent: 8.4,
           currencySymbol: 'Rs',
         ),
@@ -410,11 +412,13 @@ class _HomePage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
-            BalanceHeroCard(
+            AuroraBalance(
               balance: 12450.75,
               series: const [9800, 10400, 11100, 10900, 11800, 12450.75],
               period: BalancePeriod.month,
               onPeriodChanged: (_) {},
+              income: 82000,
+              expenses: 31200,
               changePercent: 8.4,
               currencySymbol: 'Rs',
             ),

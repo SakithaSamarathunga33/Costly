@@ -71,8 +71,8 @@ class GlassStatChip extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(label,
-                      style: AppTypography.bodySmall
-                          .copyWith(color: colors.textSecondary)),
+                      style: AppTypography.bodySmall.copyWith(
+                          color: colors.textPrimary.withValues(alpha: 0.75))),
                   // Shrinks rather than cutting a figure short at 2x text.
                   FittedBox(
                     fit: BoxFit.scaleDown,

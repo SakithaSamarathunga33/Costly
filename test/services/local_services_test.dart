@@ -239,6 +239,46 @@ void main() {
       expect(await LocalPhotos.fileOf(orphan).exists(), isFalse);
     });
 
+    test('fileOf refuses a name that could leave the photo folders', () {
+      for (final bad in [
+        '../costly.db',
+        'receipts/../../costly.db',
+        'receipts/a/b.jpg',
+        'other/a.jpg',
+        'receipts/a.exe',
+        '/etc/passwd',
+        '',
+      ]) {
+        expect(() => LocalPhotos.fileOf(bad), throwsArgumentError, reason: bad);
+      }
+    });
+
+    test('delete ignores a name outside the pattern instead of touching it',
+        () async {
+      final outside = File('${root.path}/costly.db')..writeAsBytesSync([1]);
+
+      await LocalPhotos.delete('../costly.db');
+
+      expect(await outside.exists(), isTrue);
+    });
+
+    test('the sweep and the name list leave odd files in the folder alone',
+        () async {
+      final odd = File('${root.path}/receipts/notes.txt');
+      await odd.parent.create(recursive: true);
+      await odd.writeAsBytes([1]);
+
+      await LocalPhotos.deleteUnreferenced(kReceiptsFolder, {});
+
+      expect(await odd.exists(), isTrue);
+      expect(await LocalPhotos.allNames(), isEmpty);
+    });
+
+    test('the sweep refuses a folder that is not a photo folder', () {
+      expect(
+          () => LocalPhotos.deleteUnreferenced('..', {}), throwsArgumentError);
+    });
+
     test('the sweep leaves profile photos alone', () async {
       final avatar =
           await LocalPhotos.save(await picked('c.jpg'), folder: kAvatarsFolder);

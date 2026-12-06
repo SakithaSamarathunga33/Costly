@@ -21,6 +21,7 @@ RecurringTransactionModel _template({
     );
 
 void main() {
+  _dstTests();
   group('nextAfter', () {
     test('daily adds one day', () {
       final r = _template(frequency: 'daily', next: DateTime(2026, 3, 1));
@@ -155,5 +156,34 @@ void main() {
             .toMap()
             .containsKey('walletId'),
         isFalse);
+  });
+}
+
+void _dstTests() {
+  group('calendar arithmetic', () {
+    test('daily and weekly keep the clock time across any number of steps', () {
+      for (final frequency in ['daily', 'weekly']) {
+        final r =
+            _template(frequency: frequency, next: DateTime(2026, 1, 1, 0, 0));
+        var d = r.nextDueDate;
+        for (var i = 0; i < 400; i++) {
+          d = r.nextAfter(d);
+          expect(d.hour, 0, reason: '$frequency step $i gave $d');
+          expect(d.minute, 0);
+        }
+      }
+    });
+
+    test('daily rolls over month and year ends', () {
+      final r = _template(frequency: 'daily', next: DateTime(2026, 12, 31, 9));
+      expect(r.nextAfter(DateTime(2026, 12, 31, 9)), DateTime(2027, 1, 1, 9));
+      expect(r.nextAfter(DateTime(2028, 2, 28)), DateTime(2028, 2, 29));
+    });
+
+    test('weekly steps seven calendar days', () {
+      final r = _template(frequency: 'weekly', next: DateTime(2026, 3, 1));
+      expect(r.nextAfter(DateTime(2026, 3, 28, 7, 30)),
+          DateTime(2026, 4, 4, 7, 30));
+    });
   });
 }

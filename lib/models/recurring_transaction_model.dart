@@ -112,10 +112,12 @@ class RecurringTransactionModel {
   /// the 31st goes 31 Jan -> 28 Feb -> 31 Mar instead of spilling into March.
   DateTime nextAfter(DateTime from) {
     switch (frequency) {
+      // Calendar days, not a 24h Duration: across a DST change a midnight
+      // date would land on 23:00 the day before.
       case 'daily':
-        return from.add(const Duration(days: 1));
+        return _plusDays(from, 1);
       case 'weekly':
-        return from.add(const Duration(days: 7));
+        return _plusDays(from, 7);
       case 'monthly':
       default:
         // Day 0 of the month after next is the last day of next month.
@@ -124,6 +126,9 @@ class RecurringTransactionModel {
             anchorDay < lastDay ? anchorDay : lastDay, from.hour, from.minute);
     }
   }
+
+  static DateTime _plusDays(DateTime d, int n) =>
+      DateTime(d.year, d.month, d.day + n, d.hour, d.minute, d.second);
 
   /// Id of the transaction a template books for [date]. Fixed per template and
   /// day, so booking the same date twice (a crash before `nextDueDate` was

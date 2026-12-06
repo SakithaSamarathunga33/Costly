@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:flutter/material.dart';
 import '../models/transaction_model.dart';
 import '../utils/friendly_error.dart';
@@ -6,40 +8,63 @@ import '../services/transaction_service.dart';
 
 /// TransactionProvider manages all transaction data and calculations
 class TransactionProvider extends ChangeNotifier {
-  TransactionProvider({TransactionService? service})
-      : _transactionService = service ?? TransactionService();
+  TransactionProvider({TransactionService? service, DateTime Function()? clock})
+      : _transactionService = service ?? TransactionService(),
+        _clock = clock ?? DateTime.now {
+    final n = _clock();
+    _selectedMonth = _lastSeenMonth = DateTime(n.year, n.month, 1);
+  }
 
   final TransactionService _transactionService;
+  final DateTime Function() _clock;
 
   List<TransactionModel> _transactions = [];
   bool _isLoading = false;
   String? _error;
 
   /// First day of the month being viewed (home, history, analytics).
-  DateTime _selectedMonth =
-      DateTime(DateTime.now().year, DateTime.now().month, 1);
+  late DateTime _selectedMonth;
+
+  /// The calendar month the last time anything looked, so a rollover can tell
+  /// whether the user was on the then-current month.
+  late DateTime _lastSeenMonth;
 
   DateTime get selectedMonth => _selectedMonth;
 
   /// True when [selectedMonth] is the actual current calendar month.
   bool get isViewingCurrentMonth {
-    final n = DateTime.now();
+    final n = _clock();
     return _selectedMonth.year == n.year && _selectedMonth.month == n.month;
   }
 
   bool get canGoToNextMonth {
-    final n = DateTime.now();
+    final n = _clock();
     final cur = DateTime(n.year, n.month, 1);
     return _selectedMonth.isBefore(cur);
   }
 
   void setSelectedMonth(DateTime month) {
     final normalized = DateTime(month.year, month.month, 1);
-    final n = DateTime.now();
+    final n = _clock();
     final latest = DateTime(n.year, n.month, 1);
     if (normalized.isAfter(latest)) return;
     _selectedMonth = normalized;
     notifyListeners();
+  }
+
+  /// Moves the view to the new calendar month when the app has been open past
+  /// a rollover and the user was on the month that was current. Someone
+  /// browsing an older month stays there. Call on resume and on fetch.
+  void syncToCurrentMonth() {
+    final n = _clock();
+    final now = DateTime(n.year, n.month, 1);
+    final wasCurrent = _selectedMonth == _lastSeenMonth;
+    final changed = now != _lastSeenMonth;
+    _lastSeenMonth = now;
+    if (changed && wasCurrent) {
+      _selectedMonth = now;
+      notifyListeners();
+    }
   }
 
   void goToPreviousMonth() {
@@ -74,12 +99,17 @@ class TransactionProvider extends ChangeNotifier {
   Map<int, _MonthTotals>? _monthly;
   Map<String, List<double>>? _trends;
   double? _lifetime;
+  List<TransactionModel>? _all;
+  Map<(int, int, double, int), List<double>>? _series;
+  Map<(int, double, int), double?>? _change;
 
   @override
   void notifyListeners() {
     _version++;
     _monthList = _monthStats = _filteredList = _filteredStats = null;
-    _recent = _monthly = _trends = _lifetime = null;
+    _recent = _monthly = _trends = _lifetime = _all = null;
+    _series = null;
+    _change = null;
     super.notifyListeners();
   }
 
@@ -111,7 +141,7 @@ class TransactionProvider extends ChangeNotifier {
   /// Every transaction, ignoring the month filter. The balance sparkline walks
   /// these to build a running balance over 1W / 1M / 3M / 1Y.
   List<TransactionModel> get allTransactions =>
-      List.unmodifiable(_transactions);
+      _all ??= UnmodifiableListView(_transactions);
 
   /// Lifetime income minus expenses — the "total balance" on the hero card.
   /// Callers with wallets add `WalletProvider.totalOpeningBalance`.
@@ -122,7 +152,23 @@ class TransactionProvider extends ChangeNotifier {
   /// [window], oldest first. Lifetime income minus expenses, so the curve shows
   /// the balance itself rather than per-period flow.
   List<double> balanceSeries(Duration window,
-      {int buckets = 24, double openingBalance = 0}) {
+          {int buckets = 24, double openingBalance = 0}) =>
+      (_series ??= {})[(
+        window.inMilliseconds,
+        buckets,
+        openingBalance,
+        _today()
+      )] ??= List.unmodifiable(_buildSeries(window, buckets, openingBalance));
+
+  /// Part of the keys of caches that read the clock, so a screen left open
+  /// past midnight with no change still moves its window on.
+  static int _today() {
+    final n = DateTime.now();
+    return n.year * 10000 + n.month * 100 + n.day;
+  }
+
+  List<double> _buildSeries(
+      Duration window, int buckets, double openingBalance) {
     final now = DateTime.now();
     final start = now.subtract(window);
     final step = window.inMilliseconds / buckets;
@@ -155,6 +201,13 @@ class TransactionProvider extends ChangeNotifier {
   /// window opened against the balance now. Null when the opening balance is
   /// zero, since a percentage of nothing says nothing.
   double? balanceChangePercent(Duration window, {double openingBalance = 0}) {
+    final cache = _change ??= {};
+    final key = (window.inMilliseconds, openingBalance, _today());
+    if (cache.containsKey(key)) return cache[key];
+    return cache[key] = _buildChange(window, openingBalance);
+  }
+
+  double? _buildChange(Duration window, double openingBalance) {
     final start = DateTime.now().subtract(window);
     var opening = openingBalance;
     for (final t in _transactions) {
@@ -167,11 +220,17 @@ class TransactionProvider extends ChangeNotifier {
 
   bool get isLoading => _isLoading;
 
-  /// True once the list reflects the account: after a successful fetch, or
-  /// after [clear] (erase all empties it for real). The home widget waits for
-  /// this so a slow first fetch never shows "Rs 0".
+  /// True once the list reflects the account: after a successful fetch. [clear]
+  /// resets it until the refetch lands. The home widget and SMS auto-add wait
+  /// for this so a slow or failed fetch never shows "Rs 0".
   bool get hasLoaded => _hasLoaded;
   bool _hasLoaded = false;
+  bool _fetchFailed = false;
+
+  /// True when the last fetch threw and nothing was ever loaded (or [clear]
+  /// emptied the list first), so the empty list is not the account's truth.
+  /// Screens show a Retry state instead of "No transactions yet".
+  bool get loadFailed => _fetchFailed && !_hasLoaded;
   String? get error => _error;
 
   // Calculated values from transactions in [selectedMonth]
@@ -331,16 +390,14 @@ class TransactionProvider extends ChangeNotifier {
   Map<String, List<double>> get categoryTrends {
     final cached = _trends;
     if (cached != null) return cached;
-    final result = <String, List<double>>{
-      for (final cat in expensesByCategory.keys) cat: List.filled(6, 0.0),
-    };
+    final result = <String, List<double>>{};
     final end = _monthKey(_selectedMonth);
     for (final t in _transactions) {
       if (t.type != 'expense') continue;
       final slot = 5 - (end - _monthKey(t.date));
       if (slot < 0 || slot > 5) continue;
-      final row = result[t.category];
-      if (row != null) row[slot] += t.amount;
+      result.putIfAbsent(t.category, () => List.filled(6, 0.0))[slot] +=
+          t.amount;
     }
     return _trends = Map.unmodifiable(result);
   }
@@ -384,7 +441,10 @@ class TransactionProvider extends ChangeNotifier {
   Future<void> fetchTransactions(String userId) async {
     _isLoading = true;
     _error = null;
-    notifyListeners();
+    _fetchFailed = false;
+    final rolled = _selectedMonth;
+    syncToCurrentMonth();
+    if (rolled == _selectedMonth) notifyListeners();
 
     try {
       _transactions = await _transactionService.getTransactions(userId);
@@ -393,6 +453,7 @@ class TransactionProvider extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       _error = friendlyError(e, "Couldn't load transactions");
+      _fetchFailed = true;
       _isLoading = false;
       notifyListeners();
     }
@@ -655,6 +716,25 @@ class TransactionProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// What the month before [selectedMonth] holds for [type], like for like: when
+  /// the current month is on screen only the same days of it count (the 6th
+  /// compares with days 1-6 of last month, not with all of it).
+  double previousMonthTotal(String type) {
+    final prev = DateTime(_selectedMonth.year, _selectedMonth.month - 1, 1);
+    if (!isViewingCurrentMonth) return totalForMonth(prev, type);
+    final day = _clock().day;
+    var sum = 0.0;
+    for (final t in _transactions) {
+      if (t.type == type &&
+          t.date.year == prev.year &&
+          t.date.month == prev.month &&
+          t.date.day <= day) {
+        sum += t.amount;
+      }
+    }
+    return sum;
+  }
+
   /// Total of [type] ('income' | 'expense') in the calendar month containing [month].
   double totalForMonth(DateTime month, String type) {
     final m = _monthlyTotals[_monthKey(month)];
@@ -669,9 +749,13 @@ class TransactionProvider extends ChangeNotifier {
   /// Clear all data (used on logout)
   void clear() {
     _transactions = [];
-    _hasLoaded = true;
+    // Not loaded again until a fetch succeeds: a refetch that fails after a
+    // restore or erase must not read as "the account is empty".
+    _hasLoaded = false;
+    _fetchFailed = false;
     _error = null;
-    _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+    final n = _clock();
+    _selectedMonth = _lastSeenMonth = DateTime(n.year, n.month, 1);
     notifyListeners();
   }
 }

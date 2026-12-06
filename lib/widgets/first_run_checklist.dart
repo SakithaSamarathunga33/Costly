@@ -54,8 +54,9 @@ class _FirstRunChecklistState extends State<FirstRunChecklist> {
     try {
       final prefs = await SharedPreferences.getInstance();
       dismissed = prefs.getBool(kFirstRunChecklistDismissedKey) ?? false;
-    } catch (_) {
+    } catch (e) {
       // Unreadable storage: show the card; closing it still works this session.
+      debugPrint('Checklist flag: $e');
     }
     if (mounted) setState(() => _dismissed = dismissed);
   }
@@ -65,7 +66,9 @@ class _FirstRunChecklistState extends State<FirstRunChecklist> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(kFirstRunChecklistDismissedKey, true);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Checklist flag: $e');
+    }
   }
 
   @override

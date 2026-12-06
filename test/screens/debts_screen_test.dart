@@ -6,6 +6,7 @@ import 'package:expense_tracker/providers/transaction_provider.dart';
 import 'package:expense_tracker/screens/debts_screen.dart';
 import 'package:expense_tracker/services/debt_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/inputs/app_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -119,5 +120,66 @@ void main() {
     expect(find.text('Loan p'), findsOneWidget);
     expect(find.text('Loan a'), findsNothing);
     expect(find.text('Mark paid'), findsOneWidget);
+  });
+
+  testWidgets('each row names itself to assistive tech', (tester) async {
+    final handle = tester.ensureSemantics();
+    final debts = DebtProvider(
+      service: _FakeDebts([_debt('a', 'owed_by_me', 500)]),
+    );
+    await debts.fetchDebts('u1');
+    await _pump(tester, debts);
+
+    expect(find.byTooltip('More options for Loan a'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Record payment.*Loan a')),
+        findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('a payment amount keeps at most two decimals', (tester) async {
+    final debts = DebtProvider(
+      service: _FakeDebts([_debt('a', 'owed_by_me', 500)]),
+    );
+    await debts.fetchDebts('u1');
+    await _pump(tester, debts);
+    await tester.tap(find.text('Record Payment'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '12.3456');
+    await tester.pump();
+
+    expect(find.text('12.34'), findsOneWidget);
+  });
+
+  testWidgets('Pay remaining fills a cents-clean amount', (tester) async {
+    final debts = DebtProvider(
+      service: _FakeDebts([_debt('a', 'owed_by_me', 890.68, paid: 218.31)]),
+    );
+    await debts.fetchDebts('u1');
+    await _pump(tester, debts);
+    await tester.tap(find.text('Record Payment'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('Pay remaining'));
+    await tester.pump();
+
+    expect(find.text('672.37'), findsOneWidget);
+  });
+
+  testWidgets('the checkout switch is named', (tester) async {
+    final handle = tester.ensureSemantics();
+    final debts = DebtProvider(service: _FakeDebts([]));
+    await debts.fetchDebts('u1');
+    await _pump(tester, debts);
+    await tester.tap(find.text('Pay later'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Add plan'));
+    await tester.pump(const Duration(seconds: 1));
+
+    final toggle = find.byType(AppSwitch);
+    await tester.ensureVisible(toggle);
+    expect(tester.getSemantics(toggle).label,
+        contains('First installment paid at checkout'));
+    handle.dispose();
   });
 }

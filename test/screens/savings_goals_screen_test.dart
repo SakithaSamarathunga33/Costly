@@ -78,6 +78,13 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('each goal row has its own named More menu', (tester) async {
+    await pumpScreen(tester);
+
+    expect(find.byTooltip('More options for New laptop'), findsOneWidget);
+    expect(find.byTooltip('More'), findsNothing);
+  });
+
   testWidgets('Add money opens the contribute sheet', (tester) async {
     await pumpScreen(tester);
 

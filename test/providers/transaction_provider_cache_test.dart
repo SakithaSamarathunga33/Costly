@@ -83,8 +83,11 @@ class _Naive {
       ];
 
   Map<String, List<double>> trends() {
+    // Every category with spending anywhere in the six-month window.
+    final first = DateTime(sel.year, sel.month - 5);
     final cats = <String>{
-      for (final t in month.where((t) => t.type == 'expense')) t.category
+      for (final t in all.where((t) => t.type == 'expense'))
+        if (_key(t.date) >= _key(first) && _key(t.date) <= _key(sel)) t.category
     };
     return {
       for (final c in cats)
@@ -100,6 +103,8 @@ class _Naive {
     };
   }
 }
+
+int _key(DateTime d) => d.year * 12 + d.month;
 
 void _expectSame(TransactionProvider p) {
   final n = _Naive(p.allTransactions, p.selectedMonth);

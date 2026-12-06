@@ -16,19 +16,29 @@ class RecurringTransactionProvider extends ChangeNotifier {
       _items.where((r) => r.walletId == walletId).length;
 
   /// Re-points the templates that name [from] at [to] before [from] is deleted.
+  /// One batch, so a failure leaves every template where it was.
   Future<void> moveWalletTemplates(String from, String to) async {
+    final moved = {
+      for (final r in _items)
+        if (r.walletId == from) r.id: r.copyWith(walletId: to),
+    };
+    if (moved.isEmpty) return;
+    await _service.updateAll(moved.values.toList());
+    // Local state follows the write, never leads it.
+    _items = [for (final r in _items) moved[r.id] ?? r];
+    notifyListeners();
+  }
+
+  /// Re-reads the templates (after a category rename or delete changed them
+  /// on disk) without booking anything.
+  Future<void> reload(String userId) async {
     try {
-      final moved = <int, RecurringTransactionModel>{};
-      for (var i = 0; i < _items.length; i++) {
-        if (_items[i].walletId != from) continue;
-        moved[i] = _items[i].copyWith(walletId: to);
-        await _service.update(moved[i]!);
-      }
-      // Local state follows the writes, never leads them.
-      moved.forEach((i, m) => _items[i] = m);
-    } finally {
-      notifyListeners();
+      _items = await _service.getAll(userId);
+    } catch (e) {
+      debugPrint('Recurring: $e');
+      _error = friendlyError(e, "Couldn't load recurring transactions");
     }
+    notifyListeners();
   }
 
   List<RecurringTransactionModel> _items = [];

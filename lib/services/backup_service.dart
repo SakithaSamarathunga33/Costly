@@ -23,8 +23,8 @@ const kBackupVersion = 1;
 
 // Limits on what a restore will read, so a crafted zip cannot exhaust the
 // phone's memory or storage. Generous enough for years of real receipts.
-const _kMaxBackupBytes = 4 * 1024 * 1024 * 1024;
-const _kMaxManifestBytes = 64 * 1024 * 1024;
+const _kMaxBackupBytes = 1024 * 1024 * 1024;
+const _kMaxManifestBytes = 16 * 1024 * 1024;
 const _kMaxPhotoBytes = 25 * 1024 * 1024;
 const _kMaxEntries = 100000;
 
@@ -32,6 +32,7 @@ const _kMaxEntries = 100000;
 // date or amount the app was never meant to handle could stop it starting.
 const _kMaxAmount = 1e12;
 const _kMinAmount = 1e-6;
+const _kTransactionTypes = {'income', 'expense', 'transfer'};
 const _kStoredDateFields = {
   'date',
   'nextDueDate',
@@ -62,7 +63,11 @@ typedef _Stores = Map<String, Map<String, Map<String, Object?>>>;
 /// Writes all of the user's data to one zip, and reads it back. The zip is
 /// the only way to move data to another phone or recover it after a reset.
 class BackupService {
-  BackupService({this.workDir});
+  BackupService({this.workDir, @visibleForTesting this.movePhotos});
+
+  /// Moves the staged photos into place; [LocalPhotos.replaceAllFrom] unless a
+  /// test swaps it.
+  final Future<void> Function(Directory staging)? movePhotos;
 
   /// Where the zip is written. The system temp folder when null.
   final Directory? workDir;
@@ -105,6 +110,9 @@ class BackupService {
       final stores = _readStores(archive);
       await _stagePhotos(archive, staging);
       await committed((db) => db.transaction((txn) async {
+            // In the same transaction, so a start-up after a crash knows the
+            // records changed and the staged photos must follow them in.
+            await LocalPhotos.markRestorePending(txn);
             for (final name in kLocalStoreNames) {
               final store = localStore(name);
               await store.drop(txn);
@@ -113,16 +121,30 @@ class BackupService {
               }
             }
           }));
+      // The records are in. Whatever goes wrong moving the photos must not
+      // turn this into a failed restore: report it as photos-only.
       try {
-        await LocalPhotos.replaceAllFrom(staging);
+        await (movePhotos ?? LocalPhotos.replaceAllFrom)(staging);
         return true;
-      } on FileSystemException catch (e) {
+      } catch (e) {
         debugPrint('Restore photos: $e');
         return false;
+      } finally {
+        // A leftover marker only makes the next start re-check the photos.
+        try {
+          await LocalPhotos.clearRestorePending();
+        } catch (e) {
+          debugPrint('Restore marker: $e');
+        }
       }
     } finally {
-      await input.close();
-      if (await staging.exists()) await staging.delete(recursive: true);
+      // After the swap this must not turn a finished restore into an error.
+      try {
+        await input.close();
+        if (await staging.exists()) await staging.delete(recursive: true);
+      } on FileSystemException catch (e) {
+        debugPrint('Restore cleanup: $e');
+      }
     }
   }
 
@@ -209,7 +231,11 @@ class BackupService {
         if (id != kLocalUserId) throw _damaged;
         _checkPhoto(UserModel.fromMap(value, id).profilePicUrl);
       case 'transactions':
-        _checkPhoto(TransactionModel.fromMap(value, id).receiptUrl);
+        final row = TransactionModel.fromMap(value, id);
+        if (!_kTransactionTypes.contains(row.type) || row.amount < 0) {
+          throw _damaged;
+        }
+        _checkPhoto(row.receiptUrl);
       case 'recurring_transactions':
         RecurringTransactionModel.fromMap(value, id);
       case 'savings_goals':
@@ -268,7 +294,11 @@ class BackupService {
   /// file was damaged, and it is caught here, before anything has changed.
   Future<void> _stagePhotos(Archive archive, Directory staging) async {
     if (await staging.exists()) await staging.delete(recursive: true);
-    await staging.create(recursive: true);
+    // Both folders, even empty: an empty one means "no photos of that kind",
+    // while a missing one means "already moved in" to crash recovery.
+    for (final folder in const [kReceiptsFolder, kAvatarsFolder]) {
+      await Directory('${staging.path}/$folder').create(recursive: true);
+    }
     for (final entry in archive.files) {
       if (!entry.isFile || !kPhotoNamePattern.hasMatch(entry.name)) continue;
       final target = File('${staging.path}/${entry.name}');

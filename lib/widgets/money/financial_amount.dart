@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
+import 'money_text.dart';
 
 enum FinancialAmountSize {
   /// Hero balance: code 15 · integer 46 · decimals 22.
@@ -67,7 +67,7 @@ class FinancialAmount extends StatelessWidget {
     final muted = mutedColor ?? main.withValues(alpha: 0.55);
 
     final abs = amount.abs();
-    final whole = NumberFormat('#,##0').format(abs.truncate());
+    final whole = AppMoneyFormat.grouped(abs.truncate());
     final cents =
         ((abs - abs.truncate()) * 100).round().toString().padLeft(2, '0');
 

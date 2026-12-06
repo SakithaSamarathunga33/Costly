@@ -1,99 +1,11 @@
 // test/widgets/money/balance_hero_card_test.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:expense_tracker/theme/app_colors.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/money/balance_hero_card.dart';
 
 void main() {
-  testWidgets('renders the balance, the trend chip and the period dropdown',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light,
-      home: Scaffold(
-        body: BalanceHeroCard(
-          balance: 1250.5,
-          series: const [800, 900, 1100, 1250.5],
-          period: BalancePeriod.month,
-          onPeriodChanged: (_) {},
-          changePercent: 8.4,
-          currencySymbol: '\$',
-        ),
-      ),
-    ));
-    // The balance counts up from 0, so let that animation finish first.
-    await tester.pumpAndSettle();
-    expect(find.text('1,250'), findsOneWidget);
-    expect(find.text('.50'), findsOneWidget);
-    expect(find.text('+8.4%'), findsOneWidget);
-    expect(find.text('This Month'), findsOneWidget);
-    expect(find.text('Today'), findsOneWidget);
-  });
-
-  for (final hidden in [false, true]) {
-    testWidgets(
-        'light card sits on the wash with no white text '
-        '(hidden: $hidden)', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.light,
-        home: Scaffold(
-          body: BalanceHeroCard(
-            balance: 1250.5,
-            series: const [800, 900, 1100, 1250.5],
-            period: BalancePeriod.month,
-            onPeriodChanged: (_) {},
-            changePercent: 8.4,
-            currencySymbol: '\$',
-            hidden: hidden,
-            onToggleHidden: () {},
-          ),
-        ),
-      ));
-      await tester.pumpAndSettle();
-      final card = tester
-          .widgetList<Container>(find.descendant(
-              of: find.byType(BalanceHeroCard),
-              matching: find.byType(Container)))
-          .map((c) => c.decoration)
-          .whereType<BoxDecoration>()
-          .first;
-      expect(card.gradient, AppColors.light().washGradient);
-      // The selected axis tag keeps white on solid purple; any other white
-      // text would vanish on the light wash.
-      final whites = tester
-          .widgetList<Text>(find.descendant(
-              of: find.byType(BalanceHeroCard), matching: find.byType(Text)))
-          .where((t) => t.style?.color == Colors.white)
-          .map((t) => t.data)
-          .toList();
-      expect(whites.length, lessThanOrEqualTo(1), reason: '$whites');
-    });
-  }
-
-  testWidgets('the trend chip sits on the card surface so its text reads AA',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light,
-      home: Scaffold(
-        body: BalanceHeroCard(
-          balance: 1250.5,
-          series: const [800, 900, 1100, 1250.5],
-          period: BalancePeriod.month,
-          onPeriodChanged: (_) {},
-          changePercent: 8.4,
-          currencySymbol: '\$',
-        ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    final chip = tester
-        .widgetList<Container>(find.ancestor(
-            of: find.text('+8.4%'), matching: find.byType(Container)))
-        .first
-        .decoration! as BoxDecoration;
-    expect(chip.color, AppColors.light().surface);
-  });
-
   group('AuroraBalance', () {
     Future<void> pump(WidgetTester tester, {bool hidden = false}) async {
       await tester.pumpWidget(MaterialApp(
@@ -169,5 +81,48 @@ void main() {
         expect(find.text('−Rs 6,238,000'), findsOneWidget);
       });
     }
+
+    testWidgets('"Total balance" is read once, not as heading and label',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester);
+      expect(find.bySemanticsLabel(RegExp('Total balance')), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('the period pill is at least 44dp tall to tap', (tester) async {
+      await pump(tester);
+      final size = tester.getSize(find.byType(PopupMenuButton<BalancePeriod>));
+      expect(size.height, greaterThanOrEqualTo(44));
+    });
+
+    testWidgets('the period label is whole at 2x text on a 360dp phone',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 780));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.dark,
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2, maxScaleFactor: 2, child: child!),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AuroraBalance(
+              balance: 12345678.9,
+              series: const [1, 2, 3],
+              period: BalancePeriod.month,
+              onPeriodChanged: (_) {},
+              income: 1450000,
+              expenses: 6238000,
+              currencySymbol: 'Rs',
+              onToggleHidden: () {},
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final p = tester.renderObject<RenderParagraph>(find.text('This Month'));
+      expect(p.didExceedMaxLines, isFalse);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

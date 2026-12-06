@@ -182,8 +182,11 @@ void main() {
       expect(p.hasLoaded, isFalse);
     });
 
-    test('clear() means the empty list is the truth (erase all)', () {
+    test('clear() waits for the refetch before the empty list is the truth',
+        () async {
       final p = TransactionProvider(service: _FakeService({}))..clear();
+      expect(p.hasLoaded, isFalse);
+      await p.fetchTransactions('u1');
       expect(p.hasLoaded, isTrue);
     });
   });

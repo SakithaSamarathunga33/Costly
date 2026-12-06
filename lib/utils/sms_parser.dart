@@ -114,12 +114,30 @@ SmsTransaction? parseBankSms(String sender, String body, DateTime receivedAt) {
     return null;
   }
   final t = _boc(bank, body, receivedAt) ??
-      _hnbAlert(bank, body) ??
-      _hnbCredit(bank, body) ??
+      _hnbAlert(bank, body, receivedAt) ??
+      _hnbCredit(bank, body, receivedAt) ??
       _panAsia(bank, body, receivedAt) ??
       _fallback(bank, body, receivedAt);
   if (t == null || t.amount <= 0 || t.amount > _kMaxAmount) return null;
   return t;
+}
+
+/// How far a date written in the body may sit from the SMS's arrival before
+/// it is not believed. Real alerts arrive within minutes; a spoofed one can
+/// state any date.
+const Duration _kMaxDateSkew = Duration(days: 1);
+
+/// The date as the alert wrote it, or null when a part is out of range:
+/// `DateTime` would roll "45.13" over into another month without a word.
+DateTime? _exact(int y, int mo, int d, int h, int mi, [int s = 0]) {
+  final t = DateTime(y, mo, d, h, mi, s);
+  final same = t.year == y &&
+      t.month == mo &&
+      t.day == d &&
+      t.hour == h &&
+      t.minute == mi &&
+      t.second == s;
+  return same ? t : null;
 }
 
 double _amount(String s) => double.tryParse(s.replaceAll(',', '')) ?? 0;
@@ -157,18 +175,22 @@ final _hnbAlertRe = RegExp(
     r'Date:(\d\d)\.(\d\d)\.(\d\d),\s*Time:(\d\d):(\d\d)',
     dotAll: true);
 
-SmsTransaction? _hnbAlert(String bank, String body) {
+SmsTransaction? _hnbAlert(String bank, String body, DateTime at) {
   final m = _hnbAlertRe.firstMatch(body);
   if (m == null) return null;
   int g(int i) => int.parse(m.group(i)!);
+  final stated = _exact(2000 + g(7), g(6), g(5), g(8), g(9));
+  if (stated == null) return null;
+  final trusted = stated.difference(at).abs() <= _kMaxDateSkew;
   return SmsTransaction(
     bank: bank,
     type: 'expense',
     amount: _amount(m.group(3)!),
     currency: m.group(4)!,
     title: _title(m.group(2)!, bank, false),
-    date: DateTime(2000 + g(7), g(6), g(5), g(8), g(9)),
+    date: trusted ? stated : at,
     account: _lastDigits(m.group(1)!),
+    confident: trusted,
   );
 }
 
@@ -180,10 +202,13 @@ final _hnbCreditRe = RegExp(
     r'(?:\s+Reason:\s*(.*?)\s+Bal:)?',
     dotAll: true);
 
-SmsTransaction? _hnbCredit(String bank, String body) {
+SmsTransaction? _hnbCredit(String bank, String body, DateTime at) {
   final m = _hnbCreditRe.firstMatch(body);
   if (m == null) return null;
   int g(int i) => int.parse(m.group(i)!);
+  final stated = _exact(2000 + g(7), g(6), g(5), g(8), g(9), g(10));
+  if (stated == null) return null;
+  final trusted = stated.difference(at).abs() <= _kMaxDateSkew;
   final income = m.group(3) == 'credited to';
   return SmsTransaction(
     bank: bank,
@@ -191,8 +216,9 @@ SmsTransaction? _hnbCredit(String bank, String body) {
     amount: _amount(m.group(2)!),
     currency: m.group(1)!,
     title: _title(m.group(11) ?? '', bank, income),
-    date: DateTime(2000 + g(7), g(6), g(5), g(8), g(9), g(10)),
+    date: trusted ? stated : at,
     account: _lastDigits(m.group(4)!),
+    confident: trusted,
   );
 }
 
@@ -208,10 +234,11 @@ SmsTransaction? _panAsia(String bank, String body, DateTime at) {
   if (m == null) return null;
   int g(int i) => int.parse(m.group(i)!);
   // No year in the alert: a date after the SMS arrived is last year's.
-  var date = DateTime(at.year, g(6), g(5), g(7), g(8), g(9));
-  if (date.isAfter(at.add(const Duration(days: 1)))) {
-    date = DateTime(at.year - 1, g(6), g(5), g(7), g(8), g(9));
+  var date = _exact(at.year, g(6), g(5), g(7), g(8), g(9));
+  if (date == null || date.isAfter(at.add(_kMaxDateSkew))) {
+    date = _exact(at.year - 1, g(6), g(5), g(7), g(8), g(9));
   }
+  if (date == null) return null;
   final merchant = m
       .group(4)!
       .replaceFirst(RegExp(r'^[A-Z]{3,5}\s{2,}'), '') // terminal code, PRCR
