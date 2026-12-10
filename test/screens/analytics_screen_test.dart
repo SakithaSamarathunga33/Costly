@@ -6,6 +6,7 @@ import 'package:expense_tracker/providers/category_provider.dart';
 import 'package:expense_tracker/providers/profile_provider.dart';
 import 'package:expense_tracker/providers/transaction_provider.dart';
 import 'package:expense_tracker/screens/analytics.dart';
+import 'package:expense_tracker/screens/category_transactions_screen.dart';
 import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/layout/aurora_backdrop.dart';
@@ -69,7 +70,8 @@ void main() {
   }
 
   Future<void> pump(WidgetTester tester,
-      {EdgeInsets padding = EdgeInsets.zero}) async {
+      {EdgeInsets padding = EdgeInsets.zero,
+      void Function(RouteSettings)? onPush}) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MultiProvider(
@@ -85,6 +87,11 @@ void main() {
           data: MediaQueryData(size: const Size(390, 844), padding: padding),
           child: const AnalyticsScreen(),
         ),
+        onGenerateRoute: (settings) {
+          onPush?.call(settings);
+          return MaterialPageRoute(
+              builder: (_) => const Scaffold(body: Text('pushed')));
+        },
       ),
     ));
     await settle(tester);
@@ -144,6 +151,43 @@ void main() {
     expect(find.text('2 transactions'), findsOneWidget);
     expect(find.text('Lunch'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an open row with more than three offers the full list',
+      (tester) async {
+    final now = DateTime.now();
+    for (final t in ['Dinner', 'Snacks']) {
+      await tx.addExpense(
+          userId: 'u1', title: t, amount: 20, category: 'Food', date: now);
+    }
+    RouteSettings? pushed;
+    await pump(tester, onPush: (s) => pushed = s);
+
+    await tester.scrollUntilVisible(find.text('Food').last, 200);
+    await settle(tester);
+    await tester.tap(find.text('Food').last);
+    await settle(tester);
+    await tester.scrollUntilVisible(find.text('See all 4 transactions'), 200);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+    await settle(tester);
+    await tester.tap(find.text('See all 4 transactions'));
+    await settle(tester);
+
+    expect(pushed?.name, '/category_transactions');
+    final args = pushed?.arguments as CategoryTransactionsArgs;
+    expect(args.category, 'Food');
+    expect(args.type, 'expense');
+    expect(args.period, 'This month');
+  });
+
+  testWidgets('three or fewer are all shown already, so no link',
+      (tester) async {
+    await pump(tester);
+    await tester.scrollUntilVisible(find.text('Food').last, 200);
+    await settle(tester);
+    await tester.tap(find.text('Food').last);
+    await settle(tester);
+    expect(find.textContaining('See all'), findsNothing);
   });
 
   testWidgets('Income tab shows its total, the bars and sources',

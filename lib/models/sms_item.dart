@@ -1,5 +1,6 @@
 import '../services/database_service.dart' show kLocalUserId;
 import '../utils/sms_parser.dart';
+import '../utils/fx_rates.dart';
 import 'transaction_model.dart';
 
 enum SmsStatus { pending, added, ignored }
@@ -111,16 +112,25 @@ class SmsItem {
         'confident': confident,
       };
 
+  /// The charge when it is in another currency than [homeCurrency], else null.
+  ForeignCharge? foreignCharge(String homeCurrency) => currency == homeCurrency
+      ? null
+      : ForeignCharge(currency: currency, amount: amount, home: homeCurrency);
+
   /// The add sheet's starting values. A charge in another currency than the
-  /// app's leaves the amount empty and notes what was charged, since Costly
-  /// keeps one currency and the bank's rupee figure is not in the alert.
-  TransactionModel toDraft({String? walletId, required String homeCurrency}) {
+  /// app's is converted at the user's [rate] and notes what was charged, since
+  /// Costly keeps one currency and the bank's rupee figure is not in the
+  /// alert; with no rate, or a result out of range, the amount is left empty.
+  TransactionModel toDraft(
+      {String? walletId, required String homeCurrency, double? rate}) {
     final foreign = currency != homeCurrency;
     return TransactionModel(
       id: '',
       userId: kLocalUserId,
       title: title,
-      amount: foreign ? 0 : amount,
+      amount: !foreign
+          ? amount
+          : (rate == null ? 0 : convertAtRate(amount, rate) ?? 0),
       type: type,
       category: '',
       date: date,
@@ -128,6 +138,15 @@ class SmsItem {
       walletId: walletId,
     );
   }
+}
+
+/// What the inbox hands the add sheet: the draft and, for a charge in another
+/// currency, the charge and its rate, so the sheet can show and change it.
+class SmsDraft {
+  const SmsDraft(this.transaction, {this.foreign});
+
+  final TransactionModel transaction;
+  final ForeignCharge? foreign;
 }
 
 final _kIdPattern = RegExp(r'^sms_\d+_[0-9a-f]{8}$');

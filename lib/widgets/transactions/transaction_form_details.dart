@@ -229,6 +229,60 @@ extension _DetailsAndPills on _TransactionFormState {
     );
   }
 
+  /// "USD 5.00 at 300 · Change rate" under the amount, for a bank charge in
+  /// another currency. A new rate is saved and converts the amount again.
+  Widget _foreignLine(BuildContext context, ForeignCharge charge) {
+    final colors = context.colors;
+    final charged =
+        '${charge.currency} ${NumberFormat('#,##0.00').format(charge.amount)}';
+    final rate = charge.rate;
+    final what = rate == null
+        ? 'Charged $charged'
+        : '$charged at ${NumberFormat('#,##0.######').format(rate)}';
+    const action = 'Change rate';
+    return Tappable(
+      label: '$what. $action',
+      minSize: 44,
+      radius: AppRadius.md,
+      onTap: _changeRate,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Row(children: [
+          Icon(Symbols.currency_exchange_rounded,
+              size: 18, color: colors.textSecondary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(what,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodyMedium
+                    .copyWith(color: colors.textSecondary)),
+          ),
+          const SizedBox(width: 8),
+          Text(action,
+              style: AppTypography.labelLarge.copyWith(color: colors.lavender)),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _changeRate() async {
+    final charge = _foreign;
+    if (charge == null) return;
+    final rate = await askFxRate(context, charge);
+    if (rate == null || !mounted) return;
+    final next = charge.withRate(rate);
+    final before = charge.converted;
+    final after = next.converted;
+    setState(() {
+      _foreign = next;
+      // Reconvert only an amount the user has not typed over.
+      final untouched =
+          before != null && double.tryParse(_amount.text.trim()) == before;
+      if (after != null && untouched) _amount.text = _amountText(after);
+    });
+  }
+
   /// The optional title, inline as "Add a note" with a live 0/100 count.
   Widget _noteField(BuildContext context) {
     final colors = context.colors;

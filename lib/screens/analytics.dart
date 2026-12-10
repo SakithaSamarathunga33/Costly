@@ -27,6 +27,7 @@ import '../widgets/money/category_icon.dart';
 import '../widgets/money/financial_amount.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/progress/app_progress_bar.dart';
+import 'category_transactions_screen.dart';
 
 part 'analytics/expenses_tab.dart';
 part 'analytics/income_tab.dart';

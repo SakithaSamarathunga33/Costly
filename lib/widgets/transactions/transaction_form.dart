@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../models/transaction_model.dart';
 import '../../utils/category_order.dart';
+import '../../utils/fx_rates.dart';
 import '../../utils/split.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -19,6 +20,7 @@ import '../inputs/amount_input.dart';
 import '../inputs/app_text_field.dart';
 import '../inputs/category_editor_sheet.dart';
 import '../inputs/category_selector.dart';
+import '../inputs/fx_rate_sheet.dart';
 import '../inputs/wallet_picker.dart';
 import '../inputs/segmented_toggle.dart';
 import '../layout/app_bottom_sheet.dart';
@@ -86,6 +88,7 @@ class TransactionForm extends StatefulWidget {
     this.lastDate,
     this.initialCategory,
     this.draft,
+    this.foreign,
     this.pickReceipt,
     this.wallets = const [],
     this.initialWalletId,
@@ -122,6 +125,10 @@ class TransactionForm extends StatefulWidget {
   /// Title, amount, date and note for a new transaction (a bank SMS); the
   /// form stays in add mode. Ignored when [initial] is set.
   final TransactionModel? draft;
+
+  /// The bank's charge when it was in another currency: shown under the
+  /// amount with its rate, which can be changed there.
+  final ForeignCharge? foreign;
 
   final Future<XFile?> Function(ImageSource source)? pickReceipt;
 
@@ -180,6 +187,7 @@ class _TransactionFormState extends State<TransactionForm> {
   String? _walletId;
   bool _walletTouched = false;
   String? _amountError;
+  late ForeignCharge? _foreign = widget.foreign;
   final _amountFocus = FocusNode();
   final _detailsFocus = FocusNode();
 
@@ -191,11 +199,7 @@ class _TransactionFormState extends State<TransactionForm> {
     _title = TextEditingController(text: seed?.title ?? '');
     _shop = shopNamed(_title.text);
     _amount = TextEditingController(
-        text: seed == null || seed.amount <= 0
-            ? ''
-            : (seed.amount == seed.amount.roundToDouble()
-                ? seed.amount.toStringAsFixed(0)
-                : seed.amount.toStringAsFixed(2)));
+        text: seed == null || seed.amount <= 0 ? '' : _amountText(seed.amount));
     _notes = TextEditingController(text: seed?.notes ?? '');
     _type = widget.initialType;
     _date = seed?.date ?? DateTime.now();
@@ -445,6 +449,10 @@ class _TransactionFormState extends State<TransactionForm> {
         onSubmit: _next,
         boxed: true,
       ),
+      if (_foreign != null) ...[
+        const SizedBox(height: 8),
+        _foreignLine(context, _foreign!),
+      ],
       const SizedBox(height: 10),
       // Two equal halves of the row, one line each, so both pills share a
       // width and a height.
@@ -764,3 +772,7 @@ class ScanReceiptButton extends StatelessWidget {
     );
   }
 }
+
+/// An amount as the keypad would type it: no decimals when whole.
+String _amountText(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);

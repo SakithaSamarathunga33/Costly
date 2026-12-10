@@ -66,6 +66,15 @@ void main() {
           DateTime(2026, 11, 28, 23, 18))!;
       expect(usd.currency, 'USD');
       expect(usd.amount, 0.89);
+
+      final sub = parse(
+          'HNB',
+          'HNB SMS ALERT:INTERNET, Account:1220***1111,Location:OPENAI *CHATGPT SUBSCR, US,Amount(Approx.):5.00 USD,Av.Bal:2000.14 LKR,Date:10.12.26,Time:15:00, Hot Line:0112462462',
+          DateTime(2026, 12, 10, 15, 1))!;
+      expect(sub.title, 'OPENAI *CHATGPT SUBSCR');
+      expect(sub.amount, 5.0);
+      expect(sub.currency, 'USD');
+      expect(sub.date, DateTime(2026, 12, 10, 15));
     });
 
     test('credit is income with the reason as title', () {

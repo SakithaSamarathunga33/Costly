@@ -39,6 +39,7 @@ import 'widgets/home_widget_updater.dart';
 import 'widgets/sms_auto_adder.dart';
 import 'screens/income_list_screen.dart';
 import 'screens/expense_list_screen.dart';
+import 'screens/category_transactions_screen.dart';
 import 'screens/budget_settings.dart';
 import 'screens/transfer_sheet.dart';
 import 'screens/sms_inbox_screen.dart';
@@ -79,6 +80,12 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
       return _slideUpRoute(const IncomeListScreen());
     case '/expense_list':
       return _slideUpRoute(const ExpenseListScreen());
+    case '/category_transactions':
+      final args = settings.arguments;
+      if (args is CategoryTransactionsArgs) {
+        return _slideUpRoute(CategoryTransactionsScreen(args: args));
+      }
+      return _slideUpRoute(const MainShell());
     case '/budget_settings':
       return _slideUpRoute(const BudgetSettingsScreen());
     case '/recurring_transactions':

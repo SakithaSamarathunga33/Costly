@@ -13,6 +13,8 @@ import 'package:expense_tracker/widgets/inputs/wallet_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/utils/fx_rates.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:expense_tracker/widgets/inputs/amount_input.dart';
 import 'package:expense_tracker/widgets/inputs/category_selector.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_form.dart';
@@ -38,6 +40,8 @@ Widget _host({
   List<String> recent = const [],
   String? initialWalletId,
   String? Function(String type, String title)? guessCategory,
+  TransactionModel? draft,
+  ForeignCharge? foreign,
 }) {
   return MaterialApp(
     theme: AppTheme.light,
@@ -62,6 +66,8 @@ Widget _host({
         initialWalletId: initialWalletId,
         recentCategories: recent,
         guessCategory: guessCategory,
+        draft: draft,
+        foreign: foreign,
       ),
     ),
   );
@@ -1222,6 +1228,79 @@ void main() {
               .flagsCollection
               .isSelected,
           isNot(Tristate.isTrue));
+    });
+  });
+
+  group('foreign charge', () {
+    testWidgets('shows the charge and its rate, and a new rate converts again',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await _tall(tester);
+      TransactionFormResult? got;
+      await tester.pumpWidget(_host(
+        onSubmit: (r) async {
+          got = r;
+          return true;
+        },
+        draft: TransactionModel(
+            id: '',
+            userId: 'local',
+            title: 'OPENAI *CHATGPT SUBSCR',
+            amount: 1500,
+            type: 'expense',
+            category: '',
+            date: DateTime(2026, 12, 10, 15),
+            notes: 'Charged USD 5.00'),
+        foreign: const ForeignCharge(
+            currency: 'USD', amount: 5, home: 'LKR', rate: 300),
+      ));
+      expect(find.text('1,500'), findsOneWidget);
+      expect(find.text('USD 5.00 at 300'), findsOneWidget);
+
+      await tester.tap(find.text('Change rate'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '310.5');
+      await tester.pump();
+      await tester.tap(find.text('Use this rate'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('USD 5.00 at 310.5'), findsOneWidget);
+      expect(await FxRates.load('USD', 'LKR'), 310.5);
+      await _next(tester);
+      await tester.tap(find.text('Save Expense'));
+      await tester.pump();
+      expect(got!.amount, 1552.5);
+      expect(got!.title, 'OPENAI *CHATGPT SUBSCR');
+    });
+
+    testWidgets('a new rate keeps an amount the user typed', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await _tall(tester);
+      await tester.pumpWidget(_host(
+        onSubmit: (_) async => true,
+        draft: TransactionModel(
+            id: '',
+            userId: 'local',
+            title: 'OPENAI',
+            amount: 1500,
+            type: 'expense',
+            category: '',
+            date: DateTime(2026, 12, 10),
+            notes: ''),
+        foreign: const ForeignCharge(
+            currency: 'USD', amount: 5, home: 'LKR', rate: 300),
+      ));
+      await tester.tap(find.byIcon(Symbols.backspace_rounded));
+      await tester.pump();
+      expect(find.text('150'), findsOneWidget);
+      await tester.tap(find.text('Change rate'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '310');
+      await tester.pump();
+      await tester.tap(find.text('Use this rate'));
+      await tester.pumpAndSettle();
+      expect(find.text('USD 5.00 at 310'), findsOneWidget);
+      expect(find.text('150'), findsOneWidget);
     });
   });
 }

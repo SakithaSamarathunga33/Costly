@@ -186,6 +186,29 @@ extension _Expensestab on _AnalyticsScreenState {
                       ],
                     ),
                   ),
+                // Only the three biggest fit here; the rest are a tap away.
+                if (n > 3)
+                  Tappable(
+                    label: 'See all $n transactions',
+                    minSize: 44,
+                    radius: AppRadius.md,
+                    onTap: () => Navigator.pushNamed(
+                        context, '/category_transactions',
+                        arguments: CategoryTransactionsArgs(
+                            category: name,
+                            type: type,
+                            period: _period(tx, tx.hasCustomRange))),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(
+                        child: Text('See all $n transactions',
+                            style: AppTypography.labelLarge
+                                .copyWith(color: colors.lavender)),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(Symbols.arrow_forward_rounded,
+                          size: 18, color: colors.lavender),
+                    ]),
+                  ),
               ],
             ],
           ),

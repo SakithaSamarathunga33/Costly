@@ -396,8 +396,17 @@ contains `READ_SMS`. Dart gates on `smsReadingSupported` (`appFlavor ==
   `SmsInboxService.getAll` skips a bad record instead of failing. Only parsed fields are
   kept, never the SMS text. Add opens `/add_expense` with `item.toDraft()` as
   the route argument: `TransactionForm.draft` fills title, amount, date and
-  note without making it an edit. A charge in another currency leaves the
-  amount empty and notes "Charged USD 0.89". The sheet pops with its
+  note without making it an edit. A charge in another currency (HNB card
+  alerts in USD) is converted at the user's own rate: the first such Add asks
+  "1 USD in LKR" (`askFxRate`, `lib/widgets/inputs/fx_rate_sheet.dart`) and
+  `FxRates` (`lib/utils/fx_rates.dart`, pref `fx_rate_<FROM>_<TO>`) remembers
+  it; closing that sheet opens nothing. The inbox pushes an `SmsDraft` (draft
+  + `ForeignCharge`), the note says "Charged USD 5.00", and the add sheet shows
+  "USD 5.00 at 300 · Change rate" under the amount; a new rate is saved and
+  converts the amount again (to the cent) unless the user typed over it. A
+  rate whose result is under a cent or past the keypad's nine digits
+  (`kMaxConverted`) is refused, and "0,0033" reads as a decimal comma. Costly has no internet, so it never
+  fetches a rate. The sheet pops with its
   `TransactionFormResult`; the inbox then marks the item added and remembers
   the wallet per bank account (`sms_wallet_<bank>_<account>`). Swipe ignores
   with Undo; the write happens in `confirmDismiss`, so a failed one snaps the
@@ -629,7 +638,7 @@ Profile.
 
 `analytics.dart` holds the shell and shared helpers; each tab is a `part` file in `lib/screens/analytics/` (`expenses_tab.dart`, `income_tab.dart`, `trends_tab.dart`). The custom range picker's initial end is clamped to today.
 
-- **Expenses tab** — laid out as `docs/design/aurora-system/02-analytics.png`: the total straight on the sheet, signed "−" in the expense colour, with the period under it ("This month", the month viewed, or "In this range"; `_period`) and the trend on the same line (↗/↘, signed %, "from last month"; red when spending rose; for the current month it compares the same days of last month, `previousMonthTotal`, so the 6th is not set against a whole month); the six-month area chart straight on the sheet (`_trendArea`: `Sparkline` + month labels, read out as month-by-month figures); the Amount / Percentage toggle; a 150px donut with a legend of the top five categories beside it (`_donutWithLegend`; stacked under 330px or past 1.3x text); then the categories as rows in one grouped card: icon, the name over a bar in its tone, the amount on the right (its share in Percentage mode), chevron; a row opens in place to show count, budget use and the three biggest entries
+- **Expenses tab** — laid out as `docs/design/aurora-system/02-analytics.png`: the total straight on the sheet, signed "−" in the expense colour, with the period under it ("This month", the month viewed, or "In this range"; `_period`) and the trend on the same line (↗/↘, signed %, "from last month"; red when spending rose; for the current month it compares the same days of last month, `previousMonthTotal`, so the 6th is not set against a whole month); the six-month area chart straight on the sheet (`_trendArea`: `Sparkline` + month labels, read out as month-by-month figures); the Amount / Percentage toggle; a 150px donut with a legend of the top five categories beside it (`_donutWithLegend`; stacked under 330px or past 1.3x text); then the categories as rows in one grouped card: icon, the name over a bar in its tone, the amount on the right (its share in Percentage mode), chevron; a row opens in place to show count, budget use and the three biggest entries, plus "See all N transactions" past three, which pushes `/category_transactions` (`CategoryTransactionsScreen`, `CategoryTransactionsArgs`): an Aurora page listing every row of that category and type in the month or range Analytics shows, newest first, tap to edit (tests: `test/screens/category_transactions_screen_test.dart`)
 - **Income tab** — the same pattern: the total signed "+" in green with its period and trend, the income area chart, the donut with its legend, the income-vs-expenses grouped bars with the net figure, and "Income by source" rows in one grouped card
 - **Trends tab** — one card per expense category spent on anywhere in the six months (not only this month): this month's figure, a ▲/▼ chip against its 6-month average, and six bars in the category tone (`MonthBars.ramp`) with month labels; tapping opens that category on the Expenses tab
 - **Category colours** — every chart reads `getCategoryColor(name, customCategories)`, so a colour changed on `/categories` shows up here with no extra wiring

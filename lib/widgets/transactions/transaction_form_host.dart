@@ -9,6 +9,7 @@ import '../../providers/transaction_provider.dart';
 import '../../providers/wallet_provider.dart';
 import '../../utils/category_dependents.dart';
 import '../../utils/category_order.dart';
+import '../../utils/fx_rates.dart';
 import '../../utils/top_toast.dart';
 import '../inputs/category_selector.dart';
 import '../inputs/wallet_picker.dart';
@@ -25,6 +26,7 @@ class TransactionFormHost extends StatefulWidget {
     this.lastDate,
     this.initialCategory,
     this.draft,
+    this.foreign,
   });
 
   final String initialType;
@@ -39,6 +41,9 @@ class TransactionFormHost extends StatefulWidget {
   /// Starting values for a new transaction (from a bank SMS); unlike
   /// [initial] it does not make this an edit.
   final TransactionModel? draft;
+
+  /// The bank's charge when it was in another currency, with its rate.
+  final ForeignCharge? foreign;
 
   @override
   State<TransactionFormHost> createState() => _TransactionFormHostState();
@@ -104,6 +109,7 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
       lastDate: widget.lastDate,
       initialCategory: widget.initialCategory,
       draft: widget.draft,
+      foreign: widget.foreign,
       wallets: wallets,
       initialWalletId: initialWalletId,
       recentCategories: usageOrder(txProvider.allTransactions),

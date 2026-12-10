@@ -190,6 +190,13 @@ void main() {
     final lkr = item.toDraft(homeCurrency: 'LKR');
     expect(lkr.amount, 0);
     expect(lkr.notes, 'Charged USD 0.89');
+
+    // With the user's rate the charge is converted, to the cent.
+    final converted = item.toDraft(homeCurrency: 'LKR', rate: 299.85);
+    expect(converted.amount, 266.87);
+    expect(converted.notes, 'Charged USD 0.89');
+    expect(item.foreignCharge('LKR'), isNotNull);
+    expect(item.foreignCharge('USD'), isNull);
   });
 
   test('a revoked permission switches reading off with a message', () async {

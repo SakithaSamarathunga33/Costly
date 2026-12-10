@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../providers/profile_provider.dart';
-import '../models/transaction_model.dart';
+import '../models/sms_item.dart';
 import '../providers/budget_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../services/local_photos.dart';
@@ -131,7 +131,8 @@ class AddExpenseScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // A category name (Home's quick actions) or a draft from a bank SMS.
     final arg = ModalRoute.of(context)?.settings.arguments;
-    final draft = arg is TransactionModel ? arg : null;
+    final sms = arg is SmsDraft ? arg : null;
+    final draft = sms?.transaction;
     return SheetScreen(
       title: 'Add Transaction',
       subtitle: 'Track your money, build a better tomorrow.',
@@ -140,6 +141,7 @@ class AddExpenseScreen extends StatelessWidget {
         initialType: draft?.type ?? 'expense',
         initialCategory: arg is String ? arg : null,
         draft: draft,
+        foreign: sms?.foreign,
         submitLabel: 'Save expense',
         allowTypeSwitch: true,
         onSubmit: submitNew,

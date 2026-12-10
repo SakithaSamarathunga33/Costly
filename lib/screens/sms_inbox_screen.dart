@@ -13,6 +13,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/attempt_write.dart';
+import '../utils/fx_rates.dart';
+import '../widgets/inputs/fx_rate_sheet.dart';
 import '../utils/sms_auto_add.dart';
 import '../services/notification_service.dart';
 import '../utils/top_toast.dart';
@@ -40,9 +42,20 @@ class SmsInboxScreen extends StatelessWidget {
     final inbox = context.read<SmsInboxProvider>();
     final home = context.read<ProfileProvider>().userCurrency;
     final walletId = await inbox.walletFor(item);
+    var foreign = item.foreignCharge(home);
+    if (foreign != null) {
+      // Asked once per currency, then remembered; the sheet can change it.
+      final rate = await FxRates.load(foreign.currency, home) ??
+          (context.mounted ? await askFxRate(context, foreign) : null);
+      if (rate == null) return;
+      foreign = foreign.withRate(rate);
+    }
     if (!context.mounted) return;
     final result = await Navigator.pushNamed(context, '/add_expense',
-        arguments: item.toDraft(walletId: walletId, homeCurrency: home));
+        arguments: SmsDraft(
+            item.toDraft(
+                walletId: walletId, homeCurrency: home, rate: foreign?.rate),
+            foreign: foreign));
     if (result is! TransactionFormResult) return;
     await inbox.rememberWallet(item, result.walletId);
     if (!context.mounted) return;

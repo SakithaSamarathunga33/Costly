@@ -1,5 +1,4 @@
 import 'package:expense_tracker/models/sms_item.dart';
-import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/providers/profile_provider.dart';
 import 'package:expense_tracker/providers/sms_inbox_provider.dart';
 import 'package:expense_tracker/providers/transaction_provider.dart';
@@ -58,8 +57,14 @@ void main() {
   Object? pushedDraft;
 
   Future<void> pumpScreen(WidgetTester tester,
-      {double textScale = 1, String bocAmount = '100.00'}) async {
-    SharedPreferences.setMockInitialValues({'sms_enabled': true});
+      {double textScale = 1,
+      String bocAmount = '100.00',
+      double? lkrRate = 0.0033}) async {
+    // A profile with no user is in USD, so these LKR alerts are foreign.
+    SharedPreferences.setMockInitialValues({
+      'sms_enabled': true,
+      if (lkrRate != null) 'fx_rate_LKR_USD': lkrRate,
+    });
     store = _MemoryInbox();
     final now = DateTime.now();
     inbox = SmsInboxProvider(
@@ -155,11 +160,12 @@ void main() {
     await tester.tap(find.text('CARAVAN FRESH - WELLAMPITIYA'));
     await tester.pumpAndSettle();
 
-    final draft = pushedDraft as TransactionModel;
-    // A profile with no user is in USD, so this LKR alert counts as foreign:
-    // the amount is left for the user and the note says what was charged.
-    expect(draft.amount, 0);
+    final sms = pushedDraft as SmsDraft;
+    final draft = sms.transaction;
+    // Converted at the saved LKR rate; the note says what was charged.
+    expect(draft.amount, 4.55);
     expect(draft.notes, 'Charged LKR 1380.00');
+    expect(sms.foreign?.rate, 0.0033);
     expect(draft.type, 'expense');
     expect(draft.title, 'CARAVAN FRESH - WELLAMPITIYA');
 
@@ -172,6 +178,39 @@ void main() {
         await inbox
             .walletFor(store.items.values.firstWhere((i) => i.bank == 'PABC')),
         'w1');
+  });
+
+  testWidgets('a foreign alert asks for the rate once, then converts',
+      (tester) async {
+    await pumpScreen(tester, lkrRate: null);
+    await tester.ensureVisible(find.text('CARAVAN FRESH - WELLAMPITIYA'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CARAVAN FRESH - WELLAMPITIYA'));
+    await tester.pumpAndSettle();
+
+    expect(pushedDraft, isNull);
+    expect(find.text('1 LKR in USD'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '0.004');
+    await tester.pump();
+    expect(find.text('LKR 1,380.00 is about USD 5.52'), findsOneWidget);
+    await tester.tap(find.text('Use this rate'));
+    await tester.pumpAndSettle();
+
+    expect((pushedDraft as SmsDraft).transaction.amount, 5.52);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getDouble('fx_rate_LKR_USD'), 0.004);
+  });
+
+  testWidgets('closing the rate sheet opens nothing', (tester) async {
+    await pumpScreen(tester, lkrRate: null);
+    await tester.ensureVisible(find.text('CARAVAN FRESH - WELLAMPITIYA'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CARAVAN FRESH - WELLAMPITIYA'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(20, 20)); // the scrim
+    await tester.pumpAndSettle();
+    expect(pushedDraft, isNull);
+    expect(find.text('CARAVAN FRESH - WELLAMPITIYA'), findsOneWidget);
   });
 
   testWidgets('backing out of the sheet keeps the row', (tester) async {
