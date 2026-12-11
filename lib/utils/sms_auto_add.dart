@@ -1,5 +1,7 @@
 import '../models/sms_item.dart';
+import '../models/transaction_model.dart';
 import '../models/wallet_model.dart';
+import '../providers/sms_inbox_provider.dart';
 import '../providers/transaction_provider.dart';
 
 /// The most one alert may book without a tap, by the app's currency (about a
@@ -56,6 +58,98 @@ WalletModel? walletForAlert(SmsItem item, List<WalletModel> wallets) {
   if (numbered.length > 1) return null;
   final unnumbered = sameBank.where((w) => w.account == null).toList();
   return unnumbered.length == 1 ? unnumbered.single : null;
+}
+
+/// The other end of a move between two of the user's own wallets: a debit
+/// alert in one wallet and a credit alert (or the row the other alert was
+/// already booked as) in another. Booked as one transfer, not as spending and
+/// income that never happened.
+typedef TransferMatch = ({
+  SmsItem? partner, // the other alert, still pending
+  TransactionModel? booked, // or the row it was already booked as
+  String from,
+  String to,
+});
+
+/// [item], landing in [walletId], is one end of a transfer when exactly one
+/// pending alert or [booked] row of the other type, the same amount and day,
+/// sits in a different wallet. Two or more candidates is ambiguous: null.
+// ponytail: same-day match, so a real expense and income of the same amount
+// on the same day in two wallets would pair up; callers ask or tag first.
+TransferMatch? transferMatch(
+  SmsItem item,
+  String walletId, {
+  required Iterable<SmsItem> pending,
+  required List<WalletModel> wallets,
+  required Iterable<TransactionModel> booked,
+}) {
+  bool pairs(String type, DateTime date, double amount) =>
+      type != item.type &&
+      (type == 'expense' || type == 'income') &&
+      date.year == item.date.year &&
+      date.month == item.date.month &&
+      date.day == item.date.day &&
+      (amount * 100).round() == (item.amount * 100).round();
+
+  final defaultId = wallets.where((w) => w.isDefault).firstOrNull?.id;
+  final found = <TransferMatch>[];
+  void add(String other, {SmsItem? partner, TransactionModel? row}) {
+    if (other == walletId) return;
+    final out = item.type == 'expense';
+    found.add((
+      partner: partner,
+      booked: row,
+      from: out ? walletId : other,
+      to: out ? other : walletId,
+    ));
+  }
+
+  for (final p in pending) {
+    if (p.id == item.id || p.currency != item.currency) continue;
+    if (!pairs(p.type, p.date, p.amount)) continue;
+    final w = walletForAlert(p, wallets);
+    if (w != null) add(w.id, partner: p);
+  }
+  for (final t in booked) {
+    if (!pairs(t.type, t.date, t.amount)) continue;
+    final w = t.walletId ?? defaultId;
+    if (w != null) add(w, row: t);
+  }
+  return found.length == 1 ? found.single : null;
+}
+
+/// Books [m] as one transfer row (or turns the already-booked other end into
+/// it) and clears both alerts from the inbox. False when the write failed;
+/// then nothing is cleared.
+Future<bool> bookTransfer(
+  SmsItem item,
+  TransferMatch m, {
+  required TransactionProvider tx,
+  required SmsInboxProvider inbox,
+  required String userId,
+  List<String> tags = const [],
+}) async {
+  final row = m.booked;
+  final ok = row == null
+      ? await tx.addTransfer(
+          userId: userId,
+          fromWalletId: m.from,
+          toWalletId: m.to,
+          amount: item.amount,
+          date: item.date,
+          tags: tags,
+        )
+      : await tx.updateTransaction(row.copyWith(
+          type: 'transfer',
+          title: 'Transfer',
+          category: 'Transfer',
+          walletId: m.from,
+          toWalletId: m.to,
+        ));
+  if (!ok) return false;
+  await inbox.markAdded(item.id);
+  if (m.partner != null) await inbox.markAdded(m.partner!.id);
+  return true;
 }
 
 bool _sameAccount(String wallet, String? alert) =>

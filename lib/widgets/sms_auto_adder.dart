@@ -163,6 +163,35 @@ class _SmsAutoAdderState extends State<SmsAutoAdder> {
             break;
           }
         }
+        // A debit at one linked account and a credit at another is the user
+        // moving their own money: one transfer, never spending plus income.
+        // Only alerts that could be auto-added themselves, and only rows this
+        // adder booked (#sms), so a hand-entered row is never rewritten.
+        final match = transferMatch(
+          item,
+          wallet.id,
+          pending: _inbox.pending.where((p) => canAutoAdd(p,
+              since: _inbox.autoAddSince,
+              homeCurrency: _profile.userCurrency,
+              booked: bookedIndexOf(_tx))),
+          wallets: _wallets.wallets,
+          booked: _tx.allTransactions.where((t) => t.tags.contains(kSmsAutoTag)),
+        );
+        if (match != null) {
+          if (!await bookTransfer(item, match,
+              tx: _tx,
+              inbox: _inbox,
+              userId: _profile.userId,
+              tags: const [kSmsAutoTag])) {
+            _retryAfter = DateTime.now().add(kAutoAddRetryAfter);
+            break;
+          }
+          booked++;
+          bookedToday++;
+          await prefs.setString(_dayKey, today);
+          await prefs.setInt(_countKey, bookedToday);
+          continue;
+        }
         final category =
             categoryForTitle(_tx.allTransactions, item.type, item.title) ??
                 'Other';

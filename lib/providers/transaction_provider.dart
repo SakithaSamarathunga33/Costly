@@ -306,6 +306,7 @@ class TransactionProvider extends ChangeNotifier {
     required double amount,
     required DateTime date,
     String notes = '',
+    List<String> tags = const [],
   }) async {
     _error = null;
     if (fromWalletId == toWalletId) {
@@ -323,6 +324,7 @@ class TransactionProvider extends ChangeNotifier {
         category: 'Transfer',
         date: date,
         notes: notes,
+        tags: tags,
         walletId: fromWalletId,
         toWalletId: toWalletId,
       );

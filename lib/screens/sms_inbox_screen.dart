@@ -42,6 +42,12 @@ class SmsInboxScreen extends StatelessWidget {
     final inbox = context.read<SmsInboxProvider>();
     final home = context.read<ProfileProvider>().userCurrency;
     final walletId = await inbox.walletFor(item);
+    if (!context.mounted) return;
+    if (item.currency == home &&
+        await _bookedAsTransfer(context, item, walletId)) {
+      return;
+    }
+    if (!context.mounted) return;
     var foreign = item.foreignCharge(home);
     if (foreign != null) {
       // Asked once per currency, then remembered; the sheet can change it.
@@ -61,6 +67,53 @@ class SmsInboxScreen extends StatelessWidget {
     if (!context.mounted) return;
     await attemptWrite(context, () => inbox.markAdded(item.id),
         failure: "Added, but couldn't clear it from this list");
+  }
+
+  /// A debit at one of the user's wallets with a same-day credit of the same
+  /// amount at another (pending here or already added) is their own money
+  /// moving. Offers to book it as one transfer; true once that is done.
+  Future<bool> _bookedAsTransfer(
+      BuildContext context, SmsItem item, String? rememberedWallet) async {
+    final inbox = context.read<SmsInboxProvider>();
+    final tx = context.read<TransactionProvider>();
+    final wallets = context.read<WalletProvider>();
+    final own = walletForAlert(item, wallets.wallets)?.id ?? rememberedWallet;
+    if (own == null) return false;
+    // Already entered (a transfer typed in by hand covers both alerts): no
+    // second transfer; the row's "may be a duplicate" note already says so.
+    final booked = bookedIndexOf(tx);
+    if (booked.contains(item)) return false;
+    final match = transferMatch(item, own,
+        pending: inbox.pending.where((p) => !booked.contains(p)),
+        wallets: wallets.wallets,
+        booked: tx.allTransactions);
+    if (match == null) return false;
+    final from = wallets.byId(match.from)?.name ?? 'one wallet';
+    final to = wallets.byId(match.to)?.name ?? 'another';
+    final sure = await showConfirmDialog(
+      context,
+      title: 'Move between your wallets?',
+      message: 'This looks like money moved from $from to $to. Book it as '
+          "one transfer, so it isn't counted as spending or income.",
+      confirmLabel: 'Book as transfer',
+      cancelLabel: item.type == 'income' ? 'Add as income' : 'Add as expense',
+      icon: Symbols.swap_horiz_rounded,
+    );
+    if (!sure || !context.mounted) return false;
+    final userId = context.read<ProfileProvider>().userId;
+    final ok = await attemptWrite(
+        context,
+        () async {
+          if (!await bookTransfer(item, match,
+              tx: tx, inbox: inbox, userId: userId)) {
+            throw StateError(tx.error ?? 'transfer not saved');
+          }
+        },
+        failure: "Couldn't book the transfer");
+    if (ok && context.mounted) {
+      showTopToast(context, 'Booked as a transfer', kind: ToastKind.success);
+    }
+    return true;
   }
 
   /// Writes first and reports whether it worked, so a swipe only completes

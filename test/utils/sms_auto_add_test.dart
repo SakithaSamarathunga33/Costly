@@ -236,6 +236,96 @@ void main() {
     });
   });
 
+  group('transferMatch', () {
+    final wallets = [
+      WalletModel(
+          id: 'main',
+          userId: 'local',
+          name: 'Main',
+          isDefault: true,
+          createdAt: DateTime(2026)),
+      wallet('boc', bank: 'BOC', account: '123'),
+      wallet('pabc', bank: 'PABC', account: '2435'),
+    ];
+    final day = DateTime(2026, 12, 5, 9);
+    SmsItem leg(String id, String bank, String account, String type,
+            {double amount = 5000, DateTime? date}) =>
+        SmsItem(
+          id: id,
+          bank: bank,
+          type: type,
+          amount: amount,
+          currency: 'LKR',
+          title: bank,
+          date: date ?? day,
+          account: account,
+          confident: true,
+        );
+    final out = leg('sms_1_0000000a', 'BOC', '123', 'expense');
+    final into = leg('sms_2_0000000b', 'PABC', '2435', 'income');
+
+    TransferMatch? match(SmsItem item, String wallet,
+            {List<SmsItem> pending = const [],
+            List<TransactionModel> booked = const []}) =>
+        transferMatch(item, wallet,
+            pending: pending, wallets: wallets, booked: booked);
+
+    test('a debit and a credit in two wallets pair as one transfer', () {
+      final m = match(out, 'boc', pending: [out, into])!;
+      expect(m.partner, into);
+      expect((m.from, m.to), ('boc', 'pabc'));
+      // Seen from the credit side, the direction is the same.
+      final back = match(into, 'pabc', pending: [out, into])!;
+      expect((back.from, back.to), ('boc', 'pabc'));
+    });
+
+    test('the other end already booked as a row is turned into the transfer',
+        () {
+      final row = TransactionModel(
+          id: 't1',
+          userId: 'local',
+          title: 'BOC',
+          amount: 5000,
+          type: 'expense',
+          category: 'Other',
+          date: day.add(const Duration(minutes: 3)));
+      final m = match(into, 'pabc', booked: [row])!;
+      expect(m.booked, row);
+      expect((m.from, m.to), ('main', 'pabc'), reason: 'null wallet = default');
+    });
+
+    test('no pair: same wallet, same type, other amount, other day, ambiguous',
+        () {
+      expect(match(out, 'pabc', pending: [into]), isNull, reason: 'same wallet');
+      expect(
+          match(out, 'boc',
+              pending: [leg('sms_3_0000000c', 'PABC', '2435', 'expense')]),
+          isNull);
+      expect(
+          match(out, 'boc',
+              pending: [leg('sms_3_0000000c', 'PABC', '2435', 'income',
+                  amount: 5000.5)]),
+          isNull);
+      expect(
+          match(out, 'boc', pending: [
+            leg('sms_3_0000000c', 'PABC', '2435', 'income',
+                date: DateTime(2026, 12, 6))
+          ]),
+          isNull);
+      final row = TransactionModel(
+          id: 't1',
+          userId: 'local',
+          title: 'x',
+          amount: 5000,
+          type: 'income',
+          category: 'Other',
+          date: day,
+          walletId: 'main');
+      expect(match(out, 'boc', pending: [into], booked: [row]), isNull,
+          reason: 'two candidates: let the user decide');
+    });
+  });
+
   test('WalletModel keeps its bank link through storage and copyWith', () {
     final w = wallet('pabc', bank: 'PABC', account: '2435');
     final back = WalletModel.fromMap(w.toMap(), 'pabc');
