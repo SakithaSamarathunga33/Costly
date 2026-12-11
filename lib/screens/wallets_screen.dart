@@ -46,7 +46,7 @@ class WalletsScreen extends StatelessWidget {
       title: 'New wallet',
       submitLabel: 'Add wallet',
       initialIconKey: 'account_balance',
-      amountLabel: 'Opening balance',
+      amountLabel: 'Current balance',
       bankLinking: true,
     );
     if (r == null || !context.mounted) return;
@@ -69,7 +69,10 @@ class WalletsScreen extends StatelessWidget {
     }
   }
 
+  /// The sheet asks what is in the wallet now; its opening balance is set so
+  /// the rows already booked to it land exactly there, none of them changed.
   Future<void> _edit(BuildContext context, WalletModel w) async {
+    final txs = context.read<TransactionProvider>().allTransactions;
     final r = await showCategoryEditorSheet(
       context,
       title: 'Edit wallet',
@@ -77,8 +80,12 @@ class WalletsScreen extends StatelessWidget {
       initialName: w.name,
       initialIconKey: w.icon,
       initialColorValue: w.color,
-      amountLabel: 'Opening balance',
-      initialAmount: w.openingBalance,
+      amountLabel: 'Current balance',
+      initialAmount: walletBalance(
+          walletId: w.id,
+          isDefault: w.isDefault,
+          openingBalance: w.openingBalance,
+          txs: txs),
       bankLinking: true,
       initialBank: w.bank,
       initialAccount: w.account,
@@ -90,7 +97,10 @@ class WalletsScreen extends StatelessWidget {
             name: r.name,
             icon: r.iconKey,
             color: r.colorValue,
-            openingBalance: r.amount ?? w.openingBalance,
+            openingBalance: r.amount == null
+                ? w.openingBalance
+                : openingForBalance(r.amount!, w,
+                    context.read<TransactionProvider>().allTransactions),
             bank: r.bank,
             account: r.account,
           )),
@@ -121,14 +131,25 @@ class WalletsScreen extends StatelessWidget {
             t.isTransfer &&
             {t.walletId, t.toWalletId}.containsAll([w.id, target.id]))
         .length;
+    double balanceOf(WalletModel x) => walletBalance(
+        walletId: x.id,
+        isDefault: x.isDefault,
+        openingBalance: x.openingBalance,
+        txs: tx.allTransactions);
+    // What the deleted wallet held leaves the total; the wallet taking its
+    // rows keeps its own balance, so wallets can be deleted and added again
+    // with what they hold today, every income and expense kept as it is.
+    final kept = balanceOf(target);
+    final gone = walletMoney(
+        context.read<ProfileProvider>().currencySymbol, balanceOf(w));
     final ok = await showConfirmDialog(
       context,
       title: 'Delete "${w.name}"?',
       message: rows == 0
-          ? 'Its opening balance goes with it.'
+          ? 'Its balance of $gone leaves your total.'
           : 'Its $rows transaction${rows == 1 ? '' : 's'} and templates move to "${target.name}". '
               '${folded == 0 ? '' : '$folded transfer${folded == 1 ? '' : 's'} between them will be deleted. '}'
-              'Its opening balance goes with it.',
+              'Its balance of $gone leaves your total; "${target.name}" keeps its own.',
       confirmLabel: 'Delete',
       destructive: true,
     );
@@ -142,6 +163,18 @@ class WalletsScreen extends StatelessWidget {
       error = await wallets.delete(w.id);
     } catch (e) {
       error = friendlyError(e, "Couldn't delete the wallet");
+    }
+    // Read back: deleting the default promotes the target, which then also
+    // owns the unassigned rows.
+    final after = error == null ? wallets.byId(target.id) : null;
+    if (after != null) {
+      try {
+        await wallets.update(after.copyWith(
+            openingBalance: openingForBalance(kept, after, tx.allTransactions)));
+      } catch (e) {
+        error = '"${w.name}" deleted, but "${target.name}" now shows its '
+            'transactions too. Tap it to set its current balance.';
+      }
     }
     if (!context.mounted) return;
     showTopToast(context, error ?? '"${w.name}" deleted',

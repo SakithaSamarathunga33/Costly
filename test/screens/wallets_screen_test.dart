@@ -251,7 +251,7 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('the opening balance field accepts a minus sign', (tester) async {
+  testWidgets('the current balance field accepts a minus sign', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_app(tx, w, const WalletsScreen()));

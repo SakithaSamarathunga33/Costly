@@ -1,5 +1,6 @@
 import '../models/transaction_model.dart';
 import '../models/wallet_model.dart';
+import 'money_input.dart' show toCents;
 
 /// Balance of one wallet: its opening balance, plus income and minus expenses
 /// booked to it, minus transfers out and plus transfers in.
@@ -24,6 +25,18 @@ double walletBalance({
   }
   return balance;
 }
+
+/// The opening balance that leaves [wallet] holding [current] with the rows
+/// already booked to it, so the user can type what is in it now (or start
+/// over) without any income or expense being changed.
+double openingForBalance(
+        double current, WalletModel wallet, Iterable<TransactionModel> txs) =>
+    toCents(current -
+        walletBalance(
+            walletId: wallet.id,
+            isDefault: wallet.isDefault,
+            openingBalance: 0,
+            txs: txs));
 
 /// [walletBalance] for every wallet in one pass over [txs], keyed by wallet
 /// id. A row naming a wallet that is not in [wallets] counts for nobody.
