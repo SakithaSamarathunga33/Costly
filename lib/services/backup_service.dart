@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'database_service.dart';
 import 'local_photos.dart';
 import '../models/budget_model.dart';
+import '../models/custom_bank.dart';
 import '../models/debt_model.dart';
 import '../models/recurring_transaction_model.dart';
 import '../models/savings_goal_model.dart';
@@ -19,7 +20,10 @@ import '../models/wallet_model.dart';
 
 const kBackupManifestName = 'costly-backup.json';
 const kBackupFormat = 'costly-backup';
-const kBackupVersion = 1;
+
+/// 2 added the user's own banks and pictures: an older app must say "update
+/// first", not call the file damaged. Version 1 files still restore.
+const kBackupVersion = 2;
 
 // Limits on what a restore will read, so a crafted zip cannot exhaust the
 // phone's memory or storage. Generous enough for years of real receipts.
@@ -239,16 +243,18 @@ class BackupService {
       case 'recurring_transactions':
         RecurringTransactionModel.fromMap(value, id);
       case 'savings_goals':
-        SavingsGoalModel.fromMap(value, id);
+        _checkIcon(SavingsGoalModel.fromMap(value, id).icon);
       case 'debts':
         DebtModel.fromMap(value, id);
       case 'budgets':
         BudgetModel.fromMap(value, id);
       case 'wallets':
-        WalletModel.fromMap(value, id);
+        _checkIcon(WalletModel.fromMap(value, id).icon);
+      case 'custom_banks':
+        CustomBank.fromMap(value, id);
       case 'custom_categories':
         value['name'] as String;
-        value['icon'] as String;
+        _checkIcon(value['icon'] as String);
         value['type'] as String;
         value['color'] as int;
       case 'sms_items':
@@ -284,6 +290,12 @@ class BackupService {
     }
   }
 
+  /// An icon is a plain key or one of the user's own pictures, never another
+  /// path.
+  void _checkIcon(String icon) {
+    if (icon.contains('/') && !isOwnPicture(icon)) throw _damaged;
+  }
+
   void _checkPhoto(String? name) {
     if (name != null && !kPhotoNamePattern.hasMatch(name)) throw _damaged;
   }
@@ -294,9 +306,9 @@ class BackupService {
   /// file was damaged, and it is caught here, before anything has changed.
   Future<void> _stagePhotos(Archive archive, Directory staging) async {
     if (await staging.exists()) await staging.delete(recursive: true);
-    // Both folders, even empty: an empty one means "no photos of that kind",
+    // Every folder, even empty: an empty one means "no photos of that kind",
     // while a missing one means "already moved in" to crash recovery.
-    for (final folder in const [kReceiptsFolder, kAvatarsFolder]) {
+    for (final folder in kPhotoFolders) {
       await Directory('${staging.path}/$folder').create(recursive: true);
     }
     for (final entry in archive.files) {

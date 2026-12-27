@@ -233,7 +233,29 @@ const List<Shop> kShops = [
       group: ShopGroup.subscriptions,
       category: 'Entertainment',
       color: 0xFFFF0000,
-      keywords: ['YOUTUBE']),
+      // Google bills it as "GOOGLE *YouTubePremium".
+      keywords: ['YOUTUBE', 'YOUTUBE PREMIUM', 'YOUTUBE MUSIC']),
+  Shop(
+      key: 'google',
+      name: 'Google',
+      group: ShopGroup.subscriptions,
+      category: 'Bills',
+      color: 0xFF4285F4,
+      keywords: ['GOOGLE', 'GOOGLE PLAY', 'GOOGLE ONE', 'GOOGLE CLOUD']),
+  Shop(
+      key: 'chatgpt',
+      name: 'ChatGPT',
+      group: ShopGroup.subscriptions,
+      category: 'Bills',
+      color: 0xFF000000,
+      keywords: ['CHATGPT', 'OPEN AI']),
+  Shop(
+      key: 'claude',
+      name: 'Claude',
+      group: ShopGroup.subscriptions,
+      category: 'Bills',
+      color: 0xFFD97757,
+      keywords: ['CLAUDE', 'ANTHROPIC']),
   // Online shopping
   Shop(
       key: 'daraz',

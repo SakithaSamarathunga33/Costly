@@ -4,7 +4,7 @@ title: Costly Privacy Policy
 
 # Costly Privacy Policy
 
-**Last updated: 5 December 2026**
+**Last updated: 27 December 2026**
 
 Costly is a personal finance app for Android, built and published by Sakitha Samarathunga, an independent solo developer ("I", "me"). This policy explains what the app does with your data.
 
@@ -18,7 +18,8 @@ Everything you enter stays on your phone. Costly has no accounts and no servers,
 |---|---|---|
 | Your name, and your phone number if you add one | To personalise the app | On your device only |
 | The financial records you enter: transactions, categories, budgets, recurring templates, savings goals, debts, pay-later plans and wallets | This is the app's purpose | On your device only |
-| Profile photo and receipt photos, only if you choose to add them | To show them in the app | On your device only |
+| Profile photo, receipt photos and your own icons or bank logos, only if you choose to add them | To show them in the app | On your device only |
+| Your country | To suggest a currency and offer Bank SMS only in Sri Lanka | On your device only |
 | Preferences such as theme, currency, reminder time and app-lock setting | To remember your choices | On your device only |
 | Transactions found in bank SMS, only if you turn on Bank SMS (amount, place or reason, date, last digits of the account) | To suggest transactions for you to add | On your device only |
 
@@ -28,7 +29,7 @@ I do not collect your location, contacts, bank credentials or advertising identi
 
 ## Bank SMS (optional, off by default)
 
-The version of Costly published on GitHub can find transactions in your bank's SMS alerts. It is off until you turn on **Profile → Bank SMS**, and Android then asks you for permission to read SMS.
+The version of Costly published on GitHub can find transactions in SMS alerts from a fixed list of Sri Lankan banks. It is offered only if you say you live in Sri Lanka. It is off until you turn on **Profile → Bank SMS**, and Android then asks you for permission to read SMS.
 
 - When you open the app, Costly reads only messages that arrived since it last looked (the first time, the last 30 days), and only from bank sender names such as BOC, HNB or Pan Asia Bank. Every other message, including those from people, is skipped before the app looks at it.
 - From a bank alert it keeps the amount, the place or reason, the date and the last digits of the account. It never stores the message text, and one-time passwords are ignored.

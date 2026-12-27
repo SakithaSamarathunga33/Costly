@@ -9,12 +9,18 @@ import 'database_service.dart';
 const kReceiptsFolder = 'receipts';
 const kAvatarsFolder = 'avatars';
 
+/// The user's own category icons and bank logos.
+const kPicturesFolder = 'pictures';
+
+/// Every photo folder, so a backup, a restore or a sweep cannot miss one.
+const kPhotoFolders = [kReceiptsFolder, kAvatarsFolder, kPicturesFolder];
+
 /// The only names a photo may have, so a damaged or hand-made backup cannot
 /// point outside the photo folders.
 final kPhotoNamePattern =
-    RegExp(r'^(receipts|avatars)/[A-Za-z0-9]+\.(jpg|jpeg|png|webp)$');
+    RegExp(r'^(receipts|avatars|pictures)/[A-Za-z0-9]+\.(jpg|jpeg|png|webp)$');
 
-/// Receipt and profile photos, kept in the app's private folder. Records hold
+/// Receipt and profile photos and the user's own pictures, kept in the app's private folder. Records hold
 /// a relative name (`receipts/abc.jpg`), never a full path, because the app's
 /// folder can differ after a restore on another phone.
 class LocalPhotos {
@@ -103,7 +109,7 @@ class LocalPhotos {
   /// Every photo name currently on disk, as stored on records.
   static Future<List<String>> allNames() async {
     final names = <String>[];
-    for (final folder in const [kReceiptsFolder, kAvatarsFolder]) {
+    for (final folder in kPhotoFolders) {
       final dir = Directory('$_rootPath/$folder');
       if (!await dir.exists()) continue;
       await for (final f in dir.list()) {
@@ -117,7 +123,7 @@ class LocalPhotos {
   /// Deletes the photos in [folder] whose names are not in [keep].
   static Future<void> deleteUnreferenced(
       String folder, Set<String> keep) async {
-    if (folder != kReceiptsFolder && folder != kAvatarsFolder) {
+    if (!kPhotoFolders.contains(folder)) {
       throw ArgumentError.value(folder, 'folder', 'not a photo folder');
     }
     final dir = Directory('$_rootPath/$folder');
@@ -143,13 +149,13 @@ class LocalPhotos {
   /// folders, so moving them in is a rename rather than a copy.
   static Directory get staging => Directory('$_rootPath/restore-staging');
 
-  /// Replaces both photo folders with the ones in [source]. The old folder
+  /// Replaces every photo folder with the one in [source]. The old folder
   /// moves aside into [source] first, so a failed move can put it back.
   /// Safe to run again over a half-finished move (crash recovery): a folder
   /// whose incoming copy is gone has already moved in and is left alone, so
-  /// [source] must hold both folders, empty when the backup has no photos.
+  /// [source] must hold every folder, empty when the backup has no photos.
   static Future<void> replaceAllFrom(Directory source) async {
-    for (final folder in const [kReceiptsFolder, kAvatarsFolder]) {
+    for (final folder in kPhotoFolders) {
       final current = Directory('$_rootPath/$folder');
       final previous = Directory('${source.path}/previous-$folder');
       final incoming = Directory('${source.path}/$folder');

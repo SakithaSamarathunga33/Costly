@@ -45,6 +45,9 @@ Future<List<RawSms>> _readFromPhone(DateTime since) async {
 Future<bool> _askPermission() async =>
     await _channel.invokeMethod<bool>('requestPermission') ?? false;
 
+/// Where the bank SMS inbox works: every bank it reads is Sri Lankan.
+const String kSmsCountry = 'LK';
+
 /// The opt-in "From SMS" inbox: reads bank alerts when the app opens, keeps
 /// what they parse to, and lets the user add or ignore each one. Nothing is
 /// added without a tap unless the user turns on [autoAdd], and then only what
@@ -52,10 +55,12 @@ Future<bool> _askPermission() async =>
 class SmsInboxProvider extends ChangeNotifier {
   SmsInboxProvider({
     bool? supported,
+    bool allowed = true,
     SmsReader? reader,
     Future<bool> Function()? requestPermission,
     SmsInboxService? service,
-  })  : supported = supported ?? smsReadingSupported,
+  })  : _supported = supported ?? smsReadingSupported,
+        _allowed = allowed,
         _read = reader ?? _readFromPhone,
         _requestPermission = requestPermission ?? _askPermission,
         _service = service ?? SmsInboxService();
@@ -65,7 +70,14 @@ class SmsInboxProvider extends ChangeNotifier {
   static const _autoSinceKey = 'sms_auto_since';
   static const firstLookBack = Duration(days: 30);
 
-  final bool supported;
+  /// This build may read SMS at all (the GitHub flavour).
+  final bool _supported;
+
+  /// The user is in Sri Lanka, whose banks these are; see [setRegion].
+  bool _allowed;
+
+  /// False hides the whole feature and stops every scan.
+  bool get supported => _supported && _allowed;
   final SmsReader _read;
   final Future<bool> Function() _requestPermission;
   final SmsInboxService _service;
@@ -85,8 +97,9 @@ class SmsInboxProvider extends ChangeNotifier {
   bool get requesting => _requesting;
 
   List<SmsItem> _items = const [];
-  List<SmsItem> get pending =>
-      _items.where((i) => i.status == SmsStatus.pending).toList();
+  List<SmsItem> get pending => !supported
+      ? const []
+      : _items.where((i) => i.status == SmsStatus.pending).toList();
 
   String? _error;
   String? get error => _error;
@@ -103,6 +116,16 @@ class SmsInboxProvider extends ChangeNotifier {
   /// not write its results afterwards.
   int _generation = 0;
   AppLifecycleListener? _lifecycle;
+
+  /// The inbox reads Sri Lankan banks, so it exists only for people there
+  /// ([country] is the profile's). Leaving the country switches reading and
+  /// auto-add off, so coming back never books what piled up.
+  Future<void> setRegion(String? country) async {
+    final allowed = country == kSmsCountry;
+    if (!_supported || allowed == _allowed) return;
+    _allowed = allowed;
+    await (allowed ? start() : disable());
+  }
 
   /// Loads the inbox and scans now and each time the app comes back to the
   /// front, so new alerts show up without a background service.
@@ -284,7 +307,7 @@ class SmsInboxProvider extends ChangeNotifier {
   }
 
   static String _walletKey(SmsItem i) =>
-      'sms_wallet_${i.bank}_${i.account ?? ''}';
+      'sms_wallet_${i.bank}_${i.card ? 'card' : ''}${i.account ?? ''}';
 
   /// The wallet last used for this item's bank account, if any.
   Future<String?> walletFor(SmsItem item) async =>

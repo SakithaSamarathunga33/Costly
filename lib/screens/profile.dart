@@ -18,6 +18,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
+import '../utils/countries.dart';
 import '../utils/top_toast.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/glass_bottom_nav.dart';
@@ -110,6 +111,12 @@ class ProfileScreen extends StatelessWidget {
               ThemeMode.light => 'Light',
               ThemeMode.system => 'System',
             },
+          ),
+          _Item(
+            Symbols.public_rounded,
+            'Country',
+            () => showCountryPicker(context, authProvider),
+            value: kCountries[authProvider.userCountry] ?? 'Not set',
           ),
           _Item(
             Symbols.payments_rounded,

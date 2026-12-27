@@ -48,6 +48,26 @@ void main() {
       expect(shopForText('UBER TRIP')?.key, 'uber');
     });
 
+    test('Google, ChatGPT and Claude as card alerts write them', () {
+      String? key(String t) => shopForText(t)?.key;
+      expect(key('GOOGLE *Google One g.co/helppay'), 'google');
+      expect(key('GOOGLE*CLOUD'), 'google');
+      expect(key('GOOGLEPLAY'), 'google');
+      expect(key('OPENAI *CHATGPT SUBSCR'), 'chatgpt');
+      expect(key('OpenAI'), 'chatgpt');
+      expect(key('ANTHROPIC* CLAUDE SUB'), 'claude');
+      expect(key('CLAUDE.AI SUBSCRIPTION'), 'claude');
+      // Google bills YouTube, but the row is YouTube's.
+      expect(key('GOOGLE *YouTubePremium'), 'youtube');
+      expect(key('GOOGLE *YouTube Music'), 'youtube');
+    });
+
+    test('a picked shop is found again by its own name', () {
+      for (final s in kShops) {
+        expect(shopForText(s.name)?.key, s.key);
+      }
+    });
+
     test('nothing for unknown text or empty input', () {
       expect(shopForText('CARAVAN FRESH'), isNull);
       expect(shopForText(''), isNull);

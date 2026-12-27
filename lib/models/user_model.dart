@@ -1,3 +1,5 @@
+import '../utils/countries.dart';
+
 /// The profile of the one person using this install.
 class UserModel {
   final String id;
@@ -6,12 +8,17 @@ class UserModel {
   final String? phone;
   final String currency;
 
+  /// Where the user lives, a `kCountries` code; null on profiles from before
+  /// it was asked.
+  final String? country;
+
   UserModel({
     required this.id,
     required this.name,
     this.profilePicUrl,
     this.phone,
     this.currency = 'USD',
+    this.country,
   });
 
   // Convert from a stored record
@@ -22,6 +29,11 @@ class UserModel {
       profilePicUrl: map['profilePicUrl'] as String?,
       phone: map['phone'] as String?,
       currency: (map['currency'] as String?) ?? 'USD',
+      // An unknown code (a hand-made backup) reads as not chosen.
+      country: switch (map['country']) {
+        final String c when kCountries.containsKey(c) => c,
+        _ => null,
+      },
     );
   }
 
@@ -32,6 +44,7 @@ class UserModel {
       if (profilePicUrl != null) 'profilePicUrl': profilePicUrl,
       if (phone != null) 'phone': phone,
       'currency': currency,
+      if (country != null) 'country': country,
     };
   }
 
@@ -42,6 +55,7 @@ class UserModel {
     String? profilePicUrl,
     String? phone,
     String? currency,
+    String? country,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -49,6 +63,7 @@ class UserModel {
       profilePicUrl: profilePicUrl ?? this.profilePicUrl,
       phone: phone ?? this.phone,
       currency: currency ?? this.currency,
+      country: country ?? this.country,
     );
   }
 }

@@ -20,7 +20,7 @@ class ProfileService {
     await committed((db) => _store.record(kLocalUserId).put(db, user.toMap()));
   }
 
-  /// Deletes every record and receipt photo, keeping the profile. A photo that
+  /// Deletes every record, receipt photo and own picture, keeping the profile. A photo that
   /// cannot be removed now goes in the next start-up sweep, since no record
   /// points at it any more; it must not make a finished erase look failed.
   Future<void> eraseRecords() async {
@@ -31,8 +31,9 @@ class ProfileService {
         }));
     try {
       await LocalPhotos.deleteFolder(kReceiptsFolder);
+      await LocalPhotos.deleteFolder(kPicturesFolder);
     } on FileSystemException catch (e) {
-      debugPrint('Erase receipts: $e');
+      debugPrint('Erase photos: $e');
     }
   }
 }

@@ -19,7 +19,10 @@ import '../theme/app_typography.dart';
 import '../utils/statement_pdf.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/tappable.dart';
+import '../widgets/inputs/country_list.dart';
 import '../widgets/inputs/currency_list.dart';
+import '../providers/sms_inbox_provider.dart';
+import '../utils/countries.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 
 // The sheets and flows the Profile screen opens. Pure moves out of
@@ -337,6 +340,38 @@ void showGracePicker(BuildContext context) {
         ],
       );
     }),
+  );
+}
+
+/// The country only decides what Costly offers; amounts keep their currency.
+void showCountryPicker(BuildContext context, ProfileProvider profile) {
+  final sms = context.read<SmsInboxProvider>();
+  showAppBottomSheet<void>(
+    context,
+    title: 'Country',
+    child: Builder(
+      builder: (sheet) => CountryList(
+        selected: profile.userCountry,
+        suggested: profile.userCountry ?? deviceCountry(),
+        height: MediaQuery.sizeOf(sheet).height * 0.5,
+        onPick: (code) async {
+          Navigator.pop(sheet);
+          if (code == profile.userCountry) return;
+          final wasReading = sms.enabled;
+          final ok = await profile.updateCountry(code);
+          if (!context.mounted) return;
+          showTopToast(
+              context,
+              !ok
+                  ? 'Failed to update country'
+                  : wasReading && code != kSmsCountry
+                      ? 'Country updated. Bank SMS is only for Sri Lanka, so '
+                          'it is off now'
+                      : 'Country updated',
+              isError: !ok);
+        },
+      ),
+    ),
   );
 }
 

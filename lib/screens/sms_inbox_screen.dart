@@ -15,7 +15,9 @@ import '../theme/app_typography.dart';
 import '../utils/attempt_write.dart';
 import '../utils/fx_rates.dart';
 import '../widgets/inputs/fx_rate_sheet.dart';
+import '../utils/shops.dart';
 import '../utils/sms_auto_add.dart';
+import '../utils/sms_parser.dart' show kSmsBanks;
 import '../services/notification_service.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/confirm_dialog.dart';
@@ -29,6 +31,7 @@ import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/aurora_page_header.dart';
 import '../widgets/money/bank_logo.dart';
 import '../widgets/money/money_text.dart';
+import '../widgets/money/shop_logo.dart';
 import '../widgets/transactions/transaction_form.dart'
     show TransactionFormResult;
 
@@ -340,8 +343,8 @@ class _SwitchCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Text(
-              'Finds alerts from banks such as BOC, HNB and Pan Asia. Nothing '
-              'is added until you tap Add.',
+              'Finds alerts from Sri Lankan banks such as BOC, HNB, Commercial '
+              'Bank and Pan Asia. Nothing is added until you tap Add.',
               style: AppTypography.bodySmall
                   .copyWith(color: colors.textSecondary, height: 1.4),
             ),
@@ -385,8 +388,11 @@ class _ItemRow extends StatelessWidget {
         ? profile.currencySymbol
         : '${item.currency} ';
     final income = item.type == 'income';
+    final shop = income ? null : shopForTitle(item.title);
     final when = DateFormat('d MMM, h:mm a').format(item.date);
-    final account = item.account == null ? '' : ' ·••${item.account}';
+    final account = item.account == null
+        ? ''
+        : ' · ${item.card ? 'card ' : ''}••${item.account}';
 
     // Keeps the row inside its own line mid-swipe.
     return ClipRect(
@@ -420,7 +426,11 @@ class _ItemRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(
               children: [
-                BankLogo(bank: item.bank),
+                // A known shop shows its mark; the bank is in the line below.
+                if (shop != null)
+                  ShopLogo(shop: shop)
+                else
+                  BankLogo(bank: item.bank),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -509,7 +519,7 @@ class _AutoAddSection extends StatelessWidget {
     final linked = context
         .watch<WalletProvider>()
         .wallets
-        .where((w) => w.bank != null)
+        .where((w) => kSmsBanks.containsKey(w.bank))
         .toList();
     return Padding(
       padding: const EdgeInsets.only(top: 12),

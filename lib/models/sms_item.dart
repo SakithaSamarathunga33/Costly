@@ -20,6 +20,7 @@ class SmsItem {
     required this.title,
     required this.date,
     this.account,
+    this.card = false,
     this.status = SmsStatus.pending,
     this.confident = false,
   });
@@ -35,6 +36,7 @@ class SmsItem {
         title: t.title,
         date: t.date,
         account: t.account,
+        card: t.card,
         confident: t.confident,
       );
 
@@ -50,6 +52,9 @@ class SmsItem {
   final String title;
   final DateTime date;
   final String? account;
+
+  /// [account] is a card's number (see [SmsTransaction.card]).
+  final bool card;
   final SmsStatus status;
 
   /// Parsed from a known bank format (see [SmsTransaction.confident]).
@@ -94,6 +99,7 @@ class SmsItem {
       title: title,
       date: date,
       account: account as String?,
+      card: map['card'] == true,
       status: status,
       confident: map['confident'] == true,
     );
@@ -108,6 +114,7 @@ class SmsItem {
         'title': title,
         'date': date.toIso8601String(),
         if (account != null) 'account': account,
+        if (card) 'card': true,
         'status': status.name,
         'confident': confident,
       };

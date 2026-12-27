@@ -40,6 +40,12 @@ class ProfileProvider extends ChangeNotifier {
   String get userPhone => _user?.phone ?? '';
   String get userCurrency => _user?.currency ?? 'USD';
 
+  /// Where the user lives, or null if they were never asked.
+  String? get userCountry => _user?.country;
+
+  /// Whether to offer what only works in Sri Lanka (its banks and their SMS).
+  bool get inSriLanka => _user == null || userCountry == 'LK';
+
   String get currencySymbol => getCurrencySymbol(userCurrency);
 
   /// True once the user has picked a currency themselves (the default does not
@@ -63,7 +69,7 @@ class ProfileProvider extends ChangeNotifier {
       debugPrint('Currency flag: $e');
     }
     try {
-      _user = await _service.load();
+      _user = await _withCountry(await _service.load());
     } catch (e) {
       debugPrint('Profile load: $e');
       _loadFailed = true;
@@ -72,6 +78,26 @@ class ProfileProvider extends ChangeNotifier {
       _isLoading = false;
       _isInitialized = true;
       notifyListeners();
+    }
+  }
+
+  /// Settles the country of a profile from before it was asked, once: rupees,
+  /// or ever having used bank SMS, means Sri Lanka. Anyone else is asked by
+  /// Profile's "Not set". Decided here and stored, so switching the inbox or
+  /// the currency later never changes where someone lives.
+  Future<UserModel?> _withCountry(UserModel? user) async {
+    if (user == null || user.country != null) return user;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (user.currency != 'LKR' && !prefs.containsKey('sms_enabled')) {
+        return user;
+      }
+      final settled = user.copyWith(country: 'LK');
+      await _service.save(settled);
+      return settled;
+    } catch (e) {
+      debugPrint('Country: $e');
+      return user.currency == 'LKR' ? user.copyWith(country: 'LK') : user;
     }
   }
 
@@ -97,6 +123,7 @@ class ProfileProvider extends ChangeNotifier {
   Future<bool> completeSetup({
     required String name,
     required String currency,
+    String? country,
   }) =>
       _run(() async {
         if (_loadFailed) {
@@ -104,8 +131,11 @@ class ProfileProvider extends ChangeNotifier {
               "Your saved profile couldn't be read. Restart Costly and try again");
         }
         if (name.trim().isEmpty) throw Exception('Enter your name');
-        final user =
-            UserModel(id: kLocalUserId, name: name.trim(), currency: currency);
+        final user = UserModel(
+            id: kLocalUserId,
+            name: name.trim(),
+            currency: currency,
+            country: country);
         await _service.save(user);
         _user = user;
         await _markCurrencyChosen();
@@ -144,6 +174,17 @@ class ProfileProvider extends ChangeNotifier {
       await _service.save(updated);
       _user = updated;
       await _markCurrencyChosen();
+    });
+  }
+
+  /// Changes only the country: amounts keep their currency.
+  Future<bool> updateCountry(String country) async {
+    final user = _user;
+    if (user == null) return false;
+    return _run(() async {
+      final updated = user.copyWith(country: country);
+      await _service.save(updated);
+      _user = updated;
     });
   }
 

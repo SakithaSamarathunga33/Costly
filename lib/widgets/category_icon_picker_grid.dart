@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../models/custom_bank.dart' show isOwnPicture;
 import '../theme/app_colors.dart';
 import 'feedback/tappable.dart';
 import '../theme/app_spacing.dart';
 import '../utils/constants.dart';
+import 'inputs/own_picture.dart';
 
 /// Icon grid for category dialogs. When the keyboard is open, height is limited
 /// so several full rows stay on screen; remaining icons scroll inside the grid.
@@ -51,7 +53,12 @@ class CategoryIconPickerGrid extends StatelessWidget {
             (_rowsWhenKeyboardOpen - 1) * _mainAxisSpacing +
             _keyboardViewportHeightBuffer;
 
-        final entries = kIconPool.entries.toList();
+        // First the way to use a picture, then the one in use, then the pool.
+        final keys = [
+          null,
+          if (isOwnPicture(selectedIcon)) selectedIcon,
+          ...kIconPool.keys,
+        ];
 
         final gridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: _crossAxisCount,
@@ -63,23 +70,27 @@ class CategoryIconPickerGrid extends StatelessWidget {
         Widget grid = GridView.builder(
           padding: EdgeInsets.zero,
           gridDelegate: gridDelegate,
-          itemCount: entries.length,
+          itemCount: keys.length,
           shrinkWrap: !imeOpen,
           physics: imeOpen
               ? const ClampingScrollPhysics()
               : const NeverScrollableScrollPhysics(),
           itemBuilder: (context, index) {
-            final entry = entries[index];
-            final isActive = entry.key == selectedIcon;
+            final key = keys[index];
+            if (key == null) return OwnPictureTile(onPicked: onIconSelected);
+            final icon = getCategoryIcon(key);
+            final isActive = key == selectedIcon;
             final colors = context.colors;
             // Same tile as the add sheet's category grid, in the colour being
             // picked: a wash with the glyph in that tone; the selection
             // doubles the wash and adds a ring.
             final tone = colors.categoryTone(Color(selectedColor));
             return Tappable(
-              label: entry.key.replaceAll('_', ' '),
+              label: isOwnPicture(key)
+                  ? 'Your own picture'
+                  : key.replaceAll('_', ' '),
               selected: isActive,
-              onTap: () => onIconSelected(entry.key),
+              onTap: () => onIconSelected(key),
               child: AnimatedContainer(
                 width: double.infinity,
                 height: double.infinity,
@@ -97,8 +108,8 @@ class CategoryIconPickerGrid extends StatelessWidget {
                       : null,
                 ),
                 child: Center(
-                    child: categoryArt(context, entry.value, 28) ??
-                        Icon(entry.value, size: 24, fill: 1, color: tone)),
+                    child: categoryArt(context, icon, 28) ??
+                        Icon(icon, size: 24, fill: 1, color: tone)),
               ),
             );
           },

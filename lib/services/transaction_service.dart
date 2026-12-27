@@ -185,4 +185,26 @@ class TransactionService {
       debugPrint('Receipt sweep: $e');
     }
   }
+
+  /// The same for the user's own icons and bank logos: a picture chosen but
+  /// not saved, or replaced since, belongs to no record.
+  Future<void> sweepOrphanPictures() async {
+    try {
+      final db = await LocalDb.db;
+      final used = <String>{};
+      for (final (store, field) in const [
+        ('custom_categories', 'icon'),
+        ('wallets', 'icon'),
+        ('savings_goals', 'icon'),
+        ('custom_banks', 'logo'),
+      ]) {
+        for (final r in await localStore(store).find(db)) {
+          if (r.value[field] case final String name) used.add(name);
+        }
+      }
+      await LocalPhotos.deleteUnreferenced(kPicturesFolder, used);
+    } catch (e) {
+      debugPrint('Picture sweep: $e');
+    }
+  }
 }

@@ -1,3 +1,12 @@
+import 'package:expense_tracker/models/custom_bank.dart';
+import 'package:expense_tracker/providers/bank_provider.dart';
+import 'package:expense_tracker/providers/profile_provider.dart';
+import 'package:expense_tracker/providers/sms_inbox_provider.dart';
+import 'package:expense_tracker/providers/wallet_provider.dart';
+import 'package:expense_tracker/services/database_service.dart';
+import 'package:provider/provider.dart';
+import 'package:sembast/sembast_memory.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
@@ -6,6 +15,8 @@ import 'package:expense_tracker/widgets/category_icon_picker_grid.dart';
 import 'package:expense_tracker/widgets/inputs/category_editor_sheet.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   Future<void> openSheet(
       WidgetTester tester, void Function(CategoryEditorResult?) onDone,
       {String initialName = ''}) async {
@@ -80,46 +91,96 @@ void main() {
     expect(result!.name, 'Pets');
   });
 
-  testWidgets('wallets can link a bank: name fills in, last 4 digits kept',
-      (tester) async {
-    tester.view.physicalSize = const Size(1080, 3200);
-    tester.view.devicePixelRatio = 2.75;
-    addTearDown(tester.view.reset);
+  group('wallets', () {
     CategoryEditorResult? result;
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light,
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () async => result = await showCategoryEditorSheet(
-                context,
-                title: 'New wallet',
-                submitLabel: 'Add wallet',
-                amountLabel: 'Opening balance',
-                bankLinking: true),
-            child: const Text('open'),
+
+    Future<void> openWallet(WidgetTester tester, {String? country}) async {
+      result = null;
+      tester.view.physicalSize = const Size(1080, 3600);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+      LocalDb.useDatabase((await tester.runAsync(() => databaseFactoryMemory
+          .openDatabase('b${DateTime.now().microsecondsSinceEpoch}.db')))!);
+      final profile = ProfileProvider();
+      await tester.runAsync(() => profile.completeSetup(
+          name: 'Sam', currency: 'USD', country: country));
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: profile),
+          ChangeNotifierProvider(create: (_) => BankProvider()),
+          ChangeNotifierProvider(create: (_) => WalletProvider()),
+          ChangeNotifierProvider(
+              create: (_) => SmsInboxProvider(supported: false)),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async => result = await showCategoryEditorSheet(
+                    context,
+                    title: 'New wallet',
+                    submitLabel: 'Add wallet',
+                    amountLabel: 'Opening balance',
+                    bankLinking: true),
+                child: const Text('open'),
+              ),
+            ),
           ),
         ),
-      ),
-    ));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
 
-    expect(find.text('Cash / purse'), findsOneWidget);
-    await tester.ensureVisible(find.text('Pan Asia Bank'));
-    await tester.tap(find.text('Pan Asia Bank'));
-    await tester.pumpAndSettle();
-    expect(find.text('Account ending (optional)'), findsOneWidget);
-    final account = find.byType(TextField).last; // name, balance, account
-    await tester.ensureVisible(account);
-    await tester.enterText(account, '0012-3456-2435');
-    await tester.pump();
-    await tester.tap(find.text('Add wallet'));
-    await tester.pumpAndSettle();
+    testWidgets('can link a bank: name fills in, last 4 digits kept',
+        (tester) async {
+      await openWallet(tester, country: 'LK');
+      expect(find.text('Cash / purse'), findsOneWidget);
+      await tester.ensureVisible(find.text('Pan Asia Bank'));
+      await tester.tap(find.text('Pan Asia Bank'));
+      await tester.pumpAndSettle();
+      expect(find.text('Account ending (optional)'), findsOneWidget);
+      final account = find.byType(TextField).last; // name, balance, account
+      await tester.ensureVisible(account);
+      await tester.enterText(account, '0012-3456-2435');
+      await tester.pump();
+      await tester.tap(find.text('Add wallet'));
+      await tester.pumpAndSettle();
 
-    expect(result!.name, 'Pan Asia Bank', reason: 'empty name took the bank');
-    expect(result!.bank, 'PABC');
-    expect(result!.account, '2435');
+      expect(result!.name, 'Pan Asia Bank', reason: 'empty name took the bank');
+      expect(result!.bank, 'PABC');
+      expect(result!.account, '2435');
+    });
+
+    testWidgets('outside Sri Lanka offer only banks the user adds',
+        (tester) async {
+      await openWallet(tester, country: 'US');
+      expect(find.text('Pan Asia Bank'), findsNothing);
+      await tester.ensureVisible(find.text('Add yours'));
+      await tester.tap(find.text('Add yours'));
+      await tester.pumpAndSettle();
+
+      // A built-in bank's name cannot be taken.
+      final name = find.byType(TextField).last;
+      await tester.enterText(name, 'hsbc');
+      await tester.pump();
+      expect(find.text('This bank is already in the list'), findsOneWidget);
+      await tester.enterText(name, 'Chase');
+      await tester.pump();
+      await tester.tap(find.text('Add bank'));
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+
+      expect(find.text('Edit Chase'), findsOneWidget);
+      await tester.tap(find.text('Add wallet'));
+      await tester.pumpAndSettle();
+      expect(result!.name, 'Chase');
+      expect(isCustomBank(result!.bank), isTrue);
+    });
   });
 
   testWidgets('categories never show the bank choice', (tester) async {

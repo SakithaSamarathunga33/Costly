@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../models/custom_bank.dart';
+import '../../providers/bank_provider.dart';
+import '../../providers/profile_provider.dart';
+import '../../providers/sms_inbox_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
@@ -11,6 +16,7 @@ import '../../utils/sms_parser.dart' show kSmsBanks;
 import '../money/bank_logo.dart';
 import '../money/category_icon.dart';
 import 'app_text_field.dart';
+import 'bank_editor_sheet.dart';
 import 'custom_colour_sheet.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -26,7 +32,8 @@ class CategoryEditorResult {
   final String iconKey;
   final int colorValue;
 
-  /// Only with `bankLinking` (wallets): a `kSmsBanks` key, null for cash.
+  /// Only with `bankLinking` (wallets): a `kSmsBanks` key or a `CustomBank`
+  /// id, null for cash.
   final String? bank;
 
   /// Last digits of the account (1-4), only with a [bank].
@@ -69,6 +76,7 @@ Future<CategoryEditorResult?> showCategoryEditorSheet(
         initialAmount: initialAmount,
         nameEditable: nameEditable,
         bankLinking: bankLinking,
+        initialBank: initialBank,
         nameTaken: nameTaken),
     action: ValueListenableBuilder<CategoryEditorResult>(
       valueListenable: draft,
@@ -92,6 +100,7 @@ class _CategoryEditorBody extends StatefulWidget {
       this.initialAmount,
       this.nameEditable = true,
       this.bankLinking = false,
+      this.initialBank,
       this.nameTaken});
 
   /// True when the typed name is already a category: shown inline, and the
@@ -107,6 +116,7 @@ class _CategoryEditorBody extends StatefulWidget {
 
   /// Shows the Bank choice (cash or a bank, plus account digits): wallets.
   final bool bankLinking;
+  final String? initialBank;
   final double? initialAmount;
 
   @override
@@ -169,15 +179,59 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
   void _pickBank(String? bank) {
     // A new wallet named after its bank saves typing; a typed name stays.
     if (bank != null && _name.text.trim().isEmpty) {
-      _name.text = kSmsBanks[bank]!;
+      _name.text = kSmsBanks[bank] ??
+          context.read<BankProvider>().byId(bank)?.name ??
+          '';
     }
     _bank = bank;
     _sync();
   }
 
+  /// Adds a bank of the user's own, or edits the chosen one, and picks it.
+  Future<void> _editBank([CustomBank? bank]) async {
+    final id = await showBankEditorSheet(context, bank: bank);
+    if (!mounted) return;
+    if (id != null) return _pickBank(id);
+    // Deleted there: back to the wallet's saved bank, unless that was it.
+    if (bank != null && context.read<BankProvider>().byId(bank.id) == null) {
+      final saved = widget.initialBank;
+      _pickBank(saved == bank.id ? null : saved);
+    }
+  }
+
+  Widget _addBankChoice(AppColors colors) => Tappable(
+        label: 'Add your bank',
+        onTap: _editBank,
+        child: SizedBox(
+          width: 76,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(4),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: colors.borderStrong, width: 1.5),
+                  ),
+                  child: Icon(Symbols.add_rounded, color: colors.lavender),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text('Add yours',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodySmall
+                      .copyWith(fontSize: 11, color: colors.textSecondary)),
+            ],
+          ),
+        ),
+      );
+
   Widget _bankChoice(AppColors colors, String? bank) {
     final selected = _bank == bank;
-    final label = bank == null ? 'Cash / purse' : kSmsBanks[bank]!;
+    final label = bank == null ? 'Cash / purse' : bankLabel(context, bank);
     return Tappable(
       label: label,
       selected: selected,
@@ -285,6 +339,15 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final name = _name.text.trim();
+    final own = widget.bankLinking
+        ? context.watch<BankProvider>().banks
+        : const <CustomBank>[];
+    // The built-in banks are Sri Lankan; elsewhere people add their own.
+    final sriLanka =
+        widget.bankLinking && context.watch<ProfileProvider>().inSriLanka;
+    final builtIn =
+        sriLanka ? kSmsBanks.keys : kSmsBanks.keys.where((b) => b == _bank);
+    final ownBank = own.where((b) => b.id == _bank).firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -330,7 +393,7 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
           AppTextField(
               label: 'Name',
               controller: _name,
-              hint: 'Category name',
+              hint: widget.bankLinking ? 'e.g. Savings' : 'Category name',
               errorText: widget.nameTaken?.call(name) ?? false
                   ? 'You already have a category with this name'
                   : null,
@@ -354,8 +417,10 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
                   .copyWith(letterSpacing: 1.2, color: colors.textSecondary)),
           const SizedBox(height: 4),
           Text(
-              'Shows the bank\'s logo, and lets its SMS alerts go to this '
-              'wallet.',
+              sriLanka && context.watch<SmsInboxProvider>().supported
+                  ? 'Shows the bank\'s logo, and lets its SMS alerts go to this '
+                      'wallet.'
+                  : 'Shows the bank\'s logo on this wallet.',
               style: AppTypography.bodySmall
                   .copyWith(color: colors.textSecondary)),
           const SizedBox(height: AppSpacing.sm),
@@ -364,17 +429,30 @@ class _CategoryEditorBodyState extends State<_CategoryEditorBody> {
             runSpacing: 8,
             children: [
               _bankChoice(colors, null),
-              for (final bank in kSmsBanks.keys) _bankChoice(colors, bank),
+              for (final bank in builtIn) _bankChoice(colors, bank),
+              for (final bank in own) _bankChoice(colors, bank.id),
+              _addBankChoice(colors),
             ],
           ),
+          if (ownBank != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PillButton(
+                label: 'Edit ${ownBank.name}',
+                tone: colors.lavender,
+                onPressed: () => _editBank(ownBank),
+              ),
+            ),
+          ],
           if (_bank != null) ...[
             const SizedBox(height: AppSpacing.lg),
             AppTextField(
               label: 'Account ending (optional)',
               controller: _account,
               hint: 'Last 4 digits, e.g. 2435',
-              helperText: 'At least 3 digits. Needed only if you have two '
-                  'accounts at this bank',
+              helperText: 'From the account number, not the card. Needed only '
+                  'if you have two accounts at this bank',
               keyboardType: TextInputType.number,
             ),
           ],

@@ -18,6 +18,7 @@ SmsItem alert({
   String? account = '2435',
   String currency = 'LKR',
   bool confident = true,
+  bool card = false,
   DateTime? date,
   SmsStatus status = SmsStatus.pending,
 }) =>
@@ -30,6 +31,7 @@ SmsItem alert({
       title: 'CARAVAN FRESH',
       date: date ?? DateTime(2026, 12, 5, 9),
       account: account,
+      card: card,
       confident: confident,
       status: status,
     );
@@ -95,6 +97,22 @@ void main() {
       expect(
           walletForAlert(alert(account: null), [wallet('a', bank: 'PABC')])?.id,
           'a');
+    });
+
+    test('a card number only decides when it matches', () {
+      final buy = alert(bank: 'COMBANK', account: '1234', card: true);
+      final one = [wallet('com', bank: 'COMBANK', account: '5678')];
+      expect(walletForAlert(buy, one)?.id, 'com',
+          reason: 'the account ends 5678, its card 1234');
+      final two = [...one, wallet('com2', bank: 'COMBANK', account: '9999')];
+      expect(walletForAlert(buy, two), isNull, reason: 'either could own it');
+      expect(
+          walletForAlert(buy,
+              [...two, wallet('card', bank: 'COMBANK', account: '1234')])?.id,
+          'card');
+      // An account number that differs is still another account.
+      expect(
+          walletForAlert(alert(bank: 'COMBANK', account: '1234'), one), isNull);
     });
 
     test('account digits shorter than 3 never match', () {
@@ -296,15 +314,16 @@ void main() {
 
     test('no pair: same wallet, same type, other amount, other day, ambiguous',
         () {
-      expect(match(out, 'pabc', pending: [into]), isNull, reason: 'same wallet');
+      expect(match(out, 'pabc', pending: [into]), isNull,
+          reason: 'same wallet');
       expect(
           match(out, 'boc',
               pending: [leg('sms_3_0000000c', 'PABC', '2435', 'expense')]),
           isNull);
       expect(
-          match(out, 'boc',
-              pending: [leg('sms_3_0000000c', 'PABC', '2435', 'income',
-                  amount: 5000.5)]),
+          match(out, 'boc', pending: [
+            leg('sms_3_0000000c', 'PABC', '2435', 'income', amount: 5000.5)
+          ]),
           isNull);
       expect(
           match(out, 'boc', pending: [

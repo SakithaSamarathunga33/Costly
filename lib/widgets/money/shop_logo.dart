@@ -9,7 +9,8 @@ import '../../utils/shops.dart';
 /// icon, 192px). Others, and every shop outside the GitHub build, show
 /// [shopTileLabel] on the brand colour.
 const Set<String> kShopLogos = {
-  'abans', 'ceb', 'ceypetco', 'daraz', 'dialog', 'keells', 'kfc', //
+  'abans', 'ceb', 'ceypetco', 'chatgpt', 'claude', 'daraz', 'dialog', //
+  'google', 'keells', 'kfc',
   'lanka_ioc', 'netflix', 'nwsdb', 'pickme', 'pizza_hut', 'singer',
   'slt_mobitel', 'uber', 'uber_eats', 'youtube',
 };

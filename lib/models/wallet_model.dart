@@ -1,4 +1,5 @@
 import '../utils/sms_parser.dart' show kSmsBanks;
+import 'custom_bank.dart';
 
 /// A place money sits: cash, a bank account, a card.
 class WalletModel {
@@ -35,8 +36,8 @@ class WalletModel {
   final bool isDefault;
   final DateTime createdAt;
 
-  /// The bank this wallet is (a `kSmsBanks` key), drawn as its logo; null for
-  /// cash or anything else. Bank SMS alerts can be added to it automatically.
+  /// The bank this wallet is, drawn as its logo: a `kSmsBanks` key, whose SMS
+  /// alerts can be added to it, or a `CustomBank` id. Null for cash.
   final String? bank;
 
   /// Last digits of the account, to tell two accounts at one bank apart.
@@ -56,7 +57,7 @@ class WalletModel {
         // Unknown banks (a hand-made backup, a bank since removed) read as
         // none, so nothing is ever matched against them.
         bank: switch (map['bank']) {
-          final String b when kSmsBanks.containsKey(b) => b,
+          final String b when kSmsBanks.containsKey(b) || isCustomBank(b) => b,
           _ => null,
         },
         account: switch (map['account']) {

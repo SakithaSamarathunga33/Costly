@@ -1,3 +1,5 @@
+import 'package:expense_tracker/providers/bank_provider.dart';
+import 'package:expense_tracker/providers/sms_inbox_provider.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/models/wallet_model.dart';
 import 'package:expense_tracker/providers/profile_provider.dart';
@@ -68,6 +70,9 @@ Widget _app(TransactionProvider tx, WalletProvider w, Widget home) =>
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ProfileProvider()),
+        ChangeNotifierProvider(create: (_) => BankProvider()),
+        ChangeNotifierProvider(
+            create: (_) => SmsInboxProvider(supported: false)),
         ChangeNotifierProvider.value(value: tx),
         ChangeNotifierProvider.value(value: w),
       ],

@@ -21,6 +21,7 @@ const kLocalStoreNames = [
   'debts',
   'budgets',
   'wallets',
+  'custom_banks',
   'custom_categories',
   'sms_items',
 ];

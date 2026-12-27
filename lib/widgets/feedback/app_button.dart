@@ -83,7 +83,13 @@ class AppButton extends StatelessWidget {
     };
 
     final radius = BorderRadius.circular(_radius);
-    final labelColor = off && !isPrimary ? fg.withValues(alpha: 0.5) : fg;
+    // A primary button that is off sits on a neutral fill, where white would
+    // vanish in light mode.
+    final labelColor = !off
+        ? fg
+        : isPrimary
+            ? colors.textSecondary
+            : fg.withValues(alpha: 0.5);
 
     final child = loading
         ? SizedBox(
@@ -123,7 +129,7 @@ class AppButton extends StatelessWidget {
       onTap: disabled ? null : onPressed,
       excludeSemantics: true,
       child: Opacity(
-        opacity: onPressed == null && !loading && isPrimary ? 0.55 : 1,
+        opacity: onPressed == null && !loading && isPrimary ? 0.8 : 1,
         child: SizedBox(
           width: expand ? double.infinity : null,
           height: _height,

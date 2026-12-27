@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../models/custom_bank.dart' show isOwnPicture;
+import '../services/local_photos.dart';
+
 /// Public pages Play requires: hosted from `docs/` by GitHub Pages.
 const String kPrivacyPolicyUrl = 'https://costly.sakitha.com/privacy-policy';
 
@@ -144,9 +147,119 @@ final Map<IconData, String> kIconArt = () {
   return art;
 }();
 
-/// The artwork for [icon] at [size] logical px, decoded at display size.
-/// Null when [icon] is not a pool glyph (app chrome, wallets' own icons).
+/// Stand-ins for the user's own pictures. Icons travel through the app as
+/// [IconData], and a release build refuses any that are not constants, so
+/// each picture in use borrows one of these; nothing ever draws the glyph.
+// ponytail: past 64 different pictures in one run the oldest loses its slot
+// and shows another's picture; pass icon names instead of IconData then.
+const List<IconData> _pictureSlots = [
+  IconData(0xF0000, fontFamily: 'CostlyPicture'),
+  IconData(0xF0001, fontFamily: 'CostlyPicture'),
+  IconData(0xF0002, fontFamily: 'CostlyPicture'),
+  IconData(0xF0003, fontFamily: 'CostlyPicture'),
+  IconData(0xF0004, fontFamily: 'CostlyPicture'),
+  IconData(0xF0005, fontFamily: 'CostlyPicture'),
+  IconData(0xF0006, fontFamily: 'CostlyPicture'),
+  IconData(0xF0007, fontFamily: 'CostlyPicture'),
+  IconData(0xF0008, fontFamily: 'CostlyPicture'),
+  IconData(0xF0009, fontFamily: 'CostlyPicture'),
+  IconData(0xF000A, fontFamily: 'CostlyPicture'),
+  IconData(0xF000B, fontFamily: 'CostlyPicture'),
+  IconData(0xF000C, fontFamily: 'CostlyPicture'),
+  IconData(0xF000D, fontFamily: 'CostlyPicture'),
+  IconData(0xF000E, fontFamily: 'CostlyPicture'),
+  IconData(0xF000F, fontFamily: 'CostlyPicture'),
+  IconData(0xF0010, fontFamily: 'CostlyPicture'),
+  IconData(0xF0011, fontFamily: 'CostlyPicture'),
+  IconData(0xF0012, fontFamily: 'CostlyPicture'),
+  IconData(0xF0013, fontFamily: 'CostlyPicture'),
+  IconData(0xF0014, fontFamily: 'CostlyPicture'),
+  IconData(0xF0015, fontFamily: 'CostlyPicture'),
+  IconData(0xF0016, fontFamily: 'CostlyPicture'),
+  IconData(0xF0017, fontFamily: 'CostlyPicture'),
+  IconData(0xF0018, fontFamily: 'CostlyPicture'),
+  IconData(0xF0019, fontFamily: 'CostlyPicture'),
+  IconData(0xF001A, fontFamily: 'CostlyPicture'),
+  IconData(0xF001B, fontFamily: 'CostlyPicture'),
+  IconData(0xF001C, fontFamily: 'CostlyPicture'),
+  IconData(0xF001D, fontFamily: 'CostlyPicture'),
+  IconData(0xF001E, fontFamily: 'CostlyPicture'),
+  IconData(0xF001F, fontFamily: 'CostlyPicture'),
+  IconData(0xF0020, fontFamily: 'CostlyPicture'),
+  IconData(0xF0021, fontFamily: 'CostlyPicture'),
+  IconData(0xF0022, fontFamily: 'CostlyPicture'),
+  IconData(0xF0023, fontFamily: 'CostlyPicture'),
+  IconData(0xF0024, fontFamily: 'CostlyPicture'),
+  IconData(0xF0025, fontFamily: 'CostlyPicture'),
+  IconData(0xF0026, fontFamily: 'CostlyPicture'),
+  IconData(0xF0027, fontFamily: 'CostlyPicture'),
+  IconData(0xF0028, fontFamily: 'CostlyPicture'),
+  IconData(0xF0029, fontFamily: 'CostlyPicture'),
+  IconData(0xF002A, fontFamily: 'CostlyPicture'),
+  IconData(0xF002B, fontFamily: 'CostlyPicture'),
+  IconData(0xF002C, fontFamily: 'CostlyPicture'),
+  IconData(0xF002D, fontFamily: 'CostlyPicture'),
+  IconData(0xF002E, fontFamily: 'CostlyPicture'),
+  IconData(0xF002F, fontFamily: 'CostlyPicture'),
+  IconData(0xF0030, fontFamily: 'CostlyPicture'),
+  IconData(0xF0031, fontFamily: 'CostlyPicture'),
+  IconData(0xF0032, fontFamily: 'CostlyPicture'),
+  IconData(0xF0033, fontFamily: 'CostlyPicture'),
+  IconData(0xF0034, fontFamily: 'CostlyPicture'),
+  IconData(0xF0035, fontFamily: 'CostlyPicture'),
+  IconData(0xF0036, fontFamily: 'CostlyPicture'),
+  IconData(0xF0037, fontFamily: 'CostlyPicture'),
+  IconData(0xF0038, fontFamily: 'CostlyPicture'),
+  IconData(0xF0039, fontFamily: 'CostlyPicture'),
+  IconData(0xF003A, fontFamily: 'CostlyPicture'),
+  IconData(0xF003B, fontFamily: 'CostlyPicture'),
+  IconData(0xF003C, fontFamily: 'CostlyPicture'),
+  IconData(0xF003D, fontFamily: 'CostlyPicture'),
+  IconData(0xF003E, fontFamily: 'CostlyPicture'),
+  IconData(0xF003F, fontFamily: 'CostlyPicture'),
+];
+final Map<IconData, String> _pictureOf = {};
+var _nextSlot = 0;
+
+IconData _slotFor(String picture) {
+  for (final e in _pictureOf.entries) {
+    if (e.value == picture) return e.key;
+  }
+  final slot = _pictureSlots[_nextSlot++ % _pictureSlots.length];
+  _pictureOf[slot] = picture;
+  return slot;
+}
+
+/// The user's own picture standing behind [icon], or null for any other icon.
+Widget? ownPicture(BuildContext context, IconData icon, double size) {
+  final name = _pictureOf[icon];
+  return name == null ? null : pictureImage(context, name, size);
+}
+
+/// A stored picture, whole, with softly rounded corners. A missing file shows
+/// a plain picture glyph rather than nothing.
+Widget pictureImage(BuildContext context, String name, double size) {
+  final px = (size * MediaQuery.devicePixelRatioOf(context)).round();
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(size * 0.22),
+    child: Image(
+      image: ResizeImage(FileImage(LocalPhotos.fileOf(name)),
+          width: px, height: px, policy: ResizeImagePolicy.fit),
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+      errorBuilder: (context, _, __) => Icon(Symbols.image_rounded,
+          size: size * 0.8, color: Theme.of(context).hintColor),
+    ),
+  );
+}
+
+/// The artwork for [icon] at [size] logical px, decoded at display size: the
+/// user's own picture or the pool's art. Null when [icon] is neither (app
+/// chrome).
 Widget? categoryArt(BuildContext context, IconData icon, double size) {
+  if (ownPicture(context, icon, size) case final own?) return own;
   final path = kIconArt[icon];
   if (path == null) return null;
   final px = (size * MediaQuery.devicePixelRatioOf(context)).round();
@@ -160,6 +273,7 @@ Widget? categoryArt(BuildContext context, IconData icon, double size) {
 
 // Helper to get icon data from string name
 IconData getCategoryIcon(String iconName) {
+  if (isOwnPicture(iconName)) return _slotFor(iconName);
   return kIconPool[iconName] ?? Symbols.more_horiz_rounded;
 }
 

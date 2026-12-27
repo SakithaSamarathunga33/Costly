@@ -10,6 +10,7 @@ import 'providers/profile_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/transaction_provider.dart';
 import 'providers/category_provider.dart';
+import 'providers/bank_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/recurring_transaction_provider.dart';
 import 'providers/savings_goal_provider.dart';
@@ -325,8 +326,11 @@ void main() async {
   runApp(ExpenseTrackerApp(themeProvider: themeProvider));
   // After the first frame: the sweep reads receipts from the database, which
   // the splash has no need to wait for.
-  WidgetsBinding.instance.addPostFrameCallback(
-      (_) => unawaited(TransactionService().sweepOrphanReceipts()));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final sweep = TransactionService();
+    unawaited(sweep.sweepOrphanReceipts());
+    unawaited(sweep.sweepOrphanPictures());
+  });
 }
 
 final _navigatorKey = GlobalKey<NavigatorState>();
@@ -384,6 +388,22 @@ class _WriteFailureToasterState extends State<_WriteFailureToaster> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// The bank SMS inbox, following the profile's country for as long as the app
+/// runs (both providers live at its root).
+SmsInboxProvider _smsInboxFor(BuildContext context) {
+  final profile = context.read<ProfileProvider>();
+  final inbox = SmsInboxProvider(allowed: false);
+  void follow() {
+    // No profile yet: nothing to read for, and nothing to switch off either.
+    if (!profile.isSetUp) return;
+    unawaited(inbox.setRegion(profile.userCountry));
+  }
+
+  profile.addListener(follow);
+  follow();
+  return inbox;
+}
+
 class ExpenseTrackerApp extends StatelessWidget {
   final ThemeProvider themeProvider;
   const ExpenseTrackerApp({super.key, required this.themeProvider});
@@ -401,7 +421,10 @@ class ExpenseTrackerApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => SavingsGoalProvider()),
         ChangeNotifierProvider(create: (_) => DebtProvider()),
         ChangeNotifierProvider(create: (_) => WalletProvider()),
-        ChangeNotifierProvider(create: (_) => SmsInboxProvider()..start()),
+        ChangeNotifierProvider(create: (_) => BankProvider()..load()),
+        // Off until the profile says the user is in Sri Lanka.
+        ChangeNotifierProvider(
+            lazy: false, create: (context) => _smsInboxFor(context)),
       ],
       child: SmsAutoAdder(
         child: HomeWidgetUpdater(

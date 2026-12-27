@@ -61,8 +61,8 @@ void main() {
         createdAt: DateTime(2026));
     // History nets +930 here; the user says it holds 2500.25 today.
     final opening = openingForBalance(2500.25, cash, txs);
-    expect(bal('cash', isDefault: true, opening: opening),
-        closeTo(2500.25, 1e-9));
+    expect(
+        bal('cash', isDefault: true, opening: opening), closeTo(2500.25, 1e-9));
     // Starting over at 0 with the same history: the balance is 0, and the
     // app total is just what every wallet holds now.
     final zero = openingForBalance(0, cash, txs);

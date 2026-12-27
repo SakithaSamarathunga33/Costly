@@ -45,7 +45,9 @@ BookedIndex bookedIndexOf(TransactionProvider tx) {
 /// fits. Only wallets linked to the alert's bank count. A wallet with account
 /// digits (3+) must match the alert's by suffix (BOC shows 3, a user may type
 /// 4); one with an exact match wins over unnumbered wallets at the same bank.
-/// An alert without digits only goes to a bank's one and only wallet.
+/// An alert without digits only goes to a bank's one and only wallet, and so
+/// does one that names a card: a card's number is not its account's, so it
+/// proves a match but never a mismatch.
 WalletModel? walletForAlert(SmsItem item, List<WalletModel> wallets) {
   final sameBank = wallets.where((w) => w.bank == item.bank).toList();
   if (item.account == null) {
@@ -56,6 +58,7 @@ WalletModel? walletForAlert(SmsItem item, List<WalletModel> wallets) {
       .toList();
   if (numbered.length == 1) return numbered.single;
   if (numbered.length > 1) return null;
+  if (item.card && sameBank.length == 1) return sameBank.single;
   final unnumbered = sameBank.where((w) => w.account == null).toList();
   return unnumbered.length == 1 ? unnumbered.single : null;
 }

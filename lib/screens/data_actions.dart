@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../providers/bank_provider.dart';
 import '../providers/budget_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/debt_provider.dart';
@@ -40,6 +41,7 @@ Future<void> Function() _reloaderOf(BuildContext context) {
   final goals = context.read<SavingsGoalProvider>();
   final recurring = context.read<RecurringTransactionProvider>();
   final wallets = context.read<WalletProvider>();
+  final banks = context.read<BankProvider>();
   final smsInbox = context.read<SmsInboxProvider>();
 
   return () async {
@@ -55,6 +57,7 @@ Future<void> Function() _reloaderOf(BuildContext context) {
       goals.clear,
       recurring.clear,
       wallets.clear,
+      banks.clear,
     ]) {
       clear();
     }
@@ -81,6 +84,7 @@ Future<void> Function() _reloaderOf(BuildContext context) {
       goals.fetchGoals(userId),
       // After an erase this recreates the default wallet.
       wallets.fetch(userId),
+      banks.load(),
       smsInbox.load(),
     ]);
     // The providers swallow their fetch errors, which would leave an empty

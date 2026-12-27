@@ -9,6 +9,8 @@ import 'package:expense_tracker/providers/wallet_provider.dart';
 import 'package:expense_tracker/screens/sms_inbox_screen.dart';
 import 'package:expense_tracker/services/sms_inbox_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/money/bank_logo.dart';
+import 'package:expense_tracker/widgets/money/shop_logo.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_form.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +64,7 @@ void main() {
   Future<void> pumpScreen(WidgetTester tester,
       {double textScale = 1,
       String bocAmount = '100.00',
+      String merchant = 'CARAVAN FRESH - WELLAMPITIYA',
       double? lkrRate = 0.0033,
       bool realRoutes = false}) async {
     // A profile with no user is in USD, so these LKR alerts are foreign.
@@ -82,7 +85,7 @@ void main() {
             now.subtract(const Duration(hours: 1))),
         RawSms(
             'PABC ALERTS',
-            'Yr A/C **5555 Debited  Rs. 1,380.00: [PRCR      CARAVAN FRESH - WELLAMPITIYA LK] on '
+            'Yr A/C **5555 Debited  Rs. 1,380.00: [PRCR      $merchant LK] on '
                 '${now.day.toString().padLeft(2, '0')}-${now.month.toString().padLeft(2, '0')} 08:48:23',
             now.subtract(const Duration(hours: 2))),
       ],
@@ -293,5 +296,13 @@ void main() {
         scrollable: find.byType(Scrollable).last);
     expect(find.text('POS/ATM Transaction'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an alert from a known shop shows its mark, others the bank',
+      (tester) async {
+    await pumpScreen(tester, merchant: 'ANTHROPIC* CLAUDE SUB');
+    expect(tester.widget<ShopLogo>(find.byType(ShopLogo)).shop.key, 'claude');
+    expect(find.byType(BankLogo), findsOneWidget);
+    expect(find.textContaining('Pan Asia Bank'), findsOneWidget);
   });
 }

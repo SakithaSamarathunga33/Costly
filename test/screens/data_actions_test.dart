@@ -1,3 +1,4 @@
+import 'package:expense_tracker/providers/bank_provider.dart';
 import 'dart:io';
 
 import 'package:expense_tracker/providers/budget_provider.dart';
@@ -70,6 +71,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => SavingsGoalProvider()),
         ChangeNotifierProvider(create: (_) => RecurringTransactionProvider()),
         ChangeNotifierProvider(create: (_) => WalletProvider()),
+        ChangeNotifierProvider(create: (_) => BankProvider()),
         ChangeNotifierProvider(
             create: (_) => SmsInboxProvider(supported: false)),
       ],

@@ -302,8 +302,8 @@ void main() {
         .listSync()
         .whereType<Directory>()
         .map((d) => d.uri.pathSegments.where((s) => s.isNotEmpty).last);
-    // Both photo folders (avatars empty), and no restore-staging.
-    expect(folders, unorderedEquals(['avatars', 'receipts']));
+    // Every photo folder, empty or not, and no restore-staging.
+    expect(folders, unorderedEquals(['avatars', 'pictures', 'receipts']));
   });
 
   group('transaction rows are checked for a type and sign', () {

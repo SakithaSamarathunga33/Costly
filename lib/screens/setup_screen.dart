@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/profile_provider.dart';
+import '../providers/sms_inbox_provider.dart' show smsReadingSupported;
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../services/app_lock_service.dart';
@@ -12,11 +13,13 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
+import '../utils/countries.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/tappable.dart';
 import '../widgets/inputs/app_switch.dart';
 import '../widgets/inputs/app_text_field.dart';
+import '../widgets/inputs/country_list.dart';
 import '../widgets/inputs/currency_list.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/layout/app_scaffold.dart' show kContentMaxWidth;
@@ -26,7 +29,7 @@ import '../widgets/layout/aurora_backdrop.dart';
 import '../widgets/layout/moonrise.dart';
 import 'data_actions.dart';
 
-const _kStepCount = 3;
+const _kStepCount = 4;
 
 /// First launch only: says where the data lives, warns that only a backup can
 /// bring it back, then collects the little the app needs. The splash sends
@@ -42,7 +45,11 @@ class _SetupScreenState extends State<SetupScreen> {
   final _nameController = TextEditingController();
   final _nameFocus = FocusNode();
   int _step = 0;
+  String? _country;
+
+  /// Follows the country until the user picks one.
   String _currency = 'USD';
+  bool _currencyPicked = false;
   String? _nameError;
   bool _busy = false;
 
@@ -54,6 +61,11 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 
   void _goTo(int step) => setState(() => _step = step);
+
+  void _pickCountry(String code) => setState(() {
+        _country = code;
+        if (!_currencyPicked) _currency = currencyForCountry(code) ?? 'USD';
+      });
 
   void _openApp() => Navigator.pushNamedAndRemoveUntil(
       context, '/home_dashboard', (_) => false);
@@ -77,7 +89,8 @@ class _SetupScreenState extends State<SetupScreen> {
     final profile = context.read<ProfileProvider>();
     final transactions = context.read<TransactionProvider>();
     final wallets = context.read<WalletProvider>();
-    final saved = await profile.completeSetup(name: name, currency: _currency);
+    final saved = await profile.completeSetup(
+        name: name, currency: _currency, country: _country);
     if (!saved) {
       if (mounted) {
         setState(() => _busy = false);
@@ -108,7 +121,10 @@ class _SetupScreenState extends State<SetupScreen> {
           selected: _currency,
           onPick: (code) {
             Navigator.pop(sheet);
-            setState(() => _currency = code);
+            setState(() {
+              _currency = code;
+              _currencyPicked = true;
+            });
           },
         ),
       ),
@@ -117,9 +133,14 @@ class _SetupScreenState extends State<SetupScreen> {
 
   Widget _content() => switch (_step) {
         0 => const _IntroStep(key: ValueKey(0)),
-        1 => const _BackupStep(key: ValueKey(1)),
+        1 => _CountryStep(
+            key: const ValueKey(1),
+            selected: _country,
+            onPick: _pickCountry,
+          ),
+        2 => const _BackupStep(key: ValueKey(2)),
         _ => _DetailsStep(
-            key: const ValueKey(2),
+            key: const ValueKey(3),
             nameController: _nameController,
             nameFocus: _nameFocus,
             nameError: _nameError,
@@ -143,7 +164,12 @@ class _SetupScreenState extends State<SetupScreen> {
               onPressed: _busy ? null : _restore,
             ),
           ],
-        1 => [AppButton(label: 'I understand', onPressed: () => _goTo(2))],
+        1 => [
+            AppButton(
+                label: 'Continue',
+                onPressed: _country == null ? null : () => _goTo(2)),
+          ],
+        2 => [AppButton(label: 'I understand', onPressed: () => _goTo(3))],
         _ => [
             AppButton(
               label: 'Start using Costly',
@@ -283,7 +309,7 @@ class _TopBar extends StatelessWidget {
       );
 }
 
-/// The three step dots above the button; the current one is a lavender pill.
+/// The step dots above the button; the current one is a lavender pill.
 class _StepDots extends StatelessWidget {
   const _StepDots({required this.step});
 
@@ -464,6 +490,39 @@ class _IntroStep extends StatelessWidget {
         const _Heading(
           title: 'Welcome to Costly',
           subtitle: 'Your money stays on this phone. No account, no servers.',
+        ),
+      ],
+    );
+  }
+}
+
+class _CountryStep extends StatelessWidget {
+  const _CountryStep({super.key, required this.selected, required this.onPick});
+
+  final String? selected;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Heading(
+          title: 'Where do you live?',
+          subtitle: smsReadingSupported
+              ? 'Sets your currency. In Sri Lanka, Costly can also read your '
+                  'bank SMS if you turn it on.'
+              : 'Sets your currency. You can change both later.',
+        ),
+        const SizedBox(height: 20),
+        AppCard(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+          child: CountryList(
+            selected: selected,
+            suggested: deviceCountry(),
+            height: math.max(220, MediaQuery.sizeOf(context).height * 0.38),
+            onPick: onPick,
+          ),
         ),
       ],
     );

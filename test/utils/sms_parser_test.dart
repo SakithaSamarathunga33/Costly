@@ -252,4 +252,123 @@ void main() {
     expect(isBankSender('Dialog'), isFalse);
     expect(isBankSender('+94771234567'), isFalse);
   });
+
+  test('a known brand keeps its name when the alert adds a phone number', () {
+    final at = DateTime(2026, 12, 27, 9, 5);
+    SmsTransaction? hnb(String merchant) => parseBankSms(
+        'HNB',
+        'HNB SMS ALERT:INTERNET, Account:1220***4891,Location:$merchant, US,'
+            'Amount(Approx.):20.00 USD,Av.Bal:100.00 LKR,Date:27.12.26,'
+            'Time:09:04, Hot Line:0112462462',
+        at);
+    expect(hnb('OPENAI *CHATGPT SUBSCR +14158799686')?.title, 'ChatGPT');
+    expect(hnb('ANTHROPIC* CLAUDE SUB')?.title, 'ANTHROPIC* CLAUDE SUB');
+    // Any other merchant with a long number is still not kept.
+    expect(hnb('SOME PLACE 12345678')?.title, contains('debit'));
+  });
+
+  // Real wordings (December 2026) with the card and account digits changed.
+  group('Commercial Bank', () {
+    SmsTransaction? at(DateTime when, String body) =>
+        parseBankSms('COMBANK', body, when);
+
+    test('a card purchase, with the shop, date and card', () {
+      final t = at(
+          DateTime(2026, 9, 29, 18, 30),
+          'Dear Cardholder, Purchase at NAYOMI MOBILE KIRINDIWELA LK for LKR '
+          '3,090.00 on 29/09/26 06:29 PM has been authorised on your debit '
+          'card ending #1234.')!;
+      expect(t.type, 'expense');
+      expect(t.amount, 3090);
+      expect(t.currency, 'LKR');
+      expect(t.title, 'NAYOMI MOBILE KIRINDIWELA');
+      expect(t.date, DateTime(2026, 9, 29, 18, 29));
+      expect((t.account, t.card), ('1234', true));
+      expect(t.confident, isTrue);
+    });
+
+    test('noon and midnight are read on the 12-hour clock', () {
+      DateTime? date(String time, DateTime when) => at(
+              when,
+              'Dear Cardholder, Purchase at CARAVAN - SLAVE ISLAND COLOMBO 02 LK '
+              'for LKR 1,340.00 on 13/08/26 $time has been authorised on your '
+              'debit card ending #1234.')
+          ?.date;
+      expect(date('12:26 PM', DateTime(2026, 8, 13, 12, 27)),
+          DateTime(2026, 8, 13, 12, 26));
+      expect(date('12:05 AM', DateTime(2026, 8, 13, 0, 6)),
+          DateTime(2026, 8, 13, 0, 5));
+    });
+
+    test('a purchase abroad keeps its own currency', () {
+      final usd = at(
+          DateTime(2026, 10, 10, 17, 51),
+          'Dear Cardholder, Purchase at WWW.G2G.COM SINGAPORE SG for USD 1.14 '
+          'on 10/10/26 05:51 PM has been authorised on your debit card ending '
+          '#1234.')!;
+      expect((usd.amount, usd.currency), (1.14, 'USD'));
+      expect(usd.title, 'WWW.G2G.COM SINGAPORE');
+      final idr = at(
+          DateTime(2026, 8, 15, 8, 42),
+          'Dear Cardholder, Purchase at Riot Games Services Pt Singapore SG '
+          'for IDR 56,000.00 on 15/08/26 08:42 AM has been authorised on your '
+          'debit card ending #1234.')!;
+      expect((idr.amount, idr.currency), (56000, 'IDR'));
+    });
+
+    test('a Google charge with a phone number is Google', () {
+      final t = at(
+          DateTime(2026, 9, 8, 4, 25),
+          'Dear Cardholder, Purchase at Google TwoHearts Mode 6502530000 US '
+          'for LKR 1,999.00 on 08/09/26 04:24 AM has been authorised on your '
+          'debit card ending #1234.');
+      expect(t?.title, 'Google');
+    });
+
+    test('an ATM withdrawal', () {
+      final t = at(
+          DateTime(2026, 8, 20, 11, 55),
+          'Withdrawal at TAJ SAMUDRA RM GALLE FACE CEGQLK for LKR 100.00 on '
+          '20/08/26 11:54 AM from card ending #1234. Click link to view the '
+          'Digital Receipt for Withdrawal performed at ComBank ATMs '
+          'https://vas.combank.net/rec/Abc1dEfGhI2jK3')!;
+      expect((t.type, t.amount), ('expense', 100));
+      expect(t.title, startsWith('Withdrawal at TAJ SAMUDRA'));
+      expect(t.card, isTrue);
+    });
+
+    test('money in names the account, not a card', () {
+      final t = at(DateTime(2026, 9, 28, 20, 33, 40),
+          'Credit for Rs. 420.00 to 8010005678 at 20:33 at DIGITAL BANKING DIVISION')!;
+      expect((t.type, t.amount, t.currency), ('income', 420, 'LKR'));
+      expect((t.account, t.card), ('5678', false));
+      expect(t.title, 'Commercial Bank credit');
+      expect(t.date, DateTime(2026, 9, 28, 20, 33));
+    });
+
+    test('a declined payment never happened', () {
+      expect(
+          at(
+              DateTime(2026, 9, 8, 4, 25),
+              'Dear Cardholder, your card was declined due to insufficient '
+              'funds. The attempted transaction amount was LKR 1,999.00 at '
+              'Google TwoHearts Mode 6502530000 US on 08/09/26 04:24 AM. '
+              'Please check your balance and try again.'),
+          isNull);
+    });
+
+    test('codes are never read', () {
+      for (final body in [
+        "Dear Cardholder, please verify the merchant name and transaction "
+            "amount before entering the One Time Password (OTP). Keep your "
+            "OTP confidential and do not share it with anyone. Your OTP at "
+            "Merchant 'WWW-G2G-COM' for USD 1.14 is 100000",
+        'ComBank Digital-Transfer within ComBank LKR 7,000.00 attempted. '
+            'Please use code 100000 to approve. Do NOT share this number with '
+            'anyone. AbcdEfGh1jk',
+      ]) {
+        expect(at(DateTime(2026, 10, 10, 17, 51), body), isNull);
+      }
+    });
+  });
 }

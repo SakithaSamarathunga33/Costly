@@ -43,7 +43,7 @@ git push origin v1.3.0
 ### State Management
 
 Uses `provider` with `ChangeNotifier` providers registered at app root (`main.dart`):
-- `ProfileProvider` — the one local profile (name, phone, photo, currency); `isSetUp` is false until the setup screens save it; `eraseAllData()`
+- `ProfileProvider` — the one local profile (name, phone, photo, currency, country); `isSetUp` is false until the setup screens save it; `eraseAllData()`
 - `ThemeProvider` — light/dark/system theme mode (dark on fresh install), persisted in SharedPreferences (`theme_mode` key)
 - `TransactionProvider` — income/expense CRUD, filtering, date-range filter, rolling analytics. Derived getters are cached per `version`, which every `notifyListeners` bumps; mutate state only through the provider so the cache drops
 - `CategoryProvider` — user-defined categories
@@ -52,7 +52,8 @@ Uses `provider` with `ChangeNotifier` providers registered at app root (`main.da
 - `SavingsGoalProvider` — savings goals with contribution tracking, store `savings_goals`
 - `DebtProvider` — debt/loan tracking (owed by me / owed to me), store `debts`
 - `WalletProvider` — the user's wallets, store `wallets`; creates the default wallet
-- `SmsInboxProvider` — the opt-in bank-SMS inbox (GitHub flavour only), store `sms_items`; `start()` scans at launch and on resume (see Bank SMS Inbox)
+- `BankProvider` — the user's own banks, store `custom_banks`
+- `SmsInboxProvider` — the opt-in bank-SMS inbox (GitHub flavour, Sri Lanka only), store `sms_items`; `start()` scans at launch and on resume (see Bank SMS Inbox)
 
 `ThemeProvider` is initialized before `runApp()` in `main()` and passed into `ExpenseTrackerApp` as a constructor argument to avoid a flash-of-wrong-theme. Every pre-`runApp` init goes through `guardedInit` (logs the error and stack, then carries on), so one failing plugin never leaves the user on the launch screen; `AppLock.init` gets one retry (`retryOnce`), then `AppLock.failClosed` turns the lock on, unless the phone has no screen lock or biometrics that could ever unlock it, and syncs FLAG_SECURE.
 
@@ -65,19 +66,19 @@ All user data lives on the phone. Nothing is sent anywhere, and `AndroidManifest
 - **`LocalDb`** (`lib/services/database_service.dart`) — one [sembast](https://pub.dev/packages/sembast) file, `costly.db`, in the app support folder. `kLocalStoreNames` lists every store: add a new one there or erase and backup will miss it. Records are the models' `toMap()`; dates are `toIso8601String()` strings so a backup is plain JSON. `database_service.dart` re-exports sembast because its store methods are extensions.
 - **`kLocalUserId`** (`'local'`) — there is one user. Records keep a `userId`, and services still take it, so nothing above them changed when accounts went away.
 - **Services** — all storage logic lives here; providers call these services: `TransactionService`, `CategoryService`, `ProfileService`, `BudgetService` (doc ID: `{userId}_{yyyy}_{mm}`), `RecurringTransactionService`, `SavingsGoalService`, `DebtService`, `WalletService`, `BackupService`, plus `NotificationService` — singleton wrapping `flutter_local_notifications`; daily scheduled reminders + instant budget alerts.
-- **`LocalPhotos`** (`lib/services/local_photos.dart`) — receipts and the profile photo, in `receipts/` and `avatars/` under the support folder. Records store a relative name (`receipts/abc.jpg`, in the old `receiptUrl` / `profilePicUrl` fields), never a full path, because a restore can land on another phone. `init()` must finish before a photo is drawn; `main()` does that. Tests use `LocalDb.useDatabase` with sembast's in-memory factory and `LocalPhotos.useRoot`.
+- **`LocalPhotos`** (`lib/services/local_photos.dart`) — receipts, the profile photo and the user's own icons and bank logos, in `receipts/`, `avatars/` and `pictures/` (`kPhotoFolders`: backup, restore and sweeps loop over it) under the support folder. Records store a relative name (`receipts/abc.jpg`, in the old `receiptUrl` / `profilePicUrl` fields), never a full path, because a restore can land on another phone. `init()` must finish before a photo is drawn; `main()` does that. Tests use `LocalDb.useDatabase` with sembast's in-memory factory and `LocalPhotos.useRoot`.
 
 ### Setup, Backup & Erase
 
-`SetupScreen` (`/setup`, `lib/screens/setup_screen.dart`) is the first run: the splash sends the user there until `ProfileProvider.isSetUp`. Three steps: the data stays on this phone, keep a backup (no one can recover it), then name, currency and an optional App lock. The first step also offers **Restore from a backup**, which is how data reaches a new phone.
+`SetupScreen` (`/setup`, `lib/screens/setup_screen.dart`) is the first run: the splash sends the user there until `ProfileProvider.isSetUp`. Four steps: the data stays on this phone, the country (required; suggests the currency), keep a backup (no one can recover it), then name, currency and an optional App lock. The first step also offers **Restore from a backup**, which is how data reaches a new phone.
 
 `lib/screens/data_actions.dart` holds the three flows Profile → **Your data** runs:
 
 - **Back up** — `BackupService.createBackup` writes `costly-backup-yyyy-MM-dd.zip` (`costly-backup.json` with every store, plus the photos) to the temp folder and hands it to the share sheet. It is not encrypted, and the dialog says so. `deleteStatements()` sweeps leftover zips, plus the private copies `share_plus` and `file_picker` make, at start-up and after an erase or restore.
 - **Restore** — `BackupService.restore` replaces everything. Back up and Restore both ask for App lock when it is on. The file is untrusted input: every record is parsed with its real model before anything changes (a bad one would otherwise crash each screen that loads it), dates must fall in 1900-2200 and numbers within ±1e12, zip entries are size-capped and CRC-checked, photo names must match `kPhotoNamePattern`, and every `userId` is rewritten. Photos unpack to a staging folder first, then records swap in one transaction. Transaction `type` must be income / expense / transfer and amounts must not be negative; the manifest is capped at 16 MB and the unpacked total at 1 GB. A bad file changes nothing and raises `BackupException`. The record swap writes a restore marker in the same transaction; `LocalPhotos.init` finishes moving the staged photos when it finds the marker (the app died between the swap and the move) and otherwise deletes the staging folder. `replaceAllFrom` is safe to re-run over a half-finished move: a folder whose staged copy is gone has already moved in and is skipped, so staging always holds both folders (empty when the backup has none). A failed marker clear is only logged. `LocalPhotos.fileOf` refuses names that do not match `kPhotoNamePattern`.
-- **Erase** — `ProfileService.eraseRecords` drops every store but `profile`, plus `receipts/`. It asks for App lock when that is on, otherwise a typed `ERASE`.
+- **Erase** — `ProfileService.eraseRecords` drops every store but `profile`, plus `receipts/` and `pictures/`. It asks for App lock when that is on, otherwise a typed `ERASE`.
 
-After a restore or erase, the closure from `_reloaderOf` clears (awaiting `SmsInboxProvider.clear()`, which removes the auto-add mark) and refetches every provider, otherwise their screens keep showing old rows; it is taken before the first await so it runs even if the screen has gone. `applyRestore` always runs it once the records have changed; a reload that fails afterwards shows "Backup restored. Restart Costly if any screen looks out of date", never "Couldn't restore". Bump `kBackupVersion` when a stored shape changes incompatibly; `_checked` is where a new store needs validating.
+After a restore or erase, the closure from `_reloaderOf` clears (awaiting `SmsInboxProvider.clear()`, which removes the auto-add mark) and refetches every provider, otherwise their screens keep showing old rows; it is taken before the first await so it runs even if the screen has gone. `applyRestore` always runs it once the records have changed; a reload that fails afterwards shows "Backup restored. Restart Costly if any screen looks out of date", never "Couldn't restore". Bump `kBackupVersion` (2 since own banks and pictures; 1 still restores) when a stored shape changes incompatibly; `_checked` is where a new store needs validating.
 
 `TransactionService.sweepOrphanReceipts` runs after the first frame and reads only rows with a receipt: deleting a row keeps its photo so Undo can bring it back, so unreferenced photos are only removed once any Undo has long expired.
 
@@ -95,8 +96,8 @@ rows straight on the page with hairlines (`OpenList`), not cards; a card is for
 one thing that stands out (Next up, Monthly limit, a wallet, switches). A moon
 or sky mark appears only where it carries a meaning, always lit by the exact
 figure, and more light is always better. The names `Aurora*` are left from the
-look it replaced; `docs/design/aurora-system/` keeps that brief and the icon
-set's sources.
+look it replaced; `docs/design/aurora-system/` keeps that brief and the old
+icon set.
 
 Building blocks: `AuroraHero` (`aurora_backdrop.dart`: the sky, a scrim that
 keeps 75% ink at 4.5:1 over the clouds, an optional `sky` widget behind the
@@ -238,39 +239,34 @@ chart sweeps, the moonrise and count-ups.
 
 ### Splash
 
-`CostlySplashScreen` (`lib/screens/splash_screen.dart`) is the design's `Costly
-Splash` screen. It follows the app's theme (Midnight or Warm Minimal); in
-light mode the two big blooms are toned down (`isDark` checks in the painter)
-so they read as a soft tint rather than a smudge. The native Android launch
-background follows the system setting (`values` / `values-night`).
+`CostlySplashScreen` (`lib/screens/splash_screen.dart`) is the first moment of
+Home's night, from `docs/design/moon/splash/` (`codex-brief.md`, `splash.png`; `splash-motion.mp4` films the real screen).
+**The moon is the loading bar**: no bar, spinner or percentage. It opens as a
+crescent, `litFor` grows its light through the 1900ms `_intro` and creeps on
+(`_wait`) while a slow load lasts, and only `_ready` fills it, so a full moon
+always means everything has loaded. Then `_exit` (850ms) fades the words and
+glides the moon to `MoonSky.moonRect`, and Home fades in around it over 450ms
+(`_handoffRoute`: a fade only, nothing may move). Before setup the moon sets
+behind the clouds instead, because step 1 has its own `Moonrise`.
 
-A 2700ms `_intro` controller drives every phase as an interval against it
-(`_phase` works in absolute milliseconds, so the controller must outlast the
-latest phase or that phase caps early — the sparkline once drew only half):
-ambient glows (150/200/500), the logo resolving out of a 14px blur (350), the
-orbit (850), the wordmark (900), a light sweep across the mark (1100), the
-tagline (1200), the sparkline drawing itself by stroke length (1300), the
-progress line (1500), the status line (1800) and the sparkline's end dot
-(2250). Two looping controllers carry
-the wait — `_ambient` (5.2s, orbit rotation plus the glow drift and particle
-travel) and `_dot` (1.6s, reversing, the travelling progress dot).
+The hand-over is invisible because it is Home's own moon: `_SplashPainter`
+draws through `MoonSky.paintStars` / `paintHalo` / `paintGlow` / `paintClouds` /
+`paintMoon`, full as Home's is when it opens, ending at `MoonSky.openingTurn`
+and `openingCloudShift`. Change those in one place only. The sky behind is
+`assets/images/home/moon_splash_{dark,light}.webp`; the mark is the left 35% of
+the logo artwork, clipped, with "Costly" set in Geist beside it. If the shader
+has not loaded only the moon is missing.
 
-The splash owns the cold-start transactions fetch (`TransactionProvider.fetchTransactions`
-runs during init); Home skips its own fetch when `hasLoaded`, so a cold start reads
-the collection once.
-
-The exit is triggered by initialization finishing, never by a timer: the logo
-pushes to 1.08 and the centre glow expands 5× before the screen hands off, and
-the incoming route rises from .97 over 700ms (`_handoffRoute`, built in the
-splash rather than `generateRoute` so only this hand-off gets it). A
-`_minVisible` of 2900ms stops the sequence reading as a flicker on a fast
-connection and lets the build-up finish before the exit.
-
-The glows, orbit, twelve drifting particles and the sparkline are one
-`CustomPainter` inside a `RepaintBoundary`. The particles come from the
-design's own seeded generator (LCG, seed 7) so the scatter is identical rather
-than merely similar. Under reduced motion nothing rotates, drifts, blurs or
-scales; everything fades in and the progress dot stays centred.
+It follows the app's theme. Android's launch colour before it is
+`splash_background` (`values` / `values-night`, the two page backgrounds). The
+splash owns the cold-start transactions fetch
+(`TransactionProvider.fetchTransactions` runs during init); Home skips its own
+fetch when `hasLoaded`, so a cold start reads the collection once. The exit is
+triggered by loading finishing, never by a timer; the status line turns from
+"Loading your finances" to "Almost ready" after 3.5s and never claims data is
+secured. A profile that cannot be read dims the page back to a crescent
+(`_dimmed`) with `LoadErrorState` and Retry, which builds it up again. Under reduced motion nothing grows, drifts or glides: the page
+shows, then Home fades in. Tests: `test/screens/splash_screen_test.dart`.
 
 ### Fonts
 
@@ -366,9 +362,9 @@ other two segments exclude them, and `totalOwedByMe` includes them.
 
 ### Sri Lankan Shops
 
-`lib/utils/shops.dart` (pure Dart) lists `kShops`: 36 Sri Lankan shops and
-services (Keells, Cargills, PickMe, Dialog, Netflix, Daraz, Cool Planet,
-Abans…) in eight `ShopGroup`s, each with a stable `key`, a built-in expense
+`lib/utils/shops.dart` (pure Dart) lists `kShops`: 39 shops and
+services (Keells, Cargills, PickMe, Dialog, Netflix, Google, ChatGPT,
+Claude, Daraz, Abans…) in eight `ShopGroup`s, each with a stable `key`, a built-in expense
 `category`, a brand `color` and `keywords`. `shopForText` finds a shop in a
 typed title or a bank alert, matching keywords as whole words (a space may be
 missing, "UBEREATS"; "SPARE" is not SPAR), longest first ("Uber Eats" beats
@@ -394,7 +390,7 @@ missing, "UBEREATS"; "SPARE" is not SPAR), longest first ("Uber Eats" beats
   Names wrap to two lines so "Uber" and "Uber Eats" stay apart at 2x text. A
   shop picked from More leads the row.
 - **Logos:** `ShopLogo` (`lib/widgets/money/shop_logo.dart`) shows the brand's
-  own site icon (`assets/images/shops/<key>.png`, 192px, 17 brands listed in
+  own site icon (`assets/images/shops/<key>.png`, 192px, 20 brands listed in
   `kShopLogos`; small or wrong icons were dropped) on a white tile, or the
   brand colour with `shopTileLabel` (KFC, CEB; initials like CF for longer
   names) in `shopTileInk`, black or white by the larger contrast, so every
@@ -425,7 +421,44 @@ if the transaction then fails the payment is taken back off and the sheet shows
 `TransactionProvider.error`. The amount is capped at `remainingAmount`. Payments made before this change
 were never booked and are not backfilled. Tests: `test/providers/debt_pay_debt_test.dart`.
 
-### Bank SMS Inbox (GitHub flavour only)
+### Country
+
+`UserModel.country` (a `kCountries` code, `lib/utils/countries.dart`) is asked on
+setup's second step and changed at Profile → Country, both through
+`CountryList`. It only decides what is offered: `currencyForCountry` suggests
+setup's currency (changing it later never touches amounts) and
+`ProfileProvider.inSriLanka` gates everything Sri Lankan about banks. A profile
+from before it was asked is settled once at load (`_withCountry`): rupees, or
+ever having had the `sms_enabled` pref, means `LK`; otherwise it stays "Not
+set", which counts as elsewhere. Never infer the country from the currency or
+the inbox switch anywhere else.
+
+### Own Banks & Pictures
+
+- **Pictures:** `pickOwnPicture` (`lib/widgets/inputs/own_picture.dart`) copies a
+  chosen image (512px) into `pictures/`; its name (`isOwnPicture`) is stored where
+  an icon key or a logo goes: categories, wallets, savings goals, banks. The icon
+  grids start with `OwnPictureTile`. `getCategoryIcon` returns a constant
+  stand-in `IconData` from `_pictureSlots` for it (release builds refuse
+  non-constant ones) and `categoryArt` / `ownPicture` draw the file, so call
+  sites need nothing special. `sweepOrphanPictures` clears unused ones at
+  start-up: a new place that stores a picture must be added there and to the
+  backup's `_checkIcon`.
+- **Banks:** `CustomBank` (id `custom_<20>`, name, optional logo) is added from
+  the wallet editor's "Add yours" (`showBankEditorSheet`) and stored in
+  `WalletModel.bank` like a `kSmsBanks` key. Names are unique, built-in ones
+  included. Deleting one unlinks its wallets in the same transaction. Their SMS
+  are never read. Always draw a bank with `BankLogo` and name it with
+  `bankLabel(context, key)`. Outside Sri Lanka the editor lists only these.
+- Tests: `test/services/own_banks_and_pictures_test.dart`.
+
+### Bank SMS Inbox (GitHub flavour, Sri Lanka only)
+
+The provider starts with `allowed: false`; `_smsInboxFor` (`main.dart`) follows
+the profile and calls `setRegion`. Outside Sri Lanka `supported` is false: no
+scan, no Profile tile, no Home card. Leaving the country calls `disable()`, so
+returning needs a new opt-in and never books a backlog. Only senders in
+`kSmsBanks` (all Sri Lankan) are ever read.
 
 Opt-in, off by default: Profile → **Bank SMS** opens `/sms_inbox`
 (`SmsInboxScreen`), whose switch asks for `READ_SMS`. Only the `github`
@@ -444,13 +477,13 @@ contains `READ_SMS`. Dart gates on `smsReadingSupported` (`appFlavor ==
   every resume (`AppLifecycleListener`), from `sms_scanned_until`
   (SharedPreferences; 30 days back the first time).
 - **Parsing:** `parseBankSms` (`lib/utils/sms_parser.dart`, pure Dart) knows
-  BOC, HNB (alert and credit) and Pan Asia (`PABC ALERTS`) formats, plus a
+  BOC, HNB (alert and credit), Pan Asia (`PABC ALERTS`) and Commercial Bank (`COMBANK`: card purchase, ATM withdrawal, account credit; 12-hour times, any currency) formats, plus a
   cautious fallback (known bank sender + amount + exactly one past-tense
   debit or credit word, nothing like "credit card", "due" or "offer"). Anyone
   can send an SMS under a bank's sender id, so the text is untrusted: bodies
   over 1000 characters are refused before any regex (ReDoS), OTP / PIN
-  wordings are dropped, and `_title` caps titles at 60 characters and swaps
-  any with a 4+ digit run for "<bank> debit". `kSmsBanks` maps sender keys to names. New
+  wordings and declined payments (`_declined`) are dropped, and `_title` caps titles at 60 characters and swaps
+  any with a 4+ digit run for the shop named in it ("OPENAI *CHATGPT SUBSCR +1415…" is ChatGPT) or else "<bank> debit". `kSmsBanks` maps sender keys to names. New
   formats: add a fixture from a real alert to `test/utils/sms_parser_test.dart`
   first, with the account digits and balance changed, and a body date near the
   fixture's arrival time.
@@ -510,7 +543,9 @@ contains `READ_SMS`. Dart gates on `smsReadingSupported` (`appFlavor ==
   into their wallet with tag `#sms` (`kSmsAutoTag`) and one summary
   notification (id 4). Rules in `lib/utils/sms_auto_add.dart`:
   `walletForAlert` (same bank; account digits matched by suffix, 3+; an
-  alert without digits only for a bank's single wallet; ambiguous = none)
+  alert without digits only for a bank's single wallet, and so for one naming
+  a card (`SmsItem.card`): a card's number is not its account's, so it proves
+  a match, never a mismatch; ambiguous = none)
   and `canAutoAdd` (pending, dated after `sms_auto_since`, `confident` i.e.
   a known format not the fallback, home currency, at most the home
   currency's ceiling (`autoAddCeiling` over `kAutoAddMaxByCurrency`: LKR 100,000, INR 30,000, JPY 75,000,
@@ -536,7 +571,7 @@ contains `READ_SMS`. Dart gates on `smsReadingSupported` (`appFlavor ==
   Tests: `test/utils/sms_auto_add_test.dart`, `test/widgets/sms_auto_adder_test.dart`.
 - **Logos:** `BankLogo` (`kBankLogos`, `assets/images/banks/`, the banks'
   own site icons, fitted whole on white since many are wordmarks); banks
-  without a usable icon show their initials.
+  without a usable icon (Cargills Bank) show their initials.
 - Tests: `test/utils/sms_parser_test.dart`,
   `test/providers/sms_inbox_provider_test.dart`,
   `test/screens/sms_inbox_screen_test.dart`.
@@ -602,13 +637,16 @@ that is referenced somewhere, so without it the two unused styles ship whole.
 Release build output should show all three fonts reduced by ~98-100%.
 
 **Category icons are colour art, not glyphs.** `assets/icons/<key>.webp`
-(42 files, 256px WebP with alpha, ~430 KB in all) are Costly's own soft-3D
-set, generated for the app in the Aurora style: the source sheet is
-`docs/design/aurora-system/icons-sheet-alpha.png` (a 7x7 grid on a real
-transparent background, no cast shadow, so white parts stay opaque on dark
-tiles), cut into `docs/design/aurora-system/icons/*.png` and converted at
-quality 90. They need no credit (the old Flaticon set and its About → Icon
-credits row are gone). `kIconArt` (`constants.dart`) maps each
+(42 files, 256px WebP with alpha) are Costly's own "moonstone" set, made for
+the Moon direction: each a pearl part plus one calm accent hue, lit from the
+upper left, always whole with nothing outside its outline.
+`docs/design/moon/icons/` holds the sources: `codex-brief.md` (style, the list
+of icons and its corrections), `sheet-1.png` to `sheet-5.png` (3x3 grids on a
+transparent background; sheet 1 is the approved style anchor) and
+`make_icons.py`, which cuts every sheet present, cleans its edges, gives all
+icons the same colour grade and writes the WebPs (needs Pillow, numpy, scipy);
+never edit a WebP by hand. They need no credit; the soft-3D
+set they replaced is still in `docs/design/aurora-system/icons/`. `kIconArt` (`constants.dart`) maps each
 `kIconPool` glyph to its WebP, first key winning (`local_grocery_store` shares
 `shopping_cart`'s glyph, so it has no file), and `categoryArt()` draws it
 decoded at display size. `CategoryIcon`, the add sheet's category grid and
@@ -618,7 +656,7 @@ and wallet tiles stay Material Symbols. The art keeps its own colours: the
 category colour still washes the tile and drives the bars.
 Never draw a pool icon with a bare `Icon(...)`: use `CategoryIcon`, or
 `categoryArt(...) ?? Icon(...)` where the tile is custom (Manage categories
-sheet, the savings goal names and picker), or the art silently never shows. To add an icon: add the `kIconPool` key, then a 256px WebP with alpha named after it, drawn in the same style.
+sheet, the savings goal names and picker), or the art silently never shows. To add an icon: add the `kIconPool` key, draw it in the same style on a sheet, list it in `make_icons.py` and run that from the repo root.
 
 Custom-category icons are stored as the **string keys** of
 `kIconPool` (`lib/utils/constants.dart`), not as codepoints — changing icon
@@ -694,8 +732,8 @@ Profile.
 
 | Route | Screen |
 |-------|--------|
-| `/splash_screen` | `CostlySplashScreen` — 2700ms brand build-up, then orbit / progress / status until init finishes; opens `MainShell` or, before the profile exists, `SetupScreen` |
-| `/setup` | `SetupScreen` — first run only; see Setup, Backup & Erase. Step 1 is `Moonrise` (a full moon rising out of clouds) with "Welcome to Costly", "Your money stays on this phone. No account, no servers.", Get started and Restore from a backup. Step 2 (keep a backup) has a frosted icon and three points in a card; step 3's name, currency and App lock share one card. Step dots ("Step N of 3" for screen readers). Nothing says or hints that backups are encrypted (a test walks all three steps and fails on "encrypt") |
+| `/splash_screen` | `CostlySplashScreen` — a crescent that fills while data loads, then glides into Home's moon; opens `MainShell` or, before the profile exists, `SetupScreen` (see Splash) |
+| `/setup` | `SetupScreen` — first run only; see Setup, Backup & Erase. Step 1 is `Moonrise` (a full moon rising out of clouds) with "Welcome to Costly", "Your money stays on this phone. No account, no servers.", Get started and Restore from a backup. Step 2 asks the country (`CountryList` in a card; Continue waits for a choice). Step 3 (keep a backup) has a frosted icon and three points in a card; step 4's name, currency and App lock share one card. Step dots ("Step N of 3" for screen readers). Nothing says or hints that backups are encrypted (a test walks every step and fails on "encrypt") |
 
 | `/home_dashboard` | `MainShell` tab 0. **Moon** layout, no card and no sheet: `MoonSky` (`lib/widgets/layout/moon_sky.dart`) behind the top of the scroll view, fading into the page. Its layers: a still sky per theme (`assets/images/home/moon_sky_*.webp`), then one painter with faint stars (dark), a halo, far wisps, the moon and front clouds. The moon is `shaders/moon.frag`: `moon_map.webp` (a flat map of the whole surface) wrapped on a sphere and turning once every 80 s, lit so that `lit` of the disc is bright; the turn never changes the phase. The look follows the design, not a photo: a violet two-colour ramp per theme, brightest at the lit rim with a glow outside it, and a craggy shadow line from the surface's own relief. `docs/design/moon/make_map.py` mixes the map (Codex's soft shapes plus fine craters). `main` preloads the shader and pictures during the splash. The phase moves over 1.6 s from full on open and from the old value after a change, waiting for a sheet above to close. Everything stops when it cannot be seen (scrolled away, hidden tab, another route on top) and stands still under reduced motion; if the shader or a picture fails to load only the moon is missing. Header row (logo, search, bell, avatar), then `MoonHero` (`lib/widgets/money/moon_hero.dart`): "Left to spend", the figure counting down with the moon, "Rs 5,882 a day for 5 days" (today counts), "49% left" with a hairline to the moon, and the total balance with the eye (`hide_balance`). A tap on the figure opens Budget, on the balance a sheet with `AuroraBalance` and its chart. Over budget: a new moon, "Over budget by" in `danger` with an icon; at 20% left or less a gold warning icon; no budget: a full moon, the balance leads and "Set a budget" follows; hidden: a full moon, so the phase does not give the budget away. At large text the figures go below the moon. The rules are pure in `lib/utils/moon_budget.dart` (`MoonBudget`, `monthMoney`, `topParts`) and always use the calendar month, whatever month Activity shows. Below: In / Out (open the lists), Add expense with round Add income and More (Budget, Recurring, Savings goals, Debts, Wallets), first-run checklist, `WhereItWent` (one bar split by category, top three and "The rest"), `WalletsCard`, `SmsInboxCard`, Recent activity. Tests: `test/utils/moon_budget_test.dart`, `test/screens/home_moon_test.dart` (await `MoonSky.preload()` in `runAsync` to see the moon) |
 | `/transactions_history` | `MainShell` tab 1, titled **Activity**. In the sky: the title with frosted search, filter and select buttons (search swaps the row for the field), the month pill (last 12 months, sets `TransactionProvider.selectedMonth`), `InOutRow` (`lib/widgets/money/in_out_row.dart`, shared with Home; the totals follow every filter but the type, a tap on a side shows only that type, a second tap all) and "Net … · N transactions". Then the All / Income / Expenses / Transfers toggle (`TransactionFilters.typeIndex` 0-3), the tag banner and `transactionGroupSlivers`: lazy rows straight on the page, each day under "Friday, 25 December" with its net (green only when positive) and a hairline between days, swipe to delete with Undo; tests in `test/screens/activity_screen_test.dart`; filter sheet, tag filter, bulk select (the selection app bar replaces the hero), FAB. Day headers no longer pin |
@@ -712,7 +750,7 @@ Profile.
 | `/debts` | "Debts & loans". The header is about one direction, never a sum: what the user owes, or on the Owed to me tab what is owed to them, with `EclipseRing` bright for the share paid back; the other direction is one quiet line under the list. The I owe / Owed to me / Pay later toggle, then rows: a progress ring around the initials or pay-later logo, what is left, "X of Y paid", notes, a due line that always carries an icon + word (Overdue, Due soon, Due, Paid off, No due date), Record payment / Mark paid, popup Delete; amounts stay neutral ink. Tests: `test/screens/debts_screen_test.dart` |
 
 | `/categories` | `CategoriesScreen`, from Profile → Money tools: Expense/Income toggle, a grid of tiles (three across on a phone), each its large icon on a wash of its colour: tap to edit, delete button on custom ones, a dashed New tile last. Built-ins take a new colour + icon only (name locked, transactions key on it), saved as a `custom_categories` doc with `builtIn: true` (`CategoryProvider.saveBuiltInStyle`); custom ones can be renamed or deleted. Names are unique per type (trimmed, any case, built-ins included): `CategoryProvider.nameTaken` gates the editor sheet (inline error, Save disabled, via its `nameTaken` callback) and the provider's add / update, because rows key on the name and a duplicate's delete once wiped the built-in's rows. A rename re-keys transactions, and `CategoryService` carries it to budget limits, recurring templates and pay-later plans in one transaction; a delete removes its transactions, drops its budget limit and moves templates and plans to "Other" (`lib/utils/category_dependents.dart` reloads those providers). An old custom category that still shares a name with another (saved before names were unique) is deleted or renamed alone (`keepRelated`): its rows, budget limit, templates and plans stay with the other one. `getCategoryColor` / `getCategoryIconByName` read the user's docs before the constants, and `withOverrides` merges them into `allExpenseCategories` / `allIncomeCategories` without an id, so Analytics and every tile follow. Lookup is by name, so restyling "Other" affects both types |
-| `/sms_inbox` | `SmsInboxScreen` ("From bank SMS"), from Profile → Money tools → **Bank SMS** (GitHub flavour only) and Home's `SmsInboxCard`: the switches card (Read bank SMS and, while on, Add automatically to linked wallets, disabled until a wallet has a bank; short lines with the faked-SMS warning, the rest under "How this works"), then "N to review" with Ignore all (2+) and every pending alert straight on the page, built lazily: `BankLogo`, title, bank · account · time, signed amount and a purple Add pill (the whole row is the Add target; "looks already added" is read out); swipe or screen-reader action to ignore with Undo |
+| `/sms_inbox` | `SmsInboxScreen` ("From bank SMS"), from Profile → Money tools → **Bank SMS** (GitHub flavour only) and Home's `SmsInboxCard`: the switches card (Read bank SMS and, while on, Add automatically to linked wallets, disabled until a wallet has a bank; short lines with the faked-SMS warning, the rest under "How this works"), then "N to review" with Ignore all (2+) and every pending alert straight on the page, built lazily: `BankLogo` (a known shop's `ShopLogo` instead on an expense), title, bank · account · time, signed amount and a purple Add pill (the whole row is the Add target; "looks already added" is read out); swipe or screen-reader action to ignore with Undo |
 
 | `/notification_settings` | All four rows (daily reminder, its time, budget alerts, monthly report) in one card, then a sample alert in the words `showBudgetAlert` sends. Tests: `test/screens/notification_settings_screen_test.dart` |
 

@@ -13,6 +13,8 @@ import '../utils/constants.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/inputs/app_text_field.dart';
+import '../widgets/inputs/own_picture.dart';
+import '../models/custom_bank.dart' show isOwnPicture;
 import '../widgets/money/money_text.dart';
 
 // The New goal and Add money sheets, moved out of savings_goals_screen.dart.
@@ -107,9 +109,13 @@ class _AddGoalFormState extends State<AddGoalForm> {
           spacing: 10,
           runSpacing: 10,
           children: [
-            for (final ic in _icons)
+            OwnPictureTile(
+                size: 44, onPicked: (name) => setState(() => _icon = name)),
+            for (final ic in [if (isOwnPicture(_icon)) _icon, ..._icons])
               Tappable(
-                label: ic.replaceAll('_', ' '),
+                label: isOwnPicture(ic)
+                    ? 'Your own picture'
+                    : ic.replaceAll('_', ' '),
                 selected: _icon == ic,
                 onTap: () => setState(() => _icon = ic),
                 child: Container(

@@ -11,7 +11,6 @@ import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../utils/sms_parser.dart';
 import '../utils/attempt_write.dart';
 import '../utils/constants.dart';
 import '../utils/friendly_error.dart';
@@ -313,14 +312,16 @@ class _ShareBar extends StatelessWidget {
 }
 
 /// 44px tinted icon tile, as in Profile's rows.
-Widget _tile(AppColors colors, IconData icon, Color tone) => Container(
+Widget _tile(BuildContext context, IconData icon, Color tone) => Container(
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: tone.withValues(alpha: colors.isDark ? 0.16 : 0.10),
+        color: tone.withValues(alpha: context.colors.isDark ? 0.16 : 0.10),
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
-      child: Icon(icon, size: 22, color: tone),
+      child: Center(
+          child: ownPicture(context, icon, 30) ??
+              Icon(icon, size: 22, color: tone)),
     );
 
 /// One wallet: bank logo or tone tile, name over its account, the balance
@@ -350,7 +351,7 @@ class _WalletCard extends StatelessWidget {
     // squeezed to "M…".
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final account = wallet.account == null
-        ? kSmsBanks[wallet.bank]
+        ? (wallet.bank == null ? null : bankLabel(context, wallet.bank!))
         : '•••• ${wallet.account}';
     final money = FittedBox(
       fit: BoxFit.scaleDown,
@@ -393,7 +394,7 @@ class _WalletCard extends StatelessWidget {
               if (wallet.bank case final b?)
                 BankLogo(bank: b)
               else
-                _tile(colors, getCategoryIcon(wallet.icon),
+                _tile(context, getCategoryIcon(wallet.icon),
                     colors.categoryTone(Color(wallet.color))),
               const SizedBox(width: 14),
               Expanded(
