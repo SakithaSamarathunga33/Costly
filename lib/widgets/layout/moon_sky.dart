@@ -29,6 +29,11 @@ class MoonSky extends StatefulWidget {
       center: Offset(width * 0.82, topInset + 72 + width * 0.26),
       radius: width * 0.26);
 
+  /// Where the surface and the front clouds stand when Home opens. The
+  /// splash hands over its moon at exactly these.
+  static const double openingTurn = 0.26;
+  static const double openingCloudShift = 0.3;
+
   /// Loads the shader and its pictures once; `main` starts it during the
   /// splash. A test that wants to see the moon awaits it in real time.
   static Future<void> preload() => _Art.load();
@@ -81,6 +86,86 @@ class MoonSky extends StatefulWidget {
     shader.setImageSampler(0, _Art.ready!.map,
         filterQuality: FilterQuality.low);
     canvas.drawRect(moon, Paint()..shader = shader);
+  }
+
+  /// Few and faint, on the open sky: x and y (of the width), radius.
+  static const _stars = [
+    (0.07, 0.30, 0.9),
+    (0.19, 0.22, 0.6),
+    (0.31, 0.35, 0.8),
+    (0.46, 0.24, 0.6),
+    (0.53, 0.44, 0.9),
+    (0.40, 0.55, 0.6),
+    (0.14, 0.60, 0.7),
+    (0.60, 0.15, 0.7),
+    (0.88, 0.18, 0.6),
+  ];
+
+  /// Home's stars, twinkling as [t] runs from 0 to 1; dark only.
+  static void paintStars(
+      Canvas canvas, double width, double topInset, double t, AppColors colors,
+      {double opacity = 1}) {
+    if (!colors.isDark || opacity <= 0) return;
+    for (final (i, (x, y, r)) in _stars.indexed) {
+      final glow = 0.5 + 0.5 * math.sin((t * 40 + i * 0.37) * 2 * math.pi);
+      canvas.drawCircle(
+          Offset(x * width, topInset + y * width),
+          r,
+          Paint()
+            ..color =
+                Color.fromRGBO(237, 232, 250, (0.2 + 0.4 * glow) * opacity));
+    }
+  }
+
+  /// The wide soft light around the moon: as bright as the moon is full.
+  static void paintHalo(Canvas canvas, Rect moon, double lit, AppColors colors,
+      {double opacity = 1}) {
+    final dark = colors.isDark;
+    final halo = moon.inflate(moon.width * 0.34);
+    canvas.drawCircle(
+      halo.center,
+      halo.width / 2,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            for (final a in [0.55, 0.5, 0.14, 0.0])
+              (dark ? const Color(0xFF9C84E6) : Colors.white).withValues(
+                  alpha: a * (dark ? 0.15 + 0.6 * lit : 0.8) * opacity),
+          ],
+          stops: const [0, 0.58, 0.76, 1],
+        ).createShader(halo),
+    );
+  }
+
+  /// One strip of cloud from edge to edge, [width] wide per repeat and
+  /// centred on [centre]; [shift] 0-1 is one whole pass. The [front] clouds
+  /// cross the moon, the far ones sit behind it. Nothing until [preload].
+  static void paintClouds(Canvas canvas, Size size, AppColors colors,
+      {required bool front,
+      required double shift,
+      required double width,
+      required double centre,
+      required double lit,
+      double opacity = 1}) {
+    final art = _Art.ready;
+    if (art == null || opacity <= 0) return;
+    final dark = colors.isDark;
+    final image = front ? art.front : art.back;
+    final color = front
+        ? (dark ? const Color(0xFF7F68B8) : Colors.white)
+            .withValues(alpha: (dark ? 0.6 + 0.25 * lit : 0.95) * opacity)
+        : (dark ? const Color(0xFFB7A6E6) : Colors.white)
+            .withValues(alpha: (dark ? 0.35 : 0.8) * opacity);
+    final height = width * image.height / image.width;
+    final paint = Paint()
+      ..filterQuality = FilterQuality.low
+      ..colorFilter = ColorFilter.mode(color, BlendMode.srcIn);
+    final src =
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+    for (var x = (shift % 1) * width - width; x < size.width; x += width) {
+      canvas.drawImageRect(image, src,
+          Rect.fromLTWH(x, centre - height / 2, width, height), paint);
+    }
   }
 
   @override
@@ -236,7 +321,6 @@ class _MoonSkyState extends State<MoonSky> with TickerProviderStateMixin {
                     child: CustomPaint(
                       painter: _SkyPainter(
                         state: this,
-                        art: _Art.ready!,
                         shader: shader,
                         colors: colors,
                         topInset: MediaQuery.paddingOf(context).top,
@@ -255,7 +339,6 @@ class _MoonSkyState extends State<MoonSky> with TickerProviderStateMixin {
 class _SkyPainter extends CustomPainter {
   _SkyPainter({
     required this.state,
-    required this.art,
     required this.shader,
     required this.colors,
     required this.topInset,
@@ -264,98 +347,42 @@ class _SkyPainter extends CustomPainter {
                 Listenable.merge([state._drift, state._phase, state._entry]));
 
   final _MoonSkyState state;
-  final _Art art;
   final ui.FragmentShader shader;
   final AppColors colors;
   final double topInset;
 
-  /// Few and faint, on the open sky: x and y (of the width), radius.
-  static const _stars = [
-    (0.07, 0.30, 0.9),
-    (0.19, 0.22, 0.6),
-    (0.31, 0.35, 0.8),
-    (0.46, 0.24, 0.6),
-    (0.53, 0.44, 0.9),
-    (0.40, 0.55, 0.6),
-    (0.14, 0.60, 0.7),
-    (0.60, 0.15, 0.7),
-    (0.88, 0.18, 0.6),
-  ];
-
-  void _strip(Canvas canvas, Size size, ui.Image image, double shift,
-      double width, double centre, Color color) {
-    final height = width * image.height / image.width;
-    final paint = Paint()
-      ..filterQuality = FilterQuality.low
-      ..colorFilter = ColorFilter.mode(color, BlendMode.srcIn);
-    final src =
-        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
-    for (var x = (shift % 1) * width - width; x < size.width; x += width) {
-      canvas.drawImageRect(image, src,
-          Rect.fromLTWH(x, centre - height / 2, width, height), paint);
-    }
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
-    final dark = colors.isDark;
     final t = state._drift.value;
     final lit = state._lit;
     final w = size.width;
     final moon = MoonSky.moonRect(w, topInset);
     canvas.clipRect(Offset.zero & size);
 
-    if (dark) {
-      for (final (i, (x, y, r)) in _stars.indexed) {
-        final glow = 0.5 + 0.5 * math.sin((t * 40 + i * 0.37) * 2 * math.pi);
-        canvas.drawCircle(Offset(x * w, topInset + y * w), r,
-            Paint()..color = Color.fromRGBO(237, 232, 250, 0.2 + 0.4 * glow));
-      }
-    }
-
-    // Halo: as bright as the moon is full.
-    final halo = moon.inflate(moon.width * 0.34);
-    canvas.drawCircle(
-      halo.center,
-      halo.width / 2,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            for (final a in [0.55, 0.5, 0.14, 0.0])
-              (dark ? const Color(0xFF9C84E6) : Colors.white)
-                  .withValues(alpha: a * (dark ? 0.15 + 0.6 * lit : 0.8)),
-          ],
-          stops: const [0, 0.58, 0.76, 1],
-        ).createShader(halo),
-    );
-
+    MoonSky.paintStars(canvas, w, topInset, t, colors);
+    MoonSky.paintHalo(canvas, moon, lit, colors);
     MoonSky.paintGlow(canvas, moon, lit, colors);
 
-    _strip(
-        canvas,
-        size,
-        art.back,
-        t,
-        w * 2,
-        moon.center.dy + w * 0.06,
-        (dark ? const Color(0xFFB7A6E6) : Colors.white)
-            .withValues(alpha: dark ? 0.35 : 0.8));
+    MoonSky.paintClouds(canvas, size, colors,
+        front: false,
+        shift: t,
+        width: w * 2,
+        centre: moon.center.dy + w * 0.06,
+        lit: lit);
 
     // Three turns a loop, starting with the seas in view.
     final turn = 0.12 -
         3 * t +
-        0.14 * (1 - Curves.easeOutCubic.transform(state._entry.value));
+        (MoonSky.openingTurn - 0.12) *
+            (1 - Curves.easeOutCubic.transform(state._entry.value));
     MoonSky.paintMoon(canvas, moon, shader, lit, turn, colors);
 
-    _strip(
-        canvas,
-        size,
-        art.front,
-        2 * t + 0.3,
-        w * 1.5,
-        moon.bottom - w * 0.05,
-        (dark ? const Color(0xFF7F68B8) : Colors.white)
-            .withValues(alpha: dark ? 0.6 + 0.25 * lit : 0.95));
+    MoonSky.paintClouds(canvas, size, colors,
+        front: true,
+        shift: 2 * t + MoonSky.openingCloudShift,
+        width: w * 1.5,
+        centre: moon.bottom - w * 0.05,
+        lit: lit);
 
     // Keeps the left, where the figures sit, calm; and ends in the page.
     final clear = colors.background.withValues(alpha: 0);

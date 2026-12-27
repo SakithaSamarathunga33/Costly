@@ -238,16 +238,16 @@ void main() {
     await tester
         .pumpWidget(_host(const CostlySplashScreen(), AppTheme.light, 1.0));
 
-    // Mid build-up: the wordmark is in, the app theme has not leaked in.
+    // Mid build-up: the name is in.
     await tester.pump(const Duration(milliseconds: 1200));
-    expect(find.text('COSTLY'), findsOneWidget);
+    expect(find.text('Costly'), findsOneWidget);
     expect(find.text('Your money. Your control.'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Hand-off: the minimum visible time, the exit, then the next route.
-    await tester.pump(const Duration(milliseconds: 1900));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 800));
+    // Hand-off: the moon fills, glides, then the next route fades in.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
     expect(tester.takeException(), isNull);
     expect(find.byType(CostlySplashScreen), findsNothing);
   });

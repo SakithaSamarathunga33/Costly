@@ -8,22 +8,21 @@ import '../providers/profile_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../widgets/brand_mark.dart';
 import '../widgets/feedback/load_error_state.dart';
+import '../widgets/layout/moon_sky.dart';
 import 'main_shell.dart';
 import 'setup_screen.dart';
 
-/// The launch screen from the design's `Costly Splash`.
+/// The loading page: the first moment of Home's night
+/// (`docs/design/moon/splash/`).
 ///
-/// An 1800ms sequence builds the brand — ambient glows, the logo resolving out
-/// of a blur, the orbit, the wordmark, a light sweep across the mark, the
-/// tagline, the sparkline drawing itself, then the progress line and status
-/// line. After that the orbit, drifting glows and travelling progress dot carry
-/// the wait until initialization finishes; the exit is triggered by that
-/// finishing, never by a timer.
-///
-/// The splash is always dark, whatever theme the app is set to.
+/// The moon is the loading bar. It opens as a thin crescent, its light grows
+/// while the data loads and it is full only once everything is ready. Then the
+/// words fade and the moon glides to where Home has it. It is Home's own moon
+/// (`MoonSky`'s painting), full as Home's is when it opens, so the change of
+/// screen cannot be seen.
 class CostlySplashScreen extends StatefulWidget {
   const CostlySplashScreen({super.key});
 
@@ -33,59 +32,73 @@ class CostlySplashScreen extends StatefulWidget {
   static Widget handoffTarget({required bool isSetUp}) =>
       isSetUp ? const MainShell() : const SetupScreen();
 
+  /// The share of the moon that is lit: [intro] (0-1) brings most of it,
+  /// [wait] a little more for as long as loading lasts, and only [ready] (0-1)
+  /// fills it, so a full moon always means done.
+  @visibleForTesting
+  static double litFor(double intro, double wait, double ready) {
+    final loading = 0.03 + 0.62 * intro + 0.2 * wait;
+    return loading + (1 - loading) * ready;
+  }
+
+  /// Where the moon hangs while loading.
+  @visibleForTesting
+  static Rect moonRect(Size size) => Rect.fromCircle(
+      center: Offset(size.width / 2, size.height * 0.36),
+      // As large as Home's; a landscape phone has less room.
+      radius: math.min(size.width * 0.26, size.height * 0.24));
+
   @override
   State<CostlySplashScreen> createState() => _CostlySplashScreenState();
 }
 
 class _CostlySplashScreenState extends State<CostlySplashScreen>
     with TickerProviderStateMixin {
-  // ── The design's easing set ───────────────────────────────────────────────
-  static const _out = Cubic(0.33, 1, 0.68, 1);
-  static const _quart = Cubic(0.25, 1, 0.5, 1);
-  static const _io = Cubic(0.65, 0, 0.35, 1);
+  /// The build-up; every element is an interval of it, in milliseconds.
+  static const _introMs = 1900;
 
-  /// The design frame every hard-coded offset below is authored against.
-  static const Size _frame = Size(390, 844);
-
-  static const _messages = [
-    'Preparing your dashboard',
-    'Securing your data',
-    'Loading your finances',
-    'Almost ready',
-  ];
-
-  /// The whole build-up. Every element is an [Interval] of this one, in
-  /// milliseconds, so it must outlast the latest phase (the sparkline dot
-  /// settles at 2700).
+  /// Where [_intro] rests after a failed load: a crescent, faint clouds.
+  static const _dimmed = 0.36;
   late final AnimationController _intro = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 2700));
+      vsync: this, duration: const Duration(milliseconds: _introMs));
 
-  /// Orbit rotation; the glow drifts and particles ride it at their own rates.
-  late final AnimationController _ambient = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 5200));
+  /// Keeps the light creeping on while a slow load lasts.
+  late final AnimationController _wait =
+      AnimationController(vsync: this, duration: const Duration(seconds: 8));
 
-  /// Progress dot travelling the line and back.
-  late final AnimationController _dot = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1600));
+  /// Drifting clouds and twinkling stars, at Home's pace.
+  late final AnimationController _drift =
+      AnimationController(vsync: this, duration: const Duration(minutes: 4));
 
+  /// The moon fills: everything has loaded.
+  late final AnimationController _ready = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 550));
+
+  /// The words fade and the moon glides to Home's place.
   late final AnimationController _exit = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 950));
+      vsync: this, duration: const Duration(milliseconds: 850));
 
-  int _msg = 0;
-  Timer? _msgTimer;
+  late final Listenable _sky =
+      Listenable.merge([_intro, _wait, _drift, _ready, _exit]);
+
+  ui.FragmentShader? _shader;
   bool _reduced = false;
+
+  /// Shown when loading outlasts the build-up by a good while.
+  bool _slow = false;
+  Timer? _slowTimer;
+
+  /// First launch: setup has a moonrise of its own, so this moon sets.
+  bool _toSetup = false;
 
   /// The saved profile could not be read. The splash stops here with a Retry
   /// instead of handing off: setup would overwrite the real profile.
   bool _failed = false;
 
-  /// Nothing can be shorter than the build-up plus a beat on the first status
-  /// line, or the sequence reads as a flicker on a fast connection.
-  static const _minVisible = Duration(milliseconds: 2900);
-
   @override
   void initState() {
     super.initState();
+    _shader = MoonSky.shader();
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
@@ -95,23 +108,55 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
     _reduced = MediaQuery.disableAnimationsOf(context);
   }
 
+  @override
+  void dispose() {
+    _slowTimer?.cancel();
+    _intro.dispose();
+    _wait.dispose();
+    _drift.dispose();
+    _ready.dispose();
+    _exit.dispose();
+    _shader?.dispose();
+    super.dispose();
+  }
+
   Future<void> _start() async {
     if (!mounted) return;
+    // The moon's artwork, started by `main`; loading never waits for it.
+    unawaited(_loadMoon());
+    _build();
+    await _loadAndEnter(Duration(milliseconds: _reduced ? 300 : _introMs));
+  }
+
+  /// Builds the page up, from wherever it stands (Retry starts it dimmed).
+  void _build() {
+    _slowTimer?.cancel();
+    _slowTimer = Timer(const Duration(milliseconds: 3500), () {
+      if (mounted) setState(() => _slow = true);
+    });
     if (_reduced) {
       _intro.value = 1;
-    } else {
-      _intro.forward();
-      _ambient.repeat();
-      _dot.repeat(reverse: true);
-      // Status line cycles while the wait lasts, stopping on the last message.
-      _msgTimer = Timer.periodic(const Duration(milliseconds: 900), (t) {
-        if (!mounted || _msg >= _messages.length - 1) return t.cancel();
-        setState(() => _msg++);
-      });
+      return;
     }
+    _drift.repeat();
+    unawaited(_intro.forward().then((_) {
+      if (mounted && !_failed) _wait.forward();
+    }));
+  }
 
-    await _loadAndEnter(
-        _reduced ? const Duration(milliseconds: 300) : _minVisible);
+  /// Loading stopped: the light sinks back to a crescent and all is still.
+  void _dim() {
+    _drift.stop();
+    _wait.value = 0;
+    _intro.animateTo(_dimmed,
+        duration: _reduced ? Duration.zero : AppMotion.cinematic,
+        curve: AppMotion.morph);
+  }
+
+  Future<void> _loadMoon() async {
+    if (_shader != null) return;
+    await MoonSky.preload();
+    if (mounted) setState(() => _shader ??= MoonSky.shader());
   }
 
   /// Loads what Home needs, then hands off. A profile that cannot be read
@@ -135,20 +180,24 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
     await Future.wait([load(), Future<void>.delayed(minVisible)]);
     if (!mounted) return;
 
+    _slowTimer?.cancel();
     if (auth.loadFailed) {
-      _msgTimer?.cancel();
-      setState(() => _failed = true);
+      setState(() {
+        _failed = true;
+        _slow = false;
+      });
+      _dim();
       return;
     }
-    _msgTimer?.cancel();
-    setState(() => _msg = _messages.length - 1);
-
-    // The hand-off starts with the logo and glow; the incoming screen rises
-    // under the tail of it.
-    await _exit.animateTo(_reduced ? 1 : 0.32,
-        duration: _reduced ? Duration.zero : null);
+    if (_reduced) {
+      _ready.value = 1;
+    } else {
+      setState(() => _toSetup = !auth.isSetUp);
+      await _ready.forward();
+      if (!mounted) return;
+      await _exit.forward();
+    }
     if (!mounted) return;
-
     Navigator.of(context).pushAndRemoveUntil(
       _handoffRoute(CostlySplashScreen.handoffTarget(isSetUp: auth.isSetUp)),
       (_) => false,
@@ -156,657 +205,328 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
   }
 
   void _retry() {
+    if (!_failed) return; // a second tap before the button has gone
     setState(() => _failed = false);
+    _build();
     unawaited(_loadAndEnter(Duration.zero));
   }
 
-  /// The incoming screen fades up from .97 over 700ms, which is the second half
-  /// of the design's exit.
+  /// A plain fade: the moon is already in its place, so nothing may move.
+  /// With animations off it never moved, and the two moons just dissolve.
   PageRouteBuilder<void> _handoffRoute(Widget page) => PageRouteBuilder<void>(
         pageBuilder: (_, __, ___) => page,
-        transitionDuration: const Duration(milliseconds: 700),
-        transitionsBuilder: (context, animation, _, child) {
-          if (MediaQuery.disableAnimationsOf(context)) {
-            return FadeTransition(opacity: animation, child: child);
-          }
-          final curved = CurvedAnimation(parent: animation, curve: _io);
-          return FadeTransition(
-            opacity: curved,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.97, end: 1).animate(curved),
-              child: child,
-            ),
-          );
-        },
+        transitionDuration: const Duration(milliseconds: 450),
+        transitionsBuilder: (_, animation, __, child) => FadeTransition(
+            opacity:
+                CurvedAnimation(parent: animation, curve: AppMotion.standard),
+            child: child),
       );
 
-  @override
-  void dispose() {
-    _msgTimer?.cancel();
-    _intro.dispose();
-    _ambient.dispose();
-    _dot.dispose();
-    _exit.dispose();
-    super.dispose();
-  }
-
-  /// Progress of one phase of the build-up, in milliseconds against [_intro].
-  double _phase(int startMs, int durationMs, Curve curve) {
-    if (_reduced) {
-      return Curves.easeOut.transform((_intro.value * 12).clamp(0.0, 1.0));
-    }
-    final ms = _intro.value * _intro.duration!.inMilliseconds;
-    final t = ((ms - startMs) / durationMs).clamp(0.0, 1.0);
-    return curve.transform(t);
-  }
+  /// Progress of one part of the build-up.
+  double _phase(int startMs, int durationMs,
+          [Curve curve = AppMotion.standard]) =>
+      curve.transform(
+          ((_intro.value * _introMs - startMs) / durationMs).clamp(0.0, 1.0));
 
   @override
   Widget build(BuildContext context) {
-    // Follows the app's theme: Midnight in dark, Warm Minimal in light.
     final colors = context.colors;
-
+    final theme = colors.isDark ? 'dark' : 'light';
+    final size = MediaQuery.sizeOf(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cache = (size.width * dpr).round();
     return Scaffold(
       backgroundColor: colors.background,
-      // Only this wrapper follows the exit; each element below listens to
-      // the controllers it needs, so a frame no longer rebuilds the lot.
-      body: AnimatedBuilder(
-        animation: _exit,
-        child: _body(colors),
-        builder: (context, child) {
-          final exit = _exit.value;
-          return Opacity(
-            // The splash itself only starts leaving once the glow has flooded.
-            opacity: (1 - ((exit - 0.32) / 0.68).clamp(0.0, 1.0)),
-            child: Transform.scale(
-              scale: 1 + 0.06 * ((exit - 0.32) / 0.68).clamp(0.0, 1.0),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/images/home/moon_splash_$theme.webp',
+            fit: BoxFit.fill,
+            cacheWidth: cache > 0 ? cache : null,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+            // Rises out of Android's plain launch colour.
+            frameBuilder: (context, child, frame, sync) => AnimatedOpacity(
+              opacity: frame == null && !sync ? 0 : 1,
+              duration: AppMotion.of(context, AppMotion.premium),
               child: child,
             ),
-          );
-        },
+          ),
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _sky,
+              builder: (context, _) => CustomPaint(painter: _painter(colors)),
+            ),
+          ),
+          if (_failed)
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: SafeArea(
+                child: LoadErrorState(
+                  title: "Couldn't open your data",
+                  message: 'Nothing was changed. Try again, or restart Costly.',
+                  onRetry: _retry,
+                ),
+              ),
+            )
+          else
+            Positioned(
+              left: AppSpacing.xxl,
+              right: AppSpacing.xxl,
+              top: size.height * 0.61,
+              bottom: 0,
+              child: SafeArea(
+                top: false,
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([_intro, _exit]),
+                  builder: (context, _) => _words(colors, dpr),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
 
-  Widget _body(AppColors colors) {
-    final size = MediaQuery.sizeOf(context);
-    final sx = size.width / _frame.width;
-    final sy = size.height / _frame.height;
+  _SplashPainter _painter(AppColors colors) => _SplashPainter(
+        colors: colors,
+        shader: _shader,
+        topInset: MediaQuery.paddingOf(context).top,
+        lit: CostlySplashScreen.litFor(_phase(150, 1700, AppMotion.morph),
+            Curves.easeOutCubic.transform(_wait.value), _ready.value),
+        moon: _phase(0, 700),
+        stars: _phase(300, 1100),
+        clouds: _phase(250, 1300),
+        drift: _drift.value,
+        // A slow turn that comes to rest where Home's surface starts.
+        turn: MoonSky.openingTurn +
+            0.10 * (1 - _phase(0, _introMs)) +
+            0.03 * (1 - AppMotion.morph.transform(_exit.value)),
+        exit: AppMotion.morph.transform(_exit.value),
+        setting: _toSetup,
+      );
 
-    return Stack(
-      fit: StackFit.expand,
+  /// The mark, the name and the tagline, then one quiet line at the foot.
+  Widget _words(AppColors colors, double dpr) {
+    final gone = 1 - (_exit.value / 0.35).clamp(0.0, 1.0);
+    Widget rise(double t, Widget child) => Opacity(
+          opacity: t * gone,
+          child: Transform.translate(
+              offset: Offset(0, _reduced ? 0 : 12 * (1 - t)), child: child),
+        );
+    const markHeight = 58.0;
+    return Column(
       children: [
-        // Glows, orbit, particles and the sparkline are one painter.
-        RepaintBoundary(
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_intro, _ambient, _exit]),
-            builder: (context, _) => CustomPaint(
-              painter: _SplashPainter(
-                colors: colors,
-                glowMain: _phase(150, 700, _quart),
-                glow2: _phase(200, 1000, _out),
-                glow3: _phase(500, 1200, _out),
-                orbit: _phase(850, 700, _out),
-                particles: _phase(600, 1400, _out),
-                spark: _failed ? 0 : _phase(1300, 1000, _io),
-                sparkFade: _failed ? 0 : _phase(1300, 400, _out),
-                sparkDot: _failed ? 0 : _phase(2250, 450, _out),
-                ambient: _ambient.value,
-                exit: _exit.value,
-                reduced: _reduced,
-                scaleX: sx,
-                scaleY: sy,
-              ),
-            ),
-          ),
-        ),
-        // A builder between Stack and Positioned is fine: the parent data
-        // still lands on the Stack's direct render child.
-        AnimatedBuilder(
-          animation: Listenable.merge([_intro, _exit]),
-          builder: (context, _) => _logoBlock(colors, sy),
-        ),
-        if (_failed)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              child: LoadErrorState(
-                title: "Couldn't open your data",
-                message: 'Nothing was changed. Try again, or restart Costly.',
-                onRetry: _retry,
-              ),
-            ),
-          )
-        else
-          AnimatedBuilder(
-            animation: Listenable.merge([_intro, _dot]),
-            builder: (context, _) => _bottomBlock(colors, sy),
-          ),
-      ],
-    );
-  }
-
-  Widget _logoBlock(AppColors colors, double sy) {
-    final logo = _phase(350, 600, _out);
-    final word = _phase(900, 500, _out);
-    final tag = _phase(1200, 450, _out);
-    final sweep = _phase(1100, 650, _io);
-    // The logo pushes to 1.08 as the exit begins.
-    final exitScale =
-        1 + 0.08 * _io.transform((_exit.value / 0.37).clamp(0.0, 1.0));
-
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: 244 * sy,
-      child: Column(
-        children: [
-          SizedBox(
-            width: 220,
-            height: 220,
-            child: Center(
-              child: Transform.scale(
-                scale: (_reduced ? 1 : 0.75 + 0.25 * logo) * exitScale,
-                child: Opacity(
-                  opacity: logo,
-                  child: ImageFiltered(
-                    // Resolves out of a blur rather than simply fading in.
-                    imageFilter: ui.ImageFilter.blur(
-                      sigmaX: 14 * (1 - logo),
-                      sigmaY: 14 * (1 - logo),
-                      tileMode: TileMode.decal,
-                    ),
-                    child: _LogoTile(colors: colors, sweep: sweep),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Opacity(
-            opacity: word,
-            child: Transform.translate(
-              offset: Offset(0, 12 * (1 - word)),
-              child: Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: Text(
-                  'COSTLY',
-                  style: TextStyle(
-                    fontFamily: AppTypography.headingFamily,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 6,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Opacity(
-            opacity: 0.6 * tag,
-            child: Transform.translate(
-              offset: Offset(0, 8 * (1 - tag)),
-              child: Text(
-                'Your money. Your control.',
-                style: AppTypography.bodySmall.copyWith(
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0.5,
-                  color: colors.textPrimary,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _bottomBlock(AppColors colors, double sy) {
-    final prog = _phase(1500, 500, _out);
-    final status = _phase(1800, 400, _out);
-    // 0 → 1 → 0 across the line, held centred under reduced motion.
-    final dot = _reduced ? 0.5 : _dot.value;
-
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 92 * sy,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // The sparkline is painted; this reserves its slot.
-          const SizedBox(height: 44, width: 140),
-          SizedBox(
-            height: 16,
-            child: Opacity(
-              opacity: status,
-              child: Transform.translate(
-                offset: Offset(0, 4 * (1 - status)),
-                child: AnimatedSwitcher(
-                  duration: _reduced
-                      ? Duration.zero
-                      : const Duration(milliseconds: 260),
-                  child: Text(
-                    _messages[_msg],
-                    key: ValueKey(_msg),
-                    style: AppTypography.bodySmall.copyWith(
-                      fontSize: 12,
-                      letterSpacing: 0.3,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Opacity(
-            opacity: prog,
-            child: Transform.scale(
-              scaleX: _reduced ? 1 : prog,
-              child: SizedBox(
-                width: 120,
-                height: 6,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 2,
-                      height: 2,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(1),
-                          gradient: LinearGradient(colors: [
-                            colors.primary.withValues(alpha: 0.3),
-                            colors.primary,
-                            colors.primary.withValues(alpha: 0.3),
-                          ]),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 120 * _io.transform(dot) - 3,
-                      top: 0,
-                      width: 6,
-                      height: 6,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: colors.gold,
-                          boxShadow: [
-                            BoxShadow(color: colors.gold, blurRadius: 8),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The 92px app icon with the light sweep across it.
-class _LogoTile extends StatelessWidget {
-  const _LogoTile({required this.colors, required this.sweep});
-
-  final AppColors colors;
-
-  /// 0 → 1 travel of the sweep bar.
-  final double sweep;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 92,
-      height: 92,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          const BrandMark(size: 92, glow: true),
-          if (sweep > 0 && sweep < 1)
-            Positioned.fill(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(92 * 0.22),
-                child: Stack(children: [
-                  Positioned(
-                    top: -20,
-                    bottom: -20,
-                    left: -60 + 180 * sweep,
-                    width: 46,
-                    child: Opacity(
-                      // Fades in over the first fifth and out over the last quarter.
-                      opacity: sweep < 0.2
-                          ? sweep / 0.2
-                          : (sweep > 0.75 ? (1 - sweep) / 0.25 : 1),
-                      child: Transform(
-                        transform: Matrix4.skewX(-0.3142), // -18°
-                        alignment: Alignment.center,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                colors.primary.withValues(alpha: 0),
-                                colors.primary.withValues(alpha: 0.5),
-                                colors.lavender.withValues(alpha: 0.55),
-                                colors.gold.withValues(alpha: 0.5),
-                                colors.primary.withValues(alpha: 0.4),
-                                colors.primary.withValues(alpha: 0),
-                              ],
-                            ),
+        // Shrinks rather than overflows: landscape, or 2x text.
+        Flexible(
+          flex: 3,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.topCenter,
+            child: Column(
+              children: [
+                rise(
+                  _phase(700, 600),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // The mark alone: the left part of the logo artwork,
+                      // whose name and strapline are too small here.
+                      ClipRect(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: 0.352,
+                          child: Image.asset(
+                            colors.isDark
+                                ? 'assets/images/logo_dark.png'
+                                : 'assets/images/logo_light.png',
+                            height: markHeight,
+                            cacheHeight: (markHeight * dpr).round(),
+                            filterQuality: FilterQuality.high,
+                            excludeFromSemantics: true,
                           ),
                         ),
                       ),
+                      const SizedBox(width: 10),
+                      Text('Costly',
+                          style: AppTypography.displayLarge.copyWith(
+                              fontSize: 38,
+                              fontWeight: FontWeight.w700,
+                              color: colors.textPrimary)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                rise(
+                  _phase(950, 550),
+                  Text('Your money. Your control.',
+                      style: AppTypography.bodyLarge.copyWith(
+                          color: colors.textPrimary.withValues(alpha: 0.75))),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Spacer(),
+        Flexible(
+          flex: 2,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 40),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: rise(
+                  _phase(1200, 500),
+                  AnimatedSwitcher(
+                    duration: AppMotion.of(context, AppMotion.normal),
+                    child: Semantics(
+                      key: ValueKey(_slow),
+                      liveRegion: true,
+                      child: Text(
+                        _slow ? 'Almost ready' : 'Loading your finances',
+                        style: AppTypography.bodySmall.copyWith(
+                            color: colors.textPrimary.withValues(alpha: 0.7)),
+                      ),
                     ),
                   ),
-                ]),
+                ),
               ),
             ),
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// One deterministic drifting mote.
-class _Particle {
-  const _Particle(this.x, this.y, this.size, this.color, this.opacity,
-      this.blur, this.dx, this.dy, this.periodMs, this.phase);
-
-  final double x;
-  final double y;
-  final double size;
-  final Color color;
-  final double opacity;
-  final double blur;
-  final double dx;
-  final double dy;
-  final double periodMs;
-  final double phase;
-}
-
-/// Glows, orbit, particles and the sparkline in one pass.
+/// Stars, halo, moon and clouds, all through `MoonSky`'s own painting so they
+/// end exactly as Home begins.
 class _SplashPainter extends CustomPainter {
   _SplashPainter({
     required this.colors,
-    required this.glowMain,
-    required this.glow2,
-    required this.glow3,
-    required this.orbit,
-    required this.particles,
-    required this.spark,
-    required this.sparkFade,
-    required this.sparkDot,
-    required this.ambient,
+    required this.shader,
+    required this.topInset,
+    required this.lit,
+    required this.moon,
+    required this.stars,
+    required this.clouds,
+    required this.drift,
+    required this.turn,
     required this.exit,
-    required this.reduced,
-    required this.scaleX,
-    required this.scaleY,
+    required this.setting,
   });
 
   final AppColors colors;
-  final double glowMain;
-  final double glow2;
-  final double glow3;
-  final double orbit;
-  final double particles;
-  final double spark;
-  final double sparkFade;
-  final double sparkDot;
 
-  /// 0 → 1 → 0 loop driving the orbit and the ambient drift.
-  final double ambient;
+  /// Null until the artwork has loaded; then only the moon is missing.
+  final ui.FragmentShader? shader;
+  final double topInset;
+  final double lit;
+
+  /// How far each has faded in, 0-1.
+  final double moon;
+  final double stars;
+  final double clouds;
+
+  /// 0-1 over Home's four-minute loop.
+  final double drift;
+  final double turn;
+
+  /// 0-1, eased: the moon's way to Home, or below the clouds when [setting].
   final double exit;
-  final bool reduced;
-  final double scaleX;
-  final double scaleY;
+  final bool setting;
 
-  static const _amber500 = Color(0xFFF59E0B);
-
-  /// The design's twelve motes, from its own seeded generator so the layout is
-  /// identical rather than merely similar.
-  static final List<_Particle> _motes = _buildMotes();
-
-  static List<_Particle> _buildMotes() {
-    var seed = 7;
-    double rnd() {
-      seed = (seed * 9301 + 49297) % 233280;
-      return seed / 233280;
-    }
-
-    const cols = [
-      Color(0xFF6C43A8), // primary
-      Color(0xFF9B6BD6), // brand gradient end
-      _amber500,
-    ];
-    return List.generate(12, (i) {
-      final ang = rnd() * math.pi * 2;
-      final rad = 90 + rnd() * 110;
-      final x = 195 + math.cos(ang) * rad * 0.95;
-      final y = 354 + math.sin(ang) * rad * 1.25;
-      final s = 2 + rnd() * 3;
-      final o = 0.18 + rnd() * 0.3;
-      final blur = rnd() * 1.4;
-      final dx = ((rnd() - 0.5) * 36).roundToDouble();
-      final dyBase = (-8 - rnd() * 22).roundToDouble();
-      final dy = rnd() > 0.7 ? -dyBase : dyBase;
-      final period = (5000 + rnd() * 4000).roundToDouble();
-      return _Particle(
-          x, y, s, cols[i % 3], o, blur, dx, dy, period, i * 180 / period);
-    });
-  }
-
-  /// Radial bloom, authored as `radial-gradient(circle, <tint>, transparent X%)`.
-  void _glow(Canvas canvas, Offset center, double radius, Color tint,
-      double stop, double opacity) {
-    if (opacity <= 0) return;
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          center,
-          radius,
-          [tint.withValues(alpha: tint.a * opacity), tint.withValues(alpha: 0)],
-          [0, stop],
-        ),
-    );
-  }
+  /// The splash's own few, around the centred moon; Home's nine stay on.
+  static const _extra = [
+    (0.10, 0.07, 0.8),
+    (0.27, 0.12, 1.0),
+    (0.72, 0.05, 0.7),
+    (0.86, 0.13, 1.1),
+    (0.93, 0.27, 0.7),
+    (0.06, 0.31, 0.8),
+    (0.80, 0.33, 0.6),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
-    final h = size.height;
-    double dx(double v) => v * scaleX;
-    double dy(double v) => v * scaleY;
+    final from = CostlySplashScreen.moonRect(size);
+    final to = setting
+        ? from.translate(0, size.height * 0.2)
+        : MoonSky.moonRect(w, topInset);
+    final disc = Rect.lerp(from, to, exit)!;
+    final leaving = setting ? 1 - exit : 1.0;
+    canvas.clipRect(Offset.zero & size);
 
-    // Page wash: primary at 9% over the background, gone by 70%.
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          Offset(w / 2, h * 0.42),
-          w * 0.9,
-          [
-            Color.lerp(colors.background, colors.primary, 0.09)!,
-            colors.background,
-          ],
-          [0, 0.7],
-        ),
-    );
-
-    // Ambient drift: one loop, each glow riding it at its own amplitude.
-    final drift = reduced ? 0.0 : math.sin(ambient * math.pi * 2);
-    final exitScale =
-        1 + 4 * _CostlySplashScreenCurves.io((exit / 0.9).clamp(0.0, 1.0));
-
-    _glow(
-      canvas,
-      Offset(dx(-60 + 160) + drift * 20, dy(170 + 160) - drift * 15),
-      dx(160),
-      // A deep-purple bloom reads as a smudge on paper, so light mode uses a
-      // faint brand tint instead.
-      colors.isDark
-          ? Color.lerp(colors.primary, Colors.black, 0.35)!
-              .withValues(alpha: 0.55)
-          : colors.primary.withValues(alpha: 0.14),
-      0.68,
-      glow2,
-    );
-    _glow(
-      canvas,
-      Offset(w - dx(-40 + 110) - drift * 15, dy(360 + 110) + drift * 12),
-      dx(110),
-      _amber500.withValues(alpha: 0.12),
-      0.68,
-      glow3,
-    );
-    _glow(
-      canvas,
-      Offset(w / 2 + drift * 4, dy(354) - drift * 5),
-      dx(190) * (reduced ? 1 : (0.85 + 0.15 * glowMain)) * exitScale,
-      colors.primary.withValues(alpha: colors.isDark ? 0.34 : 0.22),
-      0.64,
-      glowMain,
-    );
-
-    _paintParticles(canvas, dx, dy);
-    _paintOrbit(canvas, Offset(w / 2, dy(244) + 110));
-    _paintSparkline(canvas, w, h, dy);
-  }
-
-  void _paintParticles(
-      Canvas canvas, double Function(double) dx, double Function(double) dy) {
-    if (particles <= 0) return;
-    for (final p in _motes) {
-      final t =
-          reduced ? 0.0 : (math.sin((ambient + p.phase) * math.pi * 2) + 1) / 2;
-      final paint = Paint()
-        ..color =
-            p.color.withValues(alpha: p.opacity * (1 - 0.65 * t) * particles);
-      if (p.blur > 0 && !reduced) {
-        paint.maskFilter = MaskFilter.blur(BlurStyle.normal, p.blur);
+    // Winds back to where Home's own loop starts, however long it took.
+    final homeward = drift * (1 - exit);
+    MoonSky.paintStars(canvas, w, topInset, homeward, colors,
+        opacity: stars * leaving);
+    if (colors.isDark) {
+      for (final (i, (x, y, r)) in _extra.indexed) {
+        // Each comes out a moment after the one before.
+        final out = (stars * 2 - i / _extra.length).clamp(0.0, 1.0);
+        final glow =
+            0.5 + 0.5 * math.sin((drift * 40 + i * 0.29) * 2 * math.pi);
+        canvas.drawCircle(
+            Offset(x * w, y * size.height),
+            r,
+            Paint()
+              ..color = Color.fromRGBO(
+                  237, 232, 250, (0.35 + 0.45 * glow) * out * (1 - exit)));
       }
-      canvas.drawCircle(
-        Offset(dx(p.x + p.dx * t), dy(p.y + p.dy * t)),
-        p.size / 2,
-        paint,
-      );
     }
+
+    final shader = this.shader;
+    if (shader != null && moon > 0) {
+      _faded(canvas, disc.inflate(disc.width * 0.4), moon * leaving, () {
+        MoonSky.paintHalo(canvas, disc, lit, colors);
+        MoonSky.paintGlow(canvas, disc, lit, colors);
+      });
+    }
+
+    // The strips travel with the moon, at Home's distance from it by the end.
+    final rise = (1 - clouds) * size.height * 0.04;
+    MoonSky.paintClouds(canvas, size, colors,
+        front: false,
+        shift: homeward,
+        width: w * 2,
+        centre: disc.center.dy + w * (0.14 - 0.08 * exit) + rise,
+        lit: lit,
+        opacity: clouds * leaving);
+
+    if (shader != null && moon > 0) {
+      _faded(canvas, disc.inflate(2), moon * leaving,
+          () => MoonSky.paintMoon(canvas, disc, shader, lit, turn, colors));
+    }
+
+    // Two layers make the bank under the loading moon; one goes on to Home.
+    MoonSky.paintClouds(canvas, size, colors,
+        front: true,
+        shift: 0.72 + 2 * drift,
+        width: w * 2.1,
+        centre: from.bottom + w * 0.06 + rise + exit * size.height * 0.12,
+        lit: lit,
+        opacity: clouds * (1 - exit));
+    MoonSky.paintClouds(canvas, size, colors,
+        front: true,
+        shift: MoonSky.openingCloudShift + 2 * homeward,
+        width: w * 1.5,
+        centre: disc.bottom + w * (-0.02 - 0.03 * exit) + rise * 1.6,
+        lit: lit,
+        opacity: clouds * leaving);
   }
 
-  void _paintOrbit(Canvas canvas, Offset center) {
-    if (orbit <= 0) return;
-    const r = 100.0;
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    if (!reduced) canvas.rotate(ambient * math.pi * 2);
-    canvas.scale(reduced ? 1 : 0.92 + 0.08 * orbit);
-
-    canvas.drawCircle(
-      Offset.zero,
-      r,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = colors.lavender.withValues(alpha: 0.16 * orbit),
-    );
-
-    // The lit quarter: transparent at its tail, violet at its head.
-    final rect = Rect.fromCircle(center: Offset.zero, radius: r);
-    canvas.drawArc(
-      rect,
-      math.pi * 1.25,
-      math.pi * 0.75,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..strokeCap = StrokeCap.round
-        ..shader = ui.Gradient.linear(
-          const Offset(-r, 0),
-          const Offset(r, 0),
-          [
-            colors.lavender.withValues(alpha: 0),
-            colors.lavender.withValues(alpha: 0.9 * orbit),
-          ],
-        ),
-    );
-
-    const head = Offset(0, -r);
-    canvas.drawCircle(
-        head, 7, Paint()..color = _amber500.withValues(alpha: 0.18 * orbit));
-    canvas.drawCircle(
-        head, 2.4, Paint()..color = colors.gold.withValues(alpha: orbit));
+  /// Draws at [opacity]; a layer only while it is not fully there.
+  void _faded(Canvas canvas, Rect bounds, double opacity, VoidCallback draw) {
+    if (opacity >= 1) return draw();
+    canvas.saveLayer(bounds, Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
+    draw();
     canvas.restore();
   }
 
-  /// The design's 140×30 polyline, drawn on by stroke length.
-  void _paintSparkline(
-      Canvas canvas, double w, double h, double Function(double) dy) {
-    if (sparkFade <= 0) return;
-    const pts = [
-      Offset(0, 22),
-      Offset(14, 17),
-      Offset(24, 20),
-      Offset(36, 11),
-      Offset(48, 15),
-      Offset(58, 15),
-      Offset(70, 8),
-      Offset(82, 13),
-      Offset(94, 13),
-      Offset(106, 10),
-      Offset(118, 5),
-      Offset(130, 9),
-      Offset(140, 3),
-    ];
-    // Fills the 44px slot at the top of the bottom block (44 + 16 + 14 + 6
-    // tall), centred on the same axis as the status line and progress bar.
-    final origin = Offset((w - 140) / 2, h - dy(92) - 80);
-
-    final path = Path()..moveTo(origin.dx, origin.dy + pts.first.dy);
-    for (final p in pts.skip(1)) {
-      path.lineTo(origin.dx + p.dx, origin.dy + p.dy);
-    }
-
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = colors.lavender.withValues(alpha: 0.8 * 0.7 * sparkFade);
-
-    for (final m in path.computeMetrics()) {
-      canvas.drawPath(
-          m.extractPath(0, m.length * (reduced ? 1 : spark)), paint);
-    }
-
-    if (sparkDot <= 0) return;
-    // Overshoots to 1.6 before settling, like the design's dot.
-    final s = sparkDot < 0.6
-        ? 1.6 * (sparkDot / 0.6)
-        : 1.6 - 0.6 * ((sparkDot - 0.6) / 0.4);
-    canvas.drawCircle(
-      origin + const Offset(140, 3),
-      2.6 * (reduced ? 1 : s),
-      Paint()..color = colors.gold.withValues(alpha: 0.7 * sparkDot),
-    );
-  }
-
   @override
-  bool shouldRepaint(covariant _SplashPainter old) => true;
-}
-
-/// The design's `io` curve, needed inside the painter where no widget is handy.
-class _CostlySplashScreenCurves {
-  static double io(double t) => const Cubic(0.65, 0, 0.35, 1).transform(t);
+  bool shouldRepaint(_SplashPainter old) => true;
 }
