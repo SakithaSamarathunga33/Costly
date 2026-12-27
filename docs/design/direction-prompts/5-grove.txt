@@ -1,0 +1,43 @@
+Create a premium, award-winning mobile app UI: the Home screen of "Costly", a personal finance app for Sri Lanka (currency Rs). Straight-on screenshot, portrait 9:19.5, filling the whole canvas, no phone frame. Quality level: a featured App Store app, designed by a top product studio. Pixel-crisp, realistic, perfectly legible text.
+
+BIG IDEA
+Your budget is a living plant. It starts the month in full leaf and lets go of leaves as you spend, so looking after your money feels like looking after something alive. Today about half its leaves remain and it still looks healthy. The top half is one immersive scene; the bottom half is quiet and precise.
+
+ART DIRECTION
+- Mood: serene, hopeful, natural. A quiet botanical studio in soft morning light.
+- One elegant tropical plant with a slender arching stem and large, sculptural rounded leaves, rising from the lower right of the hero and reaching up across it. Photorealistic with visible leaf veins, light glowing through the thin leaves and one tiny water drop.
+- Leaves are deep green with violet undersides. Two fallen leaves rest at the base.
+- It grows from a smooth, minimal violet ceramic bowl, half cropped by the hero's lower edge.
+- Behind it, a smooth pale wall with soft, blurred leaf shadows cast from the top left.
+
+COLOUR
+- Background #F1F2EF at the wall to #F7F7F8 below, neutral and cool. Leaves #2F6B4F with violet #7A5BB0 undersides. Text #16161C, secondary #5B5D68.
+- Violet #7046B8 is the brand colour. Red and green are used for money only.
+
+TYPOGRAPHY (strong contrast in size and weight)
+- Geometric sans like Geist, equal-width digits, regular weight for the hero number, calm and open.
+- Hero number 60px, tight letter spacing. Section titles 17px semibold. Body 15px regular. Captions 13px regular.
+- Only ONE thing on screen is huge. "Rs" and decimals are smaller and dimmer than the digits.
+
+LAYOUT, TOP TO BOTTOM (exact text)
+1. Status bar 9:41. Header directly on the scene: small "Costly" wordmark, search icon, bell icon, violet avatar "S". Light and unobtrusive.
+2. Hero scene, edge to edge, 50% of the screen height, with lots of empty space:
+   - On the clear left side: caption "Left to spend", hero number "Rs 29,410", then "About Rs 7,350 a day for 4 days"
+   - A small round tag tied to the stem with fine thread: "49% left"
+   - Bottom left: caption "Total balance" and "Rs 316,410.50" at 22px
+   - No leaf overlaps any text
+3. One slim row, split by a thin vertical line: "In" with "+Rs 185,000" in green #13775C, and "Out" with "−Rs 30,590" in red #B93A43.
+4. Actions: a large violet pill button with a soft shadow, then two round white buttons with soft shadows. The large one reads "Add expense" with a plus icon. The two round ones have icons only: down arrow and three dots.
+5. Section "Where it went": one horizontal segmented bar, 14px tall with softly organic rounded segments and 3px gaps, in marigold, rose, sky and lavender. Four parts sized 48%, 29%, 8% and 15%. Below, a neat two-column legend with small dots: "Food Rs 14,570", "Shopping Rs 8,990", "Bills Rs 2,499", "Other Rs 4,531".
+6. Section "Recent" with "See all". Open rows with no card around them, separated by hairlines. Each icon is a soft-3D object with matte clay shading on a 44px pale rounded tile.
+   - Grocery basket: "Supermarket", "Food · 9:20 AM", "−Rs 6,840"
+   - Tuk-tuk: "Tuk-tuk ride", "Transport · 8:05 AM", "−Rs 920", fading out behind the navigation bar
+
+FLOATING NAVIGATION BAR
+A floating capsule 28px above the bottom edge, with wide margins on both sides; never a full-width bar. 66px tall, fully rounded, frosted white glass with background blur, a 1px bright top edge and a soft shadow; the inner pill is pale lavender with violet icon and label. Four tabs. Active: "Home", a filled house icon with its label beside it on the same line, inside an inner pill 48px tall. The other three are thin rounded outline icons only, no text: receipt, pie chart, person.
+
+FINISH
+Consistent 8px spacing grid, 24px side margins, 32px between sections. Perfect alignment, amounts sharing one right edge. Thin 1.75px icons, all from one family. All text straight, flat and high contrast against what is behind it. Low clutter, generous empty space.
+
+AVOID
+Glass dome, coins on leaves, money tree, cartoon plant, faces, wilted or dying plant, all-green interface, eco or charity look, every text bold, crowded layout, neon, real brand logos, dollar signs, uppercase labels, misspelled or garbled text, extra screens.

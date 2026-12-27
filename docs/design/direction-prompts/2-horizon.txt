@@ -1,0 +1,43 @@
+Create a premium, award-winning mobile app UI: the Home screen of "Costly", a personal finance app for Sri Lanka (currency Rs). Straight-on screenshot, portrait 9:19.5, filling the whole canvas, no phone frame. Quality level: a featured App Store app, designed by a top product studio. Pixel-crisp, realistic, perfectly legible text.
+
+BIG IDEA
+Your money has weather. The hero is a living sky: calm and clear when your budget is healthy, cloudy when it runs low. The sun sits on an arc across the month and its height shows what is left. Today is a peaceful, partly cloudy morning. The top half is one immersive scene; the bottom half is quiet and precise.
+
+ART DIRECTION
+- Mood: fresh, optimistic, breathing space. The first deep breath of the day.
+- A photorealistic, softly painterly sky filling the top half, up behind the status bar: pale lavender-blue at the top, melting through soft lilac to warm peach near the horizon.
+- A few large, volumetric, silky clouds with soft violet shadows and glowing edges.
+- A soft white sun halfway along a hairline arc that spans the full width. The travelled part of the arc is solid, the rest is dotted.
+- At the bottom of the sky, layered misty hill silhouettes like Sri Lanka's hill country, in fading violet-blue, dissolving into the clean page below.
+
+COLOUR
+- Page background #F7F6FA. Text #16161C, secondary #5B5D68. Sky #B9C4F2, lilac #D9C8F0, peach #FBD9C6.
+- Violet #7046B8 is the brand colour. Red and green are used for money only.
+
+TYPOGRAPHY (strong contrast in size and weight)
+- Geometric sans like Geist, equal-width digits, light to regular weight for the hero number, airy.
+- Hero number 60px, tight letter spacing. Section titles 17px semibold. Body 15px regular. Captions 13px regular.
+- Only ONE thing on screen is huge. "Rs" and decimals are smaller and dimmer than the digits.
+
+LAYOUT, TOP TO BOTTOM (exact text)
+1. Status bar 9:41. Header directly on the scene: small "Costly" wordmark, search icon, bell icon, violet avatar "S". Light and unobtrusive.
+2. Hero scene, edge to edge, 50% of the screen height, with lots of empty space:
+   - Caption "Left to spend", hero number "Rs 29,410" in dark ink on the clearest part of the sky, then "About Rs 7,350 a day for 4 days"
+   - A tiny label beside the sun: "49% left"
+   - Status line in a small frosted pill: "Clear until 31 Dec"
+   - Near the hills, left: caption "Total balance" and "Rs 316,410.50" at 22px
+3. One slim row, split by a thin vertical line: "In" with "+Rs 185,000" in green #13775C, and "Out" with "−Rs 30,590" in red #B93A43.
+4. Actions: a large violet pill button with a soft violet shadow, then two round white buttons with soft shadows. The large one reads "Add expense" with a plus icon. The two round ones have icons only: down arrow and three dots.
+5. Section "Where it went": one horizontal segmented bar, 14px tall with rounded ends and 3px gaps, in apricot, rose, sky and lilac. Four parts sized 48%, 29%, 8% and 15%. Below, a neat two-column legend with small dots: "Food Rs 14,570", "Shopping Rs 8,990", "Bills Rs 2,499", "Other Rs 4,531".
+6. Section "Recent" with "See all". Open rows with no card around them, separated by hairlines. Each icon is a soft-3D object with gentle daylight shading on a 44px white rounded tile.
+   - Grocery basket: "Supermarket", "Food · 9:20 AM", "−Rs 6,840"
+   - Tuk-tuk: "Tuk-tuk ride", "Transport · 8:05 AM", "−Rs 920", fading out behind the navigation bar
+
+FLOATING NAVIGATION BAR
+A floating capsule 28px above the bottom edge, with wide margins on both sides; never a full-width bar. 66px tall, fully rounded, frosted white glass with background blur, a 1px bright top edge and a soft shadow; the inner pill is pale lavender with violet icon and label. Four tabs. Active: "Home", a filled house icon with its label beside it on the same line, inside an inner pill 48px tall. The other three are thin rounded outline icons only, no text: receipt, pie chart, person.
+
+FINISH
+Consistent 8px spacing grid, 24px side margins, 32px between sections. Perfect alignment, amounts sharing one right edge. Thin 1.75px icons, all from one family. All text straight, flat and high contrast against what is behind it. Low clutter, generous empty space.
+
+AVOID
+Weather app widgets, temperature or degree symbols, rain icons, storm, cartoon sun with rays, oversaturated sunset, every text bold, crowded layout, neon, real brand logos, dollar signs, uppercase labels, misspelled or garbled text, extra screens.

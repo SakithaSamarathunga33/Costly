@@ -37,6 +37,7 @@ import 'utils/top_toast.dart';
 import 'widgets/app_lock_gate.dart';
 import 'widgets/home_widget_updater.dart';
 import 'widgets/sms_auto_adder.dart';
+import 'widgets/layout/moon_sky.dart';
 import 'screens/income_list_screen.dart';
 import 'screens/expense_list_screen.dart';
 import 'screens/category_transactions_screen.dart';
@@ -320,6 +321,7 @@ void main() async {
         onFailure: AppLock.failClosed),
   ]);
   unawaited(deleteStatements());
+  unawaited(MoonSky.preload());
   runApp(ExpenseTrackerApp(themeProvider: themeProvider));
   // After the first frame: the sweep reads receipts from the database, which
   // the splash has no need to wait for.

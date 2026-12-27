@@ -49,6 +49,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # The Home moon (lib/widgets/layout/moon_sky.dart).
+  shaders:
+    - shaders/moon.frag
   assets:
     - assets/images/
     - assets/images/banks/

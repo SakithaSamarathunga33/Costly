@@ -1,0 +1,355 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+
+/// Home's sky: a moon that turns slowly and is lit by [lit] (the share of the
+/// month's budget left), between two layers of drifting cloud, on a still sky
+/// per theme that ends in the page background.
+///
+/// The turn is `shaders/moon.frag` wrapping a flat map of the surface on a
+/// sphere; the shadow is separate, so turning never changes the phase. It
+/// draws only while it can be seen: not when [active] is false (scrolled
+/// away), on a hidden tab, under another route, or with animations off.
+class MoonSky extends StatefulWidget {
+  const MoonSky({super.key, required this.lit, this.active = true});
+
+  final double lit;
+  final bool active;
+
+  /// Height of the sky for a screen [width] wide.
+  static double heightFor(double width) => width * 1.45;
+
+  /// Where the moon sits, in the sky's own coordinates.
+  static Rect moonRect(double width, double topInset) => Rect.fromCircle(
+      center: Offset(width * 0.82, topInset + 72 + width * 0.26),
+      radius: width * 0.26);
+
+  /// Loads the shader and its pictures once; `main` starts it during the
+  /// splash. A test that wants to see the moon awaits it in real time.
+  static Future<void> preload() => _Art.load();
+
+  @override
+  State<MoonSky> createState() => _MoonSkyState();
+}
+
+class _Art {
+  _Art(this.program, this.map, this.front, this.back);
+
+  final ui.FragmentProgram program;
+  final ui.Image map, front, back;
+
+  static _Art? ready;
+  static Future<void>? _loading;
+
+  static Future<void> load() => _loading ??= _load();
+
+  static Future<void> _load() async {
+    try {
+      const dir = 'assets/images/home/moon_';
+      final program = await ui.FragmentProgram.fromAsset('shaders/moon.frag');
+      final images = await Future.wait([
+        for (final n in ['map', 'clouds_front', 'clouds_back'])
+          _image('$dir$n.webp'),
+      ]);
+      ready = _Art(program, images[0], images[1], images[2]);
+    } catch (e, st) {
+      // The sky and every figure still show; only the moon is missing.
+      debugPrint('Moon artwork: $e\n$st');
+      _loading = null; // the next Home tries again
+    }
+  }
+
+  static Future<ui.Image> _image(String asset) async {
+    final data = await rootBundle.load(asset);
+    final codec = await ui.instantiateImageCodec(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  }
+}
+
+class _MoonSkyState extends State<MoonSky> with TickerProviderStateMixin {
+  /// One loop holds whole turns of the moon and whole passes of each cloud
+  /// strip, so it repeats without a jump.
+  late final _drift =
+      AnimationController(vsync: this, duration: const Duration(minutes: 4));
+
+  /// Moves the shadow from [_from] to [_to].
+  late final _phase = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1600));
+  double _from = 1;
+
+  /// The extra quarter-ish turn on opening, once; apart from [_phase], so a
+  /// new phase never jerks the surface.
+  late final _entry = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2400));
+  late double _to = widget.lit;
+  ui.FragmentShader? _shader;
+  bool _still = false;
+
+  double get _lit =>
+      ui.lerpDouble(_from, _to, Curves.easeInOutCubic.transform(_phase.value))!;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_Art.ready != null) {
+      _shader = _Art.ready!.program.fragmentShader();
+      return;
+    }
+    _Art.load().then((_) {
+      if (!mounted || _Art.ready == null) return;
+      setState(() => _shader = _Art.ready!.program.fragmentShader());
+      _run();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    _run();
+  }
+
+  @override
+  void didUpdateWidget(MoonSky old) {
+    super.didUpdateWidget(old);
+    if (old.lit != widget.lit) {
+      _from = _lit;
+      _to = widget.lit;
+      _phase.value = 0;
+    }
+    _run();
+  }
+
+  void _run() {
+    if (_shader == null) return;
+    if (_still) {
+      _phase.value = 1;
+      _entry.value = 1;
+      _drift.stop();
+      return;
+    }
+    final seen = widget.active && (ModalRoute.isCurrentOf(context) ?? true);
+    // The phase waits for the sheet above to close, so the change is seen.
+    if (seen && _phase.value < 1 && !_phase.isAnimating) _phase.forward();
+    if (seen && _entry.isDismissed) _entry.forward();
+    if (seen && !_drift.isAnimating) _drift.repeat();
+    if (!seen) _drift.stop();
+  }
+
+  @override
+  void dispose() {
+    _drift.dispose();
+    _phase.dispose();
+    _entry.dispose();
+    _shader?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final width = MediaQuery.sizeOf(context).width;
+    final cache = (width * MediaQuery.devicePixelRatioOf(context)).round();
+    final theme = colors.isDark ? 'dark' : 'light';
+    final shader = _shader;
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: SizedBox(
+          height: MoonSky.heightFor(width),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: colors.background),
+              Image.asset(
+                'assets/images/home/moon_sky_$theme.webp',
+                fit: BoxFit.fill,
+                cacheWidth: cache > 0 ? cache : null,
+                gaplessPlayback: true,
+              ),
+              if (shader != null)
+                RepaintBoundary(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: AppMotion.of(context, AppMotion.normal),
+                    builder: (_, opacity, child) =>
+                        Opacity(opacity: opacity, child: child),
+                    child: CustomPaint(
+                      painter: _SkyPainter(
+                        state: this,
+                        art: _Art.ready!,
+                        shader: shader,
+                        colors: colors,
+                        topInset: MediaQuery.paddingOf(context).top,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SkyPainter extends CustomPainter {
+  _SkyPainter({
+    required this.state,
+    required this.art,
+    required this.shader,
+    required this.colors,
+    required this.topInset,
+  }) : super(
+            repaint:
+                Listenable.merge([state._drift, state._phase, state._entry]));
+
+  final _MoonSkyState state;
+  final _Art art;
+  final ui.FragmentShader shader;
+  final AppColors colors;
+  final double topInset;
+
+  /// Few and faint, on the open sky: x and y (of the width), radius.
+  static const _stars = [
+    (0.07, 0.30, 0.9),
+    (0.19, 0.22, 0.6),
+    (0.31, 0.35, 0.8),
+    (0.46, 0.24, 0.6),
+    (0.53, 0.44, 0.9),
+    (0.40, 0.55, 0.6),
+    (0.14, 0.60, 0.7),
+    (0.60, 0.15, 0.7),
+    (0.88, 0.18, 0.6),
+  ];
+
+  void _strip(Canvas canvas, Size size, ui.Image image, double shift,
+      double width, double centre, Color color) {
+    final height = width * image.height / image.width;
+    final paint = Paint()
+      ..filterQuality = FilterQuality.low
+      ..colorFilter = ColorFilter.mode(color, BlendMode.srcIn);
+    final src =
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+    for (var x = (shift % 1) * width - width; x < size.width; x += width) {
+      canvas.drawImageRect(image, src,
+          Rect.fromLTWH(x, centre - height / 2, width, height), paint);
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dark = colors.isDark;
+    final t = state._drift.value;
+    final lit = state._lit;
+    final w = size.width;
+    final moon = MoonSky.moonRect(w, topInset);
+    canvas.clipRect(Offset.zero & size);
+
+    if (dark) {
+      for (final (i, (x, y, r)) in _stars.indexed) {
+        final glow = 0.5 + 0.5 * math.sin((t * 40 + i * 0.37) * 2 * math.pi);
+        canvas.drawCircle(Offset(x * w, topInset + y * w), r,
+            Paint()..color = Color.fromRGBO(237, 232, 250, 0.2 + 0.4 * glow));
+      }
+    }
+
+    // Halo: as bright as the moon is full.
+    final halo = moon.inflate(moon.width * 0.34);
+    canvas.drawCircle(
+      halo.center,
+      halo.width / 2,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            for (final a in [0.55, 0.5, 0.14, 0.0])
+              (dark ? const Color(0xFF9C84E6) : Colors.white)
+                  .withValues(alpha: a * (dark ? 0.15 + 0.6 * lit : 0.8)),
+          ],
+          stops: const [0, 0.58, 0.76, 1],
+        ).createShader(halo),
+    );
+
+    // The lit rim's own glow, on the left; it goes with the light.
+    final glow = moon.shift(Offset(-moon.width * 0.05, 0)).inflate(w * 0.05);
+    canvas.drawCircle(
+      glow.center,
+      glow.width / 2,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            for (final a in [0.0, 0.62, 0.2, 0.0])
+              (dark ? const Color(0xFFCDB8FF) : Colors.white)
+                  .withValues(alpha: a * math.min(1, lit * 3)),
+          ],
+          stops: const [0.70, 0.80, 0.88, 1],
+        ).createShader(glow),
+    );
+
+    _strip(
+        canvas,
+        size,
+        art.back,
+        t,
+        w * 2,
+        moon.center.dy + w * 0.06,
+        (dark ? const Color(0xFFB7A6E6) : Colors.white)
+            .withValues(alpha: dark ? 0.35 : 0.8));
+
+    // Three turns a loop, starting with the seas in view.
+    final turn = 0.12 -
+        3 * t +
+        0.14 * (1 - Curves.easeOutCubic.transform(state._entry.value));
+    final high = dark ? const Color(0xFFFBF8FF) : const Color(0xFFFFFFFF);
+    final low = dark ? const Color(0xFF56448A) : const Color(0xFFB4BAE6);
+    final night = dark ? const Color(0xFF241845) : const Color(0xFF8290D3);
+    // In the shader's order.
+    final uniforms = [
+      ...[moon.left, moon.top, moon.width, turn, lit],
+      ...[high.r, high.g, high.b],
+      ...[low.r, low.g, low.b],
+      ...[night.r, night.g, night.b, dark ? 0.96 : 0.85],
+    ];
+    for (final (i, v) in uniforms.indexed) {
+      shader.setFloat(i, v);
+    }
+    shader.setImageSampler(0, art.map, filterQuality: FilterQuality.low);
+    canvas.drawRect(moon, Paint()..shader = shader);
+
+    _strip(
+        canvas,
+        size,
+        art.front,
+        2 * t + 0.3,
+        w * 1.5,
+        moon.bottom - w * 0.05,
+        (dark ? const Color(0xFF7F68B8) : Colors.white)
+            .withValues(alpha: dark ? 0.6 + 0.25 * lit : 0.95));
+
+    // Keeps the left, where the figures sit, calm; and ends in the page.
+    final clear = colors.background.withValues(alpha: 0);
+    canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = ui.Gradient.linear(Offset.zero, Offset(w * 0.62, 0),
+              [colors.background.withValues(alpha: 0.6), clear]));
+    canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = ui.Gradient.linear(Offset(0, moon.bottom + w * 0.05),
+              Offset(0, moon.bottom + w * 0.4), [clear, colors.background]));
+  }
+
+  @override
+  bool shouldRepaint(_SkyPainter old) =>
+      old.colors != colors || old.topInset != topInset || old.shader != shader;
+}

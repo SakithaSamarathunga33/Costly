@@ -1,0 +1,43 @@
+Create a premium, award-winning mobile app UI: the Home screen of "Costly", a personal finance app for Sri Lanka (currency Rs). Straight-on screenshot, portrait 9:19.5, filling the whole canvas, no phone frame. Quality level: a featured App Store app, designed by a top product studio. Pixel-crisp, realistic, perfectly legible text.
+
+BIG IDEA
+Your budget is a precision instrument. One beautifully machined dial, like a luxury watch or a vintage audio meter, shows exactly how much you can still spend. It feels accurate, solid and satisfying to own. The top half is one immersive scene; the bottom half is quiet and precise.
+
+ART DIRECTION
+- Mood: engineered, exact, confident. Product photography of a fine object in a dark studio.
+- One huge circular dial, wider than the screen, so its left and right sides are cropped and only the upper arc and centre show.
+- Dial face: matte graphite with fine concentric machining lines and a soft light sweep. Bevelled ring of dark brushed metal with a crisp highlight from the top left.
+- Around the arc, 60 finely engraved tick marks with small numerals "0", "15", "30", "45", "60" and the tiny caption "Rs thousand".
+- The unspent part of the scale is a luminous violet arc set into a groove. A slim, elegant needle with a tiny red tip points just below 30 and casts a real shadow.
+- Everything is physically believable: contact shadows, depth, tiny reflections.
+
+COLOUR
+- Background #0C0C0F, dial #1A1A1F, metal #3A3A42. Text #F4F4F6, secondary #A3A3AD. Lit scale #A78BFA to #7046B8.
+- Violet #7046B8 is the brand colour. Red and green are used for money only.
+
+TYPOGRAPHY (strong contrast in size and weight)
+- Condensed technical grotesque for the hero number, medium weight, engraved look but fully legible. Geist for everything else.
+- Hero number 60px, tight letter spacing. Section titles 17px semibold. Body 15px regular. Captions 13px regular.
+- Only ONE thing on screen is huge. "Rs" and decimals are smaller and dimmer than the digits.
+
+LAYOUT, TOP TO BOTTOM (exact text)
+1. Status bar 9:41. Header directly on the scene: small "Costly" wordmark, search icon, bell icon, violet avatar "S". Light and unobtrusive.
+2. Hero scene, edge to edge, 50% of the screen height, with lots of empty space:
+   - In the centre of the dial, under the scale: caption "Left to spend", hero number "Rs 29,410", then "49% left"
+   - Below the needle's pivot: "About Rs 7,350 a day for 4 days"
+   - At the lower edge of the dial, a small inset window like a watch's date window: caption "Total balance", value "Rs 316,410.50"
+3. One slim row, split by a thin vertical line: "In" with "+Rs 185,000" in green #34D399, and "Out" with "−Rs 30,590" in red #FF8A8F.
+4. Actions: a large violet pill button that looks like a physical key with a soft bevel and slight travel, then two round matching metal keys. The large one reads "Add expense" with a plus icon. The two round ones have icons only: down arrow and three dots.
+5. Section "Where it went": one horizontal bar of four machined enamel inlays, 14px tall, set into a recessed metal groove, in amber, rose, sky and grey. Four parts sized 48%, 29%, 8% and 15%. Below, a neat two-column legend with small dots: "Food Rs 14,570", "Shopping Rs 8,990", "Bills Rs 2,499", "Other Rs 4,531".
+6. Section "Recent" with "See all". Open rows with no card around them, separated by hairlines. Each icon is a soft-3D object on a 44px recessed graphite tile with a fine inner shadow.
+   - Grocery basket: "Supermarket", "Food · 9:20 AM", "−Rs 6,840"
+   - Tuk-tuk: "Tuk-tuk ride", "Transport · 8:05 AM", "−Rs 920", fading out behind the navigation bar
+
+FLOATING NAVIGATION BAR
+A floating capsule 28px above the bottom edge, with wide margins on both sides; never a full-width bar. 66px tall, fully rounded, dark frosted glass with background blur, a 1px light top edge and a soft deep shadow; the inner pill is deep violet with lavender #C4B5FD icon and label. Four tabs. Active: "Home", a filled house icon with its label beside it on the same line, inside an inner pill 48px tall. The other three are thin rounded outline icons only, no text: receipt, pie chart, person.
+
+FINISH
+Consistent 8px spacing grid, 24px side margins, 32px between sections. Perfect alignment, amounts sharing one right edge. Thin 1.75px icons, all from one family. All text straight, flat and high contrast against what is behind it. Low clutter, generous empty space.
+
+AVOID
+Car speedometer, steampunk, rust, cheap skeuomorphism, multiple dials, glossy plastic, yellow fitness ring, every text bold, crowded layout, neon, real brand logos, dollar signs, uppercase labels, misspelled or garbled text, extra screens.

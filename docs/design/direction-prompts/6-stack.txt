@@ -1,0 +1,44 @@
+Create a premium, award-winning mobile app UI: the Home screen of "Costly", a personal finance app for Sri Lanka (currency Rs). Straight-on screenshot, portrait 9:19.5, filling the whole canvas, no phone frame. Quality level: a featured App Store app, designed by a top product studio. Pixel-crisp, realistic, perfectly legible text.
+
+BIG IDEA
+Your spending has weight. Each category is a smooth sculpted block, and together they form one balanced tower. Bigger spending makes a bigger block, so you can see where the month went before reading a number. The top half is one immersive scene; the bottom half is quiet and precise.
+
+ART DIRECTION
+- Mood: playful but refined, like a design-museum object. Bold, warm and memorable.
+- A tower of four soft-3D matte blocks with gently rounded edges, standing in the right half of the hero, in believable balance, slightly off centre: a large arch, a thick slab, a small cube and a sphere resting on top.
+- Material: fine matte ceramic with a velvety surface, soft global illumination, coloured light bouncing between blocks and accurate contact shadows.
+- Sizes match the amounts: amber arch (largest), rose slab, grey-violet cube, small sky sphere.
+- Beside the tower, a hairline vertical line shows the budget limit. The tower reaches just past its middle.
+- Seamless studio background that curves softly into the page below.
+
+COLOUR
+- Background deep plum #1B1330 to #0F0B1A. Amber #F4B454, rose #F08A9B, sky #7DBDF5, grey-violet #8F86B0. Text #F6F4FB, secondary #ABA4BF.
+- Violet #7046B8 is the brand colour. Red and green are used for money only.
+
+TYPOGRAPHY (strong contrast in size and weight)
+- Friendly geometric sans like Geist, equal-width digits, semibold hero number.
+- Hero number 60px, tight letter spacing. Section titles 17px semibold. Body 15px regular. Captions 13px regular.
+- Only ONE thing on screen is huge. "Rs" and decimals are smaller and dimmer than the digits.
+
+LAYOUT, TOP TO BOTTOM (exact text)
+1. Status bar 9:41. Header directly on the scene: small "Costly" wordmark, search icon, bell icon, violet avatar "S". Light and unobtrusive.
+2. Hero scene, edge to edge, 50% of the screen height, with lots of empty space:
+   - On the clear left side: caption "Left to spend", hero number "Rs 29,410", then "About Rs 7,350 a day for 4 days"
+   - A tiny label at the top of the tower on the limit line: "51% used"
+   - Bottom left: caption "Total balance" and "Rs 316,410.50" at 22px
+   - The tower never overlaps any text
+3. One slim row, split by a thin vertical line: "In" with "+Rs 185,000" in green #34D399, and "Out" with "−Rs 30,590" in red #FF8A8F.
+4. Actions: a large violet pill button with a soft matte 3D look, then two round matte dark buttons. The large one reads "Add expense" with a plus icon. The two round ones have icons only: down arrow and three dots.
+5. Section "Where it went": one horizontal bar of four matte 3D blocks laid side by side, 16px tall, in the same colours as the tower: amber, rose, sky and grey-violet. Four parts sized 48%, 29%, 8% and 15%. Below, a neat two-column legend with small dots: "Food Rs 14,570", "Shopping Rs 8,990", "Bills Rs 2,499", "Other Rs 4,531".
+6. Section "Recent" with "See all". Open rows with no card around them, separated by hairlines. Each icon is a matte soft-3D object on a 44px dark rounded tile, in the same ceramic style.
+   - Grocery basket: "Supermarket", "Food · 9:20 AM", "−Rs 6,840"
+   - Tuk-tuk: "Tuk-tuk ride", "Transport · 8:05 AM", "−Rs 920", fading out behind the navigation bar
+
+FLOATING NAVIGATION BAR
+A floating capsule 28px above the bottom edge, with wide margins on both sides; never a full-width bar. 66px tall, fully rounded, dark frosted glass with background blur, a 1px light top edge and a soft deep shadow; the inner pill is deep violet with lavender #C4B5FD icon and label. Four tabs. Active: "Home", a filled house icon with its label beside it on the same line, inside an inner pill 48px tall. The other three are thin rounded outline icons only, no text: receipt, pie chart, person.
+
+FINISH
+Consistent 8px spacing grid, 24px side margins, 32px between sections. Perfect alignment, amounts sharing one right edge. Thin 1.75px icons, all from one family. All text straight, flat and high contrast against what is behind it. Low clutter, generous empty space.
+
+AVOID
+Toy bricks, building-game look, glossy plastic, random floating shapes, bar chart, faces or characters, every text bold, crowded layout, neon, real brand logos, dollar signs, uppercase labels, misspelled or garbled text, extra screens.

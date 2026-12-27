@@ -23,15 +23,16 @@ import '../widgets/app_animations.dart';
 import '../widgets/notifications_bell.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/feedback/load_error_state.dart';
-import '../widgets/feedback/quick_action_button.dart';
 import '../widgets/feedback/skeleton_loader.dart';
 import '../widgets/glass_bottom_nav.dart';
-import '../widgets/layout/aurora_backdrop.dart';
-import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/layout/section_header.dart';
 import '../widgets/money/balance_hero_card.dart';
 import '../widgets/money/money_text.dart';
+import '../utils/moon_budget.dart';
+import '../widgets/layout/moon_sky.dart';
+import '../widgets/money/moon_hero.dart';
+import '../widgets/money/where_it_went.dart';
 import '../widgets/money/transaction_look.dart';
 import '../widgets/money/transaction_tile.dart';
 import '../widgets/money/sms_inbox_card.dart';
@@ -41,7 +42,6 @@ import 'transactions_history.dart';
 import '../widgets/first_run_checklist.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/feedback/tappable.dart';
-import '../widgets/progress/progress_bar_with_label.dart';
 
 class HomeDashboard extends StatefulWidget {
   const HomeDashboard({super.key});
@@ -97,7 +97,28 @@ Future<void> runHomeBoot({
 
 class _HomeDashboardState extends State<HomeDashboard>
     with WidgetsBindingObserver {
-  BalancePeriod _period = BalancePeriod.month;
+  final _scroll = ScrollController();
+
+  /// False once the sky has scrolled away, so it stops drawing.
+  bool _skySeen = true;
+
+  void _onScroll() {
+    final seen = _scroll.offset <
+        MoonSky.heightFor(MediaQuery.sizeOf(context).width) * 0.8;
+    if (seen != _skySeen) setState(() => _skySeen = seen);
+  }
+
+  /// The budget screen can leave another month's budget in the provider.
+  Future<void> _openBudget() async {
+    await Navigator.pushNamed(context, '/budget_settings');
+    if (!mounted) return;
+    final now = DateTime.now();
+    final budgets = context.read<BudgetProvider>();
+    final b = budgets.budget;
+    if (b == null || b.year != now.year || b.month != now.month) {
+      await budgets.fetchBudget(context.read<ProfileProvider>().userId, now);
+    }
+  }
 
   /// Eye toggle on the balance card, remembered across launches.
   bool _hideBalance = false;
@@ -130,6 +151,7 @@ class _HomeDashboardState extends State<HomeDashboard>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadHideBalance();
+    _scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final authProvider = Provider.of<ProfileProvider>(context, listen: false);
@@ -187,6 +209,7 @@ class _HomeDashboardState extends State<HomeDashboard>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -206,10 +229,12 @@ class _HomeDashboardState extends State<HomeDashboard>
     }
   }
 
-  /// Savings goals, Debts and Wallets: too many for the quick-action row.
+  /// Everything Home's action row has no room for.
   void _showMore(BuildContext context) {
     final colors = context.colors;
     const items = [
+      (Symbols.bar_chart_rounded, 'Budget', '/budget_settings'),
+      (Symbols.autorenew_rounded, 'Recurring', '/recurring_transactions'),
       (Symbols.savings_rounded, 'Savings goals', '/savings_goals'),
       (Symbols.handshake_rounded, 'Debts', '/debts'),
       (Symbols.account_balance_wallet_rounded, 'Wallets', '/wallets'),
@@ -225,7 +250,11 @@ class _HomeDashboardState extends State<HomeDashboard>
               label: label,
               onTap: () {
                 Navigator.pop(context);
-                Navigator.pushNamed(context, route);
+                if (route == '/budget_settings') {
+                  unawaited(_openBudget());
+                } else {
+                  Navigator.pushNamed(context, route);
+                }
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -249,11 +278,37 @@ class _HomeDashboardState extends State<HomeDashboard>
     );
   }
 
-  String get _greeting {
-    final h = DateTime.now().hour;
-    if (h < 12) return 'Good morning,';
-    if (h < 17) return 'Good afternoon,';
-    return 'Good evening,';
+  /// The balance over time, with its chart.
+  void _showBalance() {
+    var period = BalancePeriod.month;
+    showAppBottomSheet<void>(
+      context,
+      title: 'Balance',
+      child: StatefulBuilder(builder: (context, setSheet) {
+        final tx = context.watch<TransactionProvider>();
+        final opening = context.watch<WalletProvider>().totalOpeningBalance;
+        final month = monthMoney(tx.allTransactions, DateTime.now());
+        return AuroraBalance(
+          gutter: 0,
+          balance: tx.lifetimeBalance + opening,
+          series: tx.balanceSeries(period.window, openingBalance: opening),
+          period: period,
+          onPeriodChanged: (p) => setSheet(() => period = p),
+          hidden: _hideBalance || tx.loadFailed,
+          income: month.income,
+          expenses: month.expenses,
+          changePercent:
+              tx.balanceChangePercent(period.window, openingBalance: opening),
+          changeCaption: switch (period) {
+            BalancePeriod.week => 'vs last week',
+            BalancePeriod.month => 'vs last month',
+            BalancePeriod.quarter => 'vs 3 months ago',
+            BalancePeriod.year => 'vs last year',
+          },
+          currencySymbol: context.read<ProfileProvider>().currencySymbol,
+        );
+      }),
+    );
   }
 
   static final _timeFormat = DateFormat('h:mm a');
@@ -278,8 +333,13 @@ class _HomeDashboardState extends State<HomeDashboard>
     final picUrl =
         context.select<ProfileProvider, String?>((a) => a.userProfilePicUrl);
     final txProvider = Provider.of<TransactionProvider>(context);
-    final overallBudget = context.select<BudgetProvider, double?>(
-        (b) => b.hasOverallBudget ? b.budget!.overall : null);
+    final now = DateTime.now();
+    final overallBudget = context.select<BudgetProvider, double?>((b) =>
+        b.hasOverallBudget &&
+                b.budget!.year == now.year &&
+                b.budget!.month == now.month
+            ? b.budget!.overall
+            : null);
     final opening =
         context.select<WalletProvider, double>((w) => w.totalOpeningBalance);
     final currencyChosen =
@@ -292,7 +352,6 @@ class _HomeDashboardState extends State<HomeDashboard>
     final walletProvider = context.read<WalletProvider>();
     // Lists can mutate in place, so watch the provider rather than select.
     final customCats = Provider.of<CategoryProvider>(context).customCategories;
-    final firstName = userName.trim().split(RegExp(r'\s+')).first;
     final initials = userName
         .trim()
         .split(RegExp(r'\s+'))
@@ -311,99 +370,104 @@ class _HomeDashboardState extends State<HomeDashboard>
       );
     }
 
+    final money = monthMoney(txProvider.allTransactions, now);
+    final budget = overallBudget == null
+        ? null
+        : MoonBudget(spent: money.expenses, limit: overallBudget, now: now);
+    // Rs 0 would be a lie while nothing could be read.
+    final hidden = _hideBalance || loadFailed;
+
     return Scaffold(
       backgroundColor: colors.background,
       body: SingleChildScrollView(
+        controller: _scroll,
         padding: const EdgeInsets.only(bottom: kGlassNavClearance),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Stack(
           children: [
-            // The hero: header and balance straight on the aurora; the
-            // sheet's rounded top closes it.
-            AuroraHero(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.gutter),
-                    child: _header(context, picUrl, firstName, initials),
-                  ),
-                  const SizedBox(height: 18),
-                  AuroraBalance(
-                    gutter: AppSpacing.gutter,
-                    balance: txProvider.lifetimeBalance + opening,
-                    series: txProvider.balanceSeries(_period.window,
-                        openingBalance: opening),
-                    period: _period,
-                    onPeriodChanged: (p) => setState(() => _period = p),
-                    // Rs 0 would be a lie while nothing could be read.
-                    hidden: _hideBalance || loadFailed,
-                    onToggleHidden: _toggleHideBalance,
-                    income: txProvider.totalIncome,
-                    expenses: txProvider.totalExpenses,
-                    onIncomeTap: () =>
-                        Navigator.pushNamed(context, '/income_list'),
-                    onExpensesTap: () =>
-                        Navigator.pushNamed(context, '/expense_list'),
-                    changePercent: txProvider.balanceChangePercent(
-                        _period.window,
-                        openingBalance: opening),
-                    changeCaption: switch (_period) {
-                      BalancePeriod.week => 'vs last week',
-                      BalancePeriod.month => 'vs last month',
-                      BalancePeriod.quarter => 'vs 3 months ago',
-                      BalancePeriod.year => 'vs last year',
-                    },
-                    currencySymbol: currencySymbol,
-                  ),
-                ],
-              ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              // Full while hidden: the phase would give the budget away.
+              child:
+                  MoonSky(lit: hidden ? 1 : budget?.lit ?? 1, active: _skySeen),
             ),
-            Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
-              child: StaggeredColumn(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _quickActions(context),
-                  loadFailed
-                      ? const SizedBox.shrink()
-                      : FirstRunChecklist(
-                          hasTransaction: txProvider.allTransactions.isNotEmpty,
-                          hasBudget: overallBudget != null,
-                          hasCurrency: currencyChosen,
-                          onAddTransaction: () =>
-                              Navigator.pushNamed(context, '/add_expense'),
-                          onSetBudget: () =>
-                              Navigator.pushNamed(context, '/budget_settings'),
-                          onPickCurrency: () => _openTab(3, '/profile'),
-                        ),
-                  // Fixed slots below keep the child count constant, so
-                  // the stagger does not replay when data loads in.
-                  hasManyWallets
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: _section),
-                          child: WalletsCard(hidden: _hideBalance),
-                        )
-                      : const SizedBox.shrink(),
-                  overallBudget != null
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: _section),
-                          child: _budgetCard(context, txProvider.totalExpenses,
-                              overallBudget, currencySymbol),
-                        )
-                      : const SizedBox.shrink(),
-                  // Empty unless bank SMS await review.
-                  const SmsInboxCard(),
-                  Padding(
-                    padding: const EdgeInsets.only(top: _section),
-                    child: _recent(context, recent, currencySymbol, customCats,
-                        walletProvider,
-                        loadFailed: loadFailed),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                      AppSpacing.gutter,
+                      MediaQuery.paddingOf(context).top + 6,
+                      AppSpacing.gutter,
+                      0),
+                  child: _header(context, picUrl, initials),
+                ),
+                MoonHero(
+                  budget: budget,
+                  balance: txProvider.lifetimeBalance + opening,
+                  currencySymbol: currencySymbol,
+                  hidden: hidden,
+                  onToggleHidden: _toggleHideBalance,
+                  onBudgetTap: _openBudget,
+                  onBalanceTap: _showBalance,
+                ),
+                const SizedBox(height: 22),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+                  child: StaggeredColumn(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _inOut(context, money, currencySymbol, hidden),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 18),
+                        child: _actions(context),
+                      ),
+                      loadFailed
+                          ? const SizedBox.shrink()
+                          : FirstRunChecklist(
+                              hasTransaction:
+                                  txProvider.allTransactions.isNotEmpty,
+                              hasBudget: overallBudget != null,
+                              hasCurrency: currencyChosen,
+                              onAddTransaction: () =>
+                                  Navigator.pushNamed(context, '/add_expense'),
+                              onSetBudget: _openBudget,
+                              onPickCurrency: () => _openTab(3, '/profile'),
+                            ),
+                      // Fixed slots below keep the child count constant, so
+                      // the stagger does not replay when data loads in.
+                      money.expenses > 0
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: _section),
+                              child: WhereItWent(
+                                parts: money.byCategory,
+                                currencySymbol: currencySymbol,
+                                customCategories: customCats,
+                                hidden: hidden,
+                                onSeeAll: () => _openTab(2, '/analytics'),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                      hasManyWallets
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: _section),
+                              child: WalletsCard(hidden: _hideBalance),
+                            )
+                          : const SizedBox.shrink(),
+                      // Empty unless bank SMS await review.
+                      const SmsInboxCard(),
+                      Padding(
+                        padding: const EdgeInsets.only(top: _section),
+                        child: _recent(context, recent, currencySymbol,
+                            customCats, walletProvider,
+                            loadFailed: loadFailed),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
@@ -411,58 +475,121 @@ class _HomeDashboardState extends State<HomeDashboard>
     );
   }
 
-  /// Gap between the sheet's sections.
+  /// Gap between the sections.
   static const double _section = 24;
 
-  /// Expense is the one filled action; the rest are neutral circles.
-  Widget _quickActions(BuildContext context) {
-    return Row(
-      // Equal fifths rather than spaceBetween: the cells then share the
-      // width instead of being sized by their longest label.
-      children: [
-        for (final (icon, label, filled, onTap)
-            in <(IconData, String, bool, VoidCallback)>[
-          (
-            Symbols.add_rounded,
-            'Expense',
-            true,
-            () => Navigator.pushNamed(context, '/add_expense'),
-          ),
-          (
-            Symbols.arrow_downward_rounded,
-            'Income',
-            false,
-            () => Navigator.pushNamed(context, '/add_income'),
-          ),
-          (
-            Symbols.bar_chart_rounded,
-            'Budget',
-            false,
-            () => Navigator.pushNamed(context, '/budget_settings'),
-          ),
-          (
-            Symbols.autorenew_rounded,
-            'Recurring',
-            false,
-            () => Navigator.pushNamed(context, '/recurring_transactions'),
-          ),
-          (
-            Symbols.more_horiz_rounded,
-            'More',
-            false,
-            () => _showMore(context),
-          ),
-        ])
-          Expanded(
-            child: QuickActionButton(
-              icon: icon,
-              label: label,
-              filled: filled,
-              onTap: onTap,
+  /// This month's income and expenses; each opens its list.
+  Widget _inOut(
+      BuildContext context, MonthMoney money, String symbol, bool hidden) {
+    final colors = context.colors;
+    Widget side(String label, String sign, double v, Color tone, String route) {
+      final amount = hidden
+          ? '$symbol ••••'
+          : '${v > 0 ? sign : ''}'
+              '${AppMoneyFormat.currency(symbol, v, decimalDigits: 0)}';
+      return Expanded(
+        child: Tappable(
+          label: '$label this month, ${hidden ? 'hidden' : amount}',
+          minSize: 48,
+          radius: AppRadius.md,
+          onTap: () => Navigator.pushNamed(context, route),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label,
+                    style: AppTypography.bodyMedium.copyWith(
+                        color: colors.textPrimary.withValues(alpha: 0.75))),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(amount,
+                      style: AppTypography.moneyStyle(MoneySize.headline)
+                          .copyWith(
+                              fontSize: 20,
+                              color: hidden ? colors.textPrimary : tone)),
+                ),
+              ],
             ),
           ),
-      ],
-    );
+        ),
+      );
+    }
+
+    return Row(children: [
+      side('In', '+', money.income, colors.income, '/income_list'),
+      Container(
+          width: 1,
+          height: 40,
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          color: colors.borderStrong),
+      side('Out', '−', money.expenses, colors.expense, '/expense_list'),
+    ]);
+  }
+
+  /// Add expense is the one filled action; income and the rest are round.
+  Widget _actions(BuildContext context) {
+    final colors = context.colors;
+    Widget round(IconData icon, String label, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Tappable(
+            label: label,
+            minSize: 56,
+            radius: AppRadius.full,
+            onTap: onTap,
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colors.surface,
+                border: Border.all(color: colors.border),
+                boxShadow: AppShadows.card(colors),
+              ),
+              child: Icon(icon, size: 24, color: colors.textPrimary),
+            ),
+          ),
+        );
+    return Row(children: [
+      Expanded(
+        child: Tappable(
+          label: 'Add expense',
+          minSize: 56,
+          radius: AppRadius.full,
+          onTap: () => Navigator.pushNamed(context, '/add_expense'),
+          child: Container(
+            height: 56,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: colors.primary,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+              boxShadow: AppShadows.glow(
+                  colors.primary.withValues(alpha: colors.isDark ? 0.5 : 0.35)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Symbols.add_rounded, size: 24, color: Colors.white),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Add expense',
+                        style: AppTypography.labelLarge
+                            .copyWith(fontSize: 16, color: Colors.white)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      round(Symbols.arrow_downward_rounded, 'Add income',
+          () => Navigator.pushNamed(context, '/add_income')),
+      round(Symbols.more_horiz_rounded, 'More', () => _showMore(context)),
+    ]);
   }
 
   Widget _recent(
@@ -532,7 +659,6 @@ class _HomeDashboardState extends State<HomeDashboard>
   Widget _header(
     BuildContext context,
     String? picUrl,
-    String firstName,
     String initials,
   ) {
     final colors = context.colors;
@@ -606,45 +732,7 @@ class _HomeDashboardState extends State<HomeDashboard>
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        // One left edge for the greeting, the balance, the chips and the
-        // sheet's sections.
-        Text(
-          '$_greeting ${firstName.isEmpty ? 'there' : firstName}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.titleLarge.copyWith(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: colors.textPrimary),
-        ),
       ],
-    );
-  }
-
-  Widget _budgetCard(
-      BuildContext context, double spent, double limit, String symbol) {
-    final over = spent > limit;
-    final now = DateTime.now();
-    final daysLeft = DateTime(now.year, now.month + 1, 0).day - now.day;
-    final left = AppMoneyFormat.currency(symbol, (limit - spent).abs(),
-        decimalDigits: 0);
-    return AppCard(
-      padding: const EdgeInsets.all(18),
-      onTap: () => Navigator.pushNamed(context, '/budget_settings'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ProgressBarWithLabel(
-            label: 'Monthly budget',
-            spent: spent,
-            limit: limit,
-            currencySymbol: symbol,
-            statusOverride:
-                over ? 'Over by $left' : '$left left · $daysLeft days to go',
-          ),
-        ],
-      ),
     );
   }
 }
