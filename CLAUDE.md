@@ -115,9 +115,8 @@ used to generate `home.png`.
 
 `docs/design/direction-prompts/` holds six self-contained image prompts for
 other Home directions (moon, horizon, dial, pocket, grove, stack), planned from
-Open UI references. The generated Home concepts sit in `docs/design/` as
-`Costly … .png` (one per prompt, plus the receipt) and `Neon Purple Finance
-Dashboard.png` (the liquid level). **Moon** (the moon wanes as the month's
+Open UI references. The unchosen concepts are not in git (size).
+**Moon** (the moon wanes as the month's
 budget is spent) is the chosen one, built on Home only so far: `Costly Finance
 Dashboard Under Moonlight.png` (dark) and `Pastel Lavender Finance
 Dashboard.png` (light). `docs/design/moon/` holds its artwork sources:
@@ -125,9 +124,7 @@ Dashboard.png` (light). `docs/design/moon/` holds its artwork sources:
 `ref-design-dark.png` / `ref-design-light.png` (the design references), the
 generated layers (`moon_map.png`, `moon_map_soft.png`, `sky_dark.png`,
 `sky_light.png`, `clouds_back.png`, `clouds_front.png`) and `design-vs-app.png`
-and `home-motion.mp4` (a recording of the real screen). The two `.jpg` files in `docs/design/` are
-the Google Flow moon and night-sky images the owner supplied; they are sources
-only and are not bundled. `docs/design/moon.png` is an untracked working copy.
+and `home-motion.mp4` (a recording of the real screen).
 
 Moon artwork in the app: the shipped WebPs live in `assets/images/home/`
 (`moon_map.webp`, `moon_sky_dark.webp`, `moon_sky_light.webp`,
