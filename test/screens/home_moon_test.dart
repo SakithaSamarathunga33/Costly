@@ -6,6 +6,15 @@ import 'package:expense_tracker/widgets/money/where_it_went.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Whether the sky asks for another frame in the next moment. At rest it is
+/// stepped by a timer, so there is no ticker to look for.
+Future<bool> draws(WidgetTester tester) async {
+  await tester.pump();
+  await (tester.binding as AutomatedTestWidgetsFlutterBinding)
+      .delayed(const Duration(milliseconds: 100));
+  return tester.binding.hasScheduledFrame;
+}
+
 void main() {
   var budgetTaps = 0, balanceTaps = 0;
 
@@ -117,19 +126,19 @@ void main() {
         find.descendant(
             of: find.byType(MoonSky), matching: find.byType(CustomPaint)),
         findsOneWidget);
-    expect(tester.hasRunningAnimations, isTrue);
+    expect(await draws(tester), isTrue);
 
     await tester.pumpWidget(sky(active: false));
     await tester.pump(const Duration(seconds: 2));
-    expect(tester.hasRunningAnimations, isFalse, reason: 'scrolled away');
+    expect(await draws(tester), isFalse, reason: 'scrolled away');
 
     await tester.pumpWidget(sky(lit: 0.2));
     await tester.pump(const Duration(seconds: 2));
-    expect(tester.hasRunningAnimations, isTrue);
+    expect(await draws(tester), isTrue);
 
     await tester.pumpWidget(sky(still: true));
     await tester.pump(const Duration(seconds: 2));
-    expect(tester.hasRunningAnimations, isFalse, reason: 'reduced motion');
+    expect(await draws(tester), isFalse, reason: 'reduced motion');
     expect(tester.takeException(), isNull);
   });
 
@@ -148,7 +157,7 @@ void main() {
     Future<bool> moving() async {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 3));
-      return tester.hasRunningAnimations;
+      return draws(tester);
     }
 
     await tester.pumpWidget(app(true));

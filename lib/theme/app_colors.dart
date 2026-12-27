@@ -101,9 +101,6 @@ class AppColors extends ThemeExtension<AppColors> {
   Color get accentInk => gold;
   Color get scrim => isDark ? const Color(0xA60B0B14) : const Color(0x801B1922);
 
-  /// Fill behind the nav bar and modal sheets (blurred).
-  Color get glassSurface => surface.withValues(alpha: isDark ? 0.72 : 0.78);
-
   /// 1-px stroke on glass edges — `foreground` at ~9%.
   Color get glassStroke => textPrimary.withValues(alpha: isDark ? 0.09 : 0.08);
 

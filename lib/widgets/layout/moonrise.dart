@@ -60,7 +60,9 @@ class Moonrise extends StatelessWidget {
                 (colors.isDark ? const Color(0xFFB7A6E6) : Colors.white)
                     .withValues(alpha: colors.isDark ? 0.4 : 0.8)),
             TweenAnimationBuilder<double>(
-              tween: Tween(begin: 1, end: 0),
+              // Waits below while the splash hands over.
+              tween: Tween(
+                  begin: 1, end: TickerMode.valuesOf(context).enabled ? 0 : 1),
               duration:
                   AppMotion.of(context, const Duration(milliseconds: 1800)),
               curve: AppMotion.entrance,

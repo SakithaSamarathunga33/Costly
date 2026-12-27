@@ -60,6 +60,26 @@ void main() {
         isA<CostlySplashScreen>());
   });
 
+  // `initialRoute: '/splash_screen'` makes Flutter ask for '/' first; when that
+  // fell back to the splash, a hidden second one read everything again.
+  test('/ is no page of its own, so the app starts with one splash', () {
+    expect(generateRoute(const RouteSettings(name: '/')), isNull);
+  });
+
+  testWidgets('the splash stands still under the next page', (tester) async {
+    final route = generateRoute(const RouteSettings(name: '/splash_screen'))!
+        as PageRouteBuilder<dynamic>;
+    const key = Key('page');
+    await tester.pumpWidget(MaterialApp(
+        home: Builder(
+            builder: (context) => route.transitionsBuilder(
+                context,
+                kAlwaysCompleteAnimation,
+                kAlwaysCompleteAnimation,
+                const SizedBox.expand(key: key)))));
+    expect(tester.getTopLeft(find.byKey(key)), Offset.zero);
+  });
+
   testWidgets('the four tab routes open the shell on their tab',
       (tester) async {
     late BuildContext ctx;

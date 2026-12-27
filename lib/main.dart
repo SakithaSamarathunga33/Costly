@@ -50,8 +50,12 @@ import 'screens/categories_screen.dart';
 
 Route<dynamic>? generateRoute(RouteSettings settings) {
   switch (settings.name) {
+    case '/':
+      // Flutter asks for this before '/splash_screen' at launch. A page here
+      // would be a second, hidden splash loading everything again.
+      return null;
     case '/splash_screen':
-      return _slideUpRoute(settings, const CostlySplashScreen());
+      return _fadeRoute(settings, const CostlySplashScreen());
     case '/home_dashboard':
       return _fadeThroughRoute(settings, const MainShell());
     case '/setup':
@@ -109,7 +113,7 @@ Route<dynamic>? generateRoute(RouteSettings settings) {
     case '/notification_settings':
       return _slideUpRoute(settings, const NotificationSettingsScreen());
     default:
-      return _slideUpRoute(settings, const CostlySplashScreen());
+      return _fadeRoute(settings, const CostlySplashScreen());
   }
 }
 
@@ -200,8 +204,6 @@ PageRouteBuilder<T> _fadeThroughRoute<T>(RouteSettings settings, Widget page) {
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       // A plain fade over the full 0..1 range. The route usually replaces the
       // one before it, so there is no outgoing screen to fade out first.
-      // Scaling is left out — the nav bar's BackdropFilter rides inside
-      // this subtree and re-rasterises the blur on every frame it is scaled.
       final curved =
           CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
       return FadeTransition(

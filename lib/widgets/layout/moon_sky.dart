@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -212,10 +213,17 @@ class _Art {
 }
 
 class _MoonSkyState extends State<MoonSky> with TickerProviderStateMixin {
-  /// One loop holds whole turns of the moon and whole passes of each cloud
-  /// strip, so it repeats without a jump.
-  late final _drift =
-      AnimationController(vsync: this, duration: const Duration(minutes: 4));
+  /// 0-1 over a loop that holds whole turns of the moon and whole passes of
+  /// each cloud strip, so it repeats without a jump. Stepped by a timer, not a
+  /// ticker: it moves a few pixels a second, and a ticker would make the whole
+  /// page draw 60 times a second for as long as Home is open.
+  final _drift = ValueNotifier<double>(0);
+  static const _loop = Duration(minutes: 4);
+  static const _step = Duration(milliseconds: 40);
+  Timer? _drifting;
+
+  /// A timer, unlike a ticker, would run on in the background.
+  late final AppLifecycleListener _life;
 
   /// Moves the shadow from [_from] to [_to].
   late final _phase = AnimationController(
@@ -229,6 +237,7 @@ class _MoonSkyState extends State<MoonSky> with TickerProviderStateMixin {
   late double _to = widget.lit;
   ui.FragmentShader? _shader;
   bool _still = false;
+  final bool _readyAtOnce = _Art.ready != null;
 
   double get _lit =>
       ui.lerpDouble(_from, _to, Curves.easeInOutCubic.transform(_phase.value))!;
@@ -236,6 +245,7 @@ class _MoonSkyState extends State<MoonSky> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    _life = AppLifecycleListener(onHide: _stopDrift, onShow: _run);
     if (_Art.ready != null) {
       _shader = _Art.ready!.program.fragmentShader();
       return;
@@ -270,19 +280,32 @@ class _MoonSkyState extends State<MoonSky> with TickerProviderStateMixin {
     if (_still) {
       _phase.value = 1;
       _entry.value = 1;
-      _drift.stop();
+      _stopDrift();
       return;
     }
-    final seen = widget.active && (ModalRoute.isCurrentOf(context) ?? true);
+    final seen = widget.active &&
+        // Muted on a hidden tab, and while the splash hands over to Home.
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true);
     // The phase waits for the sheet above to close, so the change is seen.
     if (seen && _phase.value < 1 && !_phase.isAnimating) _phase.forward();
     if (seen && _entry.isDismissed) _entry.forward();
-    if (seen && !_drift.isAnimating) _drift.repeat();
-    if (!seen) _drift.stop();
+    if (!seen) return _stopDrift();
+    _drifting ??= Timer.periodic(
+        _step,
+        (_) => _drift.value =
+            (_drift.value + _step.inMilliseconds / _loop.inMilliseconds) % 1);
+  }
+
+  void _stopDrift() {
+    _drifting?.cancel();
+    _drifting = null;
   }
 
   @override
   void dispose() {
+    _life.dispose();
+    _stopDrift();
     _drift.dispose();
     _phase.dispose();
     _entry.dispose();
@@ -314,7 +337,8 @@ class _MoonSkyState extends State<MoonSky> with TickerProviderStateMixin {
               if (shader != null)
                 RepaintBoundary(
                   child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
+                    // Fades in only when it came late.
+                    tween: Tween(begin: _readyAtOnce ? 1 : 0, end: 1),
                     duration: AppMotion.of(context, AppMotion.normal),
                     builder: (_, opacity, child) =>
                         Opacity(opacity: opacity, child: child),
@@ -384,15 +408,16 @@ class _SkyPainter extends CustomPainter {
         centre: moon.bottom - w * 0.05,
         lit: lit);
 
-    // Keeps the left, where the figures sit, calm; and ends in the page.
+    // Keeps the left, where the figures sit, calm; and ends in the page. Each
+    // only where it shows: they are drawn with every step of the clouds.
     final clear = colors.background.withValues(alpha: 0);
     canvas.drawRect(
-        Offset.zero & size,
+        Rect.fromLTWH(0, 0, w * 0.62, size.height),
         Paint()
           ..shader = ui.Gradient.linear(Offset.zero, Offset(w * 0.62, 0),
               [colors.background.withValues(alpha: 0.6), clear]));
     canvas.drawRect(
-        Offset.zero & size,
+        Rect.fromLTRB(0, moon.bottom + w * 0.05, w, size.height),
         Paint()
           ..shader = ui.Gradient.linear(Offset(0, moon.bottom + w * 0.05),
               Offset(0, moon.bottom + w * 0.4), [clear, colors.background]));

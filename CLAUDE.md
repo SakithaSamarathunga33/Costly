@@ -244,10 +244,24 @@ Home's night, from `docs/design/moon/splash/` (`codex-brief.md`, `splash.png`; `
 **The moon is the loading bar**: no bar, spinner or percentage. It opens as a
 crescent, `litFor` grows its light through the 1900ms `_intro` and creeps on
 (`_wait`) while a slow load lasts, and only `_ready` fills it, so a full moon
-always means everything has loaded. Then `_exit` (850ms) fades the words and
-glides the moon to `MoonSky.moonRect`, and Home fades in around it over 450ms
-(`_handoffRoute`: a fade only, nothing may move). Before setup the moon sets
-behind the clouds instead, because step 1 has its own `Moonrise`.
+always means everything has loaded. Before setup the moon sets behind the
+clouds instead of gliding, because step 1 has its own `Moonrise`.
+
+**Hand-over: one thing at a time**, all on the next route's own clock.
+`_restMs` (180): the full moon stands still while the next screen is built.
+`_glideMs` (800): the words fade and the moon glides to `MoonSky.moonRect`,
+alone. `_fadeMs` (360): `_Arrival` fades Home in as one still picture
+(`SnapshotWidget`). Home stays under a muted `TickerMode` until then, and what
+would move reads it: `MoonSky`, `MoonHero`'s count-down and `Moonrise` wait,
+`StaggeredColumn` / `FadeSlideIn` / tile entrances decide once, when first built,
+to stay still. Home's boot (goals, debts, recurring bookings, report) runs 1.8s
+after arrival, when its moon has come to rest; the splash reads categories and
+budget itself (`HomeDashboard.primedUserId`). A new route's first frame is
+offstage and its animation reads as completed there: check `route.offstage`.
+The splash's own route is `_fadeRoute`, never `_slideUpRoute`, which would lift
+the moon off its mark as Home comes in; and `generateRoute('/')` returns null,
+because Flutter asks for `/` before `initialRoute` and a page there was a hidden
+second splash that loaded everything twice (`test/routes_test.dart`).
 
 The hand-over is invisible because it is Home's own moon: `_SplashPainter`
 draws through `MoonSky.paintStars` / `paintHalo` / `paintGlow` / `paintClouds` /
@@ -673,7 +687,7 @@ In `transactions_history.dart`, `income_list_screen.dart`, and `expense_list_scr
 ### Navigation
 
 `GlassBottomNav` (`lib/widgets/glass_bottom_nav.dart`) is the app's nav: a
-floating 66px glass pill with four tabs — **Home · Activity · Analytics ·
+floating 66px pill (a 94% `surface` fill, no `BackdropFilter`: with Home's sky always moving, a live blur there was redone every frame and cost over half of it) with four tabs — **Home · Activity · Analytics ·
 Profile**. At large text the active tab's label shrinks so all four tabs
 still fit a 360dp phone; the active tab stays enabled and `selected` for
 screen readers, inside a "Main navigation" container. Savings goals, Debts and Wallets are reached from Profile and from Home's **More** quick action (a small sheet). Scrollable screens leave `kGlassNavClearance` of bottom padding.
@@ -708,7 +722,7 @@ their argument from `ModalRoute.of(context).settings` (the add sheet's
   `/transactions_history`, `/analytics` and `/profile` all return
   `MainShell(initialIndex: n)`. 160ms fade plus an 8px horizontal shift.
 - `_slideUpRoute` — the remaining pushed screens.
-- `_fadeRoute` — the setup screen.
+- `_fadeRoute` — the splash and the setup screen.
 
 Adding a transaction is one tap from any main screen: the Activity FAB and
 Home's Add expense button both open the add sheet. Beside it sit Add income and
@@ -735,7 +749,7 @@ Profile.
 | `/splash_screen` | `CostlySplashScreen` — a crescent that fills while data loads, then glides into Home's moon; opens `MainShell` or, before the profile exists, `SetupScreen` (see Splash) |
 | `/setup` | `SetupScreen` — first run only; see Setup, Backup & Erase. Step 1 is `Moonrise` (a full moon rising out of clouds) with "Welcome to Costly", "Your money stays on this phone. No account, no servers.", Get started and Restore from a backup. Step 2 asks the country (`CountryList` in a card; Continue waits for a choice). Step 3 (keep a backup) has a frosted icon and three points in a card; step 4's name, currency and App lock share one card. Step dots ("Step N of 3" for screen readers). Nothing says or hints that backups are encrypted (a test walks every step and fails on "encrypt") |
 
-| `/home_dashboard` | `MainShell` tab 0. **Moon** layout, no card and no sheet: `MoonSky` (`lib/widgets/layout/moon_sky.dart`) behind the top of the scroll view, fading into the page. Its layers: a still sky per theme (`assets/images/home/moon_sky_*.webp`), then one painter with faint stars (dark), a halo, far wisps, the moon and front clouds. The moon is `shaders/moon.frag`: `moon_map.webp` (a flat map of the whole surface) wrapped on a sphere and turning once every 80 s, lit so that `lit` of the disc is bright; the turn never changes the phase. The look follows the design, not a photo: a violet two-colour ramp per theme, brightest at the lit rim with a glow outside it, and a craggy shadow line from the surface's own relief. `docs/design/moon/make_map.py` mixes the map (Codex's soft shapes plus fine craters). `main` preloads the shader and pictures during the splash. The phase moves over 1.6 s from full on open and from the old value after a change, waiting for a sheet above to close. Everything stops when it cannot be seen (scrolled away, hidden tab, another route on top) and stands still under reduced motion; if the shader or a picture fails to load only the moon is missing. Header row (logo, search, bell, avatar), then `MoonHero` (`lib/widgets/money/moon_hero.dart`): "Left to spend", the figure counting down with the moon, "Rs 5,882 a day for 5 days" (today counts), "49% left" with a hairline to the moon, and the total balance with the eye (`hide_balance`). A tap on the figure opens Budget, on the balance a sheet with `AuroraBalance` and its chart. Over budget: a new moon, "Over budget by" in `danger` with an icon; at 20% left or less a gold warning icon; no budget: a full moon, the balance leads and "Set a budget" follows; hidden: a full moon, so the phase does not give the budget away. At large text the figures go below the moon. The rules are pure in `lib/utils/moon_budget.dart` (`MoonBudget`, `monthMoney`, `topParts`) and always use the calendar month, whatever month Activity shows. Below: In / Out (open the lists), Add expense with round Add income and More (Budget, Recurring, Savings goals, Debts, Wallets), first-run checklist, `WhereItWent` (one bar split by category, top three and "The rest"), `WalletsCard`, `SmsInboxCard`, Recent activity. Tests: `test/utils/moon_budget_test.dart`, `test/screens/home_moon_test.dart` (await `MoonSky.preload()` in `runAsync` to see the moon) |
+| `/home_dashboard` | `MainShell` tab 0. **Moon** layout, no card and no sheet: `MoonSky` (`lib/widgets/layout/moon_sky.dart`) behind the top of the scroll view, fading into the page. Its layers: a still sky per theme (`assets/images/home/moon_sky_*.webp`), then one painter with faint stars (dark), a halo, far wisps, the moon and front clouds. The moon is `shaders/moon.frag`: `moon_map.webp` (a flat map of the whole surface) wrapped on a sphere and turning once every 80 s (stepped by a 40ms timer, not a ticker, so an idle Home draws 25 frames a second, not 60; it stops while the app is hidden), lit so that `lit` of the disc is bright; the turn never changes the phase. The look follows the design, not a photo: a violet two-colour ramp per theme, brightest at the lit rim with a glow outside it, and a craggy shadow line from the surface's own relief. `docs/design/moon/make_map.py` mixes the map (Codex's soft shapes plus fine craters). `main` preloads the shader and pictures during the splash. The phase moves over 1.6 s from full on open and from the old value after a change, waiting for a sheet above to close. Everything stops when it cannot be seen (scrolled away, hidden tab, another route on top) and stands still under reduced motion; if the shader or a picture fails to load only the moon is missing. Header row (logo, search, bell, avatar), then `MoonHero` (`lib/widgets/money/moon_hero.dart`): "Left to spend", the figure counting down with the moon, "Rs 5,882 a day for 5 days" (today counts), "49% left" with a hairline to the moon, and the total balance with the eye (`hide_balance`). A tap on the figure opens Budget, on the balance a sheet with `AuroraBalance` and its chart. Over budget: a new moon, "Over budget by" in `danger` with an icon; at 20% left or less a gold warning icon; no budget: a full moon, the balance leads and "Set a budget" follows; hidden: a full moon, so the phase does not give the budget away. At large text the figures go below the moon. The rules are pure in `lib/utils/moon_budget.dart` (`MoonBudget`, `monthMoney`, `topParts`) and always use the calendar month, whatever month Activity shows. Below: In / Out (open the lists), Add expense with round Add income and More (Budget, Recurring, Savings goals, Debts, Wallets), first-run checklist, `WhereItWent` (one bar split by category, top three and "The rest"), `WalletsCard`, `SmsInboxCard`, Recent activity. Tests: `test/utils/moon_budget_test.dart`, `test/screens/home_moon_test.dart` (await `MoonSky.preload()` in `runAsync` to see the moon) |
 | `/transactions_history` | `MainShell` tab 1, titled **Activity**. In the sky: the title with frosted search, filter and select buttons (search swaps the row for the field), the month pill (last 12 months, sets `TransactionProvider.selectedMonth`), `InOutRow` (`lib/widgets/money/in_out_row.dart`, shared with Home; the totals follow every filter but the type, a tap on a side shows only that type, a second tap all) and "Net … · N transactions". Then the All / Income / Expenses / Transfers toggle (`TransactionFilters.typeIndex` 0-3), the tag banner and `transactionGroupSlivers`: lazy rows straight on the page, each day under "Friday, 25 December" with its net (green only when positive) and a hairline between days, swipe to delete with Undo; tests in `test/screens/activity_screen_test.dart`; filter sheet, tag filter, bulk select (the selection app bar replaces the hero), FAB. Day headers no longer pin |
 | `/analytics` | `MainShell` tab 2. In the sky: "Analytics", the frosted date-range pill (custom range picker, clear button, "Clear date range" screen-reader action), then on Expenses / Income the tab's total and the six-month constellation. The Expenses / Income / Trends toggle follows. See Analytics Screen. Tests: `test/screens/analytics_screen_test.dart` |
 

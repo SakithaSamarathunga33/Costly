@@ -1,5 +1,6 @@
 import '../utils/image_url.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -45,6 +46,10 @@ import '../widgets/feedback/tappable.dart';
 
 class HomeDashboard extends StatefulWidget {
   const HomeDashboard({super.key});
+
+  /// Whose categories and budget the splash has just read, so Home's first
+  /// boot does not read them again.
+  static String? primedUserId;
 
   @override
   State<HomeDashboard> createState() => _HomeDashboardState();
@@ -152,63 +157,89 @@ class _HomeDashboardState extends State<HomeDashboard>
     WidgetsBinding.instance.addObserver(this);
     _loadHideBalance();
     _scroll.addListener(_onScroll);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final authProvider = Provider.of<ProfileProvider>(context, listen: false);
-      final txProvider =
-          Provider.of<TransactionProvider>(context, listen: false);
-      final alreadyLoaded = _bootFetchedUserId == authProvider.userId &&
-          txProvider.transactions.isNotEmpty;
-      if (authProvider.isSetUp && !alreadyLoaded) {
-        _bootFetchedUserId = authProvider.userId;
-        // The splash (or login) already loaded the list; only fetch when it
-        // did not, so a cold start reads the collection once.
-        final load = txProvider.hasLoaded
-            ? Future<void>.value()
-            : txProvider.fetchTransactions(authProvider.userId);
-        // The providers catch their own fetch errors into `error`.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _bootOnceArrived());
+  }
+
+  /// The start-up reads and bookings below redraw Home as they finish, so
+  /// after the splash they wait until its moon has come to rest.
+  void _bootOnceArrived() {
+    if (!mounted) return;
+    // The splash keeps tickers muted until Home has fully arrived.
+    final awake = TickerMode.getValuesNotifier(context);
+    if (awake.value.enabled) return _boot();
+    _awake = awake..addListener(_onAwake);
+  }
+
+  ValueListenable<TickerModeData>? _awake;
+  Timer? _bootTimer;
+
+  void _onAwake() {
+    if (!_awake!.value.enabled) return;
+    _awake!.removeListener(_onAwake);
+    _bootTimer = Timer(const Duration(milliseconds: 1800), _boot);
+  }
+
+  void _boot() {
+    if (!mounted) return;
+    final authProvider = Provider.of<ProfileProvider>(context, listen: false);
+    final txProvider = Provider.of<TransactionProvider>(context, listen: false);
+    final primed = HomeDashboard.primedUserId == authProvider.userId;
+    HomeDashboard.primedUserId = null;
+    final alreadyLoaded = _bootFetchedUserId == authProvider.userId &&
+        txProvider.transactions.isNotEmpty;
+    if (authProvider.isSetUp && !alreadyLoaded) {
+      _bootFetchedUserId = authProvider.userId;
+      // The splash (or login) already loaded the list; only fetch when it
+      // did not, so a cold start reads the collection once.
+      final load = txProvider.hasLoaded
+          ? Future<void>.value()
+          : txProvider.fetchTransactions(authProvider.userId);
+      // The providers catch their own fetch errors into `error`.
+      if (!primed) {
         unawaited(Provider.of<CategoryProvider>(context, listen: false)
             .fetchCustomCategories(authProvider.userId));
         unawaited(Provider.of<BudgetProvider>(context, listen: false)
             .fetchBudget(authProvider.userId, DateTime.now()));
-        // Rows recurring books are merged into the list (by id) rather than
-        // refetching the whole collection; the monthly report follows them.
-        unawaited(runHomeBoot(
-          load: load,
-          recurring:
-              Provider.of<RecurringTransactionProvider>(context, listen: false),
-          transactions: txProvider,
-          userId: authProvider.userId,
-          // An unread list would make last month look empty.
-          report: (all) async {
-            if (!txProvider.hasLoaded) return;
-            await NotificationService().showMonthlyReport(
-              transactions: all,
-              currencySymbol: authProvider.currencySymbol,
-            );
-          },
-          onRecurringError: (message) {
-            if (mounted) showTopToast(context, message, isError: true);
-          },
-        ));
-        unawaited(Provider.of<SavingsGoalProvider>(context, listen: false)
-            .fetchGoals(authProvider.userId));
-        unawaited(Provider.of<DebtProvider>(context, listen: false).fetchDebts(
-            authProvider.userId,
-            currencySymbol: authProvider.currencySymbol));
       }
-      // Outside the gate: logout clears the wallets but leaves the
-      // transactions flag, so a re-login would otherwise never reload them.
-      if (authProvider.isSetUp) {
-        unawaited(Provider.of<WalletProvider>(context, listen: false)
-            .ensureLoaded(authProvider.userId));
-      }
-    });
+      // Rows recurring books are merged into the list (by id) rather than
+      // refetching the whole collection; the monthly report follows them.
+      unawaited(runHomeBoot(
+        load: load,
+        recurring:
+            Provider.of<RecurringTransactionProvider>(context, listen: false),
+        transactions: txProvider,
+        userId: authProvider.userId,
+        // An unread list would make last month look empty.
+        report: (all) async {
+          if (!txProvider.hasLoaded) return;
+          await NotificationService().showMonthlyReport(
+            transactions: all,
+            currencySymbol: authProvider.currencySymbol,
+          );
+        },
+        onRecurringError: (message) {
+          if (mounted) showTopToast(context, message, isError: true);
+        },
+      ));
+      unawaited(Provider.of<SavingsGoalProvider>(context, listen: false)
+          .fetchGoals(authProvider.userId));
+      unawaited(Provider.of<DebtProvider>(context, listen: false).fetchDebts(
+          authProvider.userId,
+          currencySymbol: authProvider.currencySymbol));
+    }
+    // Outside the gate: logout clears the wallets but leaves the
+    // transactions flag, so a re-login would otherwise never reload them.
+    if (authProvider.isSetUp) {
+      unawaited(Provider.of<WalletProvider>(context, listen: false)
+          .ensureLoaded(authProvider.userId));
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _awake?.removeListener(_onAwake);
+    _bootTimer?.cancel();
     _scroll.dispose();
     super.dispose();
   }

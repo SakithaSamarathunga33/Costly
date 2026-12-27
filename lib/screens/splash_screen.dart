@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../providers/budget_provider.dart';
+import '../providers/category_provider.dart';
 import '../providers/profile_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
@@ -12,6 +14,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/feedback/load_error_state.dart';
 import '../widgets/layout/moon_sky.dart';
+import 'home_dashboard.dart';
 import 'main_shell.dart';
 import 'setup_screen.dart';
 
@@ -74,12 +77,29 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
   late final AnimationController _ready = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 550));
 
-  /// The words fade and the moon glides to Home's place.
-  late final AnimationController _exit = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 850));
+  /// The hand-over, on the next route's own clock so the glide and the fade
+  /// cannot drift apart: [_restMs] standing still while the next screen is
+  /// built, [_glideMs] of the moon moving alone, then the fade.
+  static const _restMs = 180;
+  static const _glideMs = 800;
+  static const _fadeMs = 360;
+  PageRoute<void>? _next;
+  Animation<double>? get _handoff => _next?.animation;
 
-  late final Listenable _sky =
-      Listenable.merge([_intro, _wait, _drift, _ready, _exit]);
+  /// 0-1 along the hand-over. A new route spends its first frame offstage,
+  /// where its animation reads as finished (Flutter lays it out for heroes);
+  /// that is not an arrival.
+  double get _handoffValue {
+    final next = _next;
+    return next == null || next.offstage ? 0 : next.animation?.value ?? 0;
+  }
+
+  double get _exit =>
+      ((_handoffValue * (_restMs + _glideMs + _fadeMs) - _restMs) / _glideMs)
+          .clamp(0.0, 1.0);
+
+  Listenable get _sky =>
+      Listenable.merge([_intro, _wait, _drift, _ready, _handoff]);
 
   ui.FragmentShader? _shader;
   bool _reduced = false;
@@ -115,7 +135,6 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
     _wait.dispose();
     _drift.dispose();
     _ready.dispose();
-    _exit.dispose();
     _shader?.dispose();
     super.dispose();
   }
@@ -165,6 +184,9 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
     final auth = Provider.of<ProfileProvider>(context, listen: false);
     final tx = Provider.of<TransactionProvider>(context, listen: false);
     final wallets = Provider.of<WalletProvider>(context, listen: false);
+    // Null in tests that do not go on to Home.
+    final categories = Provider.of<CategoryProvider?>(context, listen: false);
+    final budgets = Provider.of<BudgetProvider?>(context, listen: false);
     Future<void> load() async {
       await auth.initialize();
       if (auth.isSetUp) {
@@ -173,7 +195,11 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
         await Future.wait([
           tx.fetchTransactions(auth.userId),
           wallets.fetch(auth.userId),
+          // What Home shows first, so it does not redraw as they come in.
+          if (categories != null) categories.fetchCustomCategories(auth.userId),
+          if (budgets != null) budgets.fetchBudget(auth.userId, DateTime.now()),
         ]);
+        HomeDashboard.primedUserId = auth.userId;
       }
     }
 
@@ -194,14 +220,15 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
     } else {
       setState(() => _toSetup = !auth.isSetUp);
       await _ready.forward();
-      if (!mounted) return;
-      await _exit.forward();
     }
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      _handoffRoute(CostlySplashScreen.handoffTarget(isSetUp: auth.isSetUp)),
-      (_) => false,
-    );
+    // Nothing the next screen would cover needs to keep moving.
+    _drift.stop();
+    _wait.stop();
+    final route =
+        _handoffRoute(CostlySplashScreen.handoffTarget(isSetUp: auth.isSetUp));
+    unawaited(Navigator.of(context).pushAndRemoveUntil(route, (_) => false));
+    if (!_reduced) setState(() => _next = route);
   }
 
   void _retry() {
@@ -211,16 +238,19 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
     unawaited(_loadAndEnter(Duration.zero));
   }
 
-  /// A plain fade: the moon is already in its place, so nothing may move.
-  /// With animations off it never moved, and the two moons just dissolve.
-  PageRouteBuilder<void> _handoffRoute(Widget page) => PageRouteBuilder<void>(
-        pageBuilder: (_, __, ___) => page,
-        transitionDuration: const Duration(milliseconds: 450),
-        transitionsBuilder: (_, animation, __, child) => FadeTransition(
-            opacity:
-                CurvedAnimation(parent: animation, curve: AppMotion.standard),
-            child: child),
-      );
+  /// With animations off the moon never moved, and the two just dissolve.
+  PageRouteBuilder<void> _handoffRoute(Widget page) {
+    final hold = _reduced ? 0 : _restMs + _glideMs;
+    return PageRouteBuilder<void>(
+      pageBuilder: (_, __, ___) => page,
+      transitionDuration: Duration(milliseconds: hold + _fadeMs),
+      transitionsBuilder: (_, animation, __, child) => _Arrival(
+        animation: animation,
+        from: hold / (hold + _fadeMs),
+        child: child,
+      ),
+    );
+  }
 
   /// Progress of one part of the build-up.
   double _phase(int startMs, int durationMs,
@@ -279,7 +309,7 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
               child: SafeArea(
                 top: false,
                 child: AnimatedBuilder(
-                  animation: Listenable.merge([_intro, _exit]),
+                  animation: Listenable.merge([_intro, _handoff]),
                   builder: (context, _) => _words(colors, dpr),
                 ),
               ),
@@ -302,14 +332,14 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
         // A slow turn that comes to rest where Home's surface starts.
         turn: MoonSky.openingTurn +
             0.10 * (1 - _phase(0, _introMs)) +
-            0.03 * (1 - AppMotion.morph.transform(_exit.value)),
-        exit: AppMotion.morph.transform(_exit.value),
+            0.03 * (1 - AppMotion.morph.transform(_exit)),
+        exit: AppMotion.morph.transform(_exit),
         setting: _toSetup,
       );
 
   /// The mark, the name and the tagline, then one quiet line at the foot.
   Widget _words(AppColors colors, double dpr) {
-    final gone = 1 - (_exit.value / 0.35).clamp(0.0, 1.0);
+    final gone = 1 - (_exit / 0.35).clamp(0.0, 1.0);
     Widget rise(double t, Widget child) => Opacity(
           opacity: t * gone,
           child: Transform.translate(
@@ -399,6 +429,71 @@ class _CostlySplashScreenState extends State<CostlySplashScreen>
       ],
     );
   }
+}
+
+/// The next screen's way in: built at once but unseen until [from], then faded
+/// in as one still picture, and only then set moving. So the glide never
+/// shares a frame with building it, and the fade draws a single image instead
+/// of the whole page each time.
+class _Arrival extends StatefulWidget {
+  const _Arrival(
+      {required this.animation, required this.from, required this.child});
+
+  final Animation<double> animation;
+  final double from;
+  final Widget child;
+
+  @override
+  State<_Arrival> createState() => _ArrivalState();
+}
+
+class _ArrivalState extends State<_Arrival> {
+  final _picture = SnapshotController(allowSnapshotting: true);
+  bool _arrived = false;
+  late final _fade = CurvedAnimation(
+      parent: widget.animation,
+      curve: Interval(widget.from, 1, curve: AppMotion.standard));
+
+  @override
+  void initState() {
+    super.initState();
+    widget.animation.addStatusListener(_onStatus);
+  }
+
+  void _onStatus(AnimationStatus status) {
+    // Offstage, on the first frame, it reads as completed too.
+    if (status != AnimationStatus.completed ||
+        _arrived ||
+        (ModalRoute.of(context)?.offstage ?? false)) {
+      return;
+    }
+    setState(() {
+      _arrived = true;
+      _picture.allowSnapshotting = false;
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.animation.removeStatusListener(_onStatus);
+    _fade.dispose();
+    _picture.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+        opacity: _fade,
+        child: SnapshotWidget(
+          controller: _picture,
+          mode: SnapshotMode.permissive,
+          // Unseen, so it must not take a tap either.
+          child: IgnorePointer(
+            ignoring: !_arrived,
+            child: TickerMode(enabled: _arrived, child: widget.child),
+          ),
+        ),
+      );
 }
 
 /// Stars, halo, moon and clouds, all through `MoonSky`'s own painting so they

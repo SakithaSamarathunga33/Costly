@@ -119,6 +119,10 @@ class _StaggeredColumnBodyState extends State<_StaggeredColumnBody>
   late List<Animation<double>> _itemAnims;
   late List<Animation<Offset>> _slideAnims;
 
+  /// Decided when first built: a page built while tickers are muted (Home,
+  /// under the splash) arrives whole instead of popping in piece by piece.
+  bool? _still;
+
   @override
   void initState() {
     super.initState();
@@ -165,7 +169,7 @@ class _StaggeredColumnBodyState extends State<_StaggeredColumnBody>
 
   @override
   Widget build(BuildContext context) {
-    if (noMotion(context)) {
+    if (_still ??= noMotion(context)) {
       return Column(
         crossAxisAlignment: widget.crossAxisAlignment,
         mainAxisAlignment: widget.mainAxisAlignment,
@@ -289,6 +293,7 @@ class FadeSlideIn extends StatefulWidget {
 
 class _FadeSlideInState extends State<FadeSlideIn>
     with SingleTickerProviderStateMixin {
+  bool? _still;
   AnimationController? _c;
   Animation<double>? _fade;
   Animation<Offset>? _slide;
@@ -296,7 +301,7 @@ class _FadeSlideInState extends State<FadeSlideIn>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_c != null || noMotion(context)) return;
+    if (_c != null || (_still ??= noMotion(context))) return;
     // Delay folded in as an Interval so there is no timer to cancel on dispose.
     final total = widget.delay + widget.duration;
     _c = AnimationController(vsync: this, duration: total)..forward();

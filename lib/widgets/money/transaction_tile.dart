@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app_animations.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
@@ -92,6 +93,7 @@ class _TransactionTileState extends State<TransactionTile>
     with SingleTickerProviderStateMixin {
   static const _enter = Duration(milliseconds: 280);
   AnimationController? _ctrl;
+  bool? _still; // see StaggeredColumn
   Animation<double>? _opacity;
   Animation<Offset>? _offset;
 
@@ -99,9 +101,7 @@ class _TransactionTileState extends State<TransactionTile>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final delay = widget.animationDelay;
-    if (_ctrl != null ||
-        delay == null ||
-        MediaQuery.disableAnimationsOf(context)) {
+    if (_ctrl != null || delay == null || (_still ??= noMotion(context))) {
       return;
     }
     // One controller, delay folded in as an Interval: no timers to leak.

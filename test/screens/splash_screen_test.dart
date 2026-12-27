@@ -171,4 +171,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(SetupScreen), findsOneWidget);
   });
+
+  testWidgets(
+      'the next screen is built at rest, and unseen until the glide ends',
+      (tester) async {
+    await pumpSplash(tester, _Profile()..failing = false);
+    var built = false;
+    for (var i = 0; i < 60 && !built; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      built = find.byType(SetupScreen).evaluate().isNotEmpty;
+    }
+    expect(built, isTrue);
+    double shown() => tester
+        .widget<FadeTransition>(find
+            .ancestor(
+                of: find.byType(SnapshotWidget),
+                matching: find.byType(FadeTransition))
+            .first)
+        .opacity
+        .value;
+    bool awake() =>
+        TickerMode.valuesOf(tester.element(find.byType(SetupScreen))).enabled;
+
+    await tester.pump(const Duration(milliseconds: 600));
+    expect((shown(), awake()), (0, false), reason: 'the moon glides alone');
+    expect(find.text('Get started').hitTestable(), findsNothing,
+        reason: 'a page nobody can see takes no taps');
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(shown(), greaterThan(0));
+    expect(awake(), isFalse, reason: 'a still picture while it fades in');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect((shown(), awake()), (1, true));
+    expect(find.text('Get started').hitTestable(), findsOneWidget);
+  });
 }

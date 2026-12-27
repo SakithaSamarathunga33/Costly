@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../theme/app_colors.dart';
@@ -225,70 +224,68 @@ class _GlassBottomNavState extends State<GlassBottomNav>
                             ClipRRect(
                               borderRadius:
                                   BorderRadius.circular(AppRadius.nav),
-                              child: BackdropFilter(
-                                filter:
-                                    ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                                child: Container(
-                                  height: GlassBottomNav._barHeight,
-                                  decoration: BoxDecoration(
-                                    color: colors.glassSurface,
-                                    borderRadius:
-                                        BorderRadius.circular(AppRadius.nav),
-                                    border:
-                                        Border.all(color: colors.glassStroke),
-                                    boxShadow: AppShadows.floating(colors),
-                                  ),
-                                  child: Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      _Pill(
-                                        left: left,
-                                        right: right,
+                              // No BackdropFilter: Home's sky never stops, so a blur
+                              // here was redone every frame and cost more than
+                              // everything else on the page together.
+                              child: Container(
+                                height: GlassBottomNav._barHeight,
+                                decoration: BoxDecoration(
+                                  color: colors.surface.withValues(alpha: 0.94),
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.nav),
+                                  border: Border.all(color: colors.glassStroke),
+                                  boxShadow: AppShadows.floating(colors),
+                                ),
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    _Pill(
+                                      left: left,
+                                      right: right,
+                                      progress: t,
+                                      colors: colors,
+                                    ),
+                                    if (!reduced && t < 1)
+                                      _Ripple(
+                                        center: toLefts[widget.currentIndex] +
+                                            toWidths[widget.currentIndex] / 2,
                                         progress: t,
-                                        colors: colors,
+                                        color: colors.lavender,
                                       ),
-                                      if (!reduced && t < 1)
-                                        _Ripple(
-                                          center: toLefts[widget.currentIndex] +
-                                              toWidths[widget.currentIndex] / 2,
-                                          progress: t,
-                                          color: colors.lavender,
+                                    for (var i = 0;
+                                        i < GlassBottomNav.tabs.length;
+                                        i++)
+                                      Positioned(
+                                        left: fromLefts[i] +
+                                            (toLefts[i] - fromLefts[i]) *
+                                                GlassBottomNav._ease
+                                                    .transform(t),
+                                        top: (GlassBottomNav._barHeight -
+                                                GlassBottomNav._itemHeight) /
+                                            2,
+                                        width: fromWidths[i] +
+                                            (toWidths[i] - fromWidths[i]) *
+                                                GlassBottomNav._ease
+                                                    .transform(t),
+                                        height: GlassBottomNav._itemHeight,
+                                        child: _Tab(
+                                          index: i,
+                                          active: i == widget.currentIndex,
+                                          // 0 while the pill is still arriving, 1
+                                          // once it has: drives the label reveal
+                                          // and the glyph pop.
+                                          progress: i == widget.currentIndex
+                                              ? t
+                                              : (i == _from ? 1 - t : 0),
+                                          justArrived:
+                                              i == widget.currentIndex &&
+                                                  !reduced,
+                                          colors: colors,
+                                          labelScaler: fits[i].$2,
+                                          onSelect: widget.onSelect,
                                         ),
-                                      for (var i = 0;
-                                          i < GlassBottomNav.tabs.length;
-                                          i++)
-                                        Positioned(
-                                          left: fromLefts[i] +
-                                              (toLefts[i] - fromLefts[i]) *
-                                                  GlassBottomNav._ease
-                                                      .transform(t),
-                                          top: (GlassBottomNav._barHeight -
-                                                  GlassBottomNav._itemHeight) /
-                                              2,
-                                          width: fromWidths[i] +
-                                              (toWidths[i] - fromWidths[i]) *
-                                                  GlassBottomNav._ease
-                                                      .transform(t),
-                                          height: GlassBottomNav._itemHeight,
-                                          child: _Tab(
-                                            index: i,
-                                            active: i == widget.currentIndex,
-                                            // 0 while the pill is still arriving, 1
-                                            // once it has: drives the label reveal
-                                            // and the glyph pop.
-                                            progress: i == widget.currentIndex
-                                                ? t
-                                                : (i == _from ? 1 - t : 0),
-                                            justArrived:
-                                                i == widget.currentIndex &&
-                                                    !reduced,
-                                            colors: colors,
-                                            labelScaler: fits[i].$2,
-                                            onSelect: widget.onSelect,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),

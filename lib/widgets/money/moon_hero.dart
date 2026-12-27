@@ -155,7 +155,14 @@ class MoonHero extends StatelessWidget {
           else
             TweenAnimationBuilder<double>(
               // Counts down from the whole budget as the moon wanes with it.
-              tween: Tween(begin: over ? 0 : b.limit, end: amount),
+              // Waits with it too, while the splash hands over.
+              tween: Tween(
+                  begin: over ? 0 : b.limit,
+                  end: TickerMode.valuesOf(context).enabled
+                      ? amount
+                      : over
+                          ? 0
+                          : b.limit),
               duration:
                   AppMotion.of(context, const Duration(milliseconds: 1600)),
               curve: Curves.easeInOutCubic,
