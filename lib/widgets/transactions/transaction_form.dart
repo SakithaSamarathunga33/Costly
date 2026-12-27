@@ -21,6 +21,7 @@ import '../inputs/app_text_field.dart';
 import '../inputs/category_editor_sheet.dart';
 import '../inputs/category_selector.dart';
 import '../inputs/fx_rate_sheet.dart';
+import '../inputs/menu_choice.dart';
 import '../inputs/wallet_picker.dart';
 import '../inputs/segmented_toggle.dart';
 import '../layout/app_bottom_sheet.dart';

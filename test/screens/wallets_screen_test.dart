@@ -11,6 +11,8 @@ import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/feedback/app_fab.dart';
 import 'package:expense_tracker/widgets/money/wallets_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -134,6 +136,53 @@ void main() {
     await tester.tap(find.text('Cash'));
     await tester.pumpAndSettle();
     expect(find.text('Edit wallet'), findsOneWidget);
+  });
+
+  // A short balance once left its row's delete button and chevron floating
+  // further left than a long one's, so the trailing column zig-zagged.
+  testWidgets('every row ends its delete and chevron on one column',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await w.add(
+        userId: 'u1',
+        name: 'Savings',
+        icon: 'savings',
+        color: 1,
+        openingBalance: 1234567.5);
+    await tester.pumpWidget(_app(tx, w, const WalletsScreen()));
+    await tester.pump(const Duration(seconds: 1));
+
+    for (final icon in [
+      Symbols.chevron_right_rounded,
+      Symbols.delete_rounded,
+    ]) {
+      final xs = tester
+          .widgetList(find.byIcon(icon))
+          .map((i) => tester.getTopRight(find.byWidget(i)).dx)
+          .toSet();
+      expect(xs, hasLength(1), reason: '$icon at $xs');
+    }
+  });
+
+  testWidgets('a long balance leaves the name readable on a 360px phone at 2x',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await w.add(
+        userId: 'u1',
+        name: 'Savings',
+        icon: 'savings',
+        color: 1,
+        openingBalance: 1234567.5);
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+      child: _app(tx, w, const WalletsScreen()),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+
+    final main = tester.renderObject<RenderParagraph>(find.text('Main'));
+    expect(main.didExceedMaxLines, isFalse, reason: 'name cut to "M…"');
   });
 
   testWidgets('deleting a wallet warns how many transfers will be deleted',

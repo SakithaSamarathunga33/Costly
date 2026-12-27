@@ -154,6 +154,14 @@ Rules worth knowing before touching colour:
   (`AppColors.budgetTone`), with a matching icon and status line.
 - Dark cards use a 1px border and no shadow; light cards get a lavender-tinted
   `0 10 30 -18`.
+- Popup menus (the pills' dropdowns, rows' ⋮ menus) take `popupMenuTheme` in
+  `AppTheme`: `surface`, `AppRadius.md` with a `border` hairline, no tint, a
+  soft shadow, opening under the button. Never style a `PopupMenuButton`
+  locally. Pick-one menus (month, This / Last Month, balance period, the add
+  sheet's date) build items with `menuChoice` (`lib/widgets/inputs/menu_choice.dart`):
+  a lavender check and the selected state on the current choice. The split
+  editor's `DropdownButton` sets the same surface and radius. Tests:
+  `test/theme/menu_theme_test.dart`.
 - Category tones are stored at their **Midnight** value (`kExpenseCategories`,
   `kColorPool`): ten vivid Tailwind-400 hues, one per category (purple, blue,
   orange, amber, emerald, indigo, rose, sky, pink, slate). Green stays on
@@ -227,7 +235,22 @@ in `pubspec.yaml`; it carries headings and every money figure. **Inter**
 is bundled the same way for body text, so there is no `google_fonts` dependency
 and no runtime font fetch. Money always uses
 `FontFeature.tabularFigures()` — `AppTypography.moneyStyle()` and
-`FinancialAmount` apply it for you.
+`FinancialAmount` apply it for you. `FinancialAmount` works in whole cents:
+with `showDecimals: false` it rounds like every other total (30,589.50 shows
+30,590, as the donut and Home do), and 12.999 is 13.00
+(`test/widgets/money/financial_amount_test.dart`). Charts drawn with
+`Sparkline` hold each curve segment between its two points (`sparklinePath`),
+so a flat run before a jump never dips under zero
+(`test/widgets/charts/sparkline_test.dart`). Its optional `onScrub` lets a
+horizontal drag inspect the line, after Revolut's graph drag (Open UI
+reference 1667894422, with Family's 1644004465): the nearest point
+(`sparklineIndexAt`) gets a guide line, a glowing dot and a haptic tick, and
+the caller swaps its header while the index is set (null on release). Home's
+`AuroraBalance` shows that point's balance with "On Wed, 16 Dec" in place of
+"Total balance" (never while the balance is hidden); Analytics' Expenses and
+Income tabs show that month's total with "October 2026" as the caption
+(`_figureFor`). Only labels that are always on screen change, so nothing moves
+under the finger.
 
 ### Receipts & Split Bills
 
@@ -257,7 +280,7 @@ Every account has at least one wallet. `WalletProvider.fetch` creates a default 
 - **Model:** `wallets` collection (`WalletModel`: name, `icon` = a `kIconPool` key, `color`, `openingBalance`, `isDefault`, optional `bank` = a `kSmsBanks` key and `account` = 1-4 last digits; `fromMap` drops unknown banks, `copyWith` takes `WalletModel.keep` so `null` unlinks). `TransactionModel.walletId`, `toWalletId`; `RecurringTransactionModel.walletId`.
 - **Transfers:** one row, `type 'transfer'`, `walletId` = from, `toWalletId` = to, `category 'Transfer'`. Every income/expense total filters on type and ignores them; running balances use `TransactionModel.signedAmount` (income +, expense −, transfer 0). Shown with `MoneyType.transfer` (no sign). `/transfer` (`TransferSheet`) creates and edits them; `EditTransactionScreen` hands transfer rows to it.
 - **Balances:** `walletBalance()` (`lib/utils/wallet_balance.dart`) = opening + income − expenses − transfers out + transfers in. The app total is `lifetimeBalance + WalletProvider.totalOpeningBalance`; Home's hero, `balanceSeries`, `balanceChangePercent` and the home widget take `openingBalance`.
-- **UI:** the add/edit sheet's Wallet pill (step 2, under the category grid) and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) is an Aurora page (the total balance as the header figure, a frosted Transfer action) with every wallet as a row in one grouped card (`BankLogo` or its tone tile, Default chip, delete button) and "N of 10 wallets" under it; it adds and edits through the category editor sheet's optional amount field. Any wallet but the last can be deleted: its rows and recurring templates move to `WalletProvider.deleteTarget` (the default, or the oldest other wallet when the default itself goes, which is then promoted) via `TransactionProvider.moveWalletRows` and `RecurringTransactionProvider.moveWalletTemplates`; a transfer that folds onto one wallet is deleted, and the confirm dialog counts those transfers. The default lives at the fixed doc id `{uid}_main`, and `fetch` demotes any extra default left by older data. Home shows `WalletsCard` (a sideways row of wallet cards) when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
+- **UI:** the add/edit sheet's Wallet pill (step 2, under the category grid) and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) is an Aurora page (the total balance as the header figure, a frosted Transfer action) with every wallet as a row in one grouped card (`BankLogo` or its tone tile, Default chip, delete button; name and balance split the row with `spaceBetween` so every delete and chevron line up, and past 1.3x text the balance moves under the name) and "N of 10 wallets" under it; it adds and edits through the category editor sheet's optional amount field. Any wallet but the last can be deleted: its rows and recurring templates move to `WalletProvider.deleteTarget` (the default, or the oldest other wallet when the default itself goes, which is then promoted) via `TransactionProvider.moveWalletRows` and `RecurringTransactionProvider.moveWalletTemplates`; a transfer that folds onto one wallet is deleted, and the confirm dialog counts those transfers. The default lives at the fixed doc id `{uid}_main`, and `fetch` demotes any extra default left by older data. Home shows `WalletsCard` (a sideways row of wallet cards) when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
 - **Out of scope:** per-wallet currencies, recurring transfers, wallets on goals or debts.
 
 ### Pay-Later Plans (Koko / Mintpay / Payzy)
@@ -415,6 +438,20 @@ contains `READ_SMS`. Dart gates on `smsReadingSupported` (`appFlavor ==
   `sms_scanned_until` past now. The list is `ListView.builder`. `alreadyBooked` flags a same-day, same-amount match. Add / ignore
   run with the screen's context: a row's own is unmounted by the time they
   finish. Home shows `SmsInboxCard` while items are pending.
+- **Moves between own wallets:** a debit alert in one linked wallet and a
+  credit of the same amount, same day and currency in another is the user's
+  own money moving, so it is one transfer, never an expense plus an income.
+  `transferMatch` (`lib/utils/sms_auto_add.dart`) pairs it with exactly one
+  pending alert or booked row (two candidates = no match); `bookTransfer`
+  writes the transfer, or turns the already-booked leg into it, and clears
+  both alerts. Auto-add does this with auto-addable alerts and `#sms` rows
+  only (a hand-entered row is never rewritten); a manual Add asks first
+  ("Move between your wallets?" → Book as transfer, or add as expense /
+  income). Both accounts must be wallets linked to their bank (with account
+  digits when they share a bank); a move to an unlinked account or cash stays
+  an expense. Tests: the `transferMatch` group in
+  `test/utils/sms_auto_add_test.dart` and the transfer case in
+  `test/widgets/sms_auto_adder_test.dart`.
 - **Ignore all:** the list header's button (2+ pending) ignores every pending
   item in one `setStatusMany` transaction; the toast's Undo is `restoreAll`.
 - **Wallet bank links:** the wallet editor (`showCategoryEditorSheet(...,
@@ -577,7 +614,10 @@ exits. A tab that uses a back press itself (closing search, leaving selection
 mode) calls `claimBack` from its own `PopScope` so the shell ignores it.
 
 Named route navigation lives in `main.dart`'s `generateRoute()`, with four
-transition styles:
+transition styles. Each builder takes the `RouteSettings` first: pages read
+their argument from `ModalRoute.of(context).settings` (the add sheet's
+`SmsDraft`), and a route built without them once opened Add from SMS empty
+(`test/routes_test.dart` checks every route keeps name and arguments):
 
 - `_sheetRoute` — add / edit transaction. **Non-opaque** so the screen behind
   stays mounted and `SheetScreen` can blur it; slides up + fades over 350ms. The scrim blur (here and in `showAppBottomSheet`) is sigma 6: chart sweeps can keep animating behind it, so it re-runs every frame.

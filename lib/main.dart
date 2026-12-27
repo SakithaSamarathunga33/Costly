@@ -49,71 +49,74 @@ import 'screens/categories_screen.dart';
 Route<dynamic>? generateRoute(RouteSettings settings) {
   switch (settings.name) {
     case '/splash_screen':
-      return _slideUpRoute(const CostlySplashScreen());
+      return _slideUpRoute(settings, const CostlySplashScreen());
     case '/home_dashboard':
-      return _fadeThroughRoute(const MainShell());
+      return _fadeThroughRoute(settings, const MainShell());
     case '/setup':
-      return _fadeRoute(const SetupScreen());
+      return _fadeRoute(settings, const SetupScreen());
     case '/add_expense':
-      return _sheetRoute(const AddExpenseScreen());
+      return _sheetRoute(settings, const AddExpenseScreen());
     case '/add_income':
-      return _sheetRoute(const AddIncomeScreen());
+      return _sheetRoute(settings, const AddIncomeScreen());
     case '/transfer':
-      return _sheetRoute(const TransferSheet());
+      return _sheetRoute(settings, const TransferSheet());
     case '/edit_transaction':
       // Pushed from Home's recent list with the TransactionModel as argument.
       // (It used to be unregistered, so tapping a recent row fell through to the splash.)
       final tx = settings.arguments;
       if (tx is TransactionModel) {
-        return _sheetRoute(EditTransactionScreen(transaction: tx));
+        return _sheetRoute(settings, EditTransactionScreen(transaction: tx));
       }
-      return _slideUpRoute(const MainShell());
+      return _slideUpRoute(settings, const MainShell());
     case '/transactions_history':
-      return _fadeThroughRoute(const MainShell(initialIndex: 1));
+      return _fadeThroughRoute(settings, const MainShell(initialIndex: 1));
     case '/analytics':
-      return _fadeThroughRoute(const MainShell(initialIndex: 2));
+      return _fadeThroughRoute(settings, const MainShell(initialIndex: 2));
     case '/profile':
-      return _fadeThroughRoute(const MainShell(initialIndex: 3));
+      return _fadeThroughRoute(settings, const MainShell(initialIndex: 3));
     case '/edit_profile':
-      return _slideUpRoute(const EditProfileScreen());
+      return _slideUpRoute(settings, const EditProfileScreen());
     case '/income_list':
-      return _slideUpRoute(const IncomeListScreen());
+      return _slideUpRoute(settings, const IncomeListScreen());
     case '/expense_list':
-      return _slideUpRoute(const ExpenseListScreen());
+      return _slideUpRoute(settings, const ExpenseListScreen());
     case '/category_transactions':
       final args = settings.arguments;
       if (args is CategoryTransactionsArgs) {
-        return _slideUpRoute(CategoryTransactionsScreen(args: args));
+        return _slideUpRoute(settings, CategoryTransactionsScreen(args: args));
       }
-      return _slideUpRoute(const MainShell());
+      return _slideUpRoute(settings, const MainShell());
     case '/budget_settings':
-      return _slideUpRoute(const BudgetSettingsScreen());
+      return _slideUpRoute(settings, const BudgetSettingsScreen());
     case '/recurring_transactions':
-      return _slideUpRoute(const RecurringTransactionsScreen());
+      return _slideUpRoute(settings, const RecurringTransactionsScreen());
     case '/savings_goals':
-      return _slideUpRoute(const SavingsGoalsScreen());
+      return _slideUpRoute(settings, const SavingsGoalsScreen());
     case '/debts':
       // Argument: the segment to open, e.g. 'paylater'.
-      return _slideUpRoute(DebtsScreen(
-          initialTab: settings.arguments as String? ?? 'owed_by_me'));
+      return _slideUpRoute(
+          settings,
+          DebtsScreen(
+              initialTab: settings.arguments as String? ?? 'owed_by_me'));
     case '/wallets':
-      return _slideUpRoute(const WalletsScreen());
+      return _slideUpRoute(settings, const WalletsScreen());
     case '/sms_inbox':
-      return _slideUpRoute(const SmsInboxScreen());
+      return _slideUpRoute(settings, const SmsInboxScreen());
     case '/categories':
-      return _slideUpRoute(const CategoriesScreen());
+      return _slideUpRoute(settings, const CategoriesScreen());
     case '/notification_settings':
-      return _slideUpRoute(const NotificationSettingsScreen());
+      return _slideUpRoute(settings, const NotificationSettingsScreen());
     default:
-      return _slideUpRoute(const CostlySplashScreen());
+      return _slideUpRoute(settings, const CostlySplashScreen());
   }
 }
 
 /// Modal sheet presented as a route: the screen underneath stays mounted so
 /// [SheetScreen] can blur it, and the card slides up with a fade (350ms
 /// easeOutQuart) per the motion spec.
-PageRouteBuilder<T> _sheetRoute<T>(Widget page) {
+PageRouteBuilder<T> _sheetRoute<T>(RouteSettings settings, Widget page) {
   return PageRouteBuilder<T>(
+    settings: settings,
     pageBuilder: (context, animation, secondaryAnimation) => page,
     opaque: false,
     barrierColor: Colors.transparent,
@@ -142,10 +145,11 @@ PageRouteBuilder<T> _sheetRoute<T>(Widget page) {
   );
 }
 
-PageRouteBuilder<T> _slideUpRoute<T>(Widget page) {
+PageRouteBuilder<T> _slideUpRoute<T>(RouteSettings settings, Widget page) {
   const duration = Duration(milliseconds: 320);
   const reverseDuration = Duration(milliseconds: 280);
   return PageRouteBuilder<T>(
+    settings: settings,
     pageBuilder: (context, animation, secondaryAnimation) => page,
     transitionDuration: duration,
     reverseTransitionDuration: reverseDuration,
@@ -185,8 +189,9 @@ PageRouteBuilder<T> _slideUpRoute<T>(Widget page) {
 /// Entry into the [MainShell] tabs (`/home_dashboard`, `/transactions_history`,
 /// `/analytics`, `/profile`): a 160ms fade with 8px of horizontal travel. Tab
 /// switches themselves happen inside the shell and never push a route.
-PageRouteBuilder<T> _fadeThroughRoute<T>(Widget page) {
+PageRouteBuilder<T> _fadeThroughRoute<T>(RouteSettings settings, Widget page) {
   return PageRouteBuilder<T>(
+    settings: settings,
     pageBuilder: (context, animation, secondaryAnimation) => page,
     transitionDuration: const Duration(milliseconds: 160),
     reverseTransitionDuration: const Duration(milliseconds: 140),
@@ -211,9 +216,10 @@ PageRouteBuilder<T> _fadeThroughRoute<T>(Widget page) {
   );
 }
 
-PageRouteBuilder<T> _fadeRoute<T>(Widget page) {
+PageRouteBuilder<T> _fadeRoute<T>(RouteSettings settings, Widget page) {
   const duration = Duration(milliseconds: 320);
   return PageRouteBuilder<T>(
+    settings: settings,
     pageBuilder: (context, animation, secondaryAnimation) => page,
     transitionDuration: duration,
     reverseTransitionDuration: duration,

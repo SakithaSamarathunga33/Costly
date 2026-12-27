@@ -6,6 +6,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../feedback/tappable.dart';
+import '../inputs/menu_choice.dart';
 import '../charts/sparkline.dart';
 import 'financial_amount.dart';
 import 'glass_stat_chip.dart';
@@ -44,17 +45,15 @@ class _PeriodDropdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = context.colors.textPrimary;
     return PopupMenuButton<BalancePeriod>(
-      initialValue: value,
       tooltip: 'Balance period',
-      position: PopupMenuPosition.under,
       onSelected: (p) {
         if (p == value) return;
         HapticFeedback.selectionClick();
         onChanged(p);
       },
-      itemBuilder: (_) => [
+      itemBuilder: (context) => [
         for (final p in BalancePeriod.values)
-          PopupMenuItem(value: p, child: Text(p.label)),
+          menuChoice(context, value: p, label: p.label, selected: p == value),
       ],
       // The pill stays ~30px tall; the transparent space around it makes
       // the tap target 44px.
@@ -95,7 +94,7 @@ class _PeriodDropdown extends StatelessWidget {
 /// Home's balance straight on the aurora, with no card: the figure counting
 /// up, the change against the period before, Income / Expenses as two glass
 /// chips and the balance line running edge to edge underneath.
-class AuroraBalance extends StatelessWidget {
+class AuroraBalance extends StatefulWidget {
   const AuroraBalance({
     super.key,
     required this.balance,
@@ -136,16 +135,59 @@ class AuroraBalance extends StatelessWidget {
   final double gutter;
 
   @override
+  State<AuroraBalance> createState() => _AuroraBalanceState();
+}
+
+class _AuroraBalanceState extends State<AuroraBalance> {
+  /// The chart point a finger is on (after Revolut's graph drag, Open UI
+  /// 1667894422), or null. While set, the figure is the balance then and the
+  /// label names the day; nothing scrubs while the balance is hidden.
+  int? _scrub;
+
+  /// When chart point [i] of [count] was measured: the end of its slice of
+  /// the period's window (`TransactionProvider.balanceSeries`).
+  static String _pointDay(BalancePeriod period, int i, int count) {
+    final window = period.window;
+    final at = DateTime.now()
+        .subtract(window)
+        .add(Duration(milliseconds: window.inMilliseconds * (i + 1) ~/ count));
+    return DateFormat(switch (period) {
+      BalancePeriod.week || BalancePeriod.month => 'EEE, d MMM',
+      _ => 'd MMM yyyy',
+    })
+        .format(at);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final balance = widget.balance;
+    final series = widget.series;
+    final period = widget.period;
+    final income = widget.income;
+    final expenses = widget.expenses;
+    final changePercent = widget.changePercent;
+    final changeCaption = widget.changeCaption;
+    final currencySymbol = widget.currencySymbol;
+    final hidden = widget.hidden;
+    final onToggleHidden = widget.onToggleHidden;
+    final gutter = widget.gutter;
+    final canScrub = !hidden && series.length >= 2;
+    // Hiding the balance (or the chart losing its points) mid-drag never
+    // sends a release; drop the point so it cannot reappear later.
+    if (!canScrub || (_scrub ?? 0) >= series.length) _scrub = null;
+    final at = _scrub;
+    final shown = at == null ? balance : series[at];
+    final day = at == null ? null : _pointDay(period, at, series.length);
     final colors = context.colors;
     final ink = colors.textPrimary;
     // Foreground at 75%, not textSecondary: the glow lowers textSecondary
     // to the edge of AA on the light theme (as on Profile's aurora card).
     final soft = ink.withValues(alpha: 0.75);
     final large = MediaQuery.textScalerOf(context).scale(16) / 16 > 1.3;
-    final dropdown = _PeriodDropdown(value: period, onChanged: onPeriodChanged);
-    final negative = balance < 0;
-    final formatted = AppMoneyFormat.currency(currencySymbol, balance.abs());
+    final dropdown =
+        _PeriodDropdown(value: period, onChanged: widget.onPeriodChanged);
+    final negative = shown < 0;
+    final formatted = AppMoneyFormat.currency(currencySymbol, shown.abs());
     String chip(double v) => hidden
         ? '$currencySymbol ••••'
         : AppMoneyFormat.currency(currencySymbol, v, decimalDigits: 0);
@@ -160,7 +202,7 @@ class AuroraBalance extends StatelessWidget {
             children: [
               // The figure's own label below already says "Total balance".
               ExcludeSemantics(
-                child: Text('Total balance',
+                child: Text(day == null ? 'Total balance' : 'On $day',
                     style: AppTypography.bodyMedium.copyWith(color: soft)),
               ),
               const SizedBox(height: 2),
@@ -173,7 +215,7 @@ class AuroraBalance extends StatelessWidget {
                           child: Semantics(
                             label: hidden
                                 ? 'Total balance, hidden'
-                                : 'Total balance, '
+                                : '${day == null ? 'Total balance' : 'Balance on $day'}, '
                                     '${negative ? 'minus ' : ''}$formatted',
                             excludeSemantics: true,
                             // Shrinks, never wraps: at 2x text the figure
@@ -190,9 +232,13 @@ class AuroraBalance extends StatelessWidget {
                                     )
                                   : TweenAnimationBuilder<double>(
                                       tween: Tween<double>(
-                                          begin: 0, end: balance.abs()),
-                                      duration: AppMotion.of(
-                                          context, AppMotion.cinematic),
+                                          begin: 0, end: shown.abs()),
+                                      // Follows a scrubbing finger at once,
+                                      // then eases back to today's balance.
+                                      duration: at != null
+                                          ? Duration.zero
+                                          : AppMotion.of(
+                                              context, AppMotion.cinematic),
                                       curve: AppMotion.standard,
                                       builder: (context, value, _) =>
                                           FinancialAmount(
@@ -278,7 +324,7 @@ class AuroraBalance extends StatelessWidget {
                         label: 'Income',
                         amount: '+${chip(income)}',
                         tone: colors.income,
-                        onTap: onIncomeTap,
+                        onTap: widget.onIncomeTap,
                       ),
                       GlassStatChip(
                         icon: Symbols.arrow_downward_rounded,
@@ -287,7 +333,7 @@ class AuroraBalance extends StatelessWidget {
                         label: 'Expenses',
                         amount: '−${chip(expenses)}',
                         tone: colors.expense,
-                        onTap: onExpensesTap,
+                        onTap: widget.onExpensesTap,
                       ),
                     ],
                   );
@@ -300,6 +346,11 @@ class AuroraBalance extends StatelessWidget {
         Sparkline(
           height: 64,
           strokeWidth: 2,
+          onScrub: canScrub
+              ? (i) {
+                  if (i != _scrub) setState(() => _scrub = i);
+                }
+              : null,
           values: series.length >= 2 ? series : [balance.abs(), balance.abs()],
           lineGradient: [colors.primary, colors.lavender],
           fillColor:

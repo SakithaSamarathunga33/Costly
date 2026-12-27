@@ -173,7 +173,6 @@ extension _DetailsAndPills on _TransactionFormState {
   Widget _datePill(BuildContext context, String dateLabel) {
     return PopupMenuButton<int>(
       tooltip: 'Date: $dateLabel',
-      position: PopupMenuPosition.under,
       onSelected: (v) {
         final now = DateTime.now();
         switch (v) {
@@ -185,11 +184,22 @@ extension _DetailsAndPills on _TransactionFormState {
             _pickDate();
         }
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 0, child: Text('Today')),
-        PopupMenuItem(value: 1, child: Text('Yesterday')),
-        PopupMenuItem(value: 2, child: Text('Pick date')),
-      ],
+      itemBuilder: (context) {
+        final now = DateTime.now();
+        bool on(DateTime d) =>
+            _date.year == d.year &&
+            _date.month == d.month &&
+            _date.day == d.day;
+        final today = on(now);
+        final yesterday = on(DateTime(now.year, now.month, now.day - 1));
+        return [
+          menuChoice(context, value: 0, label: 'Today', selected: today),
+          menuChoice(context,
+              value: 1, label: 'Yesterday', selected: yesterday),
+          menuChoice(context,
+              value: 2, label: 'Pick date', selected: !today && !yesterday),
+        ];
+      },
       child: _dropPill(context,
           icon: Symbols.calendar_today_rounded,
           text: dateLabel,

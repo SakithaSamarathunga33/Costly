@@ -39,8 +39,11 @@ extension _Incometab on _AnalyticsScreenState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _figure(context, income, _period(tx, hasRange),
-            income: true, trend: trend),
+        // Scrubbing the chart shows that month; no trend chip then.
+        switch (_figureFor(tx, income, _period(tx, hasRange), inc6)) {
+          (final amount, final caption) => _figure(context, amount, caption,
+              income: true, trend: _scrubMonth == null ? trend : null),
+        },
         const SizedBox(height: 20),
         _trendArea(context, inc6, tx.rollingSixMonthLabels, 'Income', money),
         if (sources.isNotEmpty) ...[

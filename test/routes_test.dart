@@ -90,6 +90,28 @@ void main() {
         isA<TransferSheet>());
   });
 
+  // The add sheet reads its SMS draft from ModalRoute settings; a route
+  // built without them dropped it, so Add from SMS opened an empty form.
+  test('every route keeps its name and arguments', () {
+    const names = [
+      '/add_expense',
+      '/add_income',
+      '/transfer',
+      '/edit_transaction',
+      '/home_dashboard',
+      '/setup',
+      '/sms_inbox',
+      '/debts',
+      '/nope',
+    ];
+    for (final name in names) {
+      final arg = name == '/debts' ? 'paylater' : tx;
+      final route = generateRoute(RouteSettings(name: name, arguments: arg))!;
+      expect(route.settings.name, name, reason: name);
+      expect(route.settings.arguments, same(arg), reason: name);
+    }
+  });
+
   testWidgets('/wallets opens the wallets screen', (tester) async {
     late BuildContext ctx;
     await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) {

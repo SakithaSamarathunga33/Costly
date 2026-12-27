@@ -55,6 +55,7 @@ class _Transactions extends TransactionService {
       date: date,
       tags: tags,
       walletId: walletId,
+      toWalletId: toWalletId,
     );
     added.add(t);
     return t;
@@ -62,6 +63,11 @@ class _Transactions extends TransactionService {
 }
 
 class _Wallets extends WalletService {
+  _Wallets({this.withBoc = false});
+
+  /// Adds a second linked wallet, BOC account 123.
+  final bool withBoc;
+
   @override
   Future<List<WalletModel>> getAll(String userId) async => [
         WalletModel(
@@ -76,6 +82,14 @@ class _Wallets extends WalletService {
             name: 'Pan Asia',
             bank: 'PABC',
             createdAt: DateTime(2026)),
+        if (withBoc)
+          WalletModel(
+              id: 'boc',
+              userId: userId,
+              name: 'BOC savings',
+              bank: 'BOC',
+              account: '123',
+              createdAt: DateTime(2026)),
       ];
 }
 
@@ -136,12 +150,15 @@ class _Setup {
 /// Two Pan Asia alerts (linked wallet) and one BOC alert (no wallet), all
 /// arriving after auto-add was turned on an hour ago.
 Future<_Setup> _setUp(WidgetTester tester,
-    {Map<String, Object> prefs = const {}, bool fail = false}) async {
+    {Map<String, Object> prefs = const {},
+    bool fail = false,
+    bool withBoc = false,
+    List<RawSms> Function(DateTime now, String dm, String hm)? sms}) async {
   final now = DateTime.now();
   final store = _MemoryInbox();
   final txService = _Transactions()..fail = fail;
   final tx = TransactionProvider(service: txService);
-  final wallets = WalletProvider(service: _Wallets());
+  final wallets = WalletProvider(service: _Wallets(withBoc: withBoc));
   late ProfileProvider profile;
   late SmsInboxProvider inbox;
   await tester.runAsync(() async {
@@ -165,18 +182,22 @@ Future<_Setup> _setUp(WidgetTester tester,
       supported: true,
       service: store,
       requestPermission: () async => true,
-      reader: (_) async => [
-        RawSms(
-            'PABC ALERTS',
-            'Yr A/C **2435 Debited  Rs. 1,380.00: [PRCR      CARAVAN FRESH - WELLAMPITIYA LK] on $dm $hm:00',
-            now),
-        RawSms(
-            'PABC ALERTS',
-            'Yr A/C **2435 Debited  Rs. 250.00: [PRCR      PHARMACY LK] on $dm $hm:30',
-            now.add(const Duration(seconds: 30))),
-        RawSms('BOC',
-            'POS/ATM Transaction Rs 100.00 From A/C No XXXXXXXXXX123.', now),
-      ],
+      reader: (_) async =>
+          sms?.call(now, dm, hm) ??
+          [
+            RawSms(
+                'PABC ALERTS',
+                'Yr A/C **2435 Debited  Rs. 1,380.00: [PRCR      CARAVAN FRESH - WELLAMPITIYA LK] on $dm $hm:00',
+                now),
+            RawSms(
+                'PABC ALERTS',
+                'Yr A/C **2435 Debited  Rs. 250.00: [PRCR      PHARMACY LK] on $dm $hm:30',
+                now.add(const Duration(seconds: 30))),
+            RawSms(
+                'BOC',
+                'POS/ATM Transaction Rs 100.00 From A/C No XXXXXXXXXX123.',
+                now),
+          ],
     );
     await inbox.load();
     await inbox.scan();
@@ -226,6 +247,33 @@ void main() {
     }
     expect(s.inbox.pending.single.bank, 'BOC', reason: 'no wallet linked');
     expect(s.notified, [2]);
+  });
+
+  // Moving money from Pan Asia to BOC sends two alerts: a debit and a
+  // credit. Both are the user's own wallets, so it is one transfer.
+  testWidgets('a debit and a credit between linked wallets book one transfer',
+      (tester) async {
+    final s = await _setUp(tester,
+        withBoc: true,
+        sms: (now, dm, hm) => [
+              RawSms(
+                  'PABC ALERTS',
+                  'Yr A/C **2435 Debited  Rs. 5,000.00: [CEFT TRANSFER LK] on $dm $hm:00',
+                  now),
+              RawSms(
+                  'BOC',
+                  'Online Transfer Credit Rs 5,000.00 To A/C No XXXXXXXXXX123. Balance available Rs 7286.93',
+                  now.add(const Duration(minutes: 1))),
+            ]);
+    await _pumpAdder(tester, s);
+
+    final t = s.txService.added.single;
+    expect(t.type, 'transfer', reason: 'not an expense plus an income');
+    expect(t.amount, 5000);
+    expect(t.walletId, 'pabc');
+    expect(t.toWalletId, 'boc');
+    expect(t.tags, [kSmsAutoTag]);
+    expect(s.inbox.pending, isEmpty, reason: 'both alerts cleared');
   });
 
   testWidgets('a failed write stops the pass instead of retrying in a loop',

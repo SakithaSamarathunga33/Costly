@@ -403,11 +403,6 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
       tooltip: 'More options for ${goal.name}',
       icon: Icon(Symbols.more_vert_rounded,
           size: 20, color: colors.textSecondary),
-      color: colors.surface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          side: BorderSide(color: colors.border)),
       onSelected: (v) async {
         if (v != 'delete') return;
         final provider = context.read<SavingsGoalProvider>();

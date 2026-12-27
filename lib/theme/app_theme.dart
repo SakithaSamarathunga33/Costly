@@ -81,6 +81,26 @@ class AppTheme {
             borderRadius: BorderRadius.circular(AppRadius.xl)),
         elevation: 0,
       ),
+      // Every popup menu (the pills' dropdowns, the rows' ⋮ menus): the card
+      // surface, the input radius and a hairline edge, opening under its
+      // button, instead of Material's square, tinted grey default.
+      popupMenuTheme: PopupMenuThemeData(
+        color: c.surface,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: c.isDark
+            ? Colors.black.withValues(alpha: 0.6)
+            : c.primary.withValues(alpha: 0.25),
+        elevation: 8,
+        position: PopupMenuPosition.under,
+        menuPadding: const EdgeInsets.symmetric(vertical: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: BorderSide(color: c.border),
+        ),
+        textStyle: AppTypography.bodyMedium.copyWith(color: c.textPrimary),
+        labelTextStyle: WidgetStatePropertyAll(
+            AppTypography.bodyMedium.copyWith(color: c.textPrimary)),
+      ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,

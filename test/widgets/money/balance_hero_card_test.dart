@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/charts/sparkline.dart';
 import 'package:expense_tracker/widgets/money/balance_hero_card.dart';
 
 void main() {
@@ -27,6 +28,59 @@ void main() {
       ));
       await tester.pumpAndSettle();
     }
+
+    // After Revolut's graph drag (Open UI 1667894422): the figure follows
+    // the finger and the label names the day; release restores both.
+    testWidgets('scrubbing the chart shows the balance on that day',
+        (tester) async {
+      await pump(tester);
+      final chart = tester.getRect(find.byType(Sparkline));
+      final g =
+          await tester.startGesture(chart.centerLeft + const Offset(2, 0));
+      await g.moveBy(const Offset(20, 0));
+      await tester.pump();
+      expect(find.textContaining(RegExp(r'^On ')), findsOneWidget);
+      expect(find.text('Total balance'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp(r'^Balance on .*, Rs 270,000$')),
+          findsOneWidget);
+
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Total balance'), findsOneWidget);
+      expect(
+          find.bySemanticsLabel('Total balance, Rs 286,450'), findsOneWidget);
+    });
+
+    testWidgets('hiding mid-drag drops the point; showing again is today',
+        (tester) async {
+      await pump(tester);
+      final chart = tester.getRect(find.byType(Sparkline));
+      final g =
+          await tester.startGesture(chart.centerLeft + const Offset(2, 0));
+      await g.moveBy(const Offset(20, 0));
+      await tester.pump();
+      expect(find.textContaining(RegExp(r'^On ')), findsOneWidget);
+
+      await pump(tester, hidden: true); // no release ever reaches the chart
+      await pump(tester);
+      expect(find.text('Total balance'), findsOneWidget);
+      expect(
+          find.bySemanticsLabel('Total balance, Rs 286,450'), findsOneWidget);
+      await g.up();
+    });
+
+    testWidgets('a hidden balance is never revealed by scrubbing',
+        (tester) async {
+      await pump(tester, hidden: true);
+      final chart = tester.getRect(find.byType(Sparkline));
+      final g =
+          await tester.startGesture(chart.centerLeft + const Offset(2, 0));
+      await g.moveBy(const Offset(20, 0));
+      await tester.pump();
+      expect(find.textContaining(RegExp(r'^On ')), findsNothing);
+      expect(find.textContaining('270,000'), findsNothing);
+      await g.up();
+    });
 
     testWidgets('signs the income and expense chips and shows the change',
         (tester) async {

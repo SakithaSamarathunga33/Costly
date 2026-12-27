@@ -170,7 +170,8 @@ class WalletsScreen extends StatelessWidget {
     if (after != null) {
       try {
         await wallets.update(after.copyWith(
-            openingBalance: openingForBalance(kept, after, tx.allTransactions)));
+            openingBalance:
+                openingForBalance(kept, after, tx.allTransactions)));
       } catch (e) {
         error = '"${w.name}" deleted, but "${target.name}" now shows its '
             'transactions too. Tap it to set its current balance.';
@@ -343,6 +344,40 @@ class _WalletRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final nameLine = Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.labelLarge.copyWith(
+                fontWeight: FontWeight.w600, color: colors.textPrimary)),
+        if (isDefault)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color:
+                  colors.primary.withValues(alpha: colors.isDark ? 0.18 : 0.10),
+              borderRadius: BorderRadius.circular(AppRadius.full),
+            ),
+            child: Text('Default',
+                style:
+                    AppTypography.labelSmall.copyWith(color: colors.lavender)),
+          ),
+      ],
+    );
+    Widget balanceText(Alignment alignment) => FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: alignment,
+          child: Text(
+            walletMoney(currencySymbol, balance),
+            style: AppTypography.moneyStyle(MoneySize.body).copyWith(
+                fontWeight: FontWeight.w700, color: colors.textPrimary),
+          ),
+        );
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -360,46 +395,29 @@ class _WalletRow extends StatelessWidget {
                   _tile(colors, getCategoryIcon(iconKey),
                       colors.categoryTone(Color(colorValue))),
                 const SizedBox(width: 14),
+                // Past 1.3x text the balance moves under the name, so the
+                // name is never squeezed to "M…" (as the Analytics legend
+                // stacks). Otherwise name and balance split the room and
+                // spaceBetween keeps a short balance's spare room between
+                // them, so every row's delete and chevron line up.
                 Expanded(
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.labelLarge.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.textPrimary)),
-                      if (isDefault)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: colors.primary
-                                .withValues(alpha: colors.isDark ? 0.18 : 0.10),
-                            borderRadius: BorderRadius.circular(AppRadius.full),
-                          ),
-                          child: Text('Default',
-                              style: AppTypography.labelSmall
-                                  .copyWith(color: colors.lavender)),
+                  child: stacked
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            nameLine,
+                            const SizedBox(height: 2),
+                            balanceText(Alignment.centerLeft),
+                          ],
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(child: nameLine),
+                            const SizedBox(width: 8),
+                            Flexible(child: balanceText(Alignment.centerRight)),
+                          ],
                         ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      walletMoney(currencySymbol, balance),
-                      style: AppTypography.moneyStyle(MoneySize.body).copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: colors.textPrimary),
-                    ),
-                  ),
                 ),
                 if (onDelete != null)
                   Tappable(

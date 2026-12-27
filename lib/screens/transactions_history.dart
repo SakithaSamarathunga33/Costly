@@ -23,6 +23,7 @@ import '../widgets/feedback/load_error_state.dart';
 import '../widgets/feedback/skeleton_loader.dart';
 import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/active_filter_banner.dart';
+import '../widgets/inputs/menu_choice.dart';
 import '../widgets/inputs/search_field.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_top_bar.dart';
@@ -546,8 +547,10 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                             ),
                           ),
                           Text(
-                            'All your income and expenses',
-                            maxLines: 1,
+                            // Short enough to fit beside three buttons; wraps
+                            // rather than cuts off at large text.
+                            'Your income and expenses',
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             // 75% ink, not textSecondary: AA on the aurora.
                             style: AppTypography.bodyMedium.copyWith(
@@ -641,23 +644,26 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
         children: [
           PopupMenuButton<DateTime>(
             tooltip: 'Month: $label',
-            position: PopupMenuPosition.under,
             onSelected: p.setSelectedMonth,
-            itemBuilder: (_) => [
+            itemBuilder: (context) => [
               for (final d in months)
-                PopupMenuItem(
-                    value: d, child: Text(DateFormat('MMMM yyyy').format(d))),
+                menuChoice(context,
+                    value: d,
+                    label: DateFormat('MMMM yyyy').format(d),
+                    selected: d.year == p.selectedMonth.year &&
+                        d.month == p.selectedMonth.month),
             ],
             child: _pill(label,
                 icon: Symbols.calendar_month_rounded, ink: colors.textPrimary),
           ),
           PopupMenuButton<int>(
             tooltip: 'Jump to month',
-            position: PopupMenuPosition.under,
             onSelected: (i) => p.setSelectedMonth(months[i]),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 0, child: Text('This Month')),
-              PopupMenuItem(value: 1, child: Text('Last Month')),
+            itemBuilder: (context) => [
+              menuChoice(context,
+                  value: 0, label: 'This Month', selected: ago == 0),
+              menuChoice(context,
+                  value: 1, label: 'Last Month', selected: ago == 1),
             ],
             child: _pill(
                 switch (ago) {

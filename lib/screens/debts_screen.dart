@@ -508,11 +508,6 @@ class _DebtRow extends StatelessWidget {
                   tooltip: 'More options for ${debt.name}',
                   icon: Icon(Symbols.more_vert_rounded,
                       size: 20, color: colors.textSecondary),
-                  color: colors.surface,
-                  surfaceTintColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      side: BorderSide(color: colors.border)),
                   onSelected: (v) {
                     if (v == 'delete') onDelete();
                   },

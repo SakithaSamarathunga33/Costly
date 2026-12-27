@@ -38,8 +38,12 @@ extension _Expensestab on _AnalyticsScreenState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _figure(context, total, _period(tx, hasRange),
-            income: false, trend: trend),
+        // Scrubbing the chart shows that month; no trend chip then.
+        switch (_figureFor(tx, total, _period(tx, hasRange),
+            tx.rollingSixMonthExpenseTotals)) {
+          (final amount, final caption) => _figure(context, amount, caption,
+              income: false, trend: _scrubMonth == null ? trend : null),
+        },
         const SizedBox(height: 20),
         _trendArea(context, tx.rollingSixMonthExpenseTotals,
             tx.rollingSixMonthLabels, 'Spending', money),

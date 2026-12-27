@@ -66,10 +66,12 @@ class FinancialAmount extends StatelessWidget {
     final main = color ?? colors.textPrimary;
     final muted = mutedColor ?? main.withValues(alpha: 0.55);
 
-    final abs = amount.abs();
-    final whole = AppMoneyFormat.grouped(abs.truncate());
-    final cents =
-        ((abs - abs.truncate()) * 100).round().toString().padLeft(2, '0');
+    // Whole cents first, so 12.999 is 13.00 (not "12.100") and a figure
+    // without decimals rounds like every other total (30,589.50 → 30,590).
+    final allCents = (amount.abs() * 100).round();
+    final whole = AppMoneyFormat.grouped(
+        showDecimals ? allCents ~/ 100 : amount.abs().round());
+    final cents = (allCents % 100).toString().padLeft(2, '0');
 
     TextStyle g(double s, FontWeight w, Color c, double tracking) => TextStyle(
           fontFamily: AppTypography.headingFamily,

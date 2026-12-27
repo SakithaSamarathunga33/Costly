@@ -130,6 +130,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('scrubbing the trend shows that month, release restores it',
+      (tester) async {
+    // The figure's own label (it merges into a larger node when read out).
+    Finder figure(String label) => find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == label);
+    await pump(tester);
+    final chart = tester.getRect(find.byType(Sparkline));
+    final sel = tx.selectedMonth;
+    final g = await tester.startGesture(chart.centerLeft + const Offset(2, 0));
+    // Past the drag threshold, still nearest the first of six points.
+    await g.moveBy(const Offset(20, 0));
+    await tester.pump();
+    // The oldest of the six months: nothing spent, named in the caption.
+    expect(
+        find.text(
+            DateFormat('MMMM yyyy').format(DateTime(sel.year, sel.month - 5))),
+        findsOneWidget);
+    expect(figure(r'$ 0'), findsOneWidget);
+    expect(find.text('This month'), findsNothing);
+
+    await g.up();
+    await tester.pump();
+    expect(find.text('This month'), findsOneWidget);
+    expect(figure(r'minus $ 200'), findsOneWidget);
+  });
+
   testWidgets('a row shows its share when Percentage is on', (tester) async {
     await pump(tester);
     expect(find.textContaining('%'), findsNothing);

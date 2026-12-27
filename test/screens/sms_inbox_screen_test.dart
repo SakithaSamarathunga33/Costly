@@ -1,4 +1,7 @@
+import 'package:expense_tracker/main.dart' show generateRoute;
 import 'package:expense_tracker/models/sms_item.dart';
+import 'package:expense_tracker/providers/budget_provider.dart';
+import 'package:expense_tracker/providers/category_provider.dart';
 import 'package:expense_tracker/providers/profile_provider.dart';
 import 'package:expense_tracker/providers/sms_inbox_provider.dart';
 import 'package:expense_tracker/providers/transaction_provider.dart';
@@ -59,7 +62,8 @@ void main() {
   Future<void> pumpScreen(WidgetTester tester,
       {double textScale = 1,
       String bocAmount = '100.00',
-      double? lkrRate = 0.0033}) async {
+      double? lkrRate = 0.0033,
+      bool realRoutes = false}) async {
     // A profile with no user is in USD, so these LKR alerts are foreign.
     SharedPreferences.setMockInitialValues({
       'sms_enabled': true,
@@ -97,35 +101,39 @@ void main() {
         ChangeNotifierProvider(create: (_) => TransactionProvider()),
         ChangeNotifierProvider.value(value: inbox),
         ChangeNotifierProvider(create: (_) => WalletProvider()),
+        ChangeNotifierProvider(create: (_) => CategoryProvider()),
+        ChangeNotifierProvider(create: (_) => BudgetProvider()),
       ],
       child: MediaQuery(
         data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
         child: MaterialApp(
           theme: AppTheme.dark,
           home: const SmsInboxScreen(),
-          onGenerateRoute: (settings) => MaterialPageRoute(
-            builder: (ctx) {
-              pushedDraft = settings.arguments;
-              return Scaffold(
-                body: TextButton(
-                  onPressed: () => Navigator.pop(
-                    ctx,
-                    TransactionFormResult(
-                      title: 'CARAVAN FRESH',
-                      amount: 1380,
-                      type: 'expense',
-                      category: 'Food',
-                      date: DateTime.now(),
-                      notes: '',
-                      tags: const [],
-                      walletId: 'w1',
-                    ),
+          onGenerateRoute: realRoutes
+              ? generateRoute
+              : (settings) => MaterialPageRoute(
+                    builder: (ctx) {
+                      pushedDraft = settings.arguments;
+                      return Scaffold(
+                        body: TextButton(
+                          onPressed: () => Navigator.pop(
+                            ctx,
+                            TransactionFormResult(
+                              title: 'CARAVAN FRESH',
+                              amount: 1380,
+                              type: 'expense',
+                              category: 'Food',
+                              date: DateTime.now(),
+                              notes: '',
+                              tags: const [],
+                              walletId: 'w1',
+                            ),
+                          ),
+                          child: const Text('save'),
+                        ),
+                      );
+                    },
                   ),
-                  child: const Text('save'),
-                ),
-              );
-            },
-          ),
         ),
       ),
     ));
@@ -178,6 +186,24 @@ void main() {
         await inbox
             .walletFor(store.items.values.firstWhere((i) => i.bank == 'PABC')),
         'w1');
+  });
+
+  // Through the app's own routes, not a stub: the real sheet route once
+  // dropped its arguments, so the form opened empty.
+  testWidgets('Add fills the real add sheet with the alert', (tester) async {
+    await pumpScreen(tester, realRoutes: true);
+    await tester.ensureVisible(find.text('CARAVAN FRESH - WELLAMPITIYA'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CARAVAN FRESH - WELLAMPITIYA'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Transaction'), findsOneWidget);
+    // The amount card draws whole and cents apart: "4" ".55".
+    expect(find.text('4'), findsWidgets);
+    expect(find.text('.55'), findsOneWidget);
+    final note = tester.widget<EditableText>(find.byType(EditableText));
+    expect(note.controller.text, 'CARAVAN FRESH - WELLAMPITIYA');
+    expect(find.textContaining('LKR 1,380.00 at'), findsOneWidget);
   });
 
   testWidgets('a foreign alert asks for the rate once, then converts',

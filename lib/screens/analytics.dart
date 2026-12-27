@@ -49,6 +49,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   /// Donut centre: the total (false) or the top category's share (true).
   bool _percent = false;
 
+  /// The month a finger is on in the six-month chart (0 = oldest), or null.
+  /// While set, the tab's total and caption show that month.
+  int? _scrubMonth;
+
   /// `setState` for the tab extensions in the part files, which may not call
   /// the protected member directly.
   void _update(VoidCallback change) => setState(change);
@@ -179,7 +183,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     SegmentOption(_Tab.trends, 'Trends'),
                   ],
                   value: _tab,
-                  onChanged: (t) => setState(() => _tab = t),
+                  // A finger still on the old tab's chart never sends its
+                  // release, so the scrubbed month is dropped here.
+                  onChanged: (t) => setState(() {
+                    _tab = t;
+                    _scrubMonth = null;
+                  }),
                 ),
                 const SizedBox(height: 20),
                 // Tab bodies cross-fade and shift 8px instead of sliding.
@@ -307,6 +316,19 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
+  /// The total and caption of a tab's figure: [total] over [period], or the
+  /// month the chart is being scrubbed on ([six] is that chart's values).
+  (double, String) _figureFor(
+      TransactionProvider tx, double total, String period, List<double> six) {
+    final i = _scrubMonth;
+    if (i == null || i >= six.length) return (total, period);
+    final m = tx.selectedMonth;
+    return (
+      six[i],
+      DateFormat('MMMM yyyy').format(DateTime(m.year, m.month - (5 - i))),
+    );
+  }
+
   /// "This month", the month being viewed, or the custom range: what the
   /// totals on this screen cover.
   String _period(TransactionProvider tx, bool hasRange) => hasRange
@@ -319,6 +341,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   /// sheet, with the month under each point.
   Widget _trendArea(BuildContext context, List<double> values,
       List<String> labels, String what, String Function(double) money) {
+    void scrub(int? i) {
+      if (i != _scrubMonth) _update(() => _scrubMonth = i);
+    }
+
     final colors = context.colors;
     return Column(
       children: [
@@ -326,6 +352,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           height: 96,
           strokeWidth: 2.5,
           values: values.length >= 2 ? values : [0, 0],
+          onScrub: values.length >= 2 ? scrub : null,
           lineGradient: [colors.primary, colors.lavender],
           fillColor:
               colors.lavender.withValues(alpha: colors.isDark ? 0.2 : 0.26),

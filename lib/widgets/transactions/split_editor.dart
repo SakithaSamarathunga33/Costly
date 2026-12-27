@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../utils/money_input.dart';
 import '../../utils/split.dart';
@@ -104,6 +105,9 @@ class _SplitEditorState extends State<SplitEditor> {
                 Expanded(
                   child: DropdownButton<String>(
                     isExpanded: true,
+                    // Same surface and radius as the app's popup menus.
+                    dropdownColor: context.colors.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                     value:
                         widget.options.any((o) => o.name == _rows[i].category)
                             ? _rows[i].category

@@ -495,10 +495,6 @@ class _RecurringTile extends StatelessWidget {
                   tooltip: 'More options for ${item.title}',
                   icon: Icon(Symbols.more_vert_rounded,
                       size: 21, color: colors.textSecondary),
-                  color: colors.surface,
-                  surfaceTintColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
                   onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
                   itemBuilder: (_) => [
                     PopupMenuItem(
