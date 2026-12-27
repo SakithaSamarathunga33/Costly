@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +15,7 @@ import '../utils/constants.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/tappable.dart';
+import '../widgets/inputs/app_switch.dart';
 import '../widgets/inputs/app_text_field.dart';
 import '../widgets/inputs/currency_list.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
@@ -20,6 +23,7 @@ import '../widgets/layout/app_scaffold.dart' show kContentMaxWidth;
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_top_bar.dart' show CircleIconButton;
 import '../widgets/layout/aurora_backdrop.dart';
+import '../widgets/layout/moonrise.dart';
 import 'data_actions.dart';
 
 const _kStepCount = 3;
@@ -130,7 +134,7 @@ class _SetupScreenState extends State<SetupScreen> {
 
   List<Widget> _actions() => switch (_step) {
         0 => [
-            AppButton(label: 'Continue', onPressed: () => _goTo(1)),
+            AppButton(label: 'Get started', onPressed: () => _goTo(1)),
             const SizedBox(height: 8),
             AppButton(
               label: 'Restore from a backup',
@@ -162,13 +166,31 @@ class _SetupScreenState extends State<SetupScreen> {
         backgroundColor: colors.background,
         body: Stack(
           children: [
-            // The aurora artwork fills the top and fades into the page; its
-            // own foot is the background colour, so no seam shows.
-            const Positioned(
+            // The sky fills the top and melts into the page.
+            Positioned(
               top: 0,
               left: 0,
               right: 0,
-              child: AspectRatio(aspectRatio: 4 / 5, child: AuroraBackdrop()),
+              child: AspectRatio(
+                aspectRatio: 4 / 5,
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        // The later steps have text over the clouds.
+                        colors.background
+                            .withValues(alpha: _step == 0 ? 0 : 0.55),
+                        colors.background,
+                      ],
+                      stops: const [0.45, 0.98],
+                    ),
+                  ),
+                  child: const AuroraBackdrop(),
+                ),
+              ),
             ),
             SafeArea(
               child: Center(
@@ -190,6 +212,8 @@ class _SetupScreenState extends State<SetupScreen> {
                             switchOutCurve: AppMotion.standard,
                             layoutBuilder: (current, previous) => Stack(
                               alignment: Alignment.topCenter,
+                              // The first step's moon runs edge to edge.
+                              clipBehavior: Clip.none,
                               children: [
                                 // The outgoing step fades out silently.
                                 for (final old in previous)
@@ -426,23 +450,21 @@ class _IntroStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    final width = MediaQuery.sizeOf(context).width.clamp(0.0, kContentMaxWidth);
+    // Shorter screens show less of the moon rather than push the text away.
+    final scene = math.min(width, MediaQuery.sizeOf(context).height * 0.52);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Heading(
-          title: 'Your money stays on this phone',
-          subtitle:
-              'Everything you enter is saved on this device and nowhere else.',
+        SizedBox(height: scene * 0.06),
+        SizedBox(
+          height: Moonrise.heightFor(scene),
+          child: OverflowBox(maxWidth: width, child: Moonrise(width: scene)),
         ),
-        _Emblem(Symbols.smartphone_rounded),
-        _Group([
-          _Point(Symbols.no_accounts_rounded, 'No account, no sign-in',
-              'Open the app and start. There is nothing to remember.'),
-          _Point(Symbols.cloud_off_rounded, 'Nothing goes to a server',
-              'Costly has no internet access, so your records stay here.'),
-          _Point(Symbols.photo_library_rounded, 'Photos stay here too',
-              'Receipts and your profile picture are kept with your records.'),
-        ]),
+        const _Heading(
+          title: 'Welcome to Costly',
+          subtitle: 'Your money stays on this phone. No account, no servers.',
+        ),
       ],
     );
   }
@@ -575,7 +597,7 @@ class _DetailsStep extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Switch(value: locked, onChanged: (_) => onToggleLock()),
+                    AppSwitch(value: locked, onChanged: (_) => onToggleLock()),
                   ],
                 ),
               ),

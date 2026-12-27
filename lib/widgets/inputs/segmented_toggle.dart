@@ -31,8 +31,7 @@ class SegmentedToggle<T> extends StatelessWidget {
     this.filled = false,
   });
 
-  /// Brand-tint thumb (`primaryContainer`) with lavender text (Activity's
-  /// All / Income / Expenses).
+  /// A violet pill thumb with white text (every page's own switcher).
   final bool filled;
 
   final List<SegmentOption<T>> options;
@@ -52,7 +51,8 @@ class SegmentedToggle<T> extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: colors.isDark ? colors.background : colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(AppRadius.button),
+        borderRadius:
+            BorderRadius.circular(filled ? AppRadius.full : AppRadius.button),
         border: Border.all(color: colors.border),
       ),
       // StackFit.expand, or the label row keeps its intrinsic height and the
@@ -73,7 +73,7 @@ class SegmentedToggle<T> extends StatelessWidget {
                 duration: AppMotion.of(context, AppMotion.smooth),
                 decoration: BoxDecoration(
                   color: filled
-                      ? colors.primaryContainer
+                      ? colors.primary
                       : tint == null
                           ? thumb
                           : Color.alphaBlend(
@@ -84,7 +84,8 @@ class SegmentedToggle<T> extends StatelessWidget {
                       ? null
                       : Border.all(
                           color: tint.withValues(alpha: 0.18), width: 1),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderRadius: BorderRadius.circular(
+                      filled ? AppRadius.full : AppRadius.sm),
                   boxShadow: [
                     BoxShadow(
                       color: colors.isDark
@@ -130,20 +131,23 @@ class SegmentedToggle<T> extends StatelessWidget {
                           const SizedBox(width: 6),
                         ],
                         Flexible(
-                          child: Text(
-                            o.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.labelMedium.copyWith(
-                              fontSize: 14,
-                              fontWeight: o.value == value
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                              color: o.value == value
-                                  ? (filled
-                                      ? colors.lavender
-                                      : (o.iconColor ?? colors.textPrimary))
-                                  : colors.textSecondary,
+                          // Shrinks at large text; "Expen…" says nothing.
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              o.label,
+                              maxLines: 1,
+                              style: AppTypography.labelMedium.copyWith(
+                                fontSize: 14,
+                                fontWeight: o.value == value
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: o.value == value
+                                    ? (filled
+                                        ? Colors.white
+                                        : (o.iconColor ?? colors.textPrimary))
+                                    : colors.textSecondary,
+                              ),
                             ),
                           ),
                         ),

@@ -33,6 +33,56 @@ class MoonSky extends StatefulWidget {
   /// splash. A test that wants to see the moon awaits it in real time.
   static Future<void> preload() => _Art.load();
 
+  /// Null until [preload] is done. The caller disposes it.
+  static ui.FragmentShader? shader() => _Art.ready?.program.fragmentShader();
+
+  /// The lit rim's own glow, on the left; it goes with the light.
+  static void paintGlow(
+      Canvas canvas, Rect moon, double lit, AppColors colors) {
+    final glow =
+        moon.shift(Offset(-moon.width * 0.05, 0)).inflate(moon.width * 0.096);
+    canvas.drawCircle(
+      glow.center,
+      glow.width / 2,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            for (final a in [0.0, 0.62, 0.2, 0.0])
+              (colors.isDark ? const Color(0xFFCDB8FF) : Colors.white)
+                  .withValues(alpha: a * math.min(1, lit * 3)),
+          ],
+          stops: const [0.70, 0.80, 0.88, 1],
+        ).createShader(glow),
+    );
+  }
+
+  static void paintMoon(Canvas canvas, Rect moon, ui.FragmentShader shader,
+      double lit, double turn, AppColors colors,
+      {bool onPage = false}) {
+    final dark = colors.isDark;
+    // On the white page the morning sky's blue looks foreign: violet there.
+    final high = dark ? const Color(0xFFFBF8FF) : const Color(0xFFFFFFFF);
+    final low = dark
+        ? const Color(0xFF56448A)
+        : Color(onPage ? 0xFFBFB2E2 : 0xFFB4BAE6);
+    final night = dark
+        ? const Color(0xFF241845)
+        : Color(onPage ? 0xFF8A7FB8 : 0xFF8290D3);
+    // In the shader's order.
+    final uniforms = [
+      ...[moon.left, moon.top, moon.width, turn, lit],
+      ...[high.r, high.g, high.b],
+      ...[low.r, low.g, low.b],
+      ...[night.r, night.g, night.b, dark ? 0.96 : 0.85],
+    ];
+    for (final (i, v) in uniforms.indexed) {
+      shader.setFloat(i, v);
+    }
+    shader.setImageSampler(0, _Art.ready!.map,
+        filterQuality: FilterQuality.low);
+    canvas.drawRect(moon, Paint()..shader = shader);
+  }
+
   @override
   State<MoonSky> createState() => _MoonSkyState();
 }
@@ -279,21 +329,7 @@ class _SkyPainter extends CustomPainter {
         ).createShader(halo),
     );
 
-    // The lit rim's own glow, on the left; it goes with the light.
-    final glow = moon.shift(Offset(-moon.width * 0.05, 0)).inflate(w * 0.05);
-    canvas.drawCircle(
-      glow.center,
-      glow.width / 2,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            for (final a in [0.0, 0.62, 0.2, 0.0])
-              (dark ? const Color(0xFFCDB8FF) : Colors.white)
-                  .withValues(alpha: a * math.min(1, lit * 3)),
-          ],
-          stops: const [0.70, 0.80, 0.88, 1],
-        ).createShader(glow),
-    );
+    MoonSky.paintGlow(canvas, moon, lit, colors);
 
     _strip(
         canvas,
@@ -309,21 +345,7 @@ class _SkyPainter extends CustomPainter {
     final turn = 0.12 -
         3 * t +
         0.14 * (1 - Curves.easeOutCubic.transform(state._entry.value));
-    final high = dark ? const Color(0xFFFBF8FF) : const Color(0xFFFFFFFF);
-    final low = dark ? const Color(0xFF56448A) : const Color(0xFFB4BAE6);
-    final night = dark ? const Color(0xFF241845) : const Color(0xFF8290D3);
-    // In the shader's order.
-    final uniforms = [
-      ...[moon.left, moon.top, moon.width, turn, lit],
-      ...[high.r, high.g, high.b],
-      ...[low.r, low.g, low.b],
-      ...[night.r, night.g, night.b, dark ? 0.96 : 0.85],
-    ];
-    for (final (i, v) in uniforms.indexed) {
-      shader.setFloat(i, v);
-    }
-    shader.setImageSampler(0, art.map, filterQuality: FilterQuality.low);
-    canvas.drawRect(moon, Paint()..shader = shader);
+    MoonSky.paintMoon(canvas, moon, shader, lit, turn, colors);
 
     _strip(
         canvas,

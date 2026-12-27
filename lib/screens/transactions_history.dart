@@ -28,7 +28,7 @@ import '../widgets/inputs/search_field.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/layout/aurora_backdrop.dart';
-import '../widgets/money/glass_stat_chip.dart';
+import '../widgets/money/in_out_row.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/inputs/wallet_picker.dart';
 import '../widgets/transactions/transaction_filter_sheet.dart';
@@ -351,14 +351,16 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                       ),
                     ),
                   SliverPadding(
+                    // Rows pad themselves by 6, so their icons line up with
+                    // the gutter.
                     padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.gutter),
+                        horizontal: AppSpacing.gutter - 6),
                     sliver: SliverMainAxisGroup(
                       slivers: [
                         if (!_selectionActive && !_searching)
                           SliverToBoxAdapter(
                             child: Padding(
-                              padding: const EdgeInsets.only(bottom: 16),
+                              padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
                               child: SegmentedToggle<int>(
                                 height: 46,
                                 filled: true,
@@ -377,7 +379,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                         if (_tagFilter != null && !_selectionActive)
                           SliverToBoxAdapter(
                             child: Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
                               child: ActiveFilterBanner(
                                 label: 'Filtered by #$_tagFilter',
                                 onClear: () =>
@@ -538,24 +540,14 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                         children: [
                           Semantics(
                             header: true,
-                            child: Text(
-                              'Activity',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.screenTitle
-                                  .copyWith(color: colors.textPrimary),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Activity',
+                                style: AppTypography.screenTitle
+                                    .copyWith(color: colors.textPrimary),
+                              ),
                             ),
-                          ),
-                          Text(
-                            // Short enough to fit beside three buttons; wraps
-                            // rather than cuts off at large text.
-                            'Your income and expenses',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            // 75% ink, not textSecondary: AA on the aurora.
-                            style: AppTypography.bodyMedium.copyWith(
-                                color:
-                                    colors.textPrimary.withValues(alpha: 0.75)),
                           ),
                         ],
                       ),
@@ -588,14 +580,13 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     );
   }
 
-  /// Rounded pill used by the month controls.
-  Widget _pill(String text, {IconData? icon, required Color ink}) {
+  /// The month picker's frosted pill.
+  Widget _pill(String text) {
     final colors = context.colors;
     return Container(
       constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+      padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
       decoration: BoxDecoration(
-        // Frosted, like Home's chips: the pills sit on the aurora.
         color: colors.surface.withValues(alpha: colors.isDark ? 0.32 : 0.6),
         borderRadius: BorderRadius.circular(AppRadius.full),
         border: Border.all(
@@ -604,125 +595,65 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                 : colors.border),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icon != null) ...[
-          Icon(icon, size: 20, color: colors.lavender),
-          const SizedBox(width: 8),
-        ],
         Flexible(
           child: Text(text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTypography.labelLarge.copyWith(color: ink)),
+              style:
+                  AppTypography.labelLarge.copyWith(color: colors.textPrimary)),
         ),
-        const SizedBox(width: 2),
-        Icon(Symbols.expand_more_rounded, size: 18, color: ink),
+        const SizedBox(width: 6),
+        Icon(Symbols.expand_more_rounded, size: 20, color: colors.textPrimary),
       ]),
     );
   }
 
-  /// Month picker (last 12 months) and This / Last Month shortcuts. The month
-  /// is the provider's, so Home and Analytics follow it.
-  Widget _monthHeader(TransactionProvider p) {
-    final colors = context.colors;
+  /// Month picker (last 12 months). The month is the provider's, so Home and
+  /// Analytics follow it.
+  Widget _monthPicker(TransactionProvider p) {
     final now = DateTime.now();
-    final months = [
-      for (var i = 0; i < 12; i++) DateTime(now.year, now.month - i)
-    ];
     final m = p.selectedMonth;
-    final ago = (now.year - m.year) * 12 + now.month - m.month;
     final label = DateFormat('MMMM yyyy').format(m);
-    // Wrap, not Row: both pills keep their natural width and the shortcut
-    // drops to its own line at large text. Full width, or spaceBetween has
-    // no room to push the shortcut right.
-    return SizedBox(
-      width: double.infinity,
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          PopupMenuButton<DateTime>(
-            tooltip: 'Month: $label',
-            onSelected: p.setSelectedMonth,
-            itemBuilder: (context) => [
-              for (final d in months)
-                menuChoice(context,
-                    value: d,
-                    label: DateFormat('MMMM yyyy').format(d),
-                    selected: d.year == p.selectedMonth.year &&
-                        d.month == p.selectedMonth.month),
-            ],
-            child: _pill(label,
-                icon: Symbols.calendar_month_rounded, ink: colors.textPrimary),
-          ),
-          PopupMenuButton<int>(
-            tooltip: 'Jump to month',
-            onSelected: (i) => p.setSelectedMonth(months[i]),
-            itemBuilder: (context) => [
-              menuChoice(context,
-                  value: 0, label: 'This Month', selected: ago == 0),
-              menuChoice(context,
-                  value: 1, label: 'Last Month', selected: ago == 1),
-            ],
-            child: _pill(
-                switch (ago) {
-                  0 => 'This Month',
-                  1 => 'Last Month',
-                  _ => '$ago months ago',
-                },
-                ink: colors.lavender),
-          ),
-        ],
-      ),
+    return PopupMenuButton<DateTime>(
+      tooltip: 'Month: $label',
+      onSelected: p.setSelectedMonth,
+      itemBuilder: (context) => [
+        for (var i = 0; i < 12; i++)
+          if (DateTime(now.year, now.month - i) case final d)
+            menuChoice(context,
+                value: d,
+                label: DateFormat('MMMM yyyy').format(d),
+                selected: d.year == m.year && d.month == m.month),
+      ],
+      child: _pill(label),
     );
   }
 
-  /// Month row, Income / Expenses chips and the net, on the aurora. The
-  /// totals follow every filter but the type; a chip tap shows only its
-  /// type, and a second tap shows all again.
+  /// Month, In / Out and the net, on the sky. The totals follow every filter
+  /// but the type; a tap on a side shows only its type, a second tap all.
   Widget _heroSummary(TransactionProvider p, double totalIn, double totalOut,
       int count, String symbol) {
     final colors = context.colors;
     final net = totalIn - totalOut;
-    String money(double v) =>
-        AppMoneyFormat.currency(symbol, v, decimalDigits: 0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 16),
-        _monthHeader(p),
-        const SizedBox(height: 14),
-        LayoutBuilder(builder: (context, box) {
-          final half = (box.maxWidth - 10) / 2;
-          return Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              GlassStatChip(
-                icon: Symbols.arrow_upward_rounded,
-                label: 'Income',
-                amount: '+${money(totalIn)}',
-                tone: colors.income,
-                minWidth: half,
-                selected: _filters.typeIndex == 1,
-                onTap: () => _toggleType(1),
-              ),
-              GlassStatChip(
-                icon: Symbols.arrow_downward_rounded,
-                label: 'Expenses',
-                amount: '−${money(totalOut)}',
-                tone: colors.expense,
-                minWidth: half,
-                selected: _filters.typeIndex == 2,
-                onTap: () => _toggleType(2),
-              ),
-            ],
-          );
-        }),
+        const SizedBox(height: 12),
+        _monthPicker(p),
+        const SizedBox(height: 18),
+        InOutRow(
+          income: totalIn,
+          expenses: totalOut,
+          currencySymbol: symbol,
+          inSelected: _filters.typeIndex == 1,
+          outSelected: _filters.typeIndex == 2,
+          onIn: () => _toggleType(1),
+          onOut: () => _toggleType(2),
+        ),
         const SizedBox(height: 10),
         Text(
-          'Net ${net < 0 ? '−' : '+'}${money(net.abs())} · '
+          'Net ${net < 0 ? '−' : '+'}'
+          '${AppMoneyFormat.currency(symbol, net.abs(), decimalDigits: 0)} · '
           '$count transaction${count == 1 ? '' : 's'}',
           style: AppTypography.bodySmall.copyWith(
               color: colors.textPrimary.withValues(alpha: 0.75),

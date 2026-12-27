@@ -1,4 +1,3 @@
-import 'package:expense_tracker/widgets/charts/donut_chart.dart';
 import 'package:expense_tracker/widgets/charts/sparkline.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/providers/budget_provider.dart';
@@ -10,6 +9,7 @@ import 'package:expense_tracker/screens/category_transactions_screen.dart';
 import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/layout/aurora_backdrop.dart';
+import 'package:expense_tracker/widgets/money/where_it_went.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
@@ -103,7 +103,7 @@ void main() {
 
     expect(find.byType(AuroraHero), findsOneWidget);
     expect(find.text('Analytics'), findsOneWidget);
-    expect(find.text('Your spending this month'), findsOneWidget);
+    expect(find.text('This month'), findsOneWidget);
     final month = DateFormat('MMMM yyyy').format(tx.selectedMonth);
     expect(find.bySemanticsLabel('Date range: $month'), findsOneWidget);
     // Drawn under the status bar, but the title starts below it.
@@ -115,18 +115,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the Expenses tab follows the board: chart, donut + legend',
+  testWidgets(
+      'Expenses: the total and its stars in the sky, then Where it went',
       (tester) async {
     await pump(tester);
     // The total's caption names the period, as on the board.
     expect(find.text('This month'), findsOneWidget);
-    // An area chart on the sheet, not the old bar-chart card.
-    expect(find.text('Spending trend'), findsNothing);
-    expect(find.byType(Sparkline), findsOneWidget);
-    // A smaller donut with a legend of the top categories beside it.
-    expect(find.byType(AppDonutChart), findsOneWidget);
-    expect(tester.getSize(find.byType(AppDonutChart)).width, lessThan(200));
-    expect(find.text('Food'), findsNWidgets(2), reason: 'legend + row');
+    expect(
+        find.descendant(
+            of: find.byType(AuroraHero), matching: find.byType(Sparkline)),
+        findsOneWidget);
+    expect(tester.widget<Sparkline>(find.byType(Sparkline)).stars, isTrue);
+    expect(find.text('Where it went'), findsOneWidget);
+    expect(find.byType(CategoryBar), findsOneWidget);
+    expect(find.text('Food'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -156,15 +158,15 @@ void main() {
     expect(figure(r'minus $ 200'), findsOneWidget);
   });
 
-  testWidgets('a row shows its share when Percentage is on', (tester) async {
+  testWidgets('a row shows its share when percentages are on', (tester) async {
     await pump(tester);
-    expect(find.textContaining('%'), findsNothing);
-    await tester.tap(find.text('Percentage'));
+    expect(find.text('100%'), findsNothing);
+    await tester.tap(find.text('Show %'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('%'), findsWidgets);
+    expect(find.text('100%'), findsOneWidget);
   });
 
-  testWidgets('category rows share one card and open in place', (tester) async {
+  testWidgets('category rows open in place', (tester) async {
     await pump(tester);
 
     await tester.scrollUntilVisible(find.text('Food').last, 200);
@@ -223,10 +225,9 @@ void main() {
     await tester.tap(find.text('Income'));
     await settle(tester);
 
-    expect(find.text('Your income this month'), findsOneWidget);
+    expect(find.text('Where it came from'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Income vs expenses'), 200);
     expect(find.text('Income vs expenses'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Income by source'), 200);
-    expect(find.text('Income by source'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -236,12 +237,12 @@ void main() {
 
     await tester.tap(find.text('Trends'));
     await settle(tester);
-    expect(find.text('Category spending trends'), findsOneWidget);
+    expect(find.text('Six months, category by category'), findsOneWidget);
 
     await tester.tap(find.text('Food'));
     await settle(tester);
 
-    expect(find.text('Your spending this month'), findsOneWidget);
+    expect(find.text('Where it went'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('2 transactions'), 200);
     expect(find.text('2 transactions'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -267,9 +268,8 @@ void main() {
 
     await pump(tester);
 
-    expect(find.text('+0.0%'), findsOneWidget,
+    expect(find.text('+0.0% from last month'), findsOneWidget,
         reason: '100 so far vs 100 over days 1-6, not vs the whole 900');
-    expect(find.text('from last month'), findsOneWidget);
   });
 
   testWidgets('opening the date range picker never asserts', (tester) async {

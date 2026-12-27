@@ -77,10 +77,9 @@ void main() {
 
     expect(find.byType(AuroraPageHeader), findsOneWidget);
     expect(find.text('Budget'), findsOneWidget);
-    expect(
-        find.textContaining('7,950 left', findRichText: true), findsOneWidget);
-    expect(find.text('Spent'), findsOneWidget);
-    expect(find.text('Left'), findsOneWidget);
+    expect(find.text('Left to spend'), findsOneWidget);
+    expect(find.textContaining('7,950'), findsOneWidget);
+    expect(find.textContaining('2,050 spent of'), findsOneWidget);
   });
 
   testWidgets('category rows say near and over in an icon and a word',
@@ -101,8 +100,8 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '1000');
     await tester.pump();
 
-    expect(find.textContaining('1,050 over budget', findRichText: true),
-        findsOneWidget);
+    expect(find.text('Over budget by'), findsOneWidget);
+    expect(find.textContaining('1,050'), findsWidgets);
     expect(find.text('Over budget'), findsOneWidget);
   });
 

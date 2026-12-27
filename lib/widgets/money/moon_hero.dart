@@ -56,7 +56,7 @@ class MoonHero extends StatelessWidget {
         if (budget != null && !hidden && !large)
           Positioned.fill(
             child: CustomPaint(
-              painter: _PhaseLabelPainter(
+              painter: PhaseLabelPainter(
                 label: budget.percentLabel,
                 at: moon.center + Offset(-moon.width * 0.4, -moon.width * 0.3),
                 ink: colors.textPrimary,
@@ -256,8 +256,8 @@ class MoonHero extends StatelessWidget {
 
 /// "49% left" with a hairline to the moon's lit edge. The figure's own label
 /// reads it out.
-class _PhaseLabelPainter extends CustomPainter {
-  _PhaseLabelPainter({
+class PhaseLabelPainter extends CustomPainter {
+  const PhaseLabelPainter({
     required this.label,
     required this.at,
     required this.ink,
@@ -290,7 +290,7 @@ class _PhaseLabelPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PhaseLabelPainter old) =>
+  bool shouldRepaint(PhaseLabelPainter old) =>
       old.label != label ||
       old.at != at ||
       old.ink != ink ||

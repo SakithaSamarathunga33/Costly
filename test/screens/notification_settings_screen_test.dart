@@ -7,15 +7,18 @@ import 'package:expense_tracker/widgets/inputs/app_switch.dart';
 import 'package:expense_tracker/widgets/layout/aurora_backdrop.dart';
 
 void main() {
-  testWidgets('shows the two switches and no preview card or test button',
+  testWidgets('shows the alerts and a sample, with no test button',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(MaterialApp(
         theme: AppTheme.light, home: const NotificationSettingsScreen()));
     await tester.pumpAndSettle();
-    expect(find.text('Enable daily reminder'), findsOneWidget);
-    expect(find.text('Budget exceeded alerts'), findsOneWidget);
-    expect(find.text('PREVIEW'), findsNothing);
+    expect(find.text('Daily reminder'), findsOneWidget);
+    expect(find.text('Budget alerts'), findsOneWidget);
+    // The sample uses the words the notification really sends.
+    expect(find.text('Budget warning'), findsOneWidget);
+    expect(
+        find.text("You've used 80% of your monthly budget."), findsOneWidget);
     expect(find.text('Send test notification'), findsNothing);
   });
 

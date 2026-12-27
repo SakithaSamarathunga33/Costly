@@ -1,3 +1,4 @@
+import 'package:expense_tracker/widgets/layout/moon_disc.dart';
 import 'dart:ui' show Tristate;
 
 import 'package:material_symbols_icons/symbols.dart';
@@ -39,6 +40,7 @@ Widget _host({
   double scale = 1,
   List<String> recent = const [],
   String? initialWalletId,
+  ({double limit, double spent})? monthBudget,
   String? Function(String type, String title)? guessCategory,
   TransactionModel? draft,
   ForeignCharge? foreign,
@@ -64,6 +66,7 @@ Widget _host({
         pickReceipt: pickReceipt,
         wallets: wallets,
         initialWalletId: initialWalletId,
+        monthBudget: monthBudget,
         recentCategories: recent,
         guessCategory: guessCategory,
         draft: draft,
@@ -191,7 +194,7 @@ void main() {
     await _keys(tester, '100');
     await _next(tester);
     // With the type toggle on, the button names the type it will save.
-    await tester.tap(find.text('Save Income'));
+    await tester.tap(find.text('Save income'));
     await tester.pump();
     expect(got!.type, 'income');
     expect(got!.category, 'Salary');
@@ -712,7 +715,7 @@ void main() {
       await _next(tester);
       expect(find.byType(SplitEditor), findsNothing);
 
-      await tester.tap(find.text('Save Income'));
+      await tester.tap(find.text('Save income'));
       await tester.pump();
       expect(got!.split, isNull);
     });
@@ -1059,16 +1062,54 @@ void main() {
       });
     }
 
-    testWidgets('the summary chip keeps its pencil at the right edge',
-        (tester) async {
+    testWidgets('the summary chip leads back to the amount', (tester) async {
       await _tall(tester);
       await tester.pumpWidget(_host(onSubmit: (_) async => true));
       await _keys(tester, '5');
       await _next(tester);
-      final chip =
-          tester.getRect(find.bySemanticsLabel(RegExp('^Change amount')).first);
-      final pencil = tester.getRect(find.byIcon(Symbols.edit_rounded));
-      expect(chip.right - pencil.right, lessThan(24));
+      await tester.tap(find.bySemanticsLabel(RegExp('^Change amount')).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Next'), findsOneWidget);
+    });
+
+    testWidgets('After this follows the figure and says when it is over',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(
+          monthBudget: (limit: 1000, spent: 400), onSubmit: (_) async => true));
+      expect(find.textContaining('600 left'), findsOneWidget);
+      expect(find.textContaining('After this'), findsNothing);
+
+      await _keys(tester, '250');
+      expect(find.textContaining(RegExp('After this: .*350 left')),
+          findsOneWidget);
+      expect(find.byType(MoonDisc), findsOneWidget);
+
+      await _keys(tester, '0');
+      expect(find.textContaining(RegExp('over budget by .*1,900')),
+          findsOneWidget);
+      expect(find.byType(MoonDisc), findsNothing, reason: 'icon + words');
+    });
+
+    testWidgets('no budget line without a budget or for another month',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      expect(find.textContaining(' left'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      final old = DateTime.now().subtract(const Duration(days: 70));
+      await tester.pumpWidget(_host(
+          monthBudget: (limit: 1000, spent: 400),
+          draft: TransactionModel(
+              id: '',
+              userId: 'u',
+              title: 'Old',
+              amount: 5,
+              type: 'expense',
+              category: 'Food',
+              date: old),
+          onSubmit: (_) async => true));
+      expect(find.textContaining(' left'), findsNothing);
     });
 
     testWidgets('step 2 is the category only', (tester) async {

@@ -53,8 +53,9 @@ void main() {
   testWidgets('opens by saying the data stays on this phone', (tester) async {
     await pump(tester);
 
-    expect(find.text('Your money stays on this phone'), findsOneWidget);
-    expect(find.text('No account, no sign-in'), findsOneWidget);
+    expect(find.text('Welcome to Costly'), findsOneWidget);
+    expect(find.textContaining('Your money stays on this phone. No account'),
+        findsOneWidget);
     expect(find.text('Restore from a backup'), findsOneWidget);
   });
 
@@ -62,7 +63,7 @@ void main() {
       (tester) async {
     await pump(tester);
 
-    await tapText(tester, 'Continue');
+    await tapText(tester, 'Get started');
 
     expect(find.text('Keep a backup'), findsOneWidget);
     expect(find.textContaining('nobody can get them back'), findsOneWidget);
@@ -71,18 +72,18 @@ void main() {
 
   testWidgets('back returns to the step before', (tester) async {
     await pump(tester);
-    await tapText(tester, 'Continue');
+    await tapText(tester, 'Get started');
 
     await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Your money stays on this phone'), findsOneWidget);
+    expect(find.text('Welcome to Costly'), findsOneWidget);
   });
 
   testWidgets('a blank name stays on the step and saves nothing',
       (tester) async {
     await pump(tester);
-    await tapText(tester, 'Continue');
+    await tapText(tester, 'Get started');
     await tapText(tester, 'I understand');
 
     await tapText(tester, 'Start using Costly');
@@ -94,7 +95,7 @@ void main() {
 
   testWidgets('finishing saves the profile and opens the app', (tester) async {
     await pump(tester);
-    await tapText(tester, 'Continue');
+    await tapText(tester, 'Get started');
     await tapText(tester, 'I understand');
 
     await tester.enterText(find.byType(TextField).first, 'Sam');
@@ -119,14 +120,14 @@ void main() {
     await pump(tester);
 
     expect(find.bySemanticsLabel('Step 1 of 3'), findsOneWidget);
-    await tapText(tester, 'Continue');
+    await tapText(tester, 'Get started');
     expect(find.bySemanticsLabel('Step 2 of 3'), findsOneWidget);
   });
 
   testWidgets('no step claims the backup is encrypted', (tester) async {
     await pump(tester);
 
-    for (final next in ['Continue', 'I understand', null]) {
+    for (final next in ['Get started', 'I understand', null]) {
       expect(find.textContaining(RegExp('encrypt', caseSensitive: false)),
           findsNothing);
       if (next != null) await tapText(tester, next);
@@ -140,14 +141,13 @@ void main() {
     final handle = tester.ensureSemantics();
     await pump(tester);
 
-    await tester.ensureVisible(find.text('Continue'));
+    await tester.ensureVisible(find.text('Get started'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Get started'));
     // Mid-transition: both steps are on screen.
     await tester.pump(const Duration(milliseconds: 40));
-    expect(find.text('Your money stays on this phone'), findsOneWidget);
-    expect(
-        find.bySemanticsLabel('Your money stays on this phone'), findsNothing);
+    expect(find.text('Welcome to Costly'), findsOneWidget);
+    expect(find.bySemanticsLabel('Welcome to Costly'), findsNothing);
 
     await tester.pumpAndSettle();
     expect(tester.getSemantics(find.text('Keep a backup')),

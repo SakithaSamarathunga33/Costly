@@ -8,6 +8,57 @@ import '../../utils/moon_budget.dart';
 import '../layout/section_header.dart';
 import 'money_text.dart';
 
+/// Spending (or income) as one bar split by category: the top three and the
+/// rest. Decorative: the rows by it carry the names and amounts.
+class CategoryBar extends StatelessWidget {
+  const CategoryBar({
+    super.key,
+    required this.parts,
+    required this.customCategories,
+    this.height = 14,
+  });
+
+  /// Biggest first.
+  final List<(String, double)> parts;
+  final List<Map<String, dynamic>> customCategories;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final shown = topParts(parts);
+    final total = shown.fold(0.0, (s, p) => s + p.$2);
+    if (total <= 0) return const SizedBox.shrink();
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        child: SizedBox(
+          height: height,
+          child: Row(children: [
+            for (final (i, p) in shown.indexed) ...[
+              if (i > 0) const SizedBox(width: 3),
+              Expanded(
+                // At least a sliver, so a small category still shows.
+                flex: (p.$2 / total * 1000).round().clamp(15, 1000),
+                child: ColoredBox(
+                    color: _tone(colors, p.$1, customCategories),
+                    child: const SizedBox.expand()),
+              ),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Null is "The rest".
+Color _tone(
+        AppColors colors, String? name, List<Map<String, dynamic>> custom) =>
+    name == null
+        ? colors.textSecondary
+        : colors.categoryTone(getCategoryColor(name, custom));
+
 /// Home's "Where it went": this month's spending as one bar split by category,
 /// with a legend.
 class WhereItWent extends StatelessWidget {
@@ -31,11 +82,7 @@ class WhereItWent extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final shown = topParts(parts);
-    final total = shown.fold(0.0, (s, p) => s + p.$2);
     final large = MediaQuery.textScalerOf(context).scale(16) / 16 > 1.3;
-    Color tone(String? name) => name == null
-        ? colors.textSecondary
-        : colors.categoryTone(getCategoryColor(name, customCategories));
 
     Widget entry((String?, double) p) => MergeSemantics(
           child: Padding(
@@ -44,8 +91,9 @@ class WhereItWent extends StatelessWidget {
               Container(
                 width: 10,
                 height: 10,
-                decoration:
-                    BoxDecoration(shape: BoxShape.circle, color: tone(p.$1)),
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _tone(colors, p.$1, customCategories)),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -78,25 +126,7 @@ class WhereItWent extends StatelessWidget {
           onTrailingTap: onSeeAll,
         ),
         const SizedBox(height: 10),
-        ExcludeSemantics(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.full),
-            child: SizedBox(
-              height: 14,
-              child: Row(children: [
-                for (final (i, p) in shown.indexed) ...[
-                  if (i > 0) const SizedBox(width: 3),
-                  Expanded(
-                    // At least a sliver, so a small category still shows.
-                    flex: (p.$2 / total * 1000).round().clamp(15, 1000),
-                    child: ColoredBox(
-                        color: tone(p.$1), child: const SizedBox.expand()),
-                  ),
-                ],
-              ]),
-            ),
-          ),
-        ),
+        CategoryBar(parts: parts, customCategories: customCategories),
         const SizedBox(height: 12),
         if (large || shown.length == 1)
           for (final p in shown) entry(p)

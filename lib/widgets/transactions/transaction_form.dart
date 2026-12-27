@@ -25,11 +25,13 @@ import '../inputs/menu_choice.dart';
 import '../inputs/wallet_picker.dart';
 import '../inputs/segmented_toggle.dart';
 import '../layout/app_bottom_sheet.dart';
+import '../layout/moon_disc.dart';
 import '../money/money_text.dart';
 import '../app_animations.dart';
 import '../tag_input_field.dart';
 import 'split_editor.dart';
 import 'shop_strip.dart';
+import '../../utils/moon_budget.dart';
 import '../../utils/shops.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -92,6 +94,7 @@ class TransactionForm extends StatefulWidget {
     this.foreign,
     this.pickReceipt,
     this.wallets = const [],
+    this.monthBudget,
     this.initialWalletId,
     this.usageCount,
     this.recentCategories = const [],
@@ -135,6 +138,10 @@ class TransactionForm extends StatefulWidget {
 
   /// The account's wallets. The Wallet pill appears only with more than one.
   final List<WalletOption> wallets;
+
+  /// This month's budget and what is spent of it, for "After this". Null
+  /// without a budget, or while Home hides its amounts.
+  final ({double limit, double spent})? monthBudget;
 
   /// Stored wallet when editing, else the last used or the default one.
   final String? initialWalletId;
@@ -364,23 +371,6 @@ class _TransactionFormState extends State<TransactionForm> {
   bool get _canSplit => _type == 'expense' && widget.initial == null;
   bool get _showWallet => widget.wallets.length > 1;
 
-  String get _walletName {
-    for (final w in widget.wallets) {
-      if (w.id == _walletId) return w.name;
-    }
-    return 'Wallet';
-  }
-
-  Future<void> _pickWallet() async {
-    final picked = await showWalletPicker(context,
-        wallets: widget.wallets, selectedId: _walletId);
-    if (picked == null || !mounted) return;
-    setState(() {
-      _walletId = picked;
-      _walletTouched = true;
-    });
-  }
-
   Future<void> _pickDate() async {
     final lastDate = widget.lastDate ?? DateTime.now();
     final floor = DateTime(2020);
@@ -423,14 +413,13 @@ class _TransactionFormState extends State<TransactionForm> {
     final amountStep = <Widget>[
       if (widget.allowTypeSwitch) ...[
         SegmentedToggle<String>(
-          options: [
-            SegmentOption('expense', 'Expense',
-                icon: Symbols.north_east_rounded, iconColor: colors.expense),
-            SegmentOption('income', 'Income',
-                icon: Symbols.south_west_rounded, iconColor: colors.income),
+          options: const [
+            SegmentOption('expense', 'Expense'),
+            SegmentOption('income', 'Income'),
           ],
+          filled: true,
           value: _type,
-          height: 52,
+          height: 46,
           onChanged: (v) => setState(() {
             _type = v;
             _category = _firstCategory(v);
@@ -448,7 +437,6 @@ class _TransactionFormState extends State<TransactionForm> {
         focusNode: _amountFocus,
         errorText: _amountError,
         onSubmit: _next,
-        boxed: true,
       ),
       if (_foreign != null) ...[
         const SizedBox(height: 8),
@@ -464,6 +452,7 @@ class _TransactionFormState extends State<TransactionForm> {
       ]),
       const SizedBox(height: 12),
       _noteField(context),
+      if (!isIncome) _afterThis(context),
     ];
 
     final categoryStep = <Widget>[
@@ -491,7 +480,12 @@ class _TransactionFormState extends State<TransactionForm> {
           Flexible(
             child: Semantics(
               header: true,
-              child: Text(_splitting ? 'Split bill' : 'Category',
+              child: Text(
+                  _splitting
+                      ? 'Split bill'
+                      : isIncome
+                          ? 'Where did it come from?'
+                          : 'What was it for?',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.titleMedium
@@ -537,18 +531,6 @@ class _TransactionFormState extends State<TransactionForm> {
               onEditCustom: _editCategory,
               onDeleteCustom: _deleteCategory,
             ),
-      // Which wallet pays sits with what it pays for; only shown with two or
-      // more wallets.
-      if (_showWallet) ...[
-        const SizedBox(height: 14),
-        Tappable(
-          label: 'Wallet: $_walletName',
-          radius: AppRadius.md,
-          onTap: _pickWallet,
-          child: _dropPill(context,
-              icon: Symbols.account_balance_wallet_rounded, text: _walletName),
-        ),
-      ],
     ];
 
     return PopScope(
@@ -617,7 +599,13 @@ class _TransactionFormState extends State<TransactionForm> {
             if (_step == 0) ...[
               const SizedBox(height: 10),
               AmountKeypad(controller: _amount, keyHeight: keyHeight),
-            ],
+            ] else if (_showWallet)
+              // Which wallet pays, always in view over Save; only with two
+              // or more.
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: _walletPills(context, isIncome),
+              ),
             Padding(
               padding: const EdgeInsets.only(top: 12, bottom: 16),
               child: _step == 0
@@ -628,7 +616,7 @@ class _TransactionFormState extends State<TransactionForm> {
                     )
                   : AppButton(
                       label: widget.allowTypeSwitch && widget.initial == null
-                          ? (isIncome ? 'Save Income' : 'Save Expense')
+                          ? (isIncome ? 'Save income' : 'Save expense')
                           : widget.submitLabel,
                       loading: _saving,
                       trailingArrow: true,
@@ -638,6 +626,105 @@ class _TransactionFormState extends State<TransactionForm> {
           ],
         );
       }),
+    );
+  }
+
+  /// What a new expense leaves of this month's budget, with Home's moon
+  /// already at that phase; follows the figure as it is typed.
+  Widget _afterThis(BuildContext context) {
+    final month = widget.monthBudget;
+    final now = DateTime.now();
+    if (month == null ||
+        widget.initial != null ||
+        _date.year != now.year ||
+        _date.month != now.month) {
+      return const SizedBox.shrink();
+    }
+    final colors = context.colors;
+    return ListenableBuilder(
+      listenable: _amount,
+      builder: (context, _) {
+        final amount = double.tryParse(_amount.text.trim()) ?? 0;
+        final after = MoonBudget(
+            spent: month.spent + amount, limit: month.limit, now: now);
+        final money = AppMoneyFormat.currency(
+            widget.currencySymbol, after.left.abs(),
+            decimalDigits: 0);
+        return Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (after.over)
+                Icon(Symbols.error_rounded, size: 20, color: colors.danger)
+              else
+                MoonDisc(lit: after.lit, size: 22),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  after.over
+                      ? 'After this: over budget by $money'
+                      : '${amount > 0 ? 'After this: ' : ''}$money left',
+                  style: AppTypography.bodyMedium.copyWith(
+                      color: after.over ? colors.danger : colors.textSecondary,
+                      fontFeatures: AppTypography.tabular),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// The wallets as pills in one sideways row; the chosen one has a ring.
+  Widget _walletPills(BuildContext context, bool isIncome) {
+    final colors = context.colors;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          Text(isIncome ? 'Paid into' : 'Paid from',
+              style: AppTypography.labelLarge
+                  .copyWith(color: colors.textSecondary)),
+          const SizedBox(width: 12),
+          for (final (i, w) in widget.wallets.indexed)
+            Padding(
+              padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
+              child: Tappable(
+                label: 'Wallet: ${w.name}',
+                selected: w.id == _walletId,
+                radius: AppRadius.full,
+                onTap: () => setState(() {
+                  _walletId = w.id;
+                  _walletTouched = true;
+                }),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: w.id == _walletId
+                        ? colors.primaryContainer
+                        : colors.surfaceVariant,
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                    border: Border.all(
+                        width: 2,
+                        color: w.id == _walletId
+                            ? colors.lavender
+                            : Colors.transparent),
+                  ),
+                  child: Text(w.name,
+                      style: AppTypography.labelLarge.copyWith(
+                          color: w.id == _walletId
+                              ? colors.lavender
+                              : colors.textPrimary)),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -655,17 +742,15 @@ class _TransactionFormState extends State<TransactionForm> {
       radius: AppRadius.md,
       onTap: () => setState(() => _step = 0),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: colors.isDark ? colors.surfaceVariant : colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: colors.border),
-          boxShadow: AppShadows.card(colors),
+          color: colors.surfaceVariant,
+          borderRadius: BorderRadius.circular(AppRadius.full),
         ),
         child: Row(children: [
-          // One Expanded for amount and note, so the pencil always ends the
-          // row; a loose Flexible next to a Spacer left it mid-chip.
+          Icon(Symbols.arrow_back_rounded, size: 20, color: colors.textPrimary),
+          const SizedBox(width: 10),
           Expanded(
             child: Row(children: [
               Flexible(
@@ -692,8 +777,6 @@ class _TransactionFormState extends State<TransactionForm> {
               ],
             ]),
           ),
-          const SizedBox(width: 8),
-          Icon(Symbols.edit_rounded, size: 20, color: colors.textSecondary),
         ]),
       ),
     );

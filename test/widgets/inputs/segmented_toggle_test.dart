@@ -33,7 +33,7 @@ void main() {
           matching: find.byType(AnimatedContainer)))
       .decoration! as BoxDecoration;
 
-  testWidgets('filled toggle selects with the brand tint, not a gradient',
+  testWidgets('filled toggle selects with solid violet and white text',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
@@ -48,8 +48,8 @@ void main() {
     ));
     final c = AppColors.light();
     expect(thumb(tester).gradient, isNull);
-    expect(thumb(tester).color, c.primaryContainer);
-    expect(tester.widget<Text>(find.text('All')).style!.color, c.lavender);
+    expect(thumb(tester).color, c.primary);
+    expect(tester.widget<Text>(find.text('All')).style!.color, Colors.white);
   });
 
   testWidgets('a tinted toggle keeps its own tint', (tester) async {

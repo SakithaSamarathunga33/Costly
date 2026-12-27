@@ -72,22 +72,39 @@ void main() {
     await _pump(tester, debts);
 
     // 300 + 100 owed by me, 250 owed to me: only the 400 is "to pay".
-    expect(find.text('\$ 400 to pay'), findsOneWidget);
+    expect(find.text('\$ 400'), findsOneWidget);
+    expect(find.text('still to pay'), findsOneWidget);
     expect(find.textContaining('650'), findsNothing);
     expect(find.text('I owe'), findsOneWidget);
-    expect(find.text('\$ 400'), findsOneWidget);
-    expect(find.text('\$ 250'), findsOneWidget);
+    expect(find.text('Owed to you: \$ 250'), findsOneWidget);
     // Both of my debts are rows, each with a word under its amount.
     expect(find.text('Loan a'), findsOneWidget);
     expect(find.text('Loan b'), findsOneWidget);
     expect(find.text('left'), findsNWidgets(2));
     expect(find.textContaining('Overdue since'), findsOneWidget);
-    expect(find.text('Record Payment'), findsNWidgets(2));
+    expect(find.text('Record payment'), findsNWidgets(2));
 
     // The grouped rows keep the payment flow.
-    await tester.tap(find.text('Record Payment').first);
+    await tester.tap(find.text('Record payment').first);
     await tester.pumpAndSettle();
-    expect(find.text('Record payment'), findsOneWidget);
+    expect(find.textContaining('Pay remaining'), findsOneWidget);
+  });
+
+  testWidgets('Owed to me leads with what is owed to the user', (tester) async {
+    final debts = DebtProvider(
+      service: _FakeDebts([
+        _debt('a', 'owed_by_me', 100),
+        _debt('c', 'owed_to_me', 250),
+      ]),
+    );
+    await debts.fetchDebts('u1');
+    await _pump(tester, debts);
+    await tester.tap(find.text('Owed to me'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('\$ 250'), findsWidgets);
+    expect(find.text('still owed to you'), findsOneWidget);
+    expect(find.text('You owe: \$ 100'), findsOneWidget);
   });
 
   testWidgets('rows fit a 360px phone at 2x text', (tester) async {
@@ -142,7 +159,7 @@ void main() {
     );
     await debts.fetchDebts('u1');
     await _pump(tester, debts);
-    await tester.tap(find.text('Record Payment'));
+    await tester.tap(find.text('Record payment'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), '12.3456');
@@ -157,7 +174,7 @@ void main() {
     );
     await debts.fetchDebts('u1');
     await _pump(tester, debts);
-    await tester.tap(find.text('Record Payment'));
+    await tester.tap(find.text('Record payment'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.textContaining('Pay remaining'));

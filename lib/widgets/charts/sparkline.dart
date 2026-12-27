@@ -22,6 +22,7 @@ class Sparkline extends StatefulWidget {
     this.gridLines = 0,
     this.gridColor,
     this.onScrub,
+    this.stars = false,
   });
 
   /// At least two points. Flat input still draws a centred line.
@@ -40,6 +41,11 @@ class Sparkline extends StatefulWidget {
   /// axis row of Expanded labels), plus a drop line under the end dot.
   final int gridLines;
   final Color? gridColor;
+
+  /// Draws the line as a constellation: no area under it, a glowing star in
+  /// [dotColor] on every point (centred in equal columns, over their labels)
+  /// and the last one larger with a halo.
+  final bool stars;
 
   /// Set to let a horizontal drag inspect the line (after Revolut's graph
   /// drag, Open UI 1667894422): it gets the nearest point's index while the
@@ -95,8 +101,9 @@ class _SparklineState extends State<Sparkline>
   int? _scrub;
 
   void _scrubTo(double dx, double width) {
-    final i =
-        sparklineIndexAt(dx, width, widget.values.length, widget.gridLines);
+    final i = sparklineIndexAt(
+        dx, width, widget.values.length, widget.gridLines,
+        stars: widget.stars);
     if (i == _scrub) return;
     HapticFeedback.selectionClick();
     setState(() => _scrub = i);
@@ -143,6 +150,7 @@ class _SparklineState extends State<Sparkline>
                   gridLines: widget.gridLines,
                   gridColor: widget.gridColor,
                   scrubIndex: _scrub,
+                  stars: widget.stars,
                   scrubRing: Theme.of(context).colorScheme.surface,
                 ),
               ),
@@ -182,6 +190,7 @@ class _SparklinePainter extends CustomPainter {
     required this.gridColor,
     this.scrubIndex,
     this.scrubRing = Colors.white,
+    this.stars = false,
   });
 
   final List<double> values;
@@ -197,6 +206,7 @@ class _SparklinePainter extends CustomPainter {
   /// The point a drag is inspecting, or null.
   final int? scrubIndex;
   final Color scrubRing;
+  final bool stars;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -214,7 +224,8 @@ class _SparklinePainter extends CustomPainter {
       }
     }
 
-    final inset = strokeWidth + 2;
+    // Room for the last star's halo.
+    final inset = stars ? _halo : strokeWidth + 2;
     final maxV = values.reduce((a, b) => a > b ? a : b);
     final minV = values.reduce((a, b) => a < b ? a : b);
     final span = (maxV - minV).abs() < 1e-9 ? 1.0 : maxV - minV;
@@ -225,12 +236,19 @@ class _SparklinePainter extends CustomPainter {
     final points = <Offset>[
       for (var i = 0; i < values.length; i++)
         Offset(
-          w * i / (values.length - 1),
+          stars
+              ? size.width * (i + 0.5) / values.length
+              : w * i / (values.length - 1),
           inset + (size.height - inset * 2) * (1 - (values[i] - minV) / span),
         ),
     ];
 
     final line = sparklinePath(points);
+
+    if (stars) {
+      _paintStars(canvas, size, points, line);
+      return;
+    }
 
     // Area first, clipped to the swept width so it reveals with the stroke.
     canvas.save();
@@ -249,14 +267,59 @@ class _SparklinePainter extends CustomPainter {
         ).createShader(Offset.zero & size),
     );
     canvas.restore();
+    _paintLine(canvas, size, line);
 
+    if (progress < 0.999) return;
+    if (_paintScrub(canvas, size, points)) return;
+    if (dotColor == null) return;
+    final end = points.last;
+    if (gridColor != null) {
+      canvas.drawLine(
+          end,
+          Offset(end.dx, size.height),
+          Paint()
+            ..color = dotColor!.withValues(alpha: 0.5)
+            ..strokeWidth = 1);
+    }
+    if (dotRingColor != null) {
+      canvas.drawCircle(
+          end, 4.5 + strokeWidth * 0.8, Paint()..color = dotRingColor!);
+    }
+    canvas.drawCircle(end, 4.5, Paint()..color = dotColor!);
+  }
+
+  static const double _halo = 14;
+
+  void _paintStars(Canvas canvas, Size size, List<Offset> points, Path line) {
+    _paintLine(canvas, size, line);
+    final tone = lineGradient.last;
+    final core = dotColor ?? tone;
+    for (final (i, p) in points.indexed) {
+      // Each star lights as the line reaches it.
+      if (p.dx > size.width * progress) break;
+      final last = i == points.length - 1;
+      canvas.drawCircle(
+          p,
+          last ? _halo : 7,
+          Paint()
+            ..color = tone.withValues(alpha: last ? 0.55 : 0.45)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, last ? 6 : 3));
+      if (last) {
+        canvas.drawCircle(p, 9, Paint()..color = tone.withValues(alpha: 0.5));
+      }
+      canvas.drawCircle(p, last ? 5.5 : 3, Paint()..color = core);
+    }
+    if (progress >= 0.999) _paintScrub(canvas, size, points);
+  }
+
+  /// The line up to [progress], by length.
+  void _paintLine(Canvas canvas, Size size, Path line) {
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
       ..shader =
           LinearGradient(colors: lineGradient).createShader(Offset.zero & size);
-
     final metrics = line.computeMetrics().toList();
     final total = metrics.fold<double>(0, (s, m) => s + m.length);
     var remaining = total * progress;
@@ -266,42 +329,30 @@ class _SparklinePainter extends CustomPainter {
       canvas.drawPath(m.extractPath(0, take), stroke);
       remaining -= take;
     }
+  }
 
+  /// Guide line, a soft glow and a ringed dot on the inspected point; false
+  /// when nothing is being inspected.
+  bool _paintScrub(Canvas canvas, Size size, List<Offset> points) {
     final scrub = scrubIndex;
-    if (scrub != null && scrub < points.length && progress >= 0.999) {
-      // Guide line, a soft glow and a ringed dot on the inspected point.
-      final p = points[scrub];
-      final tone = lineGradient.last;
-      canvas.drawLine(
-          Offset(p.dx, 0),
-          Offset(p.dx, size.height),
-          Paint()
-            ..color = tone.withValues(alpha: 0.55)
-            ..strokeWidth = 1);
-      canvas.drawCircle(
-          p,
-          12,
-          Paint()
-            ..color = tone.withValues(alpha: 0.35)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
-      canvas.drawCircle(p, 6.5, Paint()..color = scrubRing);
-      canvas.drawCircle(p, 4.5, Paint()..color = tone);
-    } else if (progress >= 0.999 && dotColor != null) {
-      final end = points.last;
-      if (gridColor != null) {
-        canvas.drawLine(
-            end,
-            Offset(end.dx, size.height),
-            Paint()
-              ..color = dotColor!.withValues(alpha: 0.5)
-              ..strokeWidth = 1);
-      }
-      if (dotRingColor != null) {
-        canvas.drawCircle(
-            end, 4.5 + strokeWidth * 0.8, Paint()..color = dotRingColor!);
-      }
-      canvas.drawCircle(end, 4.5, Paint()..color = dotColor!);
-    }
+    if (scrub == null || scrub >= points.length) return false;
+    final p = points[scrub];
+    final tone = lineGradient.last;
+    canvas.drawLine(
+        Offset(p.dx, 0),
+        Offset(p.dx, size.height),
+        Paint()
+          ..color = tone.withValues(alpha: 0.55)
+          ..strokeWidth = 1);
+    canvas.drawCircle(
+        p,
+        12,
+        Paint()
+          ..color = tone.withValues(alpha: 0.35)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+    canvas.drawCircle(p, 6.5, Paint()..color = scrubRing);
+    canvas.drawCircle(p, 4.5, Paint()..color = tone);
+    return true;
   }
 
   @override
@@ -309,16 +360,21 @@ class _SparklinePainter extends CustomPainter {
       old.progress != progress ||
       old.values != values ||
       old.fillColor != fillColor ||
+      old.dotColor != dotColor ||
+      old.stars != stars ||
       old.gridLines != gridLines ||
       old.scrubIndex != scrubIndex;
 }
 
 /// The index of the point nearest [dx] on a line drawn across [width] (to
 /// the last grid column's centre when [gridLines] > 0, as the painter does),
-/// clamped to the first and last point.
+/// clamped to the first and last point. With [stars] each point sits in the
+/// middle of its own equal column.
 @visibleForTesting
-int sparklineIndexAt(double dx, double width, int count, int gridLines) {
+int sparklineIndexAt(double dx, double width, int count, int gridLines,
+    {bool stars = false}) {
   if (count < 2) return 0;
+  if (stars) return (dx / width * count).floor().clamp(0, count - 1);
   final w = gridLines > 0 ? width * (gridLines - 0.5) / gridLines : width;
   return (dx / w * (count - 1)).round().clamp(0, count - 1);
 }

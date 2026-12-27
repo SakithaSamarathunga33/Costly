@@ -3,13 +3,8 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 
-/// Gradient progress ring used at 52 (list), 124 (budget summary), 184 (goals
-/// hero) and 250 (goal detail).
-///
-/// The arc tweens to a new value over 500ms rather than snapping, and the goal
-/// screens can switch on a small particle layer that drifts off the end cap
-/// after a contribution. Particles and the sweep are both skipped when the OS
-/// asks for reduced motion.
+/// Gradient progress ring (a debt's paid share). The arc tweens to a new value
+/// over 500ms rather than snapping, or jumps under reduced motion.
 class ProgressRing extends StatelessWidget {
   const ProgressRing({
     super.key,
@@ -19,7 +14,6 @@ class ProgressRing extends StatelessWidget {
     this.trackColor,
     this.gradient,
     this.child,
-    this.particles = false,
     this.semanticLabel,
   });
 
@@ -32,7 +26,6 @@ class ProgressRing extends StatelessWidget {
   /// Two colours, drawn light → deep around the arc. Defaults to the brand ramp.
   final List<Color>? gradient;
   final Widget? child;
-  final bool particles;
 
   /// Spoken value. Defaults to the percentage, so a ring is never silent.
   final String? semanticLabel;
@@ -63,7 +56,6 @@ class ProgressRing extends StatelessWidget {
                 track: trackColor ?? colors.surfaceVariant,
                 gradient:
                     gradient ?? [colors.primaryGradientEnd, colors.primary],
-                particleColor: particles && !reduced ? colors.gold : null,
               ),
               child: child == null ? null : Center(child: child),
             ),
@@ -80,14 +72,12 @@ class _RingPainter extends CustomPainter {
     required this.strokeWidth,
     required this.track,
     required this.gradient,
-    required this.particleColor,
   });
 
   final double value;
   final double strokeWidth;
   final Color track;
   final List<Color> gradient;
-  final Color? particleColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -121,28 +111,9 @@ class _RingPainter extends CustomPainter {
           end: Alignment.bottomRight,
         ).createShader(rect),
     );
-
-    if (particleColor == null) return;
-    // A handful of dots around the end cap, sized down as they move away.
-    final angle = -math.pi / 2 + 2 * math.pi * value;
-    final cap = center + Offset(math.cos(angle), math.sin(angle)) * radius;
-    canvas.drawCircle(cap, strokeWidth * 0.85,
-        Paint()..color = particleColor!.withValues(alpha: 0.22));
-    const spread = [
-      (-18.0, -16.0, 2.0, 0.8),
-      (-8.0, 22.0, 1.6, 0.8),
-      (16.0, 18.0, 1.3, 0.6),
-      (-24.0, 6.0, 1.2, 0.6),
-    ];
-    for (final (dx, dy, r, a) in spread) {
-      canvas.drawCircle(cap + Offset(dx, dy), r,
-          Paint()..color = particleColor!.withValues(alpha: a));
-    }
   }
 
   @override
   bool shouldRepaint(covariant _RingPainter old) =>
-      old.value != value ||
-      old.track != track ||
-      old.particleColor != particleColor;
+      old.value != value || old.track != track;
 }

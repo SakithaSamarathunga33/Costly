@@ -16,14 +16,13 @@ import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
-import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/aurora_page_header.dart';
+import '../widgets/layout/moon_disc.dart';
+import '../widgets/layout/open_list.dart';
 import '../widgets/layout/section_header.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/money/money_text.dart';
-import '../widgets/progress/app_progress_bar.dart';
-import '../widgets/progress/progress_ring.dart';
 import '../widgets/root_back_handler.dart';
 import 'savings_goal_forms.dart';
 
@@ -52,7 +51,6 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final provider = context.watch<SavingsGoalProvider>();
     final auth = context.watch<ProfileProvider>();
     final symbol = auth.currencySymbol;
@@ -97,35 +95,14 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.gutter, 4, AppSpacing.gutter, AppSpacing.huge),
         children: staggered([
-          if (featured != null) _featuredCard(context, featured, symbol),
+          if (featured != null) _featured(context, featured, symbol),
           if (rest.isNotEmpty) ...[
-            const SizedBox(height: 24),
+            const SizedBox(height: 28),
             const SectionHeader(label: 'Other goals'),
-            const SizedBox(height: 8),
-            AppCard(
-              padding: EdgeInsets.zero,
-              // The rows' ink paints on this clipped Material, so a tap on
-              // the first or last row keeps the card's rounded corners.
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Column(
-                    children: [
-                      for (final (i, g) in rest.indexed) ...[
-                        if (i > 0)
-                          Divider(
-                              height: 1,
-                              thickness: 1,
-                              indent: 16,
-                              endIndent: 16,
-                              color: colors.border),
-                        _goalRow(context, g, symbol),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
+            const SizedBox(height: 4),
+            OpenList(
+              indent: 58,
+              children: [for (final g in rest) _goalRow(context, g, symbol)],
             ),
           ],
         ]),
@@ -139,7 +116,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
           title: 'Savings goals',
           subtitle: 'Plan and achieve your goals',
           figure: goals.isEmpty ? null : _money(symbol, saved),
-          figureCaption: 'saved',
+          figureCaption: 'saved so far',
           actions: [
             CircleIconButton(
               icon: Symbols.add_rounded,
@@ -154,241 +131,165 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
     );
   }
 
-  /// The featured goal, as on the board: name and its three facts beside the
-  /// ring, the milestone chip, then Add money.
-  Widget _featuredCard(
-      BuildContext context, SavingsGoalModel goal, String symbol) {
+  /// The featured goal: a moon filling with its savings, lit from the right
+  /// as the real one waxes, then its facts and Add money.
+  Widget _featured(BuildContext context, SavingsGoalModel goal, String symbol) {
     final colors = context.colors;
     final milestone = _milestone(goal);
     // Amber reads on white where the Midnight gold would wash out.
     final amber = colors.isDark ? colors.gold : const Color(0xFFD97706);
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(goal.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.titleMedium
-                                  .copyWith(color: colors.textPrimary)),
-                        ),
-                        _menu(context, goal),
-                      ],
-                    ),
-                    _fact(context, Symbols.track_changes_rounded, 'Target',
-                        _money(symbol, goal.targetAmount)),
-                    const SizedBox(height: 6),
-                    _fact(context, Symbols.savings_rounded, 'Saved',
-                        _money(symbol, goal.savedAmount)),
-                    const SizedBox(height: 6),
-                    goal.deadline == null
-                        ? _fact(context, Symbols.calendar_today_rounded, 'Due',
-                            'No deadline')
-                        : _fact(context, Symbols.calendar_today_rounded, 'Due',
-                            DateFormat('d MMM yyyy').format(goal.deadline!)),
-                  ],
-                ),
+    final body = AppTypography.bodyMedium.copyWith(
+        color: colors.textSecondary, fontFeatures: AppTypography.tabular);
+    return Stack(
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 12),
+            Center(
+              child: MoonDisc(
+                  // Another goal's moon starts fresh rather than morphing.
+                  key: ValueKey(goal.id),
+                  lit: goal.progressPercent / 100,
+                  size: 184,
+                  waxing: true,
+                  onPage: true,
+                  glow: true),
+            ),
+            const SizedBox(height: 18),
+            _name(context, goal,
+                AppTypography.titleLarge.copyWith(color: colors.textPrimary),
+                center: true),
+            const SizedBox(height: 4),
+            Text('${goal.progressPercent.round()}% there',
+                textAlign: TextAlign.center,
+                style: AppTypography.labelLarge.copyWith(
+                    fontWeight: FontWeight.w600, color: colors.lavender)),
+            const SizedBox(height: 6),
+            Text(
+                '${_money(symbol, goal.savedAmount)} of '
+                '${_money(symbol, goal.targetAmount)}',
+                textAlign: TextAlign.center,
+                style: body.copyWith(color: colors.textPrimary)),
+            const SizedBox(height: 2),
+            Text(
+                goal.deadline == null
+                    ? 'No deadline'
+                    : 'Due ${DateFormat('d MMM yyyy').format(goal.deadline!)}',
+                textAlign: TextAlign.center,
+                style: body),
+            if (milestone != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(milestone.$2, size: 15, color: amber),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(milestone.$1,
+                        style: AppTypography.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600, color: amber)),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              ProgressRing(
-                value: goal.progressPercent / 100,
-                size: 104,
-                particles: goal.progressPercent >= 50,
-                semanticLabel: '${goal.progressPercent.round()}% saved',
-                // Large text scales would spill past the stroke; shrink instead.
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('${goal.progressPercent.round()}%',
-                        style: AppTypography.moneyStyle(MoneySize.headline)
-                            .copyWith(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w700,
-                                color: colors.textPrimary)),
+            ],
+            if (!goal.isCompleted) ...[
+              const SizedBox(height: 16),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 260),
+                  child: AppButton(
+                    label: 'Add money',
+                    icon: Symbols.add_rounded,
+                    onPressed: () =>
+                        _showContributeSheet(context, goal, symbol),
                   ),
                 ),
               ),
             ],
-          ),
-          if (milestone != null) ...[
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: amber.withValues(alpha: colors.isDark ? 0.16 : 0.10),
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(milestone.$2, size: 13, color: amber),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(milestone.$1,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodySmall.copyWith(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: amber)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ],
-          if (!goal.isCompleted) ...[
-            const SizedBox(height: 16),
-            AppButton(
-              label: 'Add money',
-              icon: Symbols.add_rounded,
-              onPressed: () => _showContributeSheet(context, goal, symbol),
-            ),
-          ],
-        ],
-      ),
+        ),
+        Positioned(right: 0, top: 0, child: _menu(context, goal)),
+      ],
     );
   }
 
-  /// "Target: Rs 300,000" with a small leading icon; wraps at large text.
-  Widget _fact(
-      BuildContext context, IconData icon, String label, String value) {
-    final colors = context.colors;
+  /// The goal's own icon and its name.
+  Widget _name(BuildContext context, SavingsGoalModel goal, TextStyle style,
+      {bool center = false}) {
+    final size = center ? 24.0 : 18.0;
+    final icon = getCategoryIcon(goal.icon);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment:
+          center ? MainAxisAlignment.center : MainAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 1),
-          child: Icon(icon, size: 15, color: colors.textSecondary),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text.rich(
-            TextSpan(children: [
-              TextSpan(text: '$label: '),
-              TextSpan(
-                  text: value,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: colors.textPrimary,
-                      fontFeatures: AppTypography.tabular)),
-            ]),
-            style:
-                AppTypography.bodySmall.copyWith(color: colors.textSecondary),
-          ),
+        categoryArt(context, icon, size) ??
+            Icon(icon,
+                size: size,
+                color: context.colors.categoryTone(Color(goal.color))),
+        SizedBox(width: center ? 8 : 6),
+        Flexible(
+          child: Text(goal.name,
+              maxLines: center ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+              style: style),
         ),
       ],
     );
   }
 
-  /// 44px tile tinted with the goal's own colour.
-  Widget _iconTile(BuildContext context, SavingsGoalModel goal) {
-    final colors = context.colors;
-    final tone = colors.categoryTone(Color(goal.color));
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: tone.withValues(alpha: colors.isDark ? 0.16 : 0.10),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Center(
-          child: categoryArt(context, getCategoryIcon(goal.icon), 26) ??
-              Icon(getCategoryIcon(goal.icon), size: 22, color: tone)),
-    );
-  }
-
-  /// One row in the other-goals card: tile, name and share, saved over the
-  /// target, then the bar. Tapping promotes the goal to the featured card.
+  /// Another goal: its own small moon, name, saved of target and share.
+  /// Tapping features it above.
   Widget _goalRow(BuildContext context, SavingsGoalModel goal, String symbol) {
     final colors = context.colors;
     return InkWell(
       onTap: () => setState(() => _featuredId = goal.id),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 4, 14),
+        padding: const EdgeInsets.symmetric(vertical: 13),
         child: Row(
           children: [
-            _iconTile(context, goal),
-            const SizedBox(width: 12),
+            MoonDisc(
+                lit: goal.progressPercent / 100,
+                size: 44,
+                waxing: true,
+                onPage: true),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(goal.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.labelLarge.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: colors.textPrimary)),
-                            const SizedBox(height: 2),
-                            Text(
-                              goal.deadline == null
-                                  ? '${goal.progressPercent.round()}% · No deadline'
-                                  : '${goal.progressPercent.round()}% · Target ${DateFormat('MMM yyyy').format(goal.deadline!)}',
-                              style: AppTypography.bodySmall.copyWith(
-                                  color: colors.textSecondary,
-                                  fontFeatures: AppTypography.tabular),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Capped, so a big figure at 2x text shrinks instead
-                      // of squeezing the name.
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 120),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerRight,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text('${_money(symbol, goal.savedAmount)} /',
-                                  style:
-                                      AppTypography.moneyStyle(MoneySize.body)
-                                          .copyWith(
-                                              fontSize: 13,
-                                              color: colors.textPrimary)),
-                              Text(_money(symbol, goal.targetAmount),
-                                  style:
-                                      AppTypography.moneyStyle(MoneySize.body)
-                                          .copyWith(
-                                              fontSize: 13,
-                                              color: colors.textSecondary)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+                  _name(
+                      context,
+                      goal,
+                      AppTypography.labelLarge.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary)),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${_money(symbol, goal.savedAmount)} of '
+                    '${_money(symbol, goal.targetAmount)}',
+                    style: AppTypography.bodySmall.copyWith(
+                        color: colors.textSecondary,
+                        fontFeatures: AppTypography.tabular),
                   ),
-                  const SizedBox(height: 10),
-                  AppProgressBar(
-                      value: goal.progressPercent / 100,
-                      color: colors.primary,
-                      height: 6),
                 ],
               ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('${goal.progressPercent.round()}%',
+                    style: AppTypography.moneyStyle(MoneySize.body).copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary)),
+                if (goal.deadline case final deadline?) ...[
+                  const SizedBox(height: 3),
+                  Text(DateFormat('MMM yyyy').format(deadline),
+                      style: AppTypography.bodySmall
+                          .copyWith(color: colors.textSecondary)),
+                ],
+              ],
             ),
             _menu(context, goal),
           ],

@@ -56,7 +56,7 @@ void main() {
           theme: AppTheme.dark, home: const RecurringTransactionsScreen()),
     ));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Rent'));
+    await tester.tap(find.text('Rent').last);
     await tester.pumpAndSettle();
     return fake;
   }

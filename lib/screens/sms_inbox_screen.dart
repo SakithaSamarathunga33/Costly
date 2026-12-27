@@ -22,6 +22,8 @@ import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/feedback/tappable.dart';
 import '../widgets/glass_bottom_nav.dart';
+import '../widgets/inputs/app_switch.dart';
+import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/aurora_page_header.dart';
@@ -101,15 +103,12 @@ class SmsInboxScreen extends StatelessWidget {
     );
     if (!sure || !context.mounted) return false;
     final userId = context.read<ProfileProvider>().userId;
-    final ok = await attemptWrite(
-        context,
-        () async {
-          if (!await bookTransfer(item, match,
-              tx: tx, inbox: inbox, userId: userId)) {
-            throw StateError(tx.error ?? 'transfer not saved');
-          }
-        },
-        failure: "Couldn't book the transfer");
+    final ok = await attemptWrite(context, () async {
+      if (!await bookTransfer(item, match,
+          tx: tx, inbox: inbox, userId: userId)) {
+        throw StateError(tx.error ?? 'transfer not saved');
+      }
+    }, failure: "Couldn't book the transfer");
     if (ok && context.mounted) {
       showTopToast(context, 'Booked as a transfer', kind: ToastKind.success);
     }
@@ -162,7 +161,7 @@ class SmsInboxScreen extends StatelessWidget {
     return AppScaffold(
       aurora: const AuroraPageHeader(
         title: 'From bank SMS',
-        subtitle: 'Transactions found in your bank alerts',
+        subtitle: 'Read on this phone, never sent anywhere',
       ),
       body: CustomScrollView(
         slivers: [
@@ -188,45 +187,36 @@ class SmsInboxScreen extends StatelessWidget {
           ]),
           if (pending.isNotEmpty) ...[
             const SliverToBoxAdapter(child: SizedBox(height: 18)),
-            // Every alert in one card. Lazy: a flood of spoofed alerts must
-            // not build thousands of rows.
-            DecoratedSliver(
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(color: colors.border),
-                boxShadow: AppShadows.card(colors),
+            SliverToBoxAdapter(
+              child: _ReviewHeader(
+                count: pending.length,
+                onIgnoreAll: () => _ignoreAll(context, pending.length),
               ),
-              sliver: SliverList.builder(
-                // Row 0 is "N to review · Ignore all".
-                itemCount: pending.length + 1,
-                itemBuilder: (_, i) {
-                  if (i == 0) {
-                    return _ReviewHeader(
-                      count: pending.length,
-                      onIgnoreAll: () => _ignoreAll(context, pending.length),
-                    );
-                  }
-                  final item = pending[i - 1];
-                  return Column(
-                    key: ValueKey(item.id),
-                    children: [
+            ),
+            // Straight on the page. Lazy: a flood of spoofed alerts must not
+            // build thousands of rows.
+            SliverList.builder(
+              itemCount: pending.length,
+              itemBuilder: (_, i) {
+                final item = pending[i];
+                return Column(
+                  key: ValueKey(item.id),
+                  children: [
+                    if (i > 0)
                       Divider(
                           height: 1,
                           thickness: 1,
-                          indent: i == 1 ? 0 : 70,
-                          endIndent: i == 1 ? 0 : 14,
+                          indent: 56,
                           color: colors.border),
-                      _ItemRow(
-                        item: item,
-                        duplicate: booked.contains(item),
-                        onAdd: () => _add(context, item),
-                        onIgnore: () => _ignore(context, item),
-                      ),
-                    ],
-                  );
-                },
-              ),
+                    _ItemRow(
+                      item: item,
+                      duplicate: booked.contains(item),
+                      onAdd: () => _add(context, item),
+                      onIgnore: () => _ignore(context, item),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
           const SliverToBoxAdapter(child: SizedBox(height: kGlassNavClearance)),
@@ -236,7 +226,7 @@ class SmsInboxScreen extends StatelessWidget {
   }
 }
 
-/// Top of the alerts card: how many wait, and Ignore all once there are two.
+/// Above the alerts: how many wait, and Ignore all once there are two.
 class _ReviewHeader extends StatelessWidget {
   const _ReviewHeader({required this.count, required this.onIgnoreAll});
 
@@ -246,48 +236,30 @@ class _ReviewHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final style = AppTypography.labelLarge
-        .copyWith(color: colors.textPrimary, fontWeight: FontWeight.w600);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
-        // At 2x text "Ignore all" drops to its own line; the dot travels
-        // with it, so it never sits alone at a line end.
-        child: Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Semantics(
-                header: true, child: Text('$count to review', style: style)),
-            if (count > 1)
-              // Shrinks rather than overflows when even its own line is
-              // too narrow at 2x text.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ExcludeSemantics(
-                      child: Text('  ·  ',
-                          style: style.copyWith(color: colors.textSecondary)),
-                    ),
-                    Tappable(
-                      label: 'Ignore all',
-                      minSize: 44,
-                      radius: AppRadius.sm,
-                      onTap: onIgnoreAll,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text('Ignore all',
-                            style: style.copyWith(color: colors.lavender)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
+    return SizedBox(
+      width: double.infinity,
+      // At 2x text "Ignore all" drops to its own line.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Semantics(
+            header: true,
+            child: Text('$count to review',
+                style: AppTypography.titleMedium
+                    .copyWith(color: colors.textPrimary)),
+          ),
+          if (count > 1)
+            Tappable(
+              label: 'Ignore all',
+              minSize: 44,
+              radius: AppRadius.sm,
+              onTap: onIgnoreAll,
+              child: Text('Ignore all',
+                  style: AppTypography.labelLarge
+                      .copyWith(color: colors.lavender)),
+            ),
+        ],
       ),
     );
   }
@@ -295,6 +267,39 @@ class _ReviewHeader extends StatelessWidget {
 
 class _SwitchCard extends StatelessWidget {
   const _SwitchCard();
+
+  void _explain(BuildContext context) {
+    final currency = context.read<ProfileProvider>().userCurrency;
+    final limit = '$currency '
+        '${NumberFormat.decimalPattern().format(autoAddCeiling(currency))}';
+    showAppBottomSheet<void>(
+      context,
+      title: 'How this works',
+      child: Builder(
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final text in [
+              'Costly looks for bank alerts when you open it. Messages never '
+                  'leave this phone, and only the amount, place and date are '
+                  'kept.',
+              'Add automatically books new alerts into the wallet linked to '
+                  'that bank as they arrive, tagged #sms, and you get a '
+                  'notification.',
+              'Alerts from before you turned it on, over $limit, in another '
+                  'currency, or that look already added still wait for you.',
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Text(text,
+                    style: AppTypography.bodyMedium
+                        .copyWith(color: context.colors.textPrimary)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _toggle(BuildContext context, bool on) async {
     final inbox = context.read<SmsInboxProvider>();
@@ -311,7 +316,7 @@ class _SwitchCard extends StatelessWidget {
     final colors = context.colors;
     final inbox = context.watch<SmsInboxProvider>();
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 14),
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -323,7 +328,7 @@ class _SwitchCard extends StatelessWidget {
                       style: AppTypography.titleMedium
                           .copyWith(color: colors.textPrimary)),
                 ),
-                Switch(
+                AppSwitch(
                   value: inbox.enabled,
                   // Waits while Android's permission prompt is open.
                   onChanged:
@@ -335,15 +340,22 @@ class _SwitchCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Text(
-              'When you open Costly it looks for alerts from banks such as '
-              'BOC, HNB and Pan Asia. Messages never leave this phone, and '
-              'only the amount, place and date are kept. Nothing is added '
-              'until you tap Add, unless you turn on adding below.',
+              'Finds alerts from banks such as BOC, HNB and Pan Asia. Nothing '
+              'is added until you tap Add.',
               style: AppTypography.bodySmall
                   .copyWith(color: colors.textSecondary, height: 1.4),
             ),
           ),
           if (inbox.enabled) const _AutoAddSection(),
+          Tappable(
+            label: 'How this works',
+            minSize: 44,
+            radius: AppRadius.sm,
+            onTap: () => _explain(context),
+            child: Text('How this works',
+                style:
+                    AppTypography.labelMedium.copyWith(color: colors.lavender)),
+          ),
         ],
       ),
     );
@@ -376,8 +388,7 @@ class _ItemRow extends StatelessWidget {
     final when = DateFormat('d MMM, h:mm a').format(item.date);
     final account = item.account == null ? '' : ' ·••${item.account}';
 
-    // DecoratedSliver does not clip: without this the row slides out over
-    // the card's edge mid-swipe.
+    // Keeps the row inside its own line mid-swipe.
     return ClipRect(
       child: Dismissible(
         key: ValueKey('dismiss_${item.id}'),
@@ -406,7 +417,7 @@ class _ItemRow extends StatelessWidget {
             const CustomSemanticsAction(label: 'Ignore'): () => onIgnore(),
           },
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(
               children: [
                 BankLogo(bank: item.bank),
@@ -495,9 +506,6 @@ class _AutoAddSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final inbox = context.watch<SmsInboxProvider>();
-    final profile = context.watch<ProfileProvider>();
-    final limit = '${profile.userCurrency} '
-        '${NumberFormat.decimalPattern().format(autoAddCeiling(profile.userCurrency))}';
     final linked = context
         .watch<WalletProvider>()
         .wallets
@@ -519,7 +527,7 @@ class _AutoAddSection extends StatelessWidget {
                           color: colors.textPrimary,
                           fontWeight: FontWeight.w600)),
                 ),
-                Switch(
+                AppSwitch(
                   value: inbox.autoAdd,
                   // Nothing to add to until a wallet is linked to a bank.
                   onChanged: linked.isEmpty && !inbox.autoAdd
@@ -547,12 +555,9 @@ class _AutoAddSection extends StatelessWidget {
               linked.isEmpty
                   ? 'No wallet is linked to a bank yet. Edit a wallet and pick '
                       'its bank to use this.'
-                  : 'New alerts from ${linked.map((w) => w.name).join(', ')} '
-                      'are added to that wallet as they arrive, tagged #sms, '
-                      'and you get a notification. Alerts from before you '
-                      'turned this on, over $limit, in another currency, '
-                      'or that look already added still wait here. SMS can '
-                      'be faked, so check #sms in Activity now and then.',
+                  : 'To ${linked.map((w) => w.name).join(', ')}, tagged #sms. '
+                      'SMS can be faked, so check them in Activity now and '
+                      'then.',
               style: AppTypography.bodySmall
                   .copyWith(color: colors.textSecondary, height: 1.4),
             ),

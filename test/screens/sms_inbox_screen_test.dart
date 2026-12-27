@@ -149,14 +149,13 @@ void main() {
     expect(find.textContaining('Pan Asia Bank'), findsOneWidget);
   });
 
-  testWidgets('alerts sit in one card under "N to review · Ignore all"',
+  testWidgets('alerts sit on the page under "N to review" and Ignore all',
       (tester) async {
     await pumpScreen(tester);
     expect(find.text('From bank SMS'), findsOneWidget);
     expect(find.text('2 to review'), findsOneWidget);
     expect(find.text('Ignore all'), findsOneWidget);
     expect(find.text('Add'), findsNWidgets(2));
-    expect(find.byType(DecoratedSliver), findsOneWidget);
   });
 
   testWidgets('Add opens the sheet with a draft and clears the row on save',
@@ -289,7 +288,9 @@ void main() {
   testWidgets('no overflow at 2x text, even with a six-figure amount',
       (tester) async {
     await pumpScreen(tester, textScale: 2, bocAmount: '125,000.50');
-    await tester.scrollUntilVisible(find.text('POS/ATM Transaction'), 200);
+    // The header above the list can scroll too.
+    await tester.scrollUntilVisible(find.text('POS/ATM Transaction'), 200,
+        scrollable: find.byType(Scrollable).last);
     expect(find.text('POS/ATM Transaction'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

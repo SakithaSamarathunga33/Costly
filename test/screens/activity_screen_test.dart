@@ -8,11 +8,12 @@ import 'package:expense_tracker/screens/transactions_history.dart';
 import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:expense_tracker/services/wallet_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
-import 'package:expense_tracker/widgets/money/glass_stat_chip.dart';
+import 'package:expense_tracker/widgets/feedback/tappable.dart';
 import 'package:flutter/material.dart';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 class _FakeTx extends TransactionService {
@@ -105,9 +106,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  Finder chip(String label) => find.widgetWithText(GlassStatChip, label);
+  Finder chip(String label) => find.widgetWithText(Tappable, label);
 
-  testWidgets('the chips show the month whatever type is shown',
+  testWidgets('In and Out show the month whatever type is shown',
       (tester) async {
     await pump(tester);
     expect(find.text('+\$ 1,000'), findsOneWidget);
@@ -120,27 +121,27 @@ void main() {
     expect(find.text('Tea'), findsNothing);
   });
 
-  testWidgets('a chip shows only its type; tapping it again shows all',
+  testWidgets('In shows only its type; tapping it again shows all',
       (tester) async {
     await pump(tester);
-    await tester.tap(chip('Income'));
+    await tester.tap(chip('In'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Pay'), findsOneWidget);
     expect(find.text('Tea'), findsNothing);
-    expect(find.text('−\$ 50'), findsOneWidget,
-        reason: 'other chip keeps its total');
-    expect(tester.getSemantics(chip('Income')).flagsCollection.isSelected,
+    expect(find.text('−\$ 50'), findsOneWidget, reason: 'Out keeps its total');
+    expect(tester.getSemantics(chip('In')).flagsCollection.isSelected,
         Tristate.isTrue);
 
-    await tester.tap(chip('Income'));
+    await tester.tap(chip('In'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Tea'), findsOneWidget);
   });
 
-  testWidgets('a day is one card with a sentence-case header', (tester) async {
+  testWidgets('a day has a sentence-case header, straight on the page',
+      (tester) async {
     await pump(tester);
     expect(find.text('Today'), findsOneWidget);
-    expect(find.byType(DecoratedSliver), findsOneWidget);
+    expect(find.byType(DecoratedSliver), findsNothing);
   });
 
   testWidgets('a failed load shows Retry, not "No transactions yet"',
@@ -191,7 +192,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the title is a header and the month pills are 44 tall',
+  testWidgets('the title is a header and the month pill is 44 tall',
       (tester) async {
     final handle = tester.ensureSemantics();
     await pump(tester);
@@ -199,7 +200,9 @@ void main() {
     expect(tester.getSemantics(find.text('Activity')).flagsCollection.isHeader,
         isTrue);
     final pill = find
-        .ancestor(of: find.text('This Month'), matching: find.byType(Container))
+        .ancestor(
+            of: find.text(DateFormat('MMMM yyyy').format(tx.selectedMonth)),
+            matching: find.byType(Container))
         .first;
     expect(tester.getSize(pill).height, greaterThanOrEqualTo(44));
     handle.dispose();

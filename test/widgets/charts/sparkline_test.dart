@@ -85,4 +85,13 @@ void main() {
     expect(sparklineIndexAt(-40, 300, 6, 0), 0);
     expect(sparklineIndexAt(900, 300, 6, 0), 5);
   });
+
+  test('with stars, a finger picks the column it is in', () {
+    int at(double dx) => sparklineIndexAt(dx, 600, 6, 0, stars: true);
+    expect(at(-5), 0);
+    expect(at(99), 0);
+    expect(at(101), 1);
+    expect(at(599), 5);
+    expect(at(700), 5);
+  });
 }

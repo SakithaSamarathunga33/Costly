@@ -58,11 +58,10 @@ void main() {
     await pumpScreen(tester);
 
     expect(find.byType(AuroraPageHeader), findsOneWidget);
-    expect(find.textContaining('262,000 saved', findRichText: true),
-        findsOneWidget);
-    expect(
-        find.textContaining(RegExp(r'Target: .*300,000'), findRichText: true),
-        findsOneWidget);
+    expect(find.textContaining('262,000'), findsOneWidget);
+    expect(find.text('saved so far'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'of .*300,000')), findsOneWidget);
+    expect(find.textContaining('% there'), findsOneWidget);
     expect(find.text('Add money'), findsOneWidget);
     expect(find.text('Other goals'), findsOneWidget);
     expect(find.text('New laptop'), findsOneWidget);
@@ -74,8 +73,9 @@ void main() {
     await tester.tap(find.text('New laptop'));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.textContaining(RegExp(r'Saved: .*76,000'), findRichText: true),
-        findsOneWidget);
+    // It leads now: its name is the first on the page.
+    expect(tester.getTopLeft(find.text('New laptop')).dy,
+        lessThan(tester.getTopLeft(find.text('Other goals')).dy));
   });
 
   testWidgets('each goal row has its own named More menu', (tester) async {

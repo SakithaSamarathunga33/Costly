@@ -9,10 +9,10 @@ import '../money/date_group_header.dart';
 import '../money/transaction_look.dart';
 import '../money/transaction_tile.dart';
 
-/// Day-grouped transaction slivers: one card per day (the Aurora theme), its
-/// header carrying the day's net, then its rows separated by hairlines.
+/// Day-grouped transaction slivers, straight on the page: each day's header
+/// carries its net, and a hairline parts one day from the next.
 ///
-/// One [DecoratedSliver] per day around a lazy [SliverList.builder], so a
+/// One lazy [SliverList.builder] per day, so a
 /// long month still builds only the rows on screen.
 List<Widget> transactionGroupSlivers({
   required List<DayGroup> groups,
@@ -34,65 +34,55 @@ List<Widget> transactionGroupSlivers({
   String defaultWalletId = '',
 }) {
   return [
-    for (final g in groups)
+    for (final (n, g) in groups.indexed)
       SliverPadding(
-        padding: const EdgeInsets.only(bottom: 14),
-        sliver: _DayCard(
-          sliver: SliverList.builder(
-            // Row 0 is the day's header.
-            itemCount: g.items.length + 1,
-            itemBuilder: (context, i) => i == 0
-                ? DateGroupHeader(
-                    date: g.day,
-                    net: g.net,
-                    currencySymbol: currencySymbol,
-                    useRelativeLabels: useRelativeDayLabels,
-                  )
-                : _Row(
-                    tx: g.items[i - 1],
-                    last: i == g.items.length,
-                    currencySymbol: currencySymbol,
-                    customCategories: customCategories,
-                    selected: selectedIds.contains(g.items[i - 1].id),
-                    selectionMode: selectionMode,
-                    recurring: recurringTitles.contains(g.items[i - 1].title),
-                    onTap: onTap,
-                    onLongPress: onLongPress,
-                    onSwipeDelete: onSwipeDelete,
-                    confirmSwipeDelete: confirmSwipeDelete,
-                    onTagTap: onTagTap,
-                    walletNames: walletNames,
-                    defaultWalletId: defaultWalletId,
-                  ),
-          ),
+        padding: const EdgeInsets.only(bottom: 6),
+        sliver: SliverList.builder(
+          // Row 0 is the day's header.
+          itemCount: g.items.length + 1,
+          itemBuilder: (context, i) => i == 0
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (n > 0) const _DayRule(),
+                    DateGroupHeader(
+                      date: g.day,
+                      net: g.net,
+                      currencySymbol: currencySymbol,
+                      useRelativeLabels: useRelativeDayLabels,
+                    ),
+                  ],
+                )
+              : _Row(
+                  tx: g.items[i - 1],
+                  currencySymbol: currencySymbol,
+                  customCategories: customCategories,
+                  selected: selectedIds.contains(g.items[i - 1].id),
+                  selectionMode: selectionMode,
+                  recurring: recurringTitles.contains(g.items[i - 1].title),
+                  onTap: onTap,
+                  onLongPress: onLongPress,
+                  onSwipeDelete: onSwipeDelete,
+                  confirmSwipeDelete: confirmSwipeDelete,
+                  onTagTap: onTagTap,
+                  walletNames: walletNames,
+                  defaultWalletId: defaultWalletId,
+                ),
         ),
       ),
   ];
 }
 
-/// The card a day's header and rows sit in: the app card surface, border
-/// and shadow. It does not clip; each swipeable row clips itself.
-class _DayCard extends StatelessWidget {
-  const _DayCard({required this.sliver});
-
-  final Widget sliver;
+class _DayRule extends StatelessWidget {
+  const _DayRule();
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return DecoratedSliver(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.border),
-        boxShadow: AppShadows.card(colors),
-      ),
-      sliver: SliverPadding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-        sliver: sliver,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Divider(
+      height: 1,
+      thickness: 1,
+      indent: 6,
+      endIndent: 6,
+      color: context.colors.border);
 }
 
 // One DateFormat per clock style, not one per visible row.
@@ -105,7 +95,6 @@ DateFormat _timeFormat(bool use24Hour) => _timeFormats.putIfAbsent(
 class _Row extends StatelessWidget {
   const _Row({
     required this.tx,
-    required this.last,
     required this.currencySymbol,
     required this.customCategories,
     required this.selected,
@@ -121,7 +110,6 @@ class _Row extends StatelessWidget {
   });
 
   final TransactionModel tx;
-  final bool last;
   final String currencySymbol;
   final List<Map<String, dynamic>> customCategories;
   final bool selected;
@@ -160,7 +148,7 @@ class _Row extends StatelessWidget {
       recurring: recurring,
       split: tx.splitId != null,
       hasReceipt: tx.receiptUrl != null,
-      showDivider: !last,
+      showDivider: false,
       onTap: () => onTap(tx),
       onLongPress: () => onLongPress(tx),
       onTagTap: onTagTap,
@@ -171,8 +159,6 @@ class _Row extends StatelessWidget {
       },
     );
     if (selectionMode) return tile;
-    // DecoratedSliver does not clip, and the tile is see-through: without
-    // this the row slides out over the card's edge mid-swipe.
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: Dismissible(

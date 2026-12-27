@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/transaction_model.dart';
+import '../../providers/budget_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
@@ -54,12 +55,19 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
   static const _lastWalletKey = 'last_wallet_id';
   String? _lastWalletId;
 
+  /// Home's eye: while its amounts are hidden, so is what is left here. True
+  /// until the setting is read.
+  bool _hideBudget = true;
+
   @override
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((prefs) {
       if (mounted) {
-        setState(() => _lastWalletId = prefs.getString(_lastWalletKey));
+        setState(() {
+          _lastWalletId = prefs.getString(_lastWalletKey);
+          _hideBudget = prefs.getBool('hide_balance') ?? false;
+        });
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -100,7 +108,21 @@ class _TransactionFormHostState extends State<TransactionFormHost> {
             ? draftWallet
             : (lastKnown ? _lastWalletId : defaultId);
 
+    final now = DateTime.now();
+    final budget = Provider.of<BudgetProvider>(context).budget;
+    final limit =
+        budget != null && budget.year == now.year && budget.month == now.month
+            ? budget.overall
+            : 0.0;
+
     return TransactionForm(
+      // Nothing without the month's real spending: a failed load reads as 0.
+      monthBudget: _hideBudget ||
+              limit <= 0 ||
+              !txProvider.hasLoaded ||
+              txProvider.loadFailed
+          ? null
+          : (limit: limit, spent: txProvider.totalForMonth(now, 'expense')),
       initialType: widget.initialType,
       submitLabel: widget.submitLabel,
       currencySymbol: auth.currencySymbol,

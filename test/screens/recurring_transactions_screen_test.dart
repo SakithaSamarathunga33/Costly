@@ -1,3 +1,4 @@
+import 'package:expense_tracker/widgets/inputs/app_switch.dart';
 import 'package:expense_tracker/models/recurring_transaction_model.dart';
 import 'package:expense_tracker/providers/category_provider.dart';
 import 'package:expense_tracker/providers/profile_provider.dart';
@@ -70,18 +71,18 @@ void main() {
     await pump(tester);
 
     // + 1000 − 300; the paused Gym does not count.
-    expect(find.text('+ \$ 700 / month'), findsOneWidget);
-    expect(find.text('3 templates'), findsOneWidget);
-    expect(find.text('Active'), findsNWidgets(2));
+    expect(find.text('+ \$ 700'), findsOneWidget);
+    expect(find.text('each month · \$ 1,000 in, \$ 300 out'), findsOneWidget);
+    expect(find.byType(AppSwitch), findsNWidgets(3));
+    expect(find.text('Next up'), findsOneWidget);
     expect(find.text('Paused'), findsOneWidget);
 
     await tester.tap(find.text('Expenses').last);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('2 templates'), findsOneWidget);
-    expect(find.text('Pay'), findsNothing);
+    expect(find.byType(AppSwitch), findsNWidgets(2));
 
-    // A row of the grouped card still opens the editor.
-    await tester.tap(find.text('Rent'));
+    // A row still opens the editor.
+    await tester.tap(find.text('Rent').last);
     await tester.pumpAndSettle();
     expect(find.text('Edit recurring'), findsOneWidget);
   });
@@ -89,6 +90,16 @@ void main() {
   testWidgets('rows fit a 360px phone at 2x text', (tester) async {
     await pump(tester, size: const Size(360, 780), textScale: 2);
     expect(tester.takeException(), isNull);
-    expect(find.text('Rent'), findsOneWidget);
+    expect(find.text('Next up'), findsOneWidget);
+  });
+
+  testWidgets('a small phone at 2x text and landscape keep room for the list',
+      (tester) async {
+    for (final size in const [Size(360, 640), Size(780, 360)]) {
+      await pump(tester, size: size, textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(ListView)).height,
+          greaterThan(size.height * 0.4));
+    }
   });
 }

@@ -88,23 +88,35 @@ The UI follows the Claude Design project **Finance App Redesign** — lumen-ui
 only per-app identity. `docs/design/costly-redesign-prompt.md` holds the brief;
 the design project's own `Flutter Handoff.md` is the token spec.
 
-The **Aurora** direction (aurora artwork hero, frosted controls, a sheet with
-a rounded top) is shipped on every main and pushed screen but Home, which moved to the
-**Moon** layout (Activity, Analytics, Profile, Budget, Savings goals, Debts, Recurring, Wallets,
-Categories, Notifications, Bank SMS and Setup); the add / edit sheet keeps
-its sheet styling. `docs/design/aurora-system/codex-brief.md` holds its rules,
-the concept boards to generate and the new icon set's spec, with the boards
-saved beside it.
+The **Moon** direction is shipped on every page, from the approved images in
+`docs/design/moon/pages/` (`codex-brief.md` there has the shared rules and one
+section per page). A page is open sky at the top melting into the page, then
+rows straight on the page with hairlines (`OpenList`), not cards; a card is for
+one thing that stands out (Next up, Monthly limit, a wallet, switches). A moon
+or sky mark appears only where it carries a meaning, always lit by the exact
+figure, and more light is always better. The names `Aurora*` are left from the
+look it replaced; `docs/design/aurora-system/` keeps that brief and the icon
+set's sources.
 
-Aurora building blocks: `AuroraHero` (`aurora_backdrop.dart`; the artwork,
-the status-bar inset and the sheet's rounded top) for tab screens with their
-own scroll view; for pushed screens `AppScaffold(aurora: AuroraPageHeader(…))`
-(`lib/widgets/layout/aurora_page_header.dart`): a frosted back button and
-`CircleIconButton(glass: true)` actions, the title, then a subtitle or the
-screen's key figure ("Rs 82,400" + "left"), with `body` scrolling on the
-sheet below a fixed hero; while the keyboard is up the hero steps aside so the fields keep their room (tests: `test/widgets/layout/aurora_page_header_test.dart`).
-`docs/design/aurora-system/build-brief.md` is the checklist for converting a
-screen.
+Building blocks: `AuroraHero` (`aurora_backdrop.dart`: the sky, a scrim that
+keeps 75% ink at 4.5:1 over the clouds, an optional `sky` widget behind the
+text, the status-bar inset, the fade into the page) for tab screens with their
+own scroll view. `AuroraBackdrop` shows
+`assets/images/home/moon_page_{dark,light}.webp`, Home's sky without the moon.
+Pushed screens use `AppScaffold(aurora: AuroraPageHeader(…), sky: …)`
+(`aurora_page_header.dart`): frosted back button and
+`CircleIconButton(glass: true)` actions, the title, then a subtitle or the one
+large `figure` with `figureLabel` over it and `figureCaption` under it, `room`
+(share of the width the text may use beside the sky's object), `gap` and
+`below`. The header stays put while `body` scrolls; it steps aside while the
+keyboard is up, and is capped at 55% of the height (scrolling inside that) on
+short screens or at 2x text.
+
+Sky marks: `MoonDisc` (goals, budget rows, the add sheet; `onPage` for its
+violet tint off the sky), `EclipseRing` (share of debts paid) and
+`PaymentOrbit` (`sky_marks.dart`), `Moonrise` (first launch), and
+`Sparkline(stars: true)`, Analytics' six months as a constellation. Tests:
+`test/widgets/layout/sky_test.dart`.
 
 `docs/design/ledger-direction/` holds **Ledger**, a proposed alternative
 direction (not shipped): Home as a till receipt on cool white thermal paper,
@@ -117,7 +129,7 @@ used to generate `home.png`.
 other Home directions (moon, horizon, dial, pocket, grove, stack), planned from
 Open UI references. The unchosen concepts are not in git (size).
 **Moon** (the moon wanes as the month's
-budget is spent) is the chosen one, built on Home only so far: `Costly Finance
+budget is spent) is the chosen one: `Costly Finance
 Dashboard Under Moonlight.png` (dark) and `Pastel Lavender Finance
 Dashboard.png` (light). `docs/design/moon/` holds its artwork sources:
 `codex-brief.md` (the image prompts), `ref-moon.png` (the approved look),
@@ -130,6 +142,12 @@ Moon artwork in the app: the shipped WebPs live in `assets/images/home/`
 (`moon_map.webp`, `moon_sky_dark.webp`, `moon_sky_light.webp`,
 `moon_clouds_back.webp`, `moon_clouds_front.webp`), and the shader is
 `shaders/moon.frag`, registered under `flutter: shaders:` in `pubspec.yaml`.
+The page skies are `assets/images/home/moon_page_*.webp`. The moon is drawn in
+two places from one code path: `MoonSky.paintMoon` / `MoonSky.paintGlow` (the
+shader and the lit rim's glow, in `moon_sky.dart`) and `MoonDisc`
+(`lib/widgets/layout/moon_disc.dart`), a still moon lit by a 0-1 share (budget
+left, or goal progress with `waxing`). Under 36px it is a plain shape; from 36px
+it uses the shader, with a glow when `glow` is set.
 
 Tokens live in `lib/theme/`:
 
@@ -153,24 +171,26 @@ Rules worth knowing before touching colour:
   `primary` (#7046B8) is a **fill**, solid on the primary button, the FAB and
   the Expense quick action (`QuickActionButton(filled: true)`, a 52px circle).
   `primaryContainer` + `lavender` is the active/selected treatment: the nav
-  pill, the filled `SegmentedToggle`, the category strip, the goal icon
-  picker, the untinted `ActiveFilterBanner`, the empty-state badge. Focused
+  pill, the category strip, the goal icon
+  picker, the untinted `ActiveFilterBanner`, the empty-state badge. The filled
+  `SegmentedToggle` (`filled: true`) is the exception: a full `primary` pill with
+  white text, so it reads as one of the brand fills. Focused
   inputs keep a `primary` glow at ~28% with a lavender cursor and icon.
   `lavender` is the **ink**: violet-300 on Midnight, the brand purple itself
   on Warm Minimal. `primary` as text on dark fails WCAG AA, and
   `test/theme/contrast_test.dart` enforces that.
 - No brand gradient on controls. Home's figures sit on the moonlit sky
-  (`MoonSky`): Costly's signature; Activity's
-  Income / Expenses chips sit on a frosted `surface` so the money ink stays
-  AA. (The older `BalanceHeroCard` and `StatCard` were deleted; the
-  `washGradient` token stays.) Goal rings, budget bars under 80% and avatar initials
-  keep `pillGradient`; the splash and the profile aurora are brand moments.
+  (`MoonSky`): Costly's signature; the In / Out figures (`InOutRow`) sit
+  straight on it, and only Home's balance sheet still uses the frosted
+  `GlassStatChip`. (The older `BalanceHeroCard` and `StatCard` were deleted; the
+  `washGradient` token stays.) Budget bars under 80% and small avatars
+  keep `pillGradient`; the splash is a brand moment.
   Untoned rows, quick actions, tag chips and the empty-state halo are neutral
   (`textPrimary` tone on `surfaceVariant`).
 - Green and red only mean money. Expenses are soft red (`expense`, #B93A43 /
   #FF8A8F) with "−", income green (#13775C / #34D399) with "+", transfers
-  neutral: in rows, summary totals (the glass chips, the Activity / Recurring
-  summaries, Analytics totals and the expense-list headline) and the
+  neutral: in rows, summary totals (`InOutRow`, the Recurring net,
+  Analytics totals and the expense-list headline) and the
   income-vs-expenses bars. Small currency codes stay `textSecondary`. Over budget is `danger` (#D40008 / #FF6467) plus an icon and a
   word, so a red expense never dilutes the warning. A money colour is never
   decoration: Profile rows that need a warm or cool tone use rose / teal from
@@ -198,7 +218,7 @@ Rules worth knowing before touching colour:
   Any other colour gets a readability guard there: lightness steps away from
   the card until the glyph reaches 3:1 on its own 12% tint (built-in tones
   already pass and never move). `CategoryIcon` (colour art on the tone wash, see Icons), the grid, the
-  donut and the legend rows all route through it — never paint a stored category colour directly. The one
+  Analytics bar and rows all route through it — never paint a stored category colour directly. The one
   exception is the colour swatches in `CategoryEditorSheet`: a swatch is a
   fill, so it shows the stored vivid value (with a dark check mark). An 11th
   rainbow bubble opens `showCustomColourSheet` (`custom_colour_sheet.dart`):
@@ -214,7 +234,7 @@ Motion tokens: `AppMotion.fast/normal/smooth/premium/cinematic` with
 `standard` (easeOutCubic), `morph` (easeInOutCubic) and `entrance`
 (easeOutQuart). `AppMotion.of(context, d)` collapses to zero under
 `MediaQuery.disableAnimations`, which also turns off the
-ring particles, chart sweeps and count-ups.
+chart sweeps, the moonrise and count-ups.
 
 ### Splash
 
@@ -262,7 +282,7 @@ and no runtime font fetch. Money always uses
 `FontFeature.tabularFigures()` — `AppTypography.moneyStyle()` and
 `FinancialAmount` apply it for you. `FinancialAmount` works in whole cents:
 with `showDecimals: false` it rounds like every other total (30,589.50 shows
-30,590, as the donut and Home do), and 12.999 is 13.00
+30,590, as Analytics and Home do), and 12.999 is 13.00
 (`test/widgets/money/financial_amount_test.dart`). Charts drawn with
 `Sparkline` hold each curve segment between its two points (`sparklinePath`),
 so a flat run before a jump never dips under zero
@@ -305,7 +325,7 @@ Every account has at least one wallet. `WalletProvider.fetch` creates a default 
 - **Model:** `wallets` collection (`WalletModel`: name, `icon` = a `kIconPool` key, `color`, `openingBalance`, `isDefault`, optional `bank` = a `kSmsBanks` key and `account` = 1-4 last digits; `fromMap` drops unknown banks, `copyWith` takes `WalletModel.keep` so `null` unlinks). `TransactionModel.walletId`, `toWalletId`; `RecurringTransactionModel.walletId`.
 - **Transfers:** one row, `type 'transfer'`, `walletId` = from, `toWalletId` = to, `category 'Transfer'`. Every income/expense total filters on type and ignores them; running balances use `TransactionModel.signedAmount` (income +, expense −, transfer 0). Shown with `MoneyType.transfer` (no sign). `/transfer` (`TransferSheet`) creates and edits them; `EditTransactionScreen` hands transfer rows to it.
 - **Balances:** `walletBalance()` (`lib/utils/wallet_balance.dart`) = opening + income − expenses − transfers out + transfers in. The app total is `lifetimeBalance + WalletProvider.totalOpeningBalance`; Home's hero, `balanceSeries`, `balanceChangePercent` and the home widget take `openingBalance`.
-- **UI:** the add/edit sheet's Wallet pill (step 2, under the category grid) and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) is an Aurora page (the total balance as the header figure, a frosted Transfer action) with every wallet as a row in one grouped card (`BankLogo` or its tone tile, Default chip, delete button; name and balance split the row with `spaceBetween` so every delete and chevron line up, and past 1.3x text the balance moves under the name) and "N of 10 wallets" under it; it adds and edits through the category editor sheet's optional amount field. Any wallet but the last can be deleted: its rows and recurring templates move to `WalletProvider.deleteTarget` (the default, or the oldest other wallet when the default itself goes, which is then promoted) via `TransactionProvider.moveWalletRows` and `RecurringTransactionProvider.moveWalletTemplates`; a transfer that folds onto one wallet is deleted, and the confirm dialog counts those transfers. The default lives at the fixed doc id `{uid}_main`, and `fetch` demotes any extra default left by older data. Home shows `WalletsCard` (a sideways row of wallet cards) when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
+- **UI:** the add/edit sheet's "Paid from" wallet pills (step 2, pinned over Save) and the recurring form's picker appear only with more than one wallet (`showWalletPicker`); the last-used wallet is `last_wallet_id` in SharedPreferences. `/wallets` (`WalletsScreen`) has the total balance as the header figure over a thin bar of true shares (`_ShareBar`), one card per wallet (`BankLogo` or its tone tile, account digits, Default chip, delete button; past 1.3x text the balance moves under the name), "N of 10 wallets", and Transfer with a round + pinned at the bottom; it adds and edits through the category editor sheet's optional amount field. Any wallet but the last can be deleted: its rows and recurring templates move to `WalletProvider.deleteTarget` (the default, or the oldest other wallet when the default itself goes, which is then promoted) via `TransactionProvider.moveWalletRows` and `RecurringTransactionProvider.moveWalletTemplates`; a transfer that folds onto one wallet is deleted, and the confirm dialog counts those transfers. The default lives at the fixed doc id `{uid}_main`, and `fetch` demotes any extra default left by older data. Home shows `WalletsCard` (a sideways row of wallet cards) when `hasMany`. Activity's filter sheet has a Transfer type and wallet chips (`applyTransactionFilters`), and tiles name the wallet in the subtitle when there are several.
 - **Out of scope:** per-wallet currencies, recurring transfers, wallets on goals or debts.
 
 ### Pay-Later Plans (Koko / Mintpay / Payzy)
@@ -595,10 +615,10 @@ decoded at display size. `CategoryIcon`, the add sheet's category grid and
 strip, and `CategoryIconPickerGrid` call it and fall back to the glyph, so any
 widget handed a pool icon shows the art with no call-site change; app chrome
 and wallet tiles stay Material Symbols. The art keeps its own colours: the
-category colour still washes the tile and drives the donut, bars and legend.
+category colour still washes the tile and drives the bars.
 Never draw a pool icon with a bare `Icon(...)`: use `CategoryIcon`, or
 `categoryArt(...) ?? Icon(...)` where the tile is custom (Manage categories
-sheet, savings goal tiles and picker), or the art silently never shows. To add an icon: add the `kIconPool` key, then a 256px WebP with alpha named after it, drawn in the same style.
+sheet, the savings goal names and picker), or the art silently never shows. To add an icon: add the `kIconPool` key, then a 256px WebP with alpha named after it, drawn in the same style.
 
 Custom-category icons are stored as the **string keys** of
 `kIconPool` (`lib/utils/constants.dart`), not as codepoints — changing icon
@@ -675,36 +695,36 @@ Profile.
 | Route | Screen |
 |-------|--------|
 | `/splash_screen` | `CostlySplashScreen` — 2700ms brand build-up, then orbit / progress / status until init finishes; opens `MainShell` or, before the profile exists, `SetupScreen` |
-| `/setup` | `SetupScreen` — first run only; see Setup, Backup & Erase. Each step on the aurora artwork: a large icon on a frosted disc, centred title and subtitle (75% ink), the step's three points in one card, step dots ("Step N of 3" for screen readers) and the primary button; step 3's name, currency and App lock share one card. The app's own wording only: nothing says or hints that backups are encrypted (a test walks all three steps and fails on "encrypt"). The artwork is full width at 4:5, checked on phones in portrait only |
+| `/setup` | `SetupScreen` — first run only; see Setup, Backup & Erase. Step 1 is `Moonrise` (a full moon rising out of clouds) with "Welcome to Costly", "Your money stays on this phone. No account, no servers.", Get started and Restore from a backup. Step 2 (keep a backup) has a frosted icon and three points in a card; step 3's name, currency and App lock share one card. Step dots ("Step N of 3" for screen readers). Nothing says or hints that backups are encrypted (a test walks all three steps and fails on "encrypt") |
 
 | `/home_dashboard` | `MainShell` tab 0. **Moon** layout, no card and no sheet: `MoonSky` (`lib/widgets/layout/moon_sky.dart`) behind the top of the scroll view, fading into the page. Its layers: a still sky per theme (`assets/images/home/moon_sky_*.webp`), then one painter with faint stars (dark), a halo, far wisps, the moon and front clouds. The moon is `shaders/moon.frag`: `moon_map.webp` (a flat map of the whole surface) wrapped on a sphere and turning once every 80 s, lit so that `lit` of the disc is bright; the turn never changes the phase. The look follows the design, not a photo: a violet two-colour ramp per theme, brightest at the lit rim with a glow outside it, and a craggy shadow line from the surface's own relief. `docs/design/moon/make_map.py` mixes the map (Codex's soft shapes plus fine craters). `main` preloads the shader and pictures during the splash. The phase moves over 1.6 s from full on open and from the old value after a change, waiting for a sheet above to close. Everything stops when it cannot be seen (scrolled away, hidden tab, another route on top) and stands still under reduced motion; if the shader or a picture fails to load only the moon is missing. Header row (logo, search, bell, avatar), then `MoonHero` (`lib/widgets/money/moon_hero.dart`): "Left to spend", the figure counting down with the moon, "Rs 5,882 a day for 5 days" (today counts), "49% left" with a hairline to the moon, and the total balance with the eye (`hide_balance`). A tap on the figure opens Budget, on the balance a sheet with `AuroraBalance` and its chart. Over budget: a new moon, "Over budget by" in `danger` with an icon; at 20% left or less a gold warning icon; no budget: a full moon, the balance leads and "Set a budget" follows; hidden: a full moon, so the phase does not give the budget away. At large text the figures go below the moon. The rules are pure in `lib/utils/moon_budget.dart` (`MoonBudget`, `monthMoney`, `topParts`) and always use the calendar month, whatever month Activity shows. Below: In / Out (open the lists), Add expense with round Add income and More (Budget, Recurring, Savings goals, Debts, Wallets), first-run checklist, `WhereItWent` (one bar split by category, top three and "The rest"), `WalletsCard`, `SmsInboxCard`, Recent activity. Tests: `test/utils/moon_budget_test.dart`, `test/screens/home_moon_test.dart` (await `MoonSky.preload()` in `runAsync` to see the moon) |
-| `/transactions_history` | `MainShell` tab 1, titled **Activity**, in the Aurora layout (`docs/design/activity-redesign/activity-aurora.png`). The top is an `AuroraHero` (`aurora_backdrop.dart`: the backdrop, the status-bar inset and the sheet's rounded top, shared with Home): title + subtitle (75% ink) with frosted search, filter and select buttons (morphing search swaps the row for the field), the month row (frosted month picker for the last 12 months on the left, This / Last Month shortcut on the right, both setting `TransactionProvider.selectedMonth`), Income / Expenses `GlassStatChip`s (`lib/widgets/money/glass_stat_chip.dart`, shared with Home; the totals follow every filter but the type, so Income / Transfers never zero the other figure; a tap shows only that type, a second tap shows all, and the active chip has a lavender edge and reads as selected) and a "Net … · N transactions" line. On the sheet: the All / Income / Expenses / Transfers toggle (`SegmentedToggle.filled`, `TransactionFilters.typeIndex` 0-3), the tag banner, then `transactionGroupSlivers`: one card per day (`DecoratedSliver` around a lazy `SliverList.builder`, item 0 the sentence-case `DateGroupHeader` with the day's net, green only when positive), rows as `TransactionTile`s with hairline dividers, swipe to delete with Undo (each swipeable row clips itself: `DecoratedSliver` does not clip); tests in `test/screens/activity_screen_test.dart`; filter sheet, tag filter, bulk select (the selection app bar replaces the hero), FAB. Day headers no longer pin |
-| `/analytics` | `MainShell` tab 2. The top is an `AuroraHero` like Activity's: "Analytics", a subtitle that follows the tab and range ("Your spending this month / in this range", "Your income …", "6-month history per category"), and the frosted date-range pill (custom range picker, clear button, "Clear date range" screen-reader action). The Expenses / Income / Trends toggle tops the sheet. See Analytics Screen. Tests: `test/screens/analytics_screen_test.dart` (incl. the board layout and the Percentage rows) |
+| `/transactions_history` | `MainShell` tab 1, titled **Activity**. In the sky: the title with frosted search, filter and select buttons (search swaps the row for the field), the month pill (last 12 months, sets `TransactionProvider.selectedMonth`), `InOutRow` (`lib/widgets/money/in_out_row.dart`, shared with Home; the totals follow every filter but the type, a tap on a side shows only that type, a second tap all) and "Net … · N transactions". Then the All / Income / Expenses / Transfers toggle (`TransactionFilters.typeIndex` 0-3), the tag banner and `transactionGroupSlivers`: lazy rows straight on the page, each day under "Friday, 25 December" with its net (green only when positive) and a hairline between days, swipe to delete with Undo; tests in `test/screens/activity_screen_test.dart`; filter sheet, tag filter, bulk select (the selection app bar replaces the hero), FAB. Day headers no longer pin |
+| `/analytics` | `MainShell` tab 2. In the sky: "Analytics", the frosted date-range pill (custom range picker, clear button, "Clear date range" screen-reader action), then on Expenses / Income the tab's total and the six-month constellation. The Expenses / Income / Trends toggle follows. See Analytics Screen. Tests: `test/screens/analytics_screen_test.dart` |
 
-| `/profile` | `MainShell` tab 3. The top is an `AuroraHero` with `AuroraPageHeader(showBack: false)` ("Profile" + subtitle) that scrolls away with the page, like Activity. On the sheet: the profile card (`AppCard`: avatar, name, Edit, then Transactions / Budgets / Goals counts split by hairlines, each opening its screen), then one card per group, each with a sentence-case `SectionHeader` inside: **Money tools** (incl. Categories and Bank SMS), **Preferences** (Notifications, Appearance, Currency, App lock, Lock after), **Your data** (Back up, Restore, Export PDF statement, Erase in red), **About** (Privacy policy). Rows keep their subtitle and right-aligned value against the chevron, on neutral 36px icon tiles. The old animated card aurora (`_CardWaves`) is gone: the page sits on the real artwork |
+| `/profile` | `MainShell` tab 3. In the sky, scrolling away with the page: the avatar, name, "Saved only on this phone", Edit, and the Transactions / Budgets / Goals counts, each opening its screen. **Money tools** is a two-column grid of tiles (one column past 1.3x text), incl. Pay later and Bank SMS (On / Off). Then open rows per group: **Preferences** (App lock is a switch; the row is the control), **Your data** (Back up, Restore, Export PDF statement, Erase in red), **About** |
 
-| `/budget_settings` | Aurora page: "Budget" with the month's "Rs … left" figure (live while typing; past the limit, and at exactly 100%, "Rs … over budget"). On the sheet: one card with the ring (whole percent + "used"), Spent / Left (Left becomes "Over by" in `danger`), the editable monthly limit row with its status chip and "N days to go" (current month only), and the month pill with previous / next arrows; then "By category" as rows in one grouped card ("Rs X /" over each limit field, a threshold bar in the budget tone, Near limit / Over by Rs X always with icon + word); pinned Save. Tests: `test/screens/budget_settings_screen_test.dart` |
+| `/budget_settings` | Home's moon at the top right (`_BudgetMoon`), lit by the share left with "49% left" on a hairline, live while typing; "Left to spend" (or "Over budget by" in `danger`), spent of limit and days to go, and the month pill with arrows. Then the Monthly limit card with its status (icon + word) and "By category": icon, what is left and spent, a small moon at that phase (gold from 80%), the editable limit; Near limit / Over by always with icon + word; pinned Save. Tests: `test/screens/budget_settings_screen_test.dart` |
 
-| `/recurring_transactions` | Aurora page (`AppScaffold(aurora: AuroraPageHeader)`): the header figure is the net of active templates per month, signed ("+ Rs 700 / month"; paused ones do not count). On the sheet: the income / expenses summary card, the filled All/Income/Expenses toggle, a "N templates" `SectionHeader`, then every template as a row in one grouped card (Active/Paused pill with icon + word, switch, end date, Edit/Delete menu, tap to edit); FAB. Tests: `test/screens/recurring_transactions_screen_test.dart` |
+| `/recurring_transactions` | `PaymentOrbit` in the sky: a star per active payment, the next one glowing with its date. The header figure is the signed net of active templates per month, with in and out in the caption (paused ones do not count). "Next up" card (Today / Tomorrow / date; tap to edit), the All / Income / Expenses toggle, then rows with a violet switch, "Monthly · next 1 Jan" or an icon and "Paused", end date, Edit/Delete menu, tap to edit; FAB. Tests: `test/screens/recurring_transactions_screen_test.dart` |
 
-| `/savings_goals` | Aurora page: "Savings goals" with "Rs … saved" (the subtitle when there are none) and a frosted + action. On the sheet: the featured goal card (name, Target / Saved / Due with icons, the ring with its milestone chip and particles, Add money), then the other goals as rows in one grouped card (tile, name, "Rs X /" over the target, deadline and percent, a progress bar; tap to feature, menu to delete). The old summary card is gone (the header carries the total). Tests: `test/screens/savings_goals_screen_test.dart` |
+| `/savings_goals` | "Rs … saved so far" (the subtitle when there are none) and a frosted + action. The featured goal is a large waxing moon lit by its progress, with its name and icon, "68% there", amounts, due date, milestone and Add money; the other goals are rows with their own small moon (tap to feature, menu to delete). Tests: `test/screens/savings_goals_screen_test.dart` |
 
-| `/debts` | Aurora page titled "Debts & loans" with what is still to pay ("Rs … to pay", `totalOwedByMe`; never summed with what is owed to you) in the header (no figure while loading or after a failed load). On the sheet: I owe / Owed to me in one plain card (expense red / income green, each named), the filled three-way toggle (Owed by me / Owed to me / Pay later), then debts as rows in one grouped card: pay-later logos, paid-of bar, notes, a due line that always carries an icon + word (Overdue, Due soon, Due, Paid off, No due date), Record payment / Mark paid, popup Delete; row amounts stay neutral ink. Tests: `test/screens/debts_screen_test.dart` |
+| `/debts` | "Debts & loans". The header is about one direction, never a sum: what the user owes, or on the Owed to me tab what is owed to them, with `EclipseRing` bright for the share paid back; the other direction is one quiet line under the list. The I owe / Owed to me / Pay later toggle, then rows: a progress ring around the initials or pay-later logo, what is left, "X of Y paid", notes, a due line that always carries an icon + word (Overdue, Due soon, Due, Paid off, No due date), Record payment / Mark paid, popup Delete; amounts stay neutral ink. Tests: `test/screens/debts_screen_test.dart` |
 
-| `/categories` | `CategoriesScreen`, an Aurora page, from Profile → Money tools: Expense/Income toggle, every category in one card. Built-ins take a new colour + icon only (name locked, transactions key on it), saved as a `custom_categories` doc with `builtIn: true` (`CategoryProvider.saveBuiltInStyle`); custom ones can be renamed or deleted. Names are unique per type (trimmed, any case, built-ins included): `CategoryProvider.nameTaken` gates the editor sheet (inline error, Save disabled, via its `nameTaken` callback) and the provider's add / update, because rows key on the name and a duplicate's delete once wiped the built-in's rows. A rename re-keys transactions, and `CategoryService` carries it to budget limits, recurring templates and pay-later plans in one transaction; a delete removes its transactions, drops its budget limit and moves templates and plans to "Other" (`lib/utils/category_dependents.dart` reloads those providers). An old custom category that still shares a name with another (saved before names were unique) is deleted or renamed alone (`keepRelated`): its rows, budget limit, templates and plans stay with the other one. `getCategoryColor` / `getCategoryIconByName` read the user's docs before the constants, and `withOverrides` merges them into `allExpenseCategories` / `allIncomeCategories` without an id, so Analytics and every tile follow. Lookup is by name, so restyling "Other" affects both types |
-| `/sms_inbox` | `SmsInboxScreen` ("From bank SMS"), an Aurora page, from Profile → Money tools → **Bank SMS** (GitHub flavour only) and Home's `SmsInboxCard`: the switches card (Read bank SMS with what it reads and, while on, Add automatically to linked wallets, disabled until a wallet has a bank), then every pending alert in one card that starts with "N to review · Ignore all" (Ignore all at 2+; it shrinks to fit at 2x), built lazily: `BankLogo`, title, bank · account · time, signed amount and a purple Add pill (the whole row is the Add target; "looks already added" is read out); swipe or screen-reader action to ignore with Undo |
+| `/categories` | `CategoriesScreen`, from Profile → Money tools: Expense/Income toggle, a grid of tiles (three across on a phone), each its large icon on a wash of its colour: tap to edit, delete button on custom ones, a dashed New tile last. Built-ins take a new colour + icon only (name locked, transactions key on it), saved as a `custom_categories` doc with `builtIn: true` (`CategoryProvider.saveBuiltInStyle`); custom ones can be renamed or deleted. Names are unique per type (trimmed, any case, built-ins included): `CategoryProvider.nameTaken` gates the editor sheet (inline error, Save disabled, via its `nameTaken` callback) and the provider's add / update, because rows key on the name and a duplicate's delete once wiped the built-in's rows. A rename re-keys transactions, and `CategoryService` carries it to budget limits, recurring templates and pay-later plans in one transaction; a delete removes its transactions, drops its budget limit and moves templates and plans to "Other" (`lib/utils/category_dependents.dart` reloads those providers). An old custom category that still shares a name with another (saved before names were unique) is deleted or renamed alone (`keepRelated`): its rows, budget limit, templates and plans stay with the other one. `getCategoryColor` / `getCategoryIconByName` read the user's docs before the constants, and `withOverrides` merges them into `allExpenseCategories` / `allIncomeCategories` without an id, so Analytics and every tile follow. Lookup is by name, so restyling "Other" affects both types |
+| `/sms_inbox` | `SmsInboxScreen` ("From bank SMS"), from Profile → Money tools → **Bank SMS** (GitHub flavour only) and Home's `SmsInboxCard`: the switches card (Read bank SMS and, while on, Add automatically to linked wallets, disabled until a wallet has a bank; short lines with the faked-SMS warning, the rest under "How this works"), then "N to review" with Ignore all (2+) and every pending alert straight on the page, built lazily: `BankLogo`, title, bank · account · time, signed amount and a purple Add pill (the whole row is the Add target; "looks already added" is read out); swipe or screen-reader action to ignore with Undo |
 
-| `/notification_settings` | Aurora page; all four rows (daily reminder, its time, budget alerts, monthly report) in one card. Tests: `test/screens/notification_settings_screen_test.dart` |
+| `/notification_settings` | All four rows (daily reminder, its time, budget alerts, monthly report) in one card, then a sample alert in the words `showBudgetAlert` sends. Tests: `test/screens/notification_settings_screen_test.dart` |
 
-| `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens: left-aligned title + subtitle, header **Scan** (camera receipt via `TransactionForm.scanRequested`; add sheets only), two steps in one `TransactionForm` state. **Step 1:** tinted Expense/Income toggle, boxed amount card, Date menu and Details pills as two equal halves of one row (one line each; at large text the label shrinks to fit rather than truncate, and both share a height that grows with text size), inline "Add a note" field (the title, 100 chars), boxed keypad, Next. **Step 2:** summary chip (amount + note; tap goes back), the Shops row (expenses only, see Sri Lankan Shops), five-column tinted category grid (or the split editor), the Wallet pill below it (2+ wallets only), Save with arrow. Back on step 2 returns to step 1; add and edit both open on step 1. Next preselects the category last used with the same note (`categoryForTitle`) unless the user already picked one |
+| `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens over the blurred screen behind (more of it on tall phones): left-aligned title + subtitle, header **Scan** (camera receipt via `TransactionForm.scanRequested`; add sheets only), two steps in one `TransactionForm` state. **Step 1:** violet Expense/Income toggle, the large centred amount, Date menu and Details pills as two equal halves of one row, "Add a note" field (the title, 100 chars), "After this: Rs X left" with Home's moon at that phase (`monthBudget`; new expenses dated this month only, absent while Home hides amounts or before the transactions have loaded), a number pad without boxes, Next. **Step 2:** summary pill (amount + note; tap goes back), the Shops row (expenses only, see Sri Lankan Shops), "What was it for?" with a four-column category grid (or the split editor), "Paid from" wallet pills pinned over Save (2+ wallets only). Back on step 2 returns to step 1; add and edit both open on step 1. Next preselects the category last used with the same note (`categoryForTitle`) unless the user already picked one |
 
 ### Analytics Screen (3 tabs)
 
 `analytics.dart` holds the shell and shared helpers; each tab is a `part` file in `lib/screens/analytics/` (`expenses_tab.dart`, `income_tab.dart`, `trends_tab.dart`). The custom range picker's initial end is clamped to today.
 
-- **Expenses tab** — laid out as `docs/design/aurora-system/02-analytics.png`: the total straight on the sheet, signed "−" in the expense colour, with the period under it ("This month", the month viewed, or "In this range"; `_period`) and the trend on the same line (↗/↘, signed %, "from last month"; red when spending rose; for the current month it compares the same days of last month, `previousMonthTotal`, so the 6th is not set against a whole month); the six-month area chart straight on the sheet (`_trendArea`: `Sparkline` + month labels, read out as month-by-month figures); the Amount / Percentage toggle; a 150px donut with a legend of the top five categories beside it (`_donutWithLegend`; stacked under 330px or past 1.3x text); then the categories as rows in one grouped card: icon, the name over a bar in its tone, the amount on the right (its share in Percentage mode), chevron; a row opens in place to show count, budget use and the three biggest entries, plus "See all N transactions" past three, which pushes `/category_transactions` (`CategoryTransactionsScreen`, `CategoryTransactionsArgs`): an Aurora page listing every row of that category and type in the month or range Analytics shows, newest first, tap to edit (tests: `test/screens/category_transactions_screen_test.dart`)
-- **Income tab** — the same pattern: the total signed "+" in green with its period and trend, the income area chart, the donut with its legend, the income-vs-expenses grouped bars with the net figure, and "Income by source" rows in one grouped card
-- **Trends tab** — one card per expense category spent on anywhere in the six months (not only this month): this month's figure, a ▲/▼ chip against its 6-month average, and six bars in the category tone (`MonthBars.ramp`) with month labels; tapping opens that category on the Expenses tab
+- **Expenses tab** — in the sky, the total signed "−" with its period ("This month", the month viewed, or "In this range"; `_period`) and the change "from last month" in neutral ink (for the current month it compares the same days of last month, `previousMonthTotal`), over the last six months as stars (`_constellation`, read out month by month; scrub to inspect one). Then "Where it went": `CategoryBar` (shared with Home) and one row per category: icon, the name over a bar in its tone, the amount (its share after "Show %"), chevron; a row opens in place to show count, budget use and the three biggest entries, plus "See all N transactions" past three, which pushes `/category_transactions` (`CategoryTransactionsScreen`, `CategoryTransactionsArgs`): an Aurora page listing every row of that category and type in the month or range Analytics shows, newest first, tap to edit (tests: `test/screens/category_transactions_screen_test.dart`)
+- **Income tab** — the same pattern in green with "+" and "Where it came from", then the income-vs-expenses grouped bars with the net figure
+- **Trends tab** — one row per expense category spent on anywhere in the six months (not only this month): this month's figure, a neutral ▲/▼ chip against its 6-month average, and six bars in the category tone (`MonthBars.ramp`) with month labels; tapping opens that category on the Expenses tab
 - **Category colours** — every chart reads `getCategoryColor(name, customCategories)`, so a colour changed on `/categories` shows up here with no extra wiring
 - **Date range filter** — tap the month pill to pick a custom range; `TransactionProvider.setCustomDateRange()` / `clearCustomDateRange()`; filtered getters: `filteredTransactions`, `filteredTotalExpenses`, `filteredTotalIncome`, `filteredExpensesByCategory`, `filteredIncomeByCategory`
 

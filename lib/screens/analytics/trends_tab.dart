@@ -31,15 +31,11 @@ extension _Trendstab on _AnalyticsScreenState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader(label: 'Category spending trends'),
-        const SizedBox(height: 4),
-        Text('Compare your spending over the last 6 months',
-            style:
-                AppTypography.bodySmall.copyWith(color: colors.textSecondary)),
-        const SizedBox(height: 16),
         if (columns == 1)
-          for (final c in cards)
-            Padding(padding: const EdgeInsets.only(bottom: 12), child: c)
+          for (final (i, c) in cards.indexed) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
+            c,
+          ]
         else
           Wrap(
             spacing: 12,
@@ -75,88 +71,91 @@ extension _Trendstab on _AnalyticsScreenState {
     final avg = series.reduce((a, b) => a + b) / series.length;
     final pct = avg > 0 ? ((now - avg) / avg * 100).round() : null;
     final up = (pct ?? 0) > 0;
-    final tone = up ? colors.expense : colors.income;
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+    // Neutral: green and red only mean money; the arrow and sign say it.
+    final tone = colors.textPrimary;
+    return InkWell(
       onTap: () => _update(() {
         _tab = _Tab.expenses;
         _expandedCategory = name;
       }),
-      child: Row(
-        children: [
-          CategoryIcon(
-              icon: getCategoryIconByName(name, customCats),
-              color: stored,
-              size: 44),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 5,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.labelLarge
-                        .copyWith(color: colors.textPrimary)),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(money(now),
-                      style: AppTypography.moneyStyle(MoneySize.headline)
-                          .copyWith(fontSize: 20, color: colors.textPrimary)),
-                ),
-                if (pct != null) ...[
-                  const SizedBox(height: 6),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    runSpacing: 2,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: tone.withValues(
-                              alpha: colors.isDark ? 0.18 : 0.10),
-                          borderRadius: BorderRadius.circular(AppRadius.full),
-                        ),
-                        child: Text(
-                          '${up ? '▲ +' : '▼ −'}${pct.abs()}%',
-                          style: AppTypography.bodySmall.copyWith(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: tone,
-                              fontFeatures: AppTypography.tabular),
-                        ),
-                      ),
-                      Text('vs 6-month avg',
-                          style: AppTypography.bodySmall.copyWith(
-                              fontSize: 12, color: colors.textSecondary)),
-                    ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            CategoryIcon(
+                icon: getCategoryIconByName(name, customCats),
+                color: stored,
+                size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 5,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.labelLarge
+                          .copyWith(color: colors.textPrimary)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(money(now),
+                        style: AppTypography.moneyStyle(MoneySize.headline)
+                            .copyWith(fontSize: 20, color: colors.textPrimary)),
                   ),
+                  if (pct != null) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 2,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: tone.withValues(
+                                alpha: colors.isDark ? 0.18 : 0.10),
+                            borderRadius: BorderRadius.circular(AppRadius.full),
+                          ),
+                          child: Text(
+                            '${up ? '▲ +' : '▼ −'}${pct.abs()}%',
+                            style: AppTypography.bodySmall.copyWith(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: tone,
+                                fontFeatures: AppTypography.tabular),
+                          ),
+                        ),
+                        Text('vs 6-month avg',
+                            style: AppTypography.bodySmall.copyWith(
+                                fontSize: 12, color: colors.textSecondary)),
+                      ],
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 5,
-            child: SizedBox(
-              height: 78,
-              child: MonthBars(
-                values: series,
-                labels: labels,
-                color: color,
-                gap: 5,
-                ramp: true,
-                gradientHighlight: false,
               ),
             ),
-          ),
-          Icon(Symbols.chevron_right_rounded,
-              size: 20, color: colors.textSecondary),
-        ],
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 5,
+              child: SizedBox(
+                height: 78,
+                child: MonthBars(
+                  values: series,
+                  labels: labels,
+                  color: color,
+                  gap: 5,
+                  ramp: true,
+                  gradientHighlight: false,
+                ),
+              ),
+            ),
+            Icon(Symbols.chevron_right_rounded,
+                size: 20, color: colors.textSecondary),
+          ],
+        ),
       ),
     );
   }

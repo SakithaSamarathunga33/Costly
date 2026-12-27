@@ -10,7 +10,7 @@ void main() {
       home:
           Scaffold(body: DateGroupHeader(date: DateTime(2026, 3, 14), net: -5)),
     ));
-    expect(find.text('14 March'), findsOneWidget);
+    expect(find.text('Saturday, 14 March'), findsOneWidget);
     expect(find.text('− \$ 5'), findsOneWidget);
   });
 

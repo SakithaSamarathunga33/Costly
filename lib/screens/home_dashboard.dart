@@ -28,7 +28,7 @@ import '../widgets/glass_bottom_nav.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/layout/section_header.dart';
 import '../widgets/money/balance_hero_card.dart';
-import '../widgets/money/money_text.dart';
+import '../widgets/money/in_out_row.dart';
 import '../utils/moon_budget.dart';
 import '../widgets/layout/moon_sky.dart';
 import '../widgets/money/moon_hero.dart';
@@ -419,7 +419,17 @@ class _HomeDashboardState extends State<HomeDashboard>
                   child: StaggeredColumn(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _inOut(context, money, currencySymbol, hidden),
+                      InOutRow(
+                        income: money.income,
+                        expenses: money.expenses,
+                        currencySymbol: currencySymbol,
+                        hidden: hidden,
+                        period: 'this month',
+                        onIn: () =>
+                            Navigator.pushNamed(context, '/income_list'),
+                        onOut: () =>
+                            Navigator.pushNamed(context, '/expense_list'),
+                      ),
                       Padding(
                         padding: const EdgeInsets.only(top: 18),
                         child: _actions(context),
@@ -477,57 +487,6 @@ class _HomeDashboardState extends State<HomeDashboard>
 
   /// Gap between the sections.
   static const double _section = 24;
-
-  /// This month's income and expenses; each opens its list.
-  Widget _inOut(
-      BuildContext context, MonthMoney money, String symbol, bool hidden) {
-    final colors = context.colors;
-    Widget side(String label, String sign, double v, Color tone, String route) {
-      final amount = hidden
-          ? '$symbol ••••'
-          : '${v > 0 ? sign : ''}'
-              '${AppMoneyFormat.currency(symbol, v, decimalDigits: 0)}';
-      return Expanded(
-        child: Tappable(
-          label: '$label this month, ${hidden ? 'hidden' : amount}',
-          minSize: 48,
-          radius: AppRadius.md,
-          onTap: () => Navigator.pushNamed(context, route),
-          child: SizedBox(
-            width: double.infinity,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label,
-                    style: AppTypography.bodyMedium.copyWith(
-                        color: colors.textPrimary.withValues(alpha: 0.75))),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(amount,
-                      style: AppTypography.moneyStyle(MoneySize.headline)
-                          .copyWith(
-                              fontSize: 20,
-                              color: hidden ? colors.textPrimary : tone)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Row(children: [
-      side('In', '+', money.income, colors.income, '/income_list'),
-      Container(
-          width: 1,
-          height: 40,
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          color: colors.borderStrong),
-      side('Out', '−', money.expenses, colors.expense, '/expense_list'),
-    ]);
-  }
 
   /// Add expense is the one filled action; income and the rest are round.
   Widget _actions(BuildContext context) {

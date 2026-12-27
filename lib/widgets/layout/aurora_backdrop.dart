@@ -3,18 +3,15 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 
-/// Home's hero light: the aurora artwork behind the header and the balance,
-/// one per theme (`assets/images/home/`; violet and indigo on Midnight, a
-/// pearl lilac wash on light), pinned to the top and cropped to the hero. A
-/// still image on purpose: Home is the screen left open longest, and a
-/// drifting glow would repaint under the balance every frame. The artwork
-/// keeps its left side and upper middle calm, where the text sits, so the
-/// hero's text holds AA on it.
+/// The sky behind a page's header: Home's night (dark) or early morning
+/// (light) without the moon, pinned to the top. A still image on purpose. It
+/// keeps its left side calm, where the text sits, so that text holds AA.
+/// (Named for the Aurora artwork it replaced.)
 class AuroraBackdrop extends StatelessWidget {
   const AuroraBackdrop({super.key});
 
-  static const dark = 'assets/images/home/aurora_dark.webp';
-  static const light = 'assets/images/home/aurora_light.webp';
+  static const dark = 'assets/images/home/moon_page_dark.webp';
+  static const light = 'assets/images/home/moon_page_light.webp';
 
   @override
   Widget build(BuildContext context) {
@@ -52,44 +49,63 @@ class AuroraBackdrop extends StatelessWidget {
   }
 }
 
-/// The top of an Aurora screen (Home, Activity): [AuroraBackdrop] behind
-/// [child], run up under the status bar, and the rounded top edge of the
-/// page's sheet along the bottom, so whatever follows on the plain background
-/// reads as the sheet rising over the foot of the glow.
+/// The top of a page (Activity, every `AuroraPageHeader`): [AuroraBackdrop]
+/// behind [child], run up under the status bar and melting into the page, with
+/// no edge or sheet. [sky] is what this page puts in its sky, behind the text:
+/// a moon, a ring, an orbit.
 class AuroraHero extends StatelessWidget {
-  const AuroraHero({super.key, required this.child});
+  const AuroraHero({super.key, required this.child, this.sky});
 
   final Widget child;
-
-  /// Height of the sheet's rounded top (its corner radius).
-  static const double sheetCap = AppRadius.xl;
+  final Widget? sky;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    const top = BorderRadius.vertical(top: Radius.circular(AppRadius.xl));
+    final page = context.colors.background;
     return Stack(
       children: [
-        const Positioned.fill(child: AuroraBackdrop()),
-        Padding(
-          padding: EdgeInsets.only(
-              top: MediaQuery.paddingOf(context).top + 6, bottom: sheetCap + 2),
-          child: child,
-        ),
-        // The outer box is the sheet's hairline edge.
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: Container(
-            padding: const EdgeInsets.only(top: 1),
-            decoration: BoxDecoration(color: colors.border, borderRadius: top),
-            child: Container(
-              height: sheetCap,
-              decoration:
-                  BoxDecoration(color: colors.background, borderRadius: top),
+        // A pixel short of the fade over it, or a fractional edge leaves a
+        // hairline of sky on the page.
+        const Positioned.fill(bottom: 1, child: AuroraBackdrop()),
+        // Calms the clouds where the text runs over them: 75% ink holds
+        // 4.5:1 across the first three quarters of the width.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    for (final a in [0.45, 0.4, 0.0]) page.withValues(alpha: a),
+                  ],
+                  stops: const [0, 0.76, 1],
+                ),
+              ),
             ),
           ),
+        ),
+        if (sky != null)
+          Positioned.fill(
+            child: ClipRect(
+                child: IgnorePointer(child: ExcludeSemantics(child: sky))),
+          ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [page.withValues(alpha: 0), page],
+                  stops: const [0.5, 1],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(
+              top: MediaQuery.paddingOf(context).top + 6, bottom: 14),
+          child: child,
         ),
       ],
     );

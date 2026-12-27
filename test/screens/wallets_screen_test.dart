@@ -127,21 +127,20 @@ void main() {
     // Main: 1000 income − 200 out. Cash: 500 opening − 50 + 200 in.
     expect(find.text('\$ 800'), findsOneWidget);
     expect(find.text('\$ 650'), findsOneWidget);
-    // Total = 1,450, the figure in the Aurora header.
-    expect(find.text('\$ 1,450 total balance'), findsOneWidget);
+    // Total = 1,450, the figure in the header.
+    expect(find.text('\$ 1,450'), findsOneWidget);
     expect(find.bySemanticsLabel('Transfer'), findsOneWidget);
     expect(find.text('2 of $kMaxWallets wallets'), findsOneWidget);
 
-    // A row of the grouped card still opens the editor.
+    // A card still opens the editor.
     await tester.tap(find.text('Cash'));
     await tester.pumpAndSettle();
     expect(find.text('Edit wallet'), findsOneWidget);
   });
 
-  // A short balance once left its row's delete button and chevron floating
+  // A short balance once left its row's delete button floating
   // further left than a long one's, so the trailing column zig-zagged.
-  testWidgets('every row ends its delete and chevron on one column',
-      (tester) async {
+  testWidgets('every card ends its delete on one column', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await w.add(
@@ -153,10 +152,7 @@ void main() {
     await tester.pumpWidget(_app(tx, w, const WalletsScreen()));
     await tester.pump(const Duration(seconds: 1));
 
-    for (final icon in [
-      Symbols.chevron_right_rounded,
-      Symbols.delete_rounded,
-    ]) {
+    for (final icon in [Symbols.delete_rounded]) {
       final xs = tester
           .widgetList(find.byIcon(icon))
           .map((i) => tester.getTopRight(find.byWidget(i)).dx)

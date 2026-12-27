@@ -108,15 +108,15 @@ class CategorySelector extends StatelessWidget {
           onTap: onAddNew!,
         ),
     ];
-    // Grid: always five equal columns that fill the width, so no gap is left
+    // Grid: always four equal columns that fill the width, so no gap is left
     // at the end of a row; the parent scrolls. Each row grows with the label's
     // text scale on its own.
     if (wrap) {
-      const columns = 5;
+      const columns = 4;
       return Column(
         children: [
           for (var i = 0; i < cells.length; i += columns) ...[
-            if (i > 0) const SizedBox(height: 10),
+            if (i > 0) const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -176,7 +176,7 @@ class _Cell extends StatelessWidget {
   final bool expand;
 
   /// Wide r16 tile: the category tone at 12% with the glyph in that tone;
-  /// selected doubles the wash and adds a 1.5px ring.
+  /// selected doubles the wash and adds a violet ring.
   Widget _gridTile(BuildContext context) {
     final colors = context.colors;
     final ink = dashed || tone == null
@@ -185,8 +185,8 @@ class _Cell extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.of(context, AppMotion.smooth),
       curve: AppMotion.standard,
-      height: 48,
-      margin: const EdgeInsets.symmetric(horizontal: 4),
+      height: 60,
+      margin: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
         color: dashed
             ? null
@@ -198,12 +198,12 @@ class _Cell extends StatelessWidget {
         border: dashed
             ? Border.all(color: colors.border, width: 1.5)
             : active
-                ? Border.all(color: ink.withValues(alpha: 0.7), width: 1.5)
+                ? Border.all(color: colors.lavender, width: 2)
                 : null,
       ),
       child: Center(
-          child: categoryArt(context, icon, 28) ??
-              Icon(icon, size: 24, fill: 1, color: ink)),
+          child: categoryArt(context, icon, 36) ??
+              Icon(icon, size: 28, fill: 1, color: ink)),
     );
   }
 

@@ -11,15 +11,12 @@ import '../theme/app_typography.dart';
 import '../utils/category_dependents.dart';
 import '../utils/constants.dart';
 import '../utils/top_toast.dart';
-import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/tappable.dart';
-import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/category_editor_sheet.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/aurora_page_header.dart';
-import '../widgets/money/category_icon.dart';
 
 /// Every category, built-in and custom. Built-ins take a new colour and icon
 /// (their name is fixed: transactions store it); custom ones can also be
@@ -169,104 +166,152 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     return AppScaffold(
       aurora: const AuroraPageHeader(
         title: 'Categories',
-        subtitle: 'Edit names, colours and icons',
+        subtitle: 'Colours and icons for your money',
       ),
-      body: Stack(
-        fit: StackFit.expand,
+      body: ListView(
+        padding: const EdgeInsets.only(top: 4, bottom: AppSpacing.xxxl),
         children: [
-          ListView(
-            padding: const EdgeInsets.only(top: 4, bottom: kGlassNavClearance),
-            children: [
-              SegmentedToggle<String>(
-                filled: true,
-                options: const [
-                  SegmentOption('expense', 'Expenses'),
-                  SegmentOption('income', 'Income'),
-                ],
-                value: _type,
-                onChanged: (t) => setState(() => _type = t),
-              ),
-              const SizedBox(height: 18),
-              Container(
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: colors.border),
-                  boxShadow: AppShadows.card(colors),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    for (var i = 0; i < list.length; i++) ...[
-                      if (i > 0)
-                        Divider(
-                            height: 1,
-                            thickness: 1,
-                            indent: 72,
-                            endIndent: 14,
-                            color: colors.border),
-                      _row(colors, list[i]),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Built-in categories keep their name; colours update Analytics too.',
-                textAlign: TextAlign.center,
-                style: AppTypography.bodySmall
-                    .copyWith(color: colors.textSecondary),
-              ),
+          SegmentedToggle<String>(
+            filled: true,
+            options: const [
+              SegmentOption('expense', 'Expenses'),
+              SegmentOption('income', 'Income'),
             ],
+            value: _type,
+            onChanged: (t) => setState(() => _type = t),
           ),
-          Positioned(
-            right: 0,
-            bottom: 28,
-            child: AppFab(label: 'Add category', onPressed: _add),
+          const SizedBox(height: 18),
+          LayoutBuilder(builder: (context, box) {
+            // Three across on a phone, more on a tablet.
+            final columns = (box.maxWidth / 130).floor().clamp(3, 6);
+            final size = (box.maxWidth - 10 * (columns - 1)) / columns;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final c in list) _tile(colors, c, size),
+                _newTile(colors, size),
+              ],
+            );
+          }),
+          const SizedBox(height: 16),
+          Text(
+            'Tap a category to change it. Built-in ones keep their name; '
+            'colours update Analytics too.',
+            textAlign: TextAlign.center,
+            style:
+                AppTypography.bodySmall.copyWith(color: colors.textSecondary),
           ),
         ],
       ),
     );
   }
 
-  Widget _row(AppColors colors, Map<String, dynamic> c) {
+  /// Its large icon on a soft wash of its own colour, the name below; a
+  /// custom one also carries a delete button.
+  Widget _tile(AppColors colors, Map<String, dynamic> c, double size) {
     final name = c['name'] as String;
-    final custom = c['id'] != null;
-    return InkWell(
-      onTap: () => _edit(c),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-          child: Row(
-            children: [
-              CategoryIcon(
-                  icon: getCategoryIcon(c['icon'] as String),
-                  color: Color(c['color'] as int)),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.labelLarge.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary)),
-              ),
-              if (custom)
-                Tappable(
-                  label: 'Delete $name',
-                  radius: AppRadius.full,
-                  onTap: () => _delete(c),
-                  child: Icon(Symbols.delete_rounded,
-                      size: 20, color: colors.textSecondary),
-                ),
-              const SizedBox(width: 6),
-              Icon(Symbols.chevron_right_rounded,
-                  size: 20, color: colors.textSecondary),
-            ],
+    final icon = getCategoryIcon(c['icon'] as String);
+    final tone = colors.categoryTone(Color(c['color'] as int));
+    return Stack(
+      children: [
+        Tappable(
+          label: 'Edit $name',
+          radius: AppRadius.md,
+          onTap: () => _edit(c),
+          child: _box(
+            size,
+            BoxDecoration(
+              color: tone.withValues(alpha: colors.isDark ? 0.18 : 0.10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(
+                  color: tone.withValues(alpha: colors.isDark ? 0.24 : 0.14)),
+            ),
+            categoryArt(context, icon, 52) ?? Icon(icon, size: 40, color: tone),
+            name,
+            colors.textPrimary,
           ),
         ),
-      ),
+        if (c['id'] != null)
+          Positioned(
+            right: 0,
+            top: 0,
+            child: Tappable(
+              label: 'Delete $name',
+              minSize: 44,
+              radius: AppRadius.full,
+              onTap: () => _delete(c),
+              child: Icon(Symbols.delete_rounded,
+                  size: 18, color: colors.textSecondary),
+            ),
+          ),
+      ],
     );
   }
+
+  Widget _newTile(AppColors colors, double size) => Tappable(
+        label: 'Add category',
+        radius: AppRadius.md,
+        onTap: _add,
+        child: CustomPaint(
+          foregroundPainter: _DashedBorder(colors.borderStrong),
+          child: _box(
+            size,
+            const BoxDecoration(),
+            Icon(Symbols.add_rounded, size: 30, color: colors.lavender),
+            'New',
+            colors.lavender,
+          ),
+        ),
+      );
+
+  Widget _box(double size, BoxDecoration decoration, Widget art, String label,
+          Color ink) =>
+      Container(
+        width: size,
+        constraints: BoxConstraints(minHeight: size * 0.94),
+        padding: const EdgeInsets.fromLTRB(6, 12, 6, 10),
+        decoration: decoration,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(height: 56, child: Center(child: art)),
+            const SizedBox(height: 6),
+            // "Entertainment" shrinks to fit rather than being cut.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label,
+                  maxLines: 1,
+                  style: AppTypography.labelMedium
+                      .copyWith(fontWeight: FontWeight.w600, color: ink)),
+            ),
+          ],
+        ),
+      );
+}
+
+class _DashedBorder extends CustomPainter {
+  const _DashedBorder(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = Path()
+      ..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(0.75),
+          const Radius.circular(AppRadius.md)));
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = color;
+    for (final m in outline.computeMetrics()) {
+      for (var at = 0.0; at < m.length; at += 11) {
+        canvas.drawPath(m.extractPath(at, at + 6), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) => old.color != color;
 }

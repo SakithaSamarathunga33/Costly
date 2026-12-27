@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -77,7 +78,10 @@ class SheetScreen extends StatelessWidget {
                 Positioned(
                   left: 0,
                   right: 0,
-                  top: topInset,
+                  // Tall phones show more of the sky behind.
+                  top: topInset +
+                      math.max(
+                          0, (MediaQuery.sizeOf(context).height - 780) * 0.45),
                   bottom: 0,
                   child: Align(
                     alignment: Alignment.topCenter,

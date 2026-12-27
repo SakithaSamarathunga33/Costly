@@ -48,8 +48,8 @@ void main() {
     await pump(tester);
     expect(find.byType(AuroraHero), findsOneWidget);
     expect(find.text('Budget'), findsOneWidget);
-    expect(find.textContaining('Rs 82,400 left', findRichText: true),
-        findsOneWidget);
+    expect(find.text('Rs 82,400'), findsOneWidget);
+    expect(find.text('left'), findsOneWidget);
     expect(find.bySemanticsLabel('Back'), findsOneWidget);
     // The title sits below the status bar inset.
     expect(tester.getTopLeft(find.text('Budget')).dy, greaterThan(40));

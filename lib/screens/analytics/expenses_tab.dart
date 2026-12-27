@@ -27,55 +27,19 @@ extension _Expensestab on _AnalyticsScreenState {
         subtitle: 'Add an expense to see where\nyour money goes.',
       );
     }
-    final trend = hasRange
-        ? null
-        : _trendChip(context, total, tx.previousMonthTotal('expense'),
-            upIsGood: false);
-    final top = sorted.isEmpty ? null : sorted.first;
-    final topShare =
-        top == null || total <= 0 ? 0 : (top.value / total * 100).round();
-
+    if (sorted.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Scrubbing the chart shows that month; no trend chip then.
-        switch (_figureFor(tx, total, _period(tx, hasRange),
-            tx.rollingSixMonthExpenseTotals)) {
-          (final amount, final caption) => _figure(context, amount, caption,
-              income: false, trend: _scrubMonth == null ? trend : null),
-        },
-        const SizedBox(height: 20),
-        _trendArea(context, tx.rollingSixMonthExpenseTotals,
-            tx.rollingSixMonthLabels, 'Spending', money),
-        if (sorted.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          SegmentedToggle<bool>(
-            height: 44,
-            filled: true,
-            options: const [
-              SegmentOption(false, 'Amount'),
-              SegmentOption(true, 'Percentage'),
-            ],
-            value: _percent,
-            onChanged: (v) => _update(() => _percent = v),
-          ),
-          const SizedBox(height: 18),
-          _donutWithLegend(context, sorted, customCats, money,
-              centerTitle: _percent ? '$topShare%' : money(total),
-              centerCaption: _percent ? top!.key : 'Total spent'),
-          const SizedBox(height: 20),
-          _group(context, [
-            for (final e in sorted)
-              _categoryRow(context, e.key, e.value, counts[e.key] ?? 0, total,
-                  budget, customCats, money, tx),
-          ]),
-        ],
-      ],
+      children: _breakdown('Where it went', sorted, customCats, [
+        for (final e in sorted)
+          _categoryRow(context, e.key, e.value, counts[e.key] ?? 0, total,
+              budget, customCats, money, tx),
+      ]),
     );
   }
 
-  /// One category row of a [_group]: icon, name, amount, share and a bar in
-  /// its tone. Tapping opens it in place: count, budget use and the three biggest entries.
+  /// One category row: icon, the name over a bar in its tone, the figure.
+  /// Tapping opens it in place: count, budget use and the three biggest entries.
   Widget _categoryRow(
     BuildContext context,
     String name,
@@ -106,7 +70,7 @@ extension _Expensestab on _AnalyticsScreenState {
       child: InkWell(
         onTap: () => _update(() => _expandedCategory = open ? null : name),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -121,28 +85,28 @@ extension _Expensestab on _AnalyticsScreenState {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // The board's row: the name over its bar, the
-                        // figure on the right (the share in Percentage mode).
-                        Row(children: [
-                          Expanded(
-                            child: Text(name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.labelLarge
-                                    .copyWith(color: colors.textPrimary)),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                              _percent
-                                  ? '${(share * 100).round()}%'
-                                  : money(amount),
-                              style: AppTypography.moneyStyle(MoneySize.body)
-                                  .copyWith(
-                                      fontSize: 15, color: colors.textPrimary)),
-                        ]),
+                        Text(name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelLarge
+                                .copyWith(color: colors.textPrimary)),
                         const SizedBox(height: 8),
                         AppProgressBar(value: share, color: tone, height: 6),
                       ],
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 130),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                          _percent
+                              ? '${(share * 100).round()}%'
+                              : money(amount),
+                          style: AppTypography.moneyStyle(MoneySize.body)
+                              .copyWith(
+                                  fontSize: 15, color: colors.textPrimary)),
                     ),
                   ),
                   const SizedBox(width: 4),

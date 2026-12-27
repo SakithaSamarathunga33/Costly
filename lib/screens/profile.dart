@@ -24,6 +24,7 @@ import '../widgets/glass_bottom_nav.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/aurora_backdrop.dart';
 import '../widgets/layout/aurora_page_header.dart';
+import '../widgets/inputs/app_switch.dart';
 import '../widgets/layout/section_header.dart';
 import 'data_actions.dart';
 import 'profile_actions.dart';
@@ -31,7 +32,10 @@ import 'main_shell.dart';
 
 class _Item {
   const _Item(this.icon, this.title, this.onTap,
-      {this.subtitle = '', this.value = '', this.destructive = false});
+      {this.subtitle = '',
+      this.value = '',
+      this.destructive = false,
+      this.toggled});
   final IconData icon;
   final String title;
   final VoidCallback onTap;
@@ -42,6 +46,9 @@ class _Item {
   /// Trailing value shown before the chevron.
   final String value;
   final bool destructive;
+
+  /// Set on a row that is a switch instead of a link.
+  final bool? toggled;
 }
 
 class ProfileScreen extends StatelessWidget {
@@ -67,52 +74,37 @@ class ProfileScreen extends StatelessWidget {
     final smsInbox = context.watch<SmsInboxProvider>();
     final themeProvider = Provider.of<ThemeProvider>(context);
 
+    final tools = [
+      _Item(Symbols.target_rounded, 'Budgets',
+          () => Navigator.pushNamed(context, '/budget_settings')),
+      _Item(Symbols.repeat_rounded, 'Recurring',
+          () => Navigator.pushNamed(context, '/recurring_transactions')),
+      _Item(Symbols.savings_rounded, 'Savings goals',
+          () => Navigator.pushNamed(context, '/savings_goals')),
+      _Item(Symbols.handshake_rounded, 'Debts & loans',
+          () => Navigator.pushNamed(context, '/debts')),
+      _Item(Symbols.account_balance_wallet_rounded, 'Wallets',
+          () => Navigator.pushNamed(context, '/wallets')),
+      _Item(Symbols.category_rounded, 'Categories',
+          () => Navigator.pushNamed(context, '/categories')),
+      _Item(Symbols.credit_card_rounded, 'Pay later',
+          () => Navigator.pushNamed(context, '/debts', arguments: 'paylater')),
+      if (smsInbox.supported)
+        _Item(Symbols.sms_rounded, 'Bank SMS',
+            () => Navigator.pushNamed(context, '/sms_inbox'),
+            value: smsInbox.enabled ? 'On' : 'Off'),
+    ];
+
     final groups = <(String, List<_Item>)>[
-      (
-        'Money tools',
-        [
-          _Item(Symbols.target_rounded, 'Budgets',
-              () => Navigator.pushNamed(context, '/budget_settings'),
-              subtitle: 'Set limits and track your spending'),
-          _Item(Symbols.repeat_rounded, 'Recurring',
-              () => Navigator.pushNamed(context, '/recurring_transactions'),
-              subtitle: 'Manage your recurring income & expenses'),
-          _Item(Symbols.savings_rounded, 'Savings goals',
-              () => Navigator.pushNamed(context, '/savings_goals'),
-              subtitle: 'Plan and achieve your goals'),
-          _Item(Symbols.handshake_rounded, 'Debts & loans',
-              () => Navigator.pushNamed(context, '/debts'),
-              subtitle: 'Track your debts and repayments'),
-          _Item(
-              Symbols.credit_card_rounded,
-              'Pay later · Koko, Mintpay, Payzy',
-              () =>
-                  Navigator.pushNamed(context, '/debts', arguments: 'paylater'),
-              subtitle: 'Track your buy now pay later accounts'),
-          if (smsInbox.supported)
-            _Item(Symbols.sms_rounded, 'Bank SMS',
-                () => Navigator.pushNamed(context, '/sms_inbox'),
-                subtitle: 'Find transactions in your bank alerts',
-                value: smsInbox.enabled ? 'On' : 'Off'),
-          _Item(Symbols.account_balance_wallet_rounded, 'Wallets',
-              () => Navigator.pushNamed(context, '/wallets'),
-              subtitle: 'Manage your accounts and wallets'),
-          _Item(Symbols.category_rounded, 'Categories',
-              () => Navigator.pushNamed(context, '/categories'),
-              subtitle: 'Edit category colours and icons'),
-        ],
-      ),
       (
         'Preferences',
         [
           _Item(Symbols.notifications_rounded, 'Notifications',
-              () => Navigator.pushNamed(context, '/notification_settings'),
-              subtitle: 'Transaction alerts and updates'),
+              () => Navigator.pushNamed(context, '/notification_settings')),
           _Item(
             Symbols.dark_mode_rounded,
             'Appearance',
             () => showThemePicker(context, themeProvider),
-            subtitle: 'Light / Dark mode and theme',
             value: switch (themeProvider.mode) {
               ThemeMode.dark => 'Dark',
               ThemeMode.light => 'Light',
@@ -123,7 +115,6 @@ class ProfileScreen extends StatelessWidget {
             Symbols.payments_rounded,
             'Currency',
             () => showCurrencyPicker(context, authProvider),
-            subtitle: 'Used for every amount in the app',
             value:
                 '${getCurrencySymbol(authProvider.userCurrency)} (${authProvider.userCurrency})',
           ),
@@ -140,14 +131,12 @@ class ProfileScreen extends StatelessWidget {
               showTopToast(context,
                   AppLock.enabled.value ? 'App lock on' : 'App lock off');
             },
-            value: AppLock.enabled.value ? 'On' : 'Off',
-            subtitle: 'Protect your data',
+            toggled: AppLock.enabled.value,
           ),
           if (AppLock.enabled.value)
             _Item(Symbols.timer_rounded, 'Lock after',
                 () => showGracePicker(context),
-                value: graceLabel(AppLock.grace.value),
-                subtitle: 'Lock again after leaving the app'),
+                value: graceLabel(AppLock.grace.value)),
         ],
       ),
       (
@@ -186,11 +175,16 @@ class ProfileScreen extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: kGlassNavClearance),
         children: [
           // A tab, so no back button; the hero scrolls away with the page.
-          const AuroraHero(
-            child: AuroraPageHeader(
-              title: 'Profile',
-              subtitle: 'Manage your profile and preferences',
-              showBack: false,
+          AuroraHero(
+            child: Column(
+              children: [
+                const AuroraPageHeader(title: 'Profile', showBack: false),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.gutter, 4, AppSpacing.gutter, 0),
+                  child: _identity(context, authProvider, txProvider),
+                ),
+              ],
             ),
           ),
           Padding(
@@ -198,10 +192,13 @@ class ProfileScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: staggered([
-                _profileCard(context, authProvider, txProvider),
+                const SizedBox(height: 8),
+                const SectionHeader(label: 'Money tools'),
+                const SizedBox(height: 12),
+                _toolGrid(context, tools),
                 for (final g in groups) ...[
-                  const SizedBox(height: 16),
-                  _group(context, g.$1, g.$2),
+                  const SizedBox(height: 28),
+                  ..._group(context, g.$1, g.$2),
                 ],
                 const SizedBox(height: 28),
                 Center(
@@ -222,9 +219,9 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  /// Avatar, name and Edit on top; the Transactions / Budgets / Goals counts
-  /// in a row below, split by hairlines.
-  Widget _profileCard(BuildContext context, ProfileProvider authProvider,
+  /// Avatar, name and Edit in the sky, then the Transactions / Budgets /
+  /// Goals counts in a row, split by hairlines.
+  Widget _identity(BuildContext context, ProfileProvider authProvider,
       TransactionProvider txProvider) {
     final colors = context.colors;
     final name =
@@ -243,135 +240,133 @@ class ProfileScreen extends StatelessWidget {
             budget.categories.values.where((v) => v > 0).length;
     final goalCount = Provider.of<SavingsGoalProvider>(context).goals.length;
     final photo = authProvider.userProfilePicUrl;
-    Widget split() => Container(width: 1, height: 36, color: colors.border);
+    Widget split() =>
+        Container(width: 1, height: 36, color: colors.borderStrong);
 
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Tappable(
-                label: 'Change profile photo',
-                radius: AppRadius.full,
-                onTap: () => showPhotoOptions(context),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: colors.pillGradient,
-                        image: photo != null
-                            ? DecorationImage(
-                                image: avatarImage(photo), fit: BoxFit.cover)
-                            : null,
-                      ),
-                      child: photo != null
-                          ? null
-                          : Text(
-                              initials.isEmpty ? 'U' : initials,
-                              style: AppTypography.titleLarge
-                                  .copyWith(color: Colors.white),
-                            ),
+    return Column(
+      children: [
+        Row(
+          children: [
+            Tappable(
+              label: 'Change profile photo',
+              radius: AppRadius.full,
+              onTap: () => showPhotoOptions(context),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 84,
+                    height: 84,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colors.primary,
+                      border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          width: 2),
+                      image: photo != null
+                          ? DecorationImage(
+                              image: avatarImage(photo), fit: BoxFit.cover)
+                          : null,
                     ),
-                    Positioned(
-                      right: -2,
-                      bottom: -2,
-                      child: Container(
-                        width: 26,
-                        height: 26,
-                        decoration: BoxDecoration(
-                          color: colors.surfaceVariant,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: colors.surface, width: 2),
-                        ),
-                        child: Icon(Symbols.photo_camera_rounded,
-                            size: 14, color: colors.textPrimary),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.titleMedium
-                          .copyWith(fontSize: 18, color: colors.textPrimary),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Saved only on this phone',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodySmall
-                          .copyWith(color: colors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Tappable(
-                label: 'Edit profile',
-                radius: AppRadius.full,
-                onTap: () => Navigator.pushNamed(context, '/edit_profile'),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceVariant,
-                    borderRadius: BorderRadius.circular(AppRadius.full),
+                    child: photo != null
+                        ? null
+                        : Text(
+                            initials.isEmpty ? 'U' : initials,
+                            style: AppTypography.titleLarge
+                                .copyWith(fontSize: 34, color: Colors.white),
+                          ),
                   ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Symbols.edit_rounded,
-                        size: 16, color: colors.lavender),
-                    const SizedBox(width: 6),
-                    Text('Edit',
-                        style: AppTypography.labelLarge
-                            .copyWith(color: colors.lavender)),
-                  ]),
-                ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceVariant,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: colors.surface, width: 2),
+                      ),
+                      child: Icon(Symbols.photo_camera_rounded,
+                          size: 14, color: colors.textPrimary),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Divider(height: 1, thickness: 1, color: colors.border),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _stat(context, '${txProvider.allTransactions.length}',
-                  'Transactions',
-                  highlight: true, onTap: () {
-                final tabs = TabSwitcher.maybeOf(context);
-                if (tabs != null) return tabs.select(1);
-                Navigator.pushNamed(context, '/transactions_history');
-              }),
-              split(),
-              _stat(context, '$budgetCount', 'Budgets',
-                  onTap: () =>
-                      Navigator.pushNamed(context, '/budget_settings')),
-              split(),
-              _stat(context, '$goalCount', 'Goals',
-                  onTap: () => Navigator.pushNamed(context, '/savings_goals')),
-            ],
-          ),
-        ],
-      ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.titleMedium
+                        .copyWith(fontSize: 20, color: colors.textPrimary),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Saved only on this phone',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodySmall.copyWith(
+                        color: colors.textPrimary.withValues(alpha: 0.75)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Tappable(
+              label: 'Edit profile',
+              radius: AppRadius.full,
+              onTap: () => Navigator.pushNamed(context, '/edit_profile'),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                decoration: BoxDecoration(
+                  color: colors.surface
+                      .withValues(alpha: colors.isDark ? 0.32 : 0.6),
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                  border: Border.all(
+                      color: colors.isDark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : colors.border),
+                ),
+                child: Text('Edit',
+                    style: AppTypography.labelLarge
+                        .copyWith(color: colors.lavender)),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            _stat(
+                context, '${txProvider.allTransactions.length}', 'Transactions',
+                onTap: () {
+              final tabs = TabSwitcher.maybeOf(context);
+              if (tabs != null) return tabs.select(1);
+              Navigator.pushNamed(context, '/transactions_history');
+            }),
+            split(),
+            _stat(context, '$budgetCount', 'Budgets',
+                onTap: () => Navigator.pushNamed(context, '/budget_settings')),
+            split(),
+            _stat(context, '$goalCount', 'Goals',
+                onTap: () => Navigator.pushNamed(context, '/savings_goals')),
+          ],
+        ),
+      ],
     );
   }
 
-  /// A label over its figure in the profile card; tapping opens that list.
+  /// A figure over its label; tapping opens that list.
   Widget _stat(BuildContext context, String value, String label,
-      {bool highlight = false, required VoidCallback onTap}) {
+      {required VoidCallback onTap}) {
     final colors = context.colors;
     return Expanded(
       child: Tappable(
@@ -380,21 +375,21 @@ class ProfileScreen extends StatelessWidget {
         onTap: onTap,
         child: Column(
           children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value,
+                  style: AppTypography.moneyStyle(MoneySize.title)
+                      .copyWith(color: colors.textPrimary)),
+            ),
+            const SizedBox(height: 2),
             // Shrinks rather than truncates: "Transactions" in a third of
-            // the card at 2x text.
+            // the page at 2x text.
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(label,
                   maxLines: 1,
-                  style: AppTypography.bodySmall
-                      .copyWith(color: colors.textSecondary)),
-            ),
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(value,
-                  style: AppTypography.moneyStyle(MoneySize.title).copyWith(
-                      color: highlight ? colors.lavender : colors.textPrimary)),
+                  style: AppTypography.bodySmall.copyWith(
+                      color: colors.textPrimary.withValues(alpha: 0.75))),
             ),
           ],
         ),
@@ -402,37 +397,82 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  /// One card per group: the sentence-case title, then its rows split by
-  /// hairlines.
-  Widget _group(BuildContext context, String title, List<_Item> items) {
-    final colors = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.border),
-        boxShadow: AppShadows.card(colors),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
+  /// Money tools as compact tiles, two to a row (one at large text).
+  Widget _toolGrid(BuildContext context, List<_Item> tools) {
+    final columns = MediaQuery.textScalerOf(context).scale(16) / 16 > 1.3
+        ? 1
+        : MediaQuery.sizeOf(context).width >= 600
+            ? 4
+            : 2;
+    return Column(
+      children: [
+        for (var r = 0; r < tools.length; r += columns)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
-            child: SectionHeader(label: title),
+            padding: EdgeInsets.only(top: r == 0 ? 0 : 10),
+            child: Row(
+              children: [
+                for (var c = 0; c < columns; c++) ...[
+                  if (c > 0) const SizedBox(width: 10),
+                  Expanded(
+                    child: r + c < tools.length
+                        ? _tool(context, tools[r + c])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
           ),
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0)
-              Divider(
-                  height: 1,
-                  thickness: 1,
-                  indent: 64,
-                  endIndent: 14,
-                  color: colors.border),
-            _row(context, items[i]),
+      ],
+    );
+  }
+
+  Widget _tool(BuildContext context, _Item item) {
+    final colors = context.colors;
+    return MergeSemantics(
+      child: AppCard(
+        radius: AppRadius.md,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 17),
+        onTap: item.onTap,
+        child: Row(
+          children: [
+            Icon(item.icon,
+                size: 22,
+                color: colors.isDark ? colors.textPrimary : colors.lavender),
+            const SizedBox(width: 12),
+            // Shrinks to fit: "Debts & loans" stays whole on a 360dp phone.
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(item.title,
+                    style: AppTypography.labelLarge
+                        .copyWith(color: colors.textPrimary)),
+              ),
+            ),
+            if (item.value.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              Text(item.value,
+                  style: AppTypography.bodySmall
+                      .copyWith(color: colors.textSecondary)),
+            ],
           ],
-        ],
+        ),
       ),
     );
+  }
+
+  /// A group's title, then its rows straight on the page, split by hairlines.
+  List<Widget> _group(BuildContext context, String title, List<_Item> items) {
+    final colors = context.colors;
+    return [
+      SectionHeader(label: title),
+      const SizedBox(height: 4),
+      for (var i = 0; i < items.length; i++) ...[
+        if (i > 0)
+          Divider(height: 1, thickness: 1, indent: 38, color: colors.border),
+        _row(context, items[i]),
+      ],
+    ];
   }
 
   /// One line normally. At large text a multi-word title wraps; a single
@@ -455,36 +495,25 @@ class ProfileScreen extends StatelessWidget {
     final ink = item.destructive ? colors.danger : colors.textPrimary;
     // At large text the value would squeeze the title to a stub, so it drops
     // under the title instead of sitting beside it.
-    final stackValue = item.value.isNotEmpty &&
-        MediaQuery.textScalerOf(context).scale(16) / 16 > 1.3;
+    final large = MediaQuery.textScalerOf(context).scale(16) / 16 > 1.3;
+    final stackValue = large && item.value.isNotEmpty;
     final valueStyle =
         AppTypography.bodyMedium.copyWith(color: colors.textSecondary);
-    return InkWell(
+    final row = InkWell(
       onTap: item.onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 60),
+        constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              // Neutral tile: purple is the accent, not the language.
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: item.destructive
-                      ? colors.dangerTint
-                      : colors.surfaceVariant,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Icon(item.icon, size: 20, color: ink),
-              ),
-              const SizedBox(width: 14),
+              Icon(item.icon, size: 22, color: ink),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _title(item, ink, stackValue),
+                    _title(item, ink, large),
                     if (stackValue) ...[
                       const SizedBox(height: 2),
                       Text(item.value, maxLines: 1, style: valueStyle),
@@ -516,12 +545,22 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ],
               const SizedBox(width: 6),
-              Icon(Symbols.chevron_right_rounded,
-                  size: 20, color: colors.textSecondary),
+              if (item.toggled case final on?)
+                // The row is the switch; this only shows its state.
+                ExcludeFocus(
+                    child: ExcludeSemantics(
+                        child: AppSwitch(
+                            value: on, onChanged: (_) => item.onTap())))
+              else
+                Icon(Symbols.chevron_right_rounded,
+                    size: 20, color: colors.textSecondary),
             ],
           ),
         ),
       ),
     );
+    return item.toggled == null
+        ? row
+        : MergeSemantics(child: Semantics(toggled: item.toggled, child: row));
   }
 }

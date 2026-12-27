@@ -6,7 +6,6 @@ import 'package:expense_tracker/services/category_service.dart';
 import 'package:expense_tracker/services/database_service.dart';
 import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
-import 'package:expense_tracker/widgets/feedback/app_fab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -32,7 +31,7 @@ void main() {
     ));
     await tester.pump(const Duration(seconds: 1));
 
-    await tester.tap(find.byType(AppFab));
+    await tester.tap(find.bySemanticsLabel('Add category'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'food');
     await tester.pump();

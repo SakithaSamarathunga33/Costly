@@ -14,7 +14,6 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
 import '../widgets/app_animations.dart';
-import '../widgets/charts/donut_chart.dart';
 import '../widgets/charts/sparkline.dart';
 import '../widgets/charts/month_bars.dart';
 import '../widgets/feedback/empty_state.dart';
@@ -26,6 +25,7 @@ import '../widgets/layout/section_header.dart';
 import '../widgets/money/category_icon.dart';
 import '../widgets/money/financial_amount.dart';
 import '../widgets/money/money_text.dart';
+import '../widgets/money/where_it_went.dart';
 import '../widgets/progress/app_progress_bar.dart';
 import 'category_transactions_screen.dart';
 
@@ -46,7 +46,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   _Tab _tab = _Tab.expenses;
   String? _expandedCategory;
 
-  /// Donut centre: the total (false) or the top category's share (true).
+  /// The rows show their amount (false) or their share (true).
   bool _percent = false;
 
   /// The month a finger is on in the six-month chart (0 = oldest), or null.
@@ -79,38 +79,24 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   /// Arrow, signed percentage and "from last month". [before] is like for
   /// like (`previousMonthTotal`): the same days of last month while this
-  /// month is still running. Green when the number moved the good way, red
-  /// when it moved the bad way; the arrow and sign carry the direction
-  /// without colour.
-  Widget? _trendChip(BuildContext context, double now, double before,
-      {required bool upIsGood}) {
+  /// month is still running. Neutral ink: green and red only mean money.
+  Widget? _trend(BuildContext context, double now, double before) {
     if (before <= 0) return null;
-    final colors = context.colors;
     final pct = (now - before) / before * 100;
     final up = pct >= 0;
-    final tone = up == upIsGood ? colors.income : colors.expense;
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 2,
-      children: [
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(up ? Symbols.north_east_rounded : Symbols.south_east_rounded,
-              size: 16, color: tone),
-          const SizedBox(width: 4),
-          Text(
-            '${up ? '+' : '−'}${pct.abs().toStringAsFixed(1)}%',
-            style: AppTypography.bodyMedium.copyWith(
-                fontWeight: FontWeight.w600,
-                color: tone,
-                fontFeatures: AppTypography.tabular),
-          ),
-        ]),
-        Text('from last month',
-            style:
-                AppTypography.bodyMedium.copyWith(color: colors.textSecondary)),
-      ],
-    );
+    final ink = context.colors.textPrimary.withValues(alpha: 0.75);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(up ? Symbols.north_east_rounded : Symbols.south_east_rounded,
+          size: 16, color: ink),
+      const SizedBox(width: 4),
+      Flexible(
+        child: Text(
+          '${up ? '+' : '−'}${pct.abs().toStringAsFixed(1)}% from last month',
+          style: AppTypography.bodyMedium
+              .copyWith(color: ink, fontFeatures: AppTypography.tabular),
+        ),
+      ),
+    ]);
   }
 
   @override
@@ -128,12 +114,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final rangeLabel = hasRange
         ? '${DateFormat('d MMM').format(tx.customDateRange!.start)} – ${DateFormat('d MMM').format(tx.customDateRange!.end)}'
         : DateFormat('MMMM yyyy').format(tx.selectedMonth);
-    final period = hasRange ? 'in this range' : 'this month';
-    final subtitle = switch (_tab) {
-      _Tab.expenses => 'Your spending $period',
-      _Tab.income => 'Your income $period',
-      _Tab.trends => '6-month history per category',
-    };
+    // The Expenses and Income tabs put their total and six-month chart in the
+    // sky; with nothing recorded the tab shows an empty state instead.
+    final income = _tab == _Tab.income;
+    final total = income ? tx.filteredTotalIncome : tx.filteredTotalExpenses;
+    final six = income
+        ? tx.rollingSixMonthIncomeTotals
+        : tx.rollingSixMonthExpenseTotals;
+    final hasFigure =
+        _tab != _Tab.trends && (total > 0 || six.any((v) => v > 0));
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -155,16 +144,32 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         style: AppTypography.screenTitle
                             .copyWith(color: colors.textPrimary)),
                   ),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    // 75% ink, not textSecondary: AA on the aurora.
-                    style: AppTypography.bodyMedium.copyWith(
-                        color: colors.textPrimary.withValues(alpha: 0.75)),
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   _rangePill(tx, rangeLabel, hasRange),
+                  if (hasFigure) ...[
+                    const SizedBox(height: 16),
+                    // Scrubbing the chart shows that month; no trend then.
+                    switch (_figureFor(tx, total, _period(tx, hasRange), six)) {
+                      (final amount, final caption) => _figure(
+                          context, amount, caption,
+                          income: income,
+                          trend: _scrubMonth != null || hasRange
+                              ? null
+                              : _trend(
+                                  context,
+                                  total,
+                                  tx.previousMonthTotal(
+                                      income ? 'income' : 'expense'))),
+                    },
+                    const SizedBox(height: 8),
+                    _constellation(context, six, tx.rollingSixMonthLabels,
+                        income ? 'Income' : 'Spending', money),
+                  ] else if (_tab == _Tab.trends) ...[
+                    const SizedBox(height: 14),
+                    Text('Six months, category by category',
+                        style: AppTypography.bodyMedium.copyWith(
+                            color: colors.textPrimary.withValues(alpha: 0.75))),
+                  ],
                 ],
               ),
             ),
@@ -238,7 +243,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               tx.clearCustomDateRange,
       },
       child: Container(
-        padding: const EdgeInsets.only(left: 12, right: 8),
+        padding: const EdgeInsets.only(left: 16, right: 12),
         constraints: const BoxConstraints(minHeight: 44),
         decoration: BoxDecoration(
           color: colors.surface.withValues(alpha: colors.isDark ? 0.32 : 0.6),
@@ -251,9 +256,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Symbols.calendar_month_rounded,
-                size: 20, color: colors.lavender),
-            const SizedBox(width: 8),
             Flexible(
               child: Text(label,
                   maxLines: 1,
@@ -282,7 +284,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
-  /// The tab's total straight on the sheet, signed and in its money colour,
+  /// The tab's total in the sky, signed and in its money colour,
   /// with what it is and the change from last month under it.
   Widget _figure(BuildContext context, double amount, String caption,
       {required bool income, Widget? trend}) {
@@ -307,8 +309,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(caption,
-                style: AppTypography.bodyMedium
-                    .copyWith(color: colors.textSecondary)),
+                style: AppTypography.bodyMedium.copyWith(
+                    color: colors.textPrimary.withValues(alpha: 0.75))),
             if (trend != null) trend,
           ],
         ),
@@ -337,9 +339,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ? 'This month'
           : DateFormat('MMMM yyyy').format(tx.selectedMonth);
 
-  /// The board's soft area chart of the last six months, straight on the
-  /// sheet, with the month under each point.
-  Widget _trendArea(BuildContext context, List<double> values,
+  /// The last six months as stars in the sky, joined by a fine line, each
+  /// over its month; the newest is the brightest.
+  Widget _constellation(BuildContext context, List<double> values,
       List<String> labels, String what, String Function(double) money) {
     void scrub(int? i) {
       if (i != _scrubMonth) _update(() => _scrubMonth = i);
@@ -349,30 +351,37 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return Column(
       children: [
         Sparkline(
-          height: 96,
-          strokeWidth: 2.5,
+          height: 84,
+          strokeWidth: 1.6,
+          stars: true,
           values: values.length >= 2 ? values : [0, 0],
           onScrub: values.length >= 2 ? scrub : null,
-          lineGradient: [colors.primary, colors.lavender],
-          fillColor:
-              colors.lavender.withValues(alpha: colors.isDark ? 0.2 : 0.26),
+          lineGradient: [
+            colors.lavender.withValues(alpha: 0.55),
+            colors.lavender,
+          ],
+          fillColor: Colors.transparent,
+          dotColor: colors.isDark ? Colors.white : colors.primary,
           semanticLabel: '$what over the last six months: '
               '${[
             for (var i = 0; i < values.length; i++)
               '${labels[i]} ${money(values[i])}'
           ].join(', ')}',
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         ExcludeSemantics(
           child: Row(
             children: [
-              for (final l in labels)
+              for (final (i, l) in labels.indexed)
                 Expanded(
                   child: Text(l,
                       textAlign: TextAlign.center,
                       maxLines: 1,
-                      style: AppTypography.bodySmall
-                          .copyWith(color: colors.textSecondary)),
+                      style: AppTypography.bodySmall.copyWith(
+                          fontWeight:
+                              i == labels.length - 1 ? FontWeight.w600 : null,
+                          color: colors.textPrimary.withValues(
+                              alpha: i == labels.length - 1 ? 1 : 0.75))),
                 ),
             ],
           ),
@@ -381,92 +390,27 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
-  /// A smaller donut with a legend of the biggest slices beside it (stacked
-  /// when there is no room: a narrow phone or large text).
-  Widget _donutWithLegend(
-    BuildContext context,
-    List<MapEntry<String, double>> sorted,
-    List<Map<String, dynamic>> customCats,
-    String Function(double) money, {
-    required String centerTitle,
-    required String centerCaption,
-  }) {
-    final colors = context.colors;
-    final donut = AppDonutChart(
-      size: 150,
-      strokeWidth: 18,
-      slices: [
-        for (final e in sorted)
-          DonutSlice(e.key, e.value, getCategoryColor(e.key, customCats)),
-      ],
-      centerTitle: centerTitle,
-      centerCaption: centerCaption,
-    );
-    final legend = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final e in sorted.take(5))
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(
-              children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                      color: colors
-                          .categoryTone(getCategoryColor(e.key, customCats)),
-                      shape: BoxShape.circle),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(e.key,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodyMedium
-                          .copyWith(color: colors.textPrimary)),
-                ),
-                const SizedBox(width: 8),
-                Text(money(e.value),
-                    style: AppTypography.moneyStyle(MoneySize.body)
-                        .copyWith(fontSize: 14, color: colors.textPrimary)),
-              ],
-            ),
-          ),
-      ],
-    );
-    return LayoutBuilder(builder: (context, box) {
-      final roomy = box.maxWidth >= 330 &&
-          MediaQuery.textScalerOf(context).scale(1) <= 1.3;
-      if (!roomy) {
-        return Column(children: [donut, const SizedBox(height: 16), legend]);
-      }
-      return Row(
-        children: [
-          donut,
-          const SizedBox(width: 20),
-          Expanded(child: legend),
+  /// "Where it went" / "Where it came from": the split bar, then the rows,
+  /// whose figures switch between amount and share.
+  List<Widget> _breakdown(String title, List<MapEntry<String, double>> sorted,
+          List<Map<String, dynamic>> customCats, List<Widget> rows) =>
+      [
+        SectionHeader(
+          label: title,
+          trailingText: _percent ? 'Show amounts' : 'Show %',
+          onTrailingTap: () => _update(() => _percent = !_percent),
+        ),
+        const SizedBox(height: 6),
+        CategoryBar(
+          height: 20,
+          customCategories: customCats,
+          parts: [for (final e in sorted) (e.key, e.value)],
+        ),
+        const SizedBox(height: 8),
+        for (final (i, row) in rows.indexed) ...[
+          if (i > 0)
+            Divider(height: 1, thickness: 1, color: context.colors.border),
+          row,
         ],
-      );
-    });
-  }
-
-  /// Related rows in one card with hairline dividers between them.
-  Widget _group(BuildContext context, List<Widget> rows) {
-    final colors = context.colors;
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Column(
-          children: [
-            for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
-              rows[i],
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+      ];
 }

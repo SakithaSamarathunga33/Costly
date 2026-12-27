@@ -1,6 +1,8 @@
+import 'package:expense_tracker/widgets/feedback/tappable.dart';
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/models/wallet_model.dart';
 import 'package:expense_tracker/providers/profile_provider.dart';
+import 'package:expense_tracker/providers/budget_provider.dart';
 import 'package:expense_tracker/providers/category_provider.dart';
 import 'package:expense_tracker/providers/transaction_provider.dart';
 import 'package:expense_tracker/providers/wallet_provider.dart';
@@ -52,6 +54,7 @@ void main() {
         providers: [
           ChangeNotifierProvider(create: (_) => ProfileProvider()),
           ChangeNotifierProvider(create: (_) => CategoryProvider()),
+          ChangeNotifierProvider(create: (_) => BudgetProvider()),
           ChangeNotifierProvider(create: (_) => TransactionProvider()),
           ChangeNotifierProvider.value(value: wallets),
         ],
@@ -84,8 +87,8 @@ void main() {
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Main'), findsOneWidget);
-    expect(find.text('Cash'), findsNothing);
+    expect(_picked(tester, 'Main'), isTrue);
+    expect(_picked(tester, 'Cash'), isFalse);
     await tester.tap(find.text('Save changes'));
     await tester.pump();
     expect(got!.walletId, wallets.defaultWallet.id);
@@ -115,6 +118,15 @@ void main() {
         of: find.byType(AmountKeypad), matching: find.text('5')));
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Cash'), findsOneWidget);
+    expect(_picked(tester, 'Cash'), isTrue);
   });
 }
+
+/// Whether the wallet pill [name] is the chosen one.
+bool _picked(WidgetTester tester, String name) =>
+    tester
+        .widget<Tappable>(find
+            .ancestor(of: find.text(name), matching: find.byType(Tappable))
+            .first)
+        .selected ??
+    false;

@@ -62,8 +62,8 @@ void main() {
   testWidgets('renders a header per day and a tile per transaction',
       (tester) async {
     await tester.pumpWidget(_host(txs));
-    expect(find.text('14 March'), findsOneWidget);
-    expect(find.text('13 March'), findsOneWidget);
+    expect(find.text('Saturday, 14 March'), findsOneWidget);
+    expect(find.text('Friday, 13 March'), findsOneWidget);
     expect(find.text('T-a'), findsOneWidget);
     expect(find.text('T-b'), findsOneWidget);
   });

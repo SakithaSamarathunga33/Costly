@@ -297,8 +297,8 @@ class _AmountInputState extends State<AmountInput>
   }
 }
 
-/// 3×4 keypad (1–9, ., 0, backspace) that edits [controller]: raised r14
-/// keys on the surface colour with a hairline border.
+/// 3×4 number pad (1–9, ., 0, backspace) that edits [controller]: big digits
+/// straight on the sheet, no boxes.
 class AmountKeypad extends StatelessWidget {
   const AmountKeypad({
     super.key,
@@ -379,16 +379,9 @@ class AmountKeypad extends StatelessWidget {
             onLongPress: k == 'back' ? () => _set('') : null,
             excludeSemantics: true,
             child: Material(
-              color: colors.isDark ? colors.surfaceVariant : colors.surface,
-              shadowColor: colors.primary.withValues(alpha: 0.25),
-              elevation: colors.isDark ? 0 : 1,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: colors.border),
-              ),
-              clipBehavior: Clip.antiAlias,
+              type: MaterialType.transparency,
               child: InkWell(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.full),
                 onTap: () => _press(k),
                 onLongPress: k == 'back' ? () => _set('') : null,
                 // Scales down rather than clipping at large text sizes.
@@ -402,7 +395,7 @@ class AmountKeypad extends StatelessWidget {
                             k,
                             style: TextStyle(
                               fontFamily: AppTypography.headingFamily,
-                              fontSize: 26,
+                              fontSize: 28,
                               fontWeight: FontWeight.w600,
                               color: colors.textPrimary,
                             ),

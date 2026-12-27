@@ -4,8 +4,8 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import 'money_text.dart';
 
-/// Day header at the top of a day's card: the label in sentence case on the
-/// left ("Today", "3 December"), the day's signed net on the right.
+/// Day header above a day's rows: the label in sentence case on the
+/// left ("Today", "Thursday, 3 December"), the day's signed net on the right.
 class DateGroupHeader extends StatelessWidget {
   const DateGroupHeader({
     super.key,
@@ -28,7 +28,7 @@ class DateGroupHeader extends StatelessWidget {
     if (useRelativeLabels && day == today.subtract(const Duration(days: 1))) {
       return 'Yesterday';
     }
-    return DateFormat('d MMMM').format(date);
+    return DateFormat('EEEE, d MMMM').format(date);
   }
 
   @override
@@ -36,7 +36,7 @@ class DateGroupHeader extends StatelessWidget {
     final colors = context.colors;
     final sign = net > 0 ? '+ ' : (net < 0 ? '− ' : '');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 14, 6, 4),
+      padding: const EdgeInsets.fromLTRB(6, 16, 6, 4),
       child: Row(
         children: [
           Expanded(
@@ -46,7 +46,7 @@ class DateGroupHeader extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.labelLarge
+                style: AppTypography.titleMedium
                     .copyWith(color: colors.textPrimary),
               ),
             ),

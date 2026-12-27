@@ -11,19 +11,19 @@ import '../providers/wallet_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../utils/sms_parser.dart';
 import '../utils/attempt_write.dart';
 import '../utils/constants.dart';
 import '../utils/friendly_error.dart';
 import '../utils/top_toast.dart';
 import '../utils/wallet_balance.dart';
+import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/confirm_dialog.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/feedback/tappable.dart';
-import '../widgets/glass_bottom_nav.dart';
 import '../widgets/inputs/category_editor_sheet.dart';
 import '../widgets/layout/app_scaffold.dart';
-import '../widgets/layout/app_top_bar.dart';
 import '../widgets/layout/aurora_page_header.dart';
 import '../widgets/money/bank_logo.dart';
 import '../widgets/money/wallets_card.dart';
@@ -190,24 +190,51 @@ class WalletsScreen extends StatelessWidget {
     final symbol = context.watch<ProfileProvider>().currencySymbol;
     final total = tx.lifetimeBalance + wallets.totalOpeningBalance;
     final count = wallets.wallets.length;
+    final failed = wallets.error != null && wallets.wallets.isEmpty;
+    final balances = [
+      for (final w in wallets.wallets)
+        walletBalance(
+          walletId: w.id,
+          isDefault: w.isDefault,
+          openingBalance: w.openingBalance,
+          txs: tx.allTransactions,
+        ),
+    ];
 
     return AppScaffold(
       aurora: AuroraPageHeader(
         title: 'Wallets',
-        figure: wallets.error != null && wallets.wallets.isEmpty
-            ? null
-            : walletMoney(symbol, total),
-        figureCaption: 'total balance',
-        actions: [
-          CircleIconButton(
-            icon: Symbols.swap_horiz_rounded,
-            label: 'Transfer',
-            glass: true,
-            onTap: () => Navigator.pushNamed(context, '/transfer'),
-          ),
-        ],
+        figureLabel: 'Total balance',
+        figure: failed ? null : walletMoney(symbol, total),
+        below: count > 1 ? _ShareBar(balances) : null,
       ),
-      body: wallets.error != null && wallets.wallets.isEmpty
+      bottomNav: failed
+          ? null
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.gutter, 8, AppSpacing.gutter, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label: 'Transfer',
+                        icon: Symbols.swap_horiz_rounded,
+                        onPressed: () =>
+                            Navigator.pushNamed(context, '/transfer'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    AppFab(
+                        label: 'Add wallet',
+                        size: 54,
+                        onPressed: () => _add(context)),
+                  ],
+                ),
+              ),
+            ),
+      body: failed
           ? EmptyState(
               icon: Symbols.error_rounded,
               title: "Couldn't load wallets",
@@ -217,85 +244,70 @@ class WalletsScreen extends StatelessWidget {
                   .read<WalletProvider>()
                   .fetch(context.read<ProfileProvider>().userId),
             )
-          : Stack(
-              fit: StackFit.expand,
+          : ListView(
+              padding: const EdgeInsets.only(top: 8, bottom: 16),
               children: [
-                ListView(
-                  padding:
-                      const EdgeInsets.only(top: 4, bottom: kGlassNavClearance),
-                  children: [
-                    // One card of rows with hairlines, as on the board.
-                    Container(
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        border: Border.all(color: colors.border),
-                        boxShadow: AppShadows.card(colors),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          for (final (i, w) in wallets.wallets.indexed) ...[
-                            if (i > 0)
-                              Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  indent: 72,
-                                  endIndent: 14,
-                                  color: colors.border),
-                            _WalletRow(
-                              name: w.name,
-                              iconKey: w.icon,
-                              colorValue: w.color,
-                              bank: w.bank,
-                              isDefault: w.isDefault,
-                              balance: walletBalance(
-                                walletId: w.id,
-                                isDefault: w.isDefault,
-                                openingBalance: w.openingBalance,
-                                txs: tx.allTransactions,
-                              ),
-                              currencySymbol: symbol,
-                              onTap: () => _edit(context, w),
-                              onLongPress: () => _delete(context, w),
-                              onDelete:
-                                  count > 1 ? () => _delete(context, w) : null,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Padding(
-                      // Clear of the Add wallet button on the right.
-                      padding: const EdgeInsets.only(left: 6, right: 72),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '$count of $kMaxWallets wallets',
-                            style: AppTypography.bodyMedium
-                                .copyWith(color: colors.textSecondary),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Tap a wallet to edit it. Delete moves its rows to another wallet.',
-                            style: AppTypography.bodySmall
-                                .copyWith(color: colors.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                for (final (i, w) in wallets.wallets.indexed) ...[
+                  _WalletCard(
+                    wallet: w,
+                    balance: balances[i],
+                    currencySymbol: symbol,
+                    onTap: () => _edit(context, w),
+                    onLongPress: () => _delete(context, w),
+                    onDelete: count > 1 ? () => _delete(context, w) : null,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Text(
+                  '$count of $kMaxWallets wallets',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodyMedium
+                      .copyWith(color: colors.textSecondary),
                 ),
-                Positioned(
-                  right: 0,
-                  bottom: 28,
-                  child: AppFab(
-                      label: 'Add wallet', onPressed: () => _add(context)),
+                const SizedBox(height: 2),
+                Text(
+                  'Tap a wallet to edit it. Delete moves its rows to another wallet.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodySmall
+                      .copyWith(color: colors.textSecondary),
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// How the total is split between the wallets, in their order below: true
+/// shares of what they hold. An overdrawn wallet holds nothing to show.
+class _ShareBar extends StatelessWidget {
+  const _ShareBar(this.balances);
+
+  final List<double> balances;
+
+  @override
+  Widget build(BuildContext context) {
+    final held = balances.where((b) => b > 0).toList();
+    if (held.isEmpty) return const SizedBox.shrink();
+    final total = held.fold(0.0, (s, b) => s + b);
+    final tone = context.colors.lavender;
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        child: SizedBox(
+          height: 10,
+          child: Row(children: [
+            for (final (i, b) in held.indexed) ...[
+              if (i > 0) const SizedBox(width: 2),
+              Expanded(
+                flex: (b / total * 1000).round().clamp(1, 1000),
+                child: ColoredBox(
+                    color: tone.withValues(alpha: 1 - 0.3 * (i % 3)),
+                    child: const SizedBox.expand()),
+              ),
+            ],
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -311,30 +323,20 @@ Widget _tile(AppColors colors, IconData icon, Color tone) => Container(
       child: Icon(icon, size: 22, color: tone),
     );
 
-/// One wallet row in the Wallets card: bank logo or tone tile, name +
-/// Default chip, balance, a visible delete button (long press alone is not
-/// discoverable) and a chevron.
-class _WalletRow extends StatelessWidget {
-  const _WalletRow({
-    required this.name,
-    required this.iconKey,
-    required this.colorValue,
-    required this.isDefault,
+/// One wallet: bank logo or tone tile, name over its account, the balance
+/// over a Default chip, and a visible delete button (long press alone is not
+/// discoverable).
+class _WalletCard extends StatelessWidget {
+  const _WalletCard({
+    required this.wallet,
     required this.balance,
     required this.currencySymbol,
     required this.onTap,
     required this.onLongPress,
     required this.onDelete,
-    this.bank,
   });
 
-  /// Linked bank (`kSmsBanks` key): its logo replaces the icon tile.
-  final String? bank;
-
-  final String name;
-  final String iconKey;
-  final int colorValue;
-  final bool isDefault;
+  final WalletModel wallet;
   final double balance;
   final String currencySymbol;
   final VoidCallback onTap;
@@ -344,19 +346,26 @@ class _WalletRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    // Past 1.3x text the balance moves under the name, so the name is never
+    // squeezed to "M…".
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final nameLine = Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.labelLarge.copyWith(
-                fontWeight: FontWeight.w600, color: colors.textPrimary)),
-        if (isDefault)
-          Container(
+    final account = wallet.account == null
+        ? kSmsBanks[wallet.bank]
+        : '•••• ${wallet.account}';
+    final money = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: Text(
+        walletMoney(currencySymbol, balance),
+        style: AppTypography.moneyStyle(MoneySize.body).copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: colors.textPrimary),
+      ),
+    );
+    final chip = !wallet.isDefault
+        ? null
+        : Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
               color:
@@ -366,73 +375,75 @@ class _WalletRow extends StatelessWidget {
             child: Text('Default',
                 style:
                     AppTypography.labelSmall.copyWith(color: colors.lavender)),
-          ),
-      ],
-    );
-    Widget balanceText(Alignment alignment) => FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: alignment,
-          child: Text(
-            walletMoney(currencySymbol, balance),
-            style: AppTypography.moneyStyle(MoneySize.body).copyWith(
-                fontWeight: FontWeight.w700, color: colors.textPrimary),
-          ),
-        );
+          );
     return Material(
-      color: Colors.transparent,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(color: colors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 68),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-            child: Row(
-              children: [
-                if (bank case final b?)
-                  BankLogo(bank: b)
-                else
-                  _tile(colors, getCategoryIcon(iconKey),
-                      colors.categoryTone(Color(colorValue))),
-                const SizedBox(width: 14),
-                // Past 1.3x text the balance moves under the name, so the
-                // name is never squeezed to "M…" (as the Analytics legend
-                // stacks). Otherwise name and balance split the room and
-                // spaceBetween keeps a short balance's spare room between
-                // them, so every row's delete and chevron line up.
-                Expanded(
-                  child: stacked
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            nameLine,
-                            const SizedBox(height: 2),
-                            balanceText(Alignment.centerLeft),
-                          ],
-                        )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(child: nameLine),
-                            const SizedBox(width: 8),
-                            Flexible(child: balanceText(Alignment.centerRight)),
-                          ],
-                        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, onDelete == null ? 16 : 4, 16),
+          child: Row(
+            children: [
+              if (wallet.bank case final b?)
+                BankLogo(bank: b)
+              else
+                _tile(colors, getCategoryIcon(wallet.icon),
+                    colors.categoryTone(Color(wallet.color))),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(wallet.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.labelLarge.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary)),
+                    if (account != null) ...[
+                      const SizedBox(height: 2),
+                      Text(account,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodySmall
+                              .copyWith(color: colors.textSecondary)),
+                    ],
+                    if (stacked) ...[
+                      const SizedBox(height: 4),
+                      money,
+                      if (chip != null) ...[const SizedBox(height: 4), chip],
+                    ],
+                  ],
                 ),
-                if (onDelete != null)
-                  Tappable(
-                    label: 'Delete $name',
-                    radius: AppRadius.full,
-                    onTap: onDelete,
-                    child: Icon(Symbols.delete_rounded,
-                        size: 20, color: colors.textSecondary),
-                  )
-                else
-                  const SizedBox(width: 6),
-                Icon(Symbols.chevron_right_rounded,
-                    size: 20, color: colors.textSecondary),
+              ),
+              if (!stacked) ...[
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 140),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      money,
+                      if (chip != null) ...[const SizedBox(height: 4), chip],
+                    ],
+                  ),
+                ),
               ],
-            ),
+              if (onDelete != null)
+                Tappable(
+                  label: 'Delete ${wallet.name}',
+                  radius: AppRadius.full,
+                  onTap: onDelete,
+                  child: Icon(Symbols.delete_rounded,
+                      size: 20, color: colors.textSecondary),
+                ),
+            ],
           ),
         ),
       ),

@@ -6,7 +6,10 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/top_toast.dart';
 import '../widgets/inputs/app_switch.dart';
+import '../widgets/layout/app_card.dart';
 import '../widgets/layout/app_scaffold.dart';
+import '../widgets/layout/moon_disc.dart';
+import '../widgets/layout/open_list.dart';
 import '../widgets/layout/aurora_page_header.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -140,20 +143,12 @@ class _NotificationSettingsScreenState
       required Widget trailing}) {
     final colors = context.colors;
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 64),
+      constraints: const BoxConstraints(minHeight: 68),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+        padding: const EdgeInsets.fromLTRB(18, 10, 12, 10),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: colors.surfaceVariant,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
-              child: Icon(icon, size: 20, color: colors.textPrimary),
-            ),
+            Icon(icon, size: 24, color: colors.textPrimary),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -199,8 +194,8 @@ class _NotificationSettingsScreenState
       _switchRow(
           context,
           Symbols.notifications_active_rounded,
-          'Enable daily reminder',
-          "A gentle nudge to log today's spending",
+          'Daily reminder',
+          "A nudge to add today's spending",
           _dailyReminder,
           _toggleDailyReminder),
       Opacity(
@@ -209,7 +204,7 @@ class _NotificationSettingsScreenState
           onTap: _dailyReminder ? _pickTime : null,
           child: _row(context,
               icon: Symbols.schedule_rounded,
-              title: 'Reminder time',
+              title: 'Time',
               sub: 'When the reminder arrives',
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -224,53 +219,63 @@ class _NotificationSettingsScreenState
               )),
         ),
       ),
-      _switchRow(
-          context,
-          Symbols.warning_rounded,
-          'Budget exceeded alerts',
-          'Get notified when you go over a limit',
-          _budgetAlerts,
-          _toggleAlerts),
-      _switchRow(
-          context,
-          Symbols.bar_chart_rounded,
-          'Monthly report',
-          "Last month's spending, when a new month starts",
-          _monthlyReport,
-          _toggleReport),
+      _switchRow(context, Symbols.target_rounded, 'Budget alerts',
+          'At 80% and 100% of the month', _budgetAlerts, _toggleAlerts),
+      _switchRow(context, Symbols.calendar_month_rounded, 'Monthly report',
+          'When you open Costly in a new month', _monthlyReport, _toggleReport),
     ];
     return AppScaffold(
       aurora: const AuroraPageHeader(
-          title: 'Notifications', subtitle: 'Transaction alerts and updates'),
+          title: 'Notifications', subtitle: 'Only what is worth knowing'),
       body: ListView(
         padding: const EdgeInsets.only(top: 4, bottom: AppSpacing.xxxl),
         children: [
-          // Every switch in one card, split by hairlines.
-          Container(
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: colors.border),
-              boxShadow: AppShadows.card(colors),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < rows.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                        height: 1,
-                        thickness: 1,
-                        indent: 64,
-                        endIndent: 14,
-                        color: colors.border),
-                  rows[i],
-                ],
-              ],
-            ),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: OpenList(indent: 56, children: rows),
           ),
+          const SizedBox(height: 24),
+          Text('What an alert looks like',
+              style: AppTypography.bodySmall
+                  .copyWith(color: colors.textSecondary)),
+          const SizedBox(height: 8),
+          _sample(colors),
         ],
       ),
     );
   }
+
+  /// The words `NotificationService.showBudgetAlert` really sends.
+  Widget _sample(AppColors colors) => Opacity(
+        opacity: _budgetAlerts ? 1 : 0.45,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            color: colors.lavender.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: colors.lavender.withValues(alpha: 0.18)),
+          ),
+          child: Row(
+            children: [
+              const MoonDisc(lit: 0.2, size: 30),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Budget warning',
+                        style: AppTypography.labelLarge.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary)),
+                    const SizedBox(height: 2),
+                    Text("You've used 80% of your monthly budget.",
+                        style: AppTypography.bodySmall.copyWith(
+                            color: colors.textPrimary.withValues(alpha: 0.75))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 }

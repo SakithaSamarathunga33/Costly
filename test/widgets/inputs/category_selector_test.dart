@@ -36,7 +36,7 @@ void main() {
     expect(longPressed?.id, 'c1');
   });
 
-  testWidgets('wrapped grid is five equal columns that fill the width',
+  testWidgets('wrapped grid is four equal columns that fill the width',
       (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
@@ -62,14 +62,14 @@ void main() {
       ),
     ));
     double x(String label) => tester.getCenter(find.text(label)).dx;
-    // Rows hold five cells at the same five x positions.
-    expect(x('Cat0'), x('Cat5'));
-    expect(x('Cat4'), x('Cat9'));
+    // Rows hold four cells at the same four x positions.
+    expect(x('Cat0'), x('Cat4'));
+    expect(x('Cat3'), x('Cat7'));
     expect(x('Cat0') < x('Cat1') && x('Cat1') < x('Cat2'), isTrue);
     // The last column sits near the right edge, not a cell-width short of it.
-    expect(x('Cat4'), greaterThan(360 - 20 - 48));
-    // A sixth cell starts a new row.
-    expect(tester.getCenter(find.text('Cat5')).dy,
+    expect(x('Cat3'), greaterThan(360 - 20 - 48));
+    // A fifth cell starts a new row.
+    expect(tester.getCenter(find.text('Cat4')).dy,
         greaterThan(tester.getCenter(find.text('Cat0')).dy));
   });
 

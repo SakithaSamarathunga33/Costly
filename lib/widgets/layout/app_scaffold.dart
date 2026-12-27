@@ -14,12 +14,16 @@ class AppScaffold extends StatelessWidget {
     this.bottomNav,
     this.padHorizontal = true,
     this.aurora,
+    this.sky,
   });
 
   /// The Aurora header (usually an `AuroraPageHeader`). When set it replaces
   /// [topBar]: it sits in an `AuroraHero` that runs up under the status bar,
   /// and [body] scrolls on the sheet below it.
   final Widget? aurora;
+
+  /// What the header's sky holds (see `AuroraHero.sky`).
+  final Widget? sky;
 
   final Widget body;
   final PreferredSizeWidget? topBar;
@@ -52,15 +56,26 @@ class AppScaffold extends StatelessWidget {
         backgroundColor: context.colors.background,
         body: typing
             ? SafeArea(child: content)
-            : Column(
-                children: [
-                  AuroraHero(child: header),
-                  Expanded(
-                    // The hero takes the top inset; only the bottom one is
-                    // left.
-                    child: SafeArea(top: false, child: content),
-                  ),
-                ],
+            : LayoutBuilder(
+                builder: (context, box) => Column(
+                  children: [
+                    // On a short screen or at 2x text the header scrolls in its
+                    // own half rather than push the page away.
+                    ConstrainedBox(
+                      constraints:
+                          BoxConstraints(maxHeight: box.maxHeight * 0.55),
+                      child: SingleChildScrollView(
+                        primary: false,
+                        child: AuroraHero(sky: sky, child: header),
+                      ),
+                    ),
+                    Expanded(
+                      // The hero takes the top inset; only the bottom one is
+                      // left.
+                      child: SafeArea(top: false, child: content),
+                    ),
+                  ],
+                ),
               ),
         bottomNavigationBar: bottomNav,
       );
