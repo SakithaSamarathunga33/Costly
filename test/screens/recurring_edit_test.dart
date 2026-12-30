@@ -10,6 +10,7 @@ import 'package:expense_tracker/utils/schedule_words.dart';
 import 'package:expense_tracker/widgets/inputs/app_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 class _Fake extends RecurringTransactionService {
@@ -132,6 +133,42 @@ void main() {
 
     expect(fake.saved!.anchorDay, due.day);
     expect(fake.saved!.dueDatesUntil(DateTime(2100)), hasLength(3));
+  });
+
+  testWidgets('OK on the same due date is no change', (tester) async {
+    final fake = await open(tester);
+
+    await tester.tap(find.byIcon(Symbols.calendar_today_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+
+    expect(fake.saved!.endDate, end);
+    expect(fake.saved!.anchorDay, 31);
+  });
+
+  testWidgets('a new frequency keeps the end until the months are tapped again',
+      (tester) async {
+    final due = DateTime.now().add(const Duration(days: 10));
+    final saved = lastPaymentWithin(frequency: 'monthly', from: due, months: 3);
+    final fake = await open(tester,
+        item: template.copyWith(
+            nextDueDate: due, anchorDay: due.day, endDate: saved));
+
+    await tester.tap(find.text('Weekly'));
+    await tester.pump();
+    expect(find.textContaining(RegExp('^Every week from .* until ')),
+        findsOneWidget);
+    await tester.tap(find.text('3 months'));
+    await tester.pump();
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+
+    expect(fake.saved!.endDate,
+        lastPaymentWithin(frequency: 'weekly', from: due, months: 3));
+    expect(fake.saved!.endDate, isNot(saved));
   });
 
   testWidgets('rows name their switch and menu', (tester) async {

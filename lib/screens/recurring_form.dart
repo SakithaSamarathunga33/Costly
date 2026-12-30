@@ -361,7 +361,8 @@ class RecurringFormState extends State<RecurringForm> {
               firstDate: DateTime.now().subtract(const Duration(days: 365)),
               lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
             );
-            if (picked != null) {
+            // OK on the same day is no change: it must not move a saved end.
+            if (picked != null && !DateUtils.isSameDay(picked, _startDate)) {
               setState(() {
                 _startDate = picked;
                 _dateTouched = true;
@@ -384,8 +385,10 @@ class RecurringFormState extends State<RecurringForm> {
                   label: _durationLabels[i],
                   selected: d == _duration,
                   onTap: () {
-                    // A second tap is no change: it must not move a saved end.
-                    if (d == _duration) return;
+                    // A second tap is no change: it must not move a saved end,
+                    // unless a new frequency has made that end out of date.
+                    final saved = widget.existing?.frequency ?? _frequency;
+                    if (d == _duration && _frequency == saved) return;
                     setState(() {
                       _duration = d;
                       _durationTouched = true;
