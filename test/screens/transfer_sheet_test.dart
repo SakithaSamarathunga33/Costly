@@ -8,6 +8,7 @@ import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:expense_tracker/services/wallet_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/inputs/amount_input.dart';
+import 'package:expense_tracker/widgets/layout/app_top_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -266,7 +267,7 @@ void main() {
     final (tx, w) = await _providers();
     await _open(tester, tx, w, const TransferSheet());
 
-    await tester.tap(find.byTooltip('Swap wallets'));
+    await tester.tap(find.byType(CircleIconButton));
     await tester.pumpAndSettle();
     await _keys(tester, '200');
     await tester.tap(find.text('Move money'));
