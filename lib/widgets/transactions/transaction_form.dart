@@ -51,6 +51,7 @@ class TransactionFormResult {
     this.receiptUrl,
     this.split,
     this.walletId,
+    this.amountRect,
   });
 
   final String title;
@@ -73,6 +74,10 @@ class TransactionFormResult {
 
   /// Wallet the money moves through; null only when the host had none.
   final String? walletId;
+
+  /// Where the summary pill showed the amount when Save was pressed, so the
+  /// confirmation can carry it from there; null when it was not on screen.
+  final Rect? amountRect;
 }
 
 class TransactionForm extends StatefulWidget {
@@ -375,6 +380,7 @@ class _TransactionFormState extends State<TransactionForm> {
         receiptUrl: _receiptUrl,
         split: _splitting ? List.of(_parts) : null,
         walletId: _walletId,
+        amountRect: paintedRect(_pillAmountKey),
       ));
     } finally {
       // On success keep the button busy: the host pops the route and a
