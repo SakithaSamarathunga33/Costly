@@ -8,6 +8,7 @@ import 'package:expense_tracker/providers/wallet_provider.dart';
 import 'package:expense_tracker/screens/transfer_sheet.dart';
 import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:expense_tracker/services/wallet_service.dart';
+import 'package:expense_tracker/theme/app_colors.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/inputs/amount_input.dart';
 import 'package:expense_tracker/widgets/layout/app_top_bar.dart';
@@ -381,15 +382,22 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final (tx, w) = await _providers();
+      final (tx, w) =
+          await _providers(service: _FakeTx([_row('pay', 'income', 1000)]));
       await tester.pumpWidget(_app(tx, w, const TransferSheet()));
       await tester.pumpAndSettle();
       expect(find.byType(AmountKeypad), findsOneWidget);
       expect(tester.takeException(), isNull);
       if (scale == 1) {
-        // Both wallets are in view without scrolling.
-        await _keys(tester, '200');
         final view = tester.getRect(find.byType(SingleChildScrollView).first);
+        // The below-zero line takes some room; To can still be told.
+        await _keys(tester, '2000');
+        expect(find.textContaining('below zero'), findsOneWidget);
+        expect(tester.getRect(find.text('Cash')).bottom,
+            lessThanOrEqualTo(view.bottom));
+        // Without it both wallets are in view, balances included.
+        await tester.tap(find.byIcon(Symbols.backspace_rounded));
+        await tester.pump();
         expect(tester.getRect(find.textContaining('700')).bottom,
             lessThanOrEqualTo(view.bottom));
       }
@@ -490,5 +498,70 @@ void main() {
     await _open(tester, tx, w, const TransferSheet());
     expect(find.bySemanticsLabel('Date: Today'), findsOneWidget);
     semantics.dispose();
+  });
+
+  group('below zero', () {
+    testWidgets('warns under From, reads it out and still saves',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      final (tx, w) =
+          await _providers(service: _FakeTx([_row('pay', 'income', 100)]));
+      await _open(tester, tx, w, const TransferSheet());
+
+      // Down to exactly zero is fine.
+      await _keys(tester, '100');
+      expect(find.textContaining('below zero'), findsNothing);
+
+      await _keys(tester, '0');
+      final warning = find.text('Main will go below zero');
+      expect(warning, findsOneWidget);
+      expect(tester.getSemantics(warning),
+          isSemantics(label: 'Main will go below zero', isLiveRegion: true));
+      final colors = AppTheme.dark.extension<AppColors>()!;
+      expect(tester.widget<Text>(warning).style!.color, colors.warning);
+      expect(
+          tester
+              .widget<Text>(find.textContaining(RegExp(r'^− .*900$')))
+              .style!
+              .color,
+          colors.warning);
+      // It belongs to From, so it sits above To.
+      expect(tester.getRect(warning).bottom,
+          lessThan(tester.getRect(find.text('To')).top));
+
+      await tester.tap(find.text('Move money'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+      expect(tx.transfers.single.amount, 1000);
+      semantics.dispose();
+    });
+
+    testWidgets('says stays when the wallet is already there', (tester) async {
+      final (tx, w) =
+          await _providers(service: _FakeTx([_row('buy', 'expense', 300)]));
+      await _open(tester, tx, w, const TransferSheet());
+      expect(find.textContaining('below zero'), findsNothing);
+      await _keys(tester, '50');
+      expect(find.text('Main will stay below zero'), findsOneWidget);
+    });
+
+    testWidgets('never warns about To, or while balances are hidden',
+        (tester) async {
+      final rows = [_row('buy', 'expense', 300)];
+      final (tx, w) = await _providers(service: _FakeTx(rows));
+      await _open(tester, tx, w, const TransferSheet());
+      // Cash (500) into Main (-300): Main stays negative but is receiving.
+      await tester.tap(find.byType(CircleIconButton));
+      await tester.pumpAndSettle();
+      await _keys(tester, '50');
+      expect(find.textContaining('below zero'), findsNothing);
+
+      SharedPreferences.setMockInitialValues({'hide_balance': true});
+      await tester.pumpWidget(const SizedBox());
+      final (tx2, w2) = await _providers(service: _FakeTx(rows));
+      await _open(tester, tx2, w2, const TransferSheet());
+      await _keys(tester, '50');
+      expect(find.textContaining('below zero'), findsNothing);
+    });
   });
 }

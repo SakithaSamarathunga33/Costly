@@ -273,6 +273,18 @@ class _TransferSheetState extends State<TransferSheet> {
     final balances = _balances(wallets, context.watch<TransactionProvider>());
     final amount = double.tryParse(_amount.text.trim()) ?? 0;
 
+    // Nothing moves until there is an amount and somewhere to move it.
+    double? after(double? before, double change) =>
+        before == null || amount <= 0 || _from == _to
+            ? null
+            : toCents(before + change);
+
+    final fromBefore = balances?[_from];
+    final fromAfter = after(fromBefore, -amount);
+    // Allowed, only pointed out; silent while balances are hidden, since it
+    // would give the balance away.
+    final below = _hideBalances == false && fromAfter != null && fromAfter < 0;
+
     Widget side({required bool from}) {
       final id = from ? _from : _to;
       final before = balances?[id];
@@ -281,10 +293,8 @@ class _TransferSheetState extends State<TransferSheet> {
         wallet: wallets.byId(id),
         symbol: symbol,
         before: before,
-        // Nothing moves until there is an amount and somewhere to move it.
-        after: before == null || amount <= 0 || _from == _to
-            ? null
-            : toCents(before + (from ? -amount : amount)),
+        after: from ? fromAfter : after(before, amount),
+        warn: from && below,
         hidden: _hideBalances ?? true,
         // The wallet arriving on a swap comes from the other row.
         enterFrom: !_crossing ? 0 : (from ? 1 : -1),
@@ -302,6 +312,9 @@ class _TransferSheetState extends State<TransferSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               side(from: true),
+              if (below)
+                _BelowZero('${wallets.byId(_from)?.name ?? 'Wallet'} will '
+                    '${toCents(fromBefore!) < 0 ? 'stay' : 'go'} below zero'),
               Divider(height: 1, thickness: 1, color: colors.border),
               side(from: false),
             ],
@@ -435,6 +448,35 @@ class _TransferSheetState extends State<TransferSheet> {
 /// Sheet height from which the keypad stays pinned under the wallets.
 const double _kPinKeypadFrom = 400;
 
+/// The line under From when the move leaves it below zero: icon and words, so
+/// it is never colour alone, and a live region, so it is read as it appears.
+class _BelowZero extends StatelessWidget {
+  const _BelowZero(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Padding(
+      // Lines up with the wallet's name; clear of the swap button.
+      padding: const EdgeInsets.fromLTRB(58, 0, 64, 4),
+      child: Semantics(
+        container: true,
+        liveRegion: true,
+        child: Row(children: [
+          Icon(Symbols.warning_rounded, size: 16, color: colors.warning),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(text,
+                style: AppTypography.bodySmall.copyWith(color: colors.warning)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// One side of the transfer: From or To, the wallet, and what it holds before
 /// and after. A tap picks another wallet.
 class _WalletSide extends StatelessWidget {
@@ -444,6 +486,7 @@ class _WalletSide extends StatelessWidget {
     required this.symbol,
     required this.before,
     required this.after,
+    required this.warn,
     required this.hidden,
     required this.enterFrom,
     required this.onTap,
@@ -459,6 +502,9 @@ class _WalletSide extends StatelessWidget {
 
   /// Null until an amount is typed.
   final double? after;
+
+  /// Shows [after] in the warning colour; [_BelowZero] says why.
+  final bool warn;
   final bool hidden;
 
   /// Where a new wallet slides in from: 1 below, -1 above, 0 only fades.
@@ -590,7 +636,8 @@ class _WalletSide extends StatelessWidget {
             Flexible(
               child: Text(then,
                   style: style.copyWith(
-                      color: colors.textPrimary, fontWeight: FontWeight.w600)),
+                      color: warn ? colors.warning : colors.textPrimary,
+                      fontWeight: FontWeight.w600)),
             ),
           ]),
       ],
