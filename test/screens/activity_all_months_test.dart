@@ -315,8 +315,7 @@ void main() {
       _tx('Logo one', _month(1), amount: 45678),
     ]);
     await chooseDates(tester, 'Last month');
-    // The sheet's own title row overflows at 2x here; not under test.
-    tester.takeException();
+    expect(tester.takeException(), isNull);
     await search(tester, 'logo');
     expect(tester.takeException(), isNull);
     await tester.tap(find.bySemanticsLabel('Close search'));
