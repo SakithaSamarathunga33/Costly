@@ -4,16 +4,18 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../models/transaction_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_typography.dart';
 import '../../utils/transaction_grouping.dart';
 import '../money/date_group_header.dart';
 import '../money/transaction_look.dart';
 import '../money/transaction_tile.dart';
 
 /// Day-grouped transaction slivers, straight on the page: each day's header
-/// carries its net, and a hairline parts one day from the next.
+/// carries its net, and a hairline parts one day from the next. With
+/// [monthHeadings] each month's days sit under its name.
 ///
-/// One lazy [SliverList.builder] per day, so a
-/// long month still builds only the rows on screen.
+/// One lazy [SliverList.builder] for everything, so years of history still
+/// build only the rows on screen.
 List<Widget> transactionGroupSlivers({
   required List<DayGroup> groups,
   required String currencySymbol,
@@ -32,57 +34,84 @@ List<Widget> transactionGroupSlivers({
   // id -> name. With more than one, the subtitle names the row's wallet.
   Map<String, String> walletNames = const {},
   String defaultWalletId = '',
+  bool monthHeadings = false,
 }) {
-  return [
-    for (final (n, g) in groups.indexed)
-      SliverPadding(
-        padding: const EdgeInsets.only(bottom: 6),
-        sliver: SliverList.builder(
-          // Row 0 is the day's header.
-          itemCount: g.items.length + 1,
-          itemBuilder: (context, i) => i == 0
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (n > 0) const _DayRule(),
-                    DateGroupHeader(
-                      date: g.day,
-                      net: g.net,
-                      currencySymbol: currencySymbol,
-                      useRelativeLabels: useRelativeDayLabels,
-                    ),
-                  ],
-                )
-              : _Row(
-                  tx: g.items[i - 1],
-                  currencySymbol: currencySymbol,
-                  customCategories: customCategories,
-                  selected: selectedIds.contains(g.items[i - 1].id),
-                  selectionMode: selectionMode,
-                  recurring: recurringTitles.contains(g.items[i - 1].title),
-                  onTap: onTap,
-                  onLongPress: onLongPress,
-                  onSwipeDelete: onSwipeDelete,
-                  confirmSwipeDelete: confirmSwipeDelete,
-                  onTagTap: onTagTap,
-                  walletNames: walletNames,
-                  defaultWalletId: defaultWalletId,
-                ),
-        ),
-      ),
+  // A DateTime is a month's heading, a DayGroup a day's header, the rest rows.
+  final entries = <Object>[
+    for (final (n, g) in groups.indexed) ...[
+      if (monthHeadings &&
+          (n == 0 || !DateUtils.isSameMonth(groups[n - 1].day, g.day)))
+        g.day,
+      g,
+      ...g.items,
+    ],
   ];
+  return [
+    SliverList.builder(
+      itemCount: entries.length,
+      itemBuilder: (context, i) => switch (entries[i]) {
+        final DateTime month => _MonthHeading(month, first: i == 0),
+        final DayGroup g => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (i > 0 && entries[i - 1] is TransactionModel) const _DayRule(),
+              DateGroupHeader(
+                date: g.day,
+                net: g.net,
+                currencySymbol: currencySymbol,
+                useRelativeLabels: useRelativeDayLabels,
+              ),
+            ],
+          ),
+        final TransactionModel tx => _Row(
+            tx: tx,
+            currencySymbol: currencySymbol,
+            customCategories: customCategories,
+            selected: selectedIds.contains(tx.id),
+            selectionMode: selectionMode,
+            recurring: recurringTitles.contains(tx.title),
+            onTap: onTap,
+            onLongPress: onLongPress,
+            onSwipeDelete: onSwipeDelete,
+            confirmSwipeDelete: confirmSwipeDelete,
+            onTagTap: onTagTap,
+            walletNames: walletNames,
+            defaultWalletId: defaultWalletId,
+          ),
+        _ => null,
+      },
+    ),
+  ];
+}
+
+class _MonthHeading extends StatelessWidget {
+  const _MonthHeading(this.month, {required this.first});
+
+  final DateTime month;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(6, first ? 12 : 32, 6, 0),
+        child: Semantics(
+          header: true,
+          child: Text(
+            DateFormat('MMMM yyyy').format(month),
+            style: AppTypography.titleLarge
+                .copyWith(color: context.colors.textPrimary),
+          ),
+        ),
+      );
 }
 
 class _DayRule extends StatelessWidget {
   const _DayRule();
 
   @override
-  Widget build(BuildContext context) => Divider(
-      height: 1,
-      thickness: 1,
-      indent: 6,
-      endIndent: 6,
-      color: context.colors.border);
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+        child: Divider(height: 1, thickness: 1, color: context.colors.border),
+      );
 }
 
 // One DateFormat per clock style, not one per visible row.

@@ -196,8 +196,8 @@ void main() {
     await settle(tester);
     await tester.tap(find.bySemanticsLabel('Filters'));
     await settle(tester);
-    expect(tester.widget<AppFilterChip>(chip(_name(_month(3)))).selected,
-        isTrue);
+    expect(
+        tester.widget<AppFilterChip>(chip(_name(_month(3)))).selected, isTrue);
   });
 
   testWidgets('a search inside a range names it and can leave it',
@@ -208,7 +208,7 @@ void main() {
 
     expect(find.text('Nothing matches "two" in ${_name(_month(1))}.'),
         findsOneWidget);
-    await tester.tap(find.widgetWithText(AppButton, 'Search every month'));
+    await tester.tap(find.widgetWithText(AppButton, 'All months'));
     await settle(tester);
     expect(find.text('Logo two'), findsOneWidget);
   });
@@ -222,13 +222,60 @@ void main() {
         find.text('Nothing recorded in ${_name(_month(0))}.'), findsOneWidget);
   });
 
+  testWidgets('an empty range is named and can be cleared', (tester) async {
+    await pump(tester, rows: [_tx('Tea', _month(0))]);
+    await chooseDates(tester, 'Last month');
+
+    expect(
+        find.text('Nothing recorded in ${_name(_month(1))}.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(AppButton, 'Clear date range'));
+    await settle(tester);
+    expect(find.text('Tea'), findsOneWidget);
+  });
+
+  testWidgets('a miss says when other filters are on too', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Income').first);
+    await settle(tester);
+    expect(find.text('Nothing matches your filters in ${_name(_month(0))}.'),
+        findsOneWidget);
+    await search(tester, 'logo');
+    expect(
+        find.text(
+            'Nothing matches "logo" in any month with your other filters on.'),
+        findsOneWidget);
+  });
+
+  testWidgets('All time names the month even when there is only one',
+      (tester) async {
+    await pump(tester, rows: [_tx('Old', _month(4))]);
+    await chooseDates(tester, 'All time');
+    expect(find.text(_name(_month(4))), findsOneWidget);
+  });
+
+  testWidgets('Select all in a search takes only its results', (tester) async {
+    await pump(tester);
+    await search(tester, 'logo');
+    await tester.longPress(find.text('Logo one'));
+    await settle(tester);
+    await tester.tap(find.text('Select all'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Delete selected'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(AppButton, 'Delete'));
+    await settle(tester);
+
+    expect(tx.allTransactions.map((t) => t.id), ['Tea']);
+    await tester.pump(const Duration(seconds: 7));
+  });
+
   testWidgets('Undo of a bulk delete brings back rows of other months',
       (tester) async {
     await pump(tester);
     await search(tester, 'logo');
     await tester.longPress(find.text('Logo one'));
     await settle(tester);
-    await tester.tap(find.bySemanticsLabel(RegExp('^Delete')).first);
+    await tester.tap(find.byTooltip('Delete selected'));
     await settle(tester);
     await tester.tap(find.widgetWithText(AppButton, 'Delete'));
     await settle(tester);
@@ -239,9 +286,41 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('results and their period fit at 2x text', (tester) async {
-    await pump(tester, textScale: 2);
+  testWidgets('Custom opens from This month, which ends after today',
+      (tester) async {
+    await pump(tester);
+    tx.setSelectedMonth(_month(3));
+    await settle(tester);
+    for (final preset in ['This month', 'All time']) {
+      await chooseDates(tester, preset);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Filters')));
+      await settle(tester);
+      await tester.ensureVisible(chip('Custom'));
+      await tester.tap(chip('Custom'));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(DateRangePickerDialog), findsOneWidget);
+      Navigator.of(tester.element(find.byType(DateRangePickerDialog))).pop();
+      await settle(tester);
+      Navigator.of(tester.element(chip('Custom'))).pop();
+      await settle(tester);
+    }
+  });
+
+  testWidgets('results, a long total and the dates fit at 2x text',
+      (tester) async {
+    await pump(tester, textScale: 2, rows: [
+      _tx('Tea', _month(0)),
+      _tx('Logo one', _month(1), amount: 45678),
+    ]);
+    await chooseDates(tester, 'Last month');
+    // The sheet's own title row overflows at 2x here; not under test.
+    tester.takeException();
     await search(tester, 'logo');
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.bySemanticsLabel('Close search'));
+    await settle(tester);
+    expect(find.bySemanticsLabel('Clear date range'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

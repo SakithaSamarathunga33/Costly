@@ -66,8 +66,16 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   final _scroll = ScrollController();
 
   bool get _selectionActive => _selecting || _selectedIds.isNotEmpty;
-  bool get _hasFilters =>
-      _query.isNotEmpty || _tagFilter != null || _filters.isActive;
+
+  /// Typing a search or choosing dates looks past the month on screen.
+  bool get _searchesAll => _query.trim().isNotEmpty;
+
+  /// The dates the list is limited to; [kAllTime] when it is not.
+  DateTimeRange _period(TransactionProvider p) =>
+      _filters.range ?? (_searchesAll ? kAllTime : monthRange(p.selectedMonth));
+
+  void _clearRange() =>
+      setState(() => _filters = _filters.copyWith(clearRange: true));
 
   void _exitSelection() => setState(() {
         _selecting = false;
@@ -160,7 +168,9 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   List<TransactionModel> _computeFiltered(
       TransactionProvider p, TransactionFilters filters, String defaultId) {
     var list = applyTransactionFilters(
-      p.transactions,
+      filters.range != null || _searchesAll
+          ? p.allTransactions
+          : p.transactions,
       filters,
       defaultWalletId: defaultId,
     );
@@ -220,16 +230,18 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   }
 
   Future<void> _openFilters(TransactionProvider p) async {
-    final cats = <String>{for (final t in p.transactions) t.category}.toList()
-      ..sort();
-    final maxAmount = p.transactions.isEmpty
+    // From every month: the dates chosen here can reach any of them.
+    final rows = p.allTransactions;
+    final cats = <String>{for (final t in rows) t.category}.toList()..sort();
+    final maxAmount = rows.isEmpty
         ? 100000.0
-        : p.transactions.map((t) => t.amount).reduce((a, b) => a > b ? a : b);
+        : rows.map((t) => t.amount).reduce((a, b) => a > b ? a : b);
     final result = await showTransactionFilterSheet(
       context,
       initial: _filters,
       categories: cats,
       amountCeiling: maxAmount,
+      month: p.selectedMonth,
       currencySymbol:
           Provider.of<ProfileProvider>(context, listen: false).currencySymbol,
       wallets: [
@@ -260,7 +272,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
       destructive: true,
     );
     if (!ok || !mounted) return;
-    final removed = p.transactions
+    final removed = p.allTransactions
         .where((t) => _selectedIds.contains(t.id))
         .toList(growable: false);
     final success = await p.deleteTransactions(_selectedIds.toList());
@@ -288,7 +300,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     final filtered = _filtered(txProvider);
     final totalIn = _memoTotals.income;
     final totalOut = _memoTotals.expense;
-    final loading = txProvider.isLoading && txProvider.transactions.isEmpty;
+    final loading = txProvider.isLoading && txProvider.allTransactions.isEmpty;
     final walletProvider = context.watch<WalletProvider>();
     final walletNames = {for (final w in walletProvider.wallets) w.id: w.name};
 
@@ -343,7 +355,8 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                             if (_searching)
                               Padding(
                                 padding: const EdgeInsets.only(top: 14),
-                                child: _searchSummary(filtered, symbol),
+                                child: _searchSummary(
+                                    txProvider, filtered, symbol),
                               )
                             else
                               _heroSummary(txProvider, totalIn, totalOut,
@@ -410,25 +423,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                           SliverFillRemaining(
                             hasScrollBody: false,
                             child: Center(
-                              child: _hasFilters
-                                  ? EmptyState(
-                                      icon: Symbols.search_rounded,
-                                      title: 'No matches.',
-                                      subtitle: _query.isEmpty
-                                          ? 'Nothing matches the filters\nyou have on right now.'
-                                          : 'Nothing matches "$_query".',
-                                      actionLabel: 'Clear filters',
-                                      onAction: _clearFilters,
-                                    )
-                                  : EmptyState(
-                                      icon: Symbols.add_rounded,
-                                      title: 'No transactions yet.',
-                                      subtitle:
-                                          'Start tracking your first\nexpense or income.',
-                                      actionLabel: 'Add transaction',
-                                      onAction: () => Navigator.pushNamed(
-                                          context, '/add_expense'),
-                                    ),
+                              child: _emptyState(txProvider),
                             ),
                           )
                         else
@@ -442,7 +437,14 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                                 : walletProvider.defaultWallet.id,
                             selectedIds: _selectedIds,
                             selectionMode: _selectionActive,
-                            useRelativeDayLabels:
+                            monthHeadings: _memoGroups.isNotEmpty &&
+                                (_searchesAll ||
+                                    _filters.range == kAllTime ||
+                                    !DateUtils.isSameMonth(
+                                        _memoGroups.first.day,
+                                        _memoGroups.last.day)),
+                            useRelativeDayLabels: _searchesAll ||
+                                _filters.range != null ||
                                 txProvider.isViewingCurrentMonth,
                             onTap: (tx) => _selectionActive
                                 ? setState(() {
@@ -636,7 +638,8 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Flexible(
           child: Text(text,
-              maxLines: 1,
+              // Two for a date range at 2x text.
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style:
                   AppTypography.labelLarge.copyWith(color: colors.textPrimary)),
@@ -648,24 +651,41 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   }
 
   /// Month picker (last 12 months). The month is the provider's, so Home and
-  /// Analytics follow it.
+  /// Analytics follow it. A date range chosen in Filters takes the pill over
+  /// until it is cleared or a month is picked.
   Widget _monthPicker(TransactionProvider p) {
     final now = DateTime.now();
     final m = p.selectedMonth;
-    final label = DateFormat('MMMM yyyy').format(m);
-    return PopupMenuButton<DateTime>(
-      tooltip: 'Month: $label',
-      onSelected: p.setSelectedMonth,
+    final range = _filters.range;
+    final label = periodLabel(range ?? monthRange(m));
+    final menu = PopupMenuButton<DateTime>(
+      tooltip: range == null ? 'Month: $label' : 'Dates: $label',
+      onSelected: (month) {
+        _clearRange();
+        p.setSelectedMonth(month);
+      },
       itemBuilder: (context) => [
         for (var i = 0; i < 12; i++)
           if (DateTime(now.year, now.month - i) case final d)
             menuChoice(context,
                 value: d,
                 label: DateFormat('MMMM yyyy').format(d),
-                selected: d.year == m.year && d.month == m.month),
+                selected: range == null && DateUtils.isSameMonth(d, m)),
       ],
       child: _pill(label),
     );
+    return Row(children: [
+      Flexible(child: menu),
+      if (range != null) ...[
+        const SizedBox(width: 8),
+        CircleIconButton(
+          icon: Symbols.close_rounded,
+          label: 'Clear date range',
+          glass: true,
+          onTap: _clearRange,
+        ),
+      ],
+    ]);
   }
 
   /// Month, In / Out and the net, on the sky. The totals follow every filter
@@ -705,33 +725,87 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   void _toggleType(int type) => setState(() => _filters =
       _filters.copyWith(typeIndex: _filters.typeIndex == type ? 0 : type));
 
-  Widget _searchSummary(List<TransactionModel> results, String symbol) {
+  /// Names the period whenever one limits the list, so "nothing here" is never
+  /// read as "nothing anywhere".
+  Widget _emptyState(TransactionProvider p) {
+    if (p.allTransactions.isEmpty) {
+      return EmptyState(
+        icon: Symbols.add_rounded,
+        title: 'No transactions yet.',
+        subtitle: 'Start tracking your first\nexpense or income.',
+        actionLabel: 'Add transaction',
+        onAction: () => Navigator.pushNamed(context, '/add_expense'),
+      );
+    }
+    final when = periodPhrase(_period(p));
+    final otherFilters =
+        _tagFilter != null || _filters.copyWith(clearRange: true).isActive;
+    if (!_searchesAll && !otherFilters) {
+      final ranged = _filters.range != null;
+      return EmptyState(
+        icon: ranged ? Symbols.calendar_today_rounded : Symbols.add_rounded,
+        title: 'No transactions.',
+        subtitle: 'Nothing recorded $when.',
+        actionLabel: ranged ? 'Clear date range' : 'Add transaction',
+        onAction: ranged
+            ? _clearRange
+            : () => Navigator.pushNamed(context, '/add_expense'),
+      );
+    }
+    final widen =
+        _searchesAll && _filters.range != null && _filters.range != kAllTime;
+    return EmptyState(
+      icon: Symbols.search_rounded,
+      title: 'No matches.',
+      subtitle: !_searchesAll
+          ? 'Nothing matches your filters $when.'
+          : 'Nothing matches "${_query.trim()}" $when'
+              '${otherFilters ? ' with your other filters on' : ''}.',
+      actionLabel: widen ? 'All months' : 'Clear filters',
+      onAction: widen ? _clearRange : _clearFilters,
+    );
+  }
+
+  Widget _searchSummary(
+      TransactionProvider p, List<TransactionModel> results, String symbol) {
+    final period = _period(p);
+    final when = period == kAllTime ? 'in every month' : periodPhrase(period);
     final colors = context.colors;
     final total = results.fold(0.0, (s, t) => s + t.amount);
     // 75% ink, not textSecondary: AA on the aurora.
     final onAurora = colors.textPrimary.withValues(alpha: 0.75);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text('${results.length} result${results.length == 1 ? '' : 's'}',
-              style: AppTypography.bodySmall.copyWith(color: onAurora)),
-          RichText(
-            text: TextSpan(
-              style: AppTypography.bodySmall.copyWith(color: onAurora),
-              children: [
-                TextSpan(
-                  text:
-                      AppMoneyFormat.currency(symbol, total, decimalDigits: 0),
-                  style: AppTypography.moneyStyle(MoneySize.body)
-                      .copyWith(fontSize: 13, color: colors.textPrimary),
-                ),
-                const TextSpan(text: ' total'),
-              ],
+      child: SizedBox(
+        width: double.infinity,
+        // Wraps so a long total never squeezes the period at large text.
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          children: [
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(
+                  '${results.length} result${results.length == 1 ? '' : 's'} $when',
+                  style: AppTypography.bodySmall.copyWith(color: onAurora)),
             ),
-          ),
-        ],
+            Text.rich(
+              TextSpan(
+                style: AppTypography.bodySmall.copyWith(color: onAurora),
+                children: [
+                  TextSpan(
+                    text: AppMoneyFormat.currency(symbol, total,
+                        decimalDigits: 0),
+                    style: AppTypography.moneyStyle(MoneySize.body)
+                        .copyWith(fontSize: 13, color: colors.textPrimary),
+                  ),
+                  const TextSpan(text: ' total'),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
