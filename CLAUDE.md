@@ -770,6 +770,29 @@ Profile.
 
 | `/add_expense`, `/add_income`, `/edit_transaction` | Modal sheet screens over the blurred screen behind (more of it on tall phones): left-aligned title + subtitle, header **Scan** (camera receipt via `TransactionForm.scanRequested`; add sheets only), two steps in one `TransactionForm` state. **Step 1:** violet Expense/Income toggle, the large centred amount, Date menu and Details pills as two equal halves of one row (48dp; they press in, and the chevron turns up while the menu or sheet is open), "Add a note" field (the title, 100 chars), "After this: Rs X left" with Home's moon at that phase (`monthBudget`; new expenses dated this month only, absent while Home hides amounts or before the transactions have loaded), a number pad without boxes (rows always 48dp, on screens under 700dp the gaps close to 4dp instead; a disc behind a key on touch-down or keyboard focus, with a ring for focus; a key a limit refuses buzzes, shakes the figure and is announced, as does Next with no amount; the digit just typed rises into place over its slot in the one figure `Text`, and decimals not typed yet stay dim; refs Wise 1806648599, Five Cents 1539304572), Next. **Step 2:** summary pill (amount + note; tap goes back). Next and back carry the amount between the figure and the pill (`CarryFrom` in `app_animations.dart`, measured with `paintedRect`) while the rest of the step fades in; keyboard focus moves to the pill or the figure; refs Family 1522972987, Fold 1648312633. the Shops row (expenses only, see Sri Lankan Shops), "What was it for?" with a four-column category grid (the picked tile pops its art and wears a check badge, tiles press in under the finger; refs Qalta 1222287268, Honk 1409923186; or the split editor), "Paid from" wallet pills pinned over Save (2+ wallets only; they press in, the ring moves over and a change ticks). `AppButton` presses in (`PressScale`), cross-fades a new label or its spinner (Next → Save) and draws a ring outside its fill on keyboard focus. Saving shows `showSuccessOverlay` (words rise in after the check, ref Fold 1441611695; Family 1680845157 for the button-to-spinner); `submitNew` removes the sheet route under the card through `beforeExit`, so the sheet never shows again behind it, and back waits for the card. Back on step 2 returns to step 1; add and edit both open on step 1. Next preselects the category last used with the same note (`categoryForTitle`) unless the user already picked one |
 
+### Editing a Transaction
+
+Editing does not open on the number pad: `TransactionForm` with an `initial` row
+starts on `_summaryStep` (`transaction_form_summary.dart`), one line per detail:
+Amount, Category, Paid from / into (2+ wallets), Date, Note, More details, Tags,
+Receipt, with the Expense / Income toggle over them and Save under them. Ref Five
+Cents 1373608042. A line edits only itself:
+
+- **Amount** and **Category** open the add flow's own steps 0 and 1 without their
+  other fields; Done, back or picking a category returns to the summary. The
+  amount is carried both ways (`CarryFrom`); `_showOpenLine` scrolls the edited
+  line into view and moves keyboard and TalkBack focus to it.
+- The other lines open a sheet (`_editInSheet`, `showWalletPicker`,
+  `_receiptActions`) or the date menu (`_dateMenu`, shared with the date pill).
+  Done in the Tags sheet keeps a tag typed but not entered (`withTag`).
+- Nothing is stored before Save changes. The Shops row is for adding only.
+- A title equal to its category means "no note", so it shows as empty and follows
+  a new category.
+
+`ScrolledIntoView` (`wallet_picker.dart`) brings the chosen wallet into view in the
+add sheet's pills and in the wallet list. Tests:
+`test/widgets/transactions/transaction_form_edit_test.dart`.
+
 ### Analytics Screen (3 tabs)
 
 `analytics.dart` holds the shell and shared helpers; each tab is a `part` file in `lib/screens/analytics/` (`expenses_tab.dart`, `income_tab.dart`, `trends_tab.dart`). The custom range picker's initial end is clamped to today.

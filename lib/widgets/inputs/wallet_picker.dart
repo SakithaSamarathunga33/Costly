@@ -27,6 +27,32 @@ class WalletOption {
   final String? bank;
 }
 
+/// Scrolls itself into view as it first appears, when [when] is true: the
+/// chosen wallet of a row or list longer than the screen.
+class ScrolledIntoView extends StatefulWidget {
+  const ScrolledIntoView({super.key, required this.when, required this.child});
+
+  final bool when;
+  final Widget child;
+
+  @override
+  State<ScrolledIntoView> createState() => _ScrolledIntoViewState();
+}
+
+class _ScrolledIntoViewState extends State<ScrolledIntoView> {
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.when) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Scrollable.ensureVisible(context, alignment: 0.5);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Bottom sheet listing [wallets]; resolves to the tapped id, or null.
 Future<String?> showWalletPicker(
   BuildContext context, {
@@ -43,47 +69,49 @@ Future<String?> showWalletPicker(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final w in wallets)
-            Semantics(
-                button: true,
-                selected: w.id == selectedId,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  onTap: () => Navigator.of(ctx).pop(w.id),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Row(children: [
-                      if (w.bank case final bank?)
-                        BankLogo(bank: bank, size: 34)
-                      else
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: colors.surfaceVariant,
-                            borderRadius: BorderRadius.circular(11),
+            ScrolledIntoView(
+                when: w.id == selectedId,
+                child: Semantics(
+                    button: true,
+                    selected: w.id == selectedId,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      onTap: () => Navigator.of(ctx).pop(w.id),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(children: [
+                          if (w.bank case final bank?)
+                            BankLogo(bank: bank, size: 34)
+                          else
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: colors.surfaceVariant,
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Icon(
+                                kIconPool[w.iconKey] ??
+                                    Symbols.account_balance_wallet_rounded,
+                                size: 17,
+                                color: colors.categoryTone(Color(w.colorValue)),
+                              ),
+                            ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(w.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.labelLarge.copyWith(
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.textPrimary)),
                           ),
-                          child: Icon(
-                            kIconPool[w.iconKey] ??
-                                Symbols.account_balance_wallet_rounded,
-                            size: 17,
-                            color: colors.categoryTone(Color(w.colorValue)),
-                          ),
-                        ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(w.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.labelLarge.copyWith(
-                                fontWeight: FontWeight.w500,
-                                color: colors.textPrimary)),
+                          if (w.id == selectedId)
+                            Icon(Symbols.check_rounded,
+                                size: 18, color: colors.lavender),
+                        ]),
                       ),
-                      if (w.id == selectedId)
-                        Icon(Symbols.check_rounded,
-                            size: 18, color: colors.lavender),
-                    ]),
-                  ),
-                )),
+                    ))),
           const SizedBox(height: AppSpacing.sm),
         ],
       );
