@@ -3,7 +3,11 @@ import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/money/money_text.dart';
 import 'package:expense_tracker/widgets/feedback/success_overlay.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// How many times the overlay took the sheet away; it must be once.
+var _exits = 0;
 
 /// Home with an "Open" button that pushes a sheet; the sheet's Save shows the
 /// overlay and, as it leaves, takes the sheet away underneath with [result].
@@ -15,13 +19,16 @@ Widget _app(
     Rect? carryFrom,
     Widget? leading,
     double textScale = 1,
+    bool screenReader = false,
     double amount = 1250,
     String caption = 'Food · Today'}) {
   return MaterialApp(
     theme: dark ? AppTheme.dark : AppTheme.light,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(
-          disableAnimations: still, textScaler: TextScaler.linear(textScale)),
+          disableAnimations: still,
+          accessibleNavigation: screenReader,
+          textScaler: TextScaler.linear(textScale)),
       child: child!,
     ),
     home: Builder(
@@ -45,8 +52,10 @@ Widget _app(
                             type: type,
                             carryFrom: carryFrom,
                             leading: leading,
-                            beforeExit: () =>
-                                route.navigator!.removeRoute(route, 'saved'),
+                            beforeExit: () {
+                              _exits++;
+                              route.navigator!.removeRoute(route, 'saved');
+                            },
                           );
                         },
                         child: const Text('Save on sheet'),
@@ -286,5 +295,113 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 2));
     }
     await tester.binding.setSurfaceSize(null);
+  });
+
+  group('closing early', () {
+    setUp(() => _exits = 0);
+
+    /// Opens the sheet, saves, and lets the overlay settle in.
+    Future<List<Object?>> saveAndWait(WidgetTester tester,
+        {bool still = false, bool screenReader = false}) async {
+      final closed = <Object?>[];
+      await tester.pumpWidget(_app(
+          onSheetClosed: closed.add, still: still, screenReader: screenReader));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save on sheet'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Expense added'), findsOneWidget);
+      return closed;
+    }
+
+    /// Fails if the sheet shows again in any frame until the overlay is gone.
+    Future<void> settleWithoutSheet(WidgetTester tester) async {
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(find.text('Save on sheet'), findsNothing);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Expense added'), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+    }
+
+    testWidgets('a tap closes it at once, taking the sheet away once',
+        (tester) async {
+      final closed = await saveAndWait(tester);
+      await tester.tap(find.text('Expense added'));
+      await tester.pump();
+      expect(closed, ['saved']);
+      expect(_exits, 1);
+      await settleWithoutSheet(tester);
+      // Its own timer later does nothing more.
+      await tester.pump(const Duration(seconds: 2));
+      expect(closed, ['saved']);
+      expect(_exits, 1);
+    });
+
+    testWidgets('Back closes it too, and a second Back does not run it twice',
+        (tester) async {
+      final closed = await saveAndWait(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(closed, ['saved']);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(_exits, 1);
+      await settleWithoutSheet(tester);
+      expect(closed, ['saved']);
+    });
+
+    testWidgets('a tap right after Save waits until it has been seen',
+        (tester) async {
+      final closed = <Object?>[];
+      await tester.pumpWidget(_app(onSheetClosed: closed.add));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save on sheet'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      // The second tap of a double tap on Save.
+      await tester.tapAt(const Offset(400, 300));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(closed, isEmpty);
+      expect(find.text('Expense added'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(closed, ['saved']);
+      await settleWithoutSheet(tester);
+    });
+
+    testWidgets('with a screen reader its tap action closes the 4s hold',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      final closed = await saveAndWait(tester, screenReader: true);
+      final label = find.bySemanticsLabel(RegExp('^Expense added'));
+      final node = tester.getSemantics(label);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      // Still held well past the usual 1.4s.
+      await tester.pump(const Duration(seconds: 1));
+      expect(closed, isEmpty);
+      tester.semantics.tap(find.semantics.byLabel(RegExp('^Expense added')));
+      await tester.pump();
+      expect(closed, ['saved']);
+      await settleWithoutSheet(tester);
+      semantics.dispose();
+    });
+
+    testWidgets('under reduced motion a tap closes it with only a fade',
+        (tester) async {
+      final closed = await saveAndWait(tester, still: true);
+      await tester.tap(find.text('Expense added'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(closed, ['saved']);
+      expect(
+          find.ancestor(
+              of: find.text('Expense added'),
+              matching: find.byType(ScaleTransition)),
+          findsNothing);
+      await settleWithoutSheet(tester);
+    });
   });
 }

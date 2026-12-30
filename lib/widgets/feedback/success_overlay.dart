@@ -15,8 +15,9 @@ import '../money/money_text.dart';
 /// the middle of the screen, signed and in its money colour. A purple badge
 /// grows in and its check draws with a success haptic; the words and the
 /// [leading] + [caption] pill (the same shape as the summary pill) rise in
-/// after it (Fold's payment check). It dismisses itself after 1.4s:
-/// [beforeExit] runs first, so a caller takes its sheet away under the
+/// after it (Fold's payment check). It closes itself after 1.4s (4s with a
+/// screen reader), or sooner on Back or a tap, never before [_minShown]:
+/// [beforeExit] runs first, once, so a caller takes its sheet away under the
 /// overlay (the sheet never shows again behind it), then the overlay sinks
 /// back into the page it reveals (Family settling into Home).
 Future<void> showSuccessOverlay(
@@ -32,6 +33,11 @@ Future<void> showSuccessOverlay(
 }) async {
   unawaited(HapticFeedback.mediumImpact());
   final navigator = Navigator.of(context, rootNavigator: true);
+  final asked = Completer<void>();
+  void close() {
+    if (!asked.isCompleted) asked.complete();
+  }
+
   // Holding the route means the dismissal removes *this* overlay, never
   // whatever happens to be on top after 1.4s.
   final route = PageRouteBuilder<void>(
@@ -40,11 +46,16 @@ Future<void> showSuccessOverlay(
     barrierColor: Colors.transparent,
     transitionDuration: AppMotion.fast,
     reverseTransitionDuration: AppMotion.normal,
-    // Back waits for the overlay: dismissing it early showed the sheet with
-    // a busy Save, and a second back then lost the saved result.
+    // Back asks to close rather than popping: a bare pop left the sheet
+    // showing with a busy Save, and a second back then lost the saved
+    // result. Closing always goes through [beforeExit].
     pageBuilder: (_, __, ___) => PopScope(
       canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) close();
+      },
       child: _SuccessOverlay(
+        onClose: close,
         message: message,
         amount: amount,
         currencySymbol: currencySymbol,
@@ -61,8 +72,16 @@ Future<void> showSuccessOverlay(
   final dwell = MediaQuery.accessibleNavigationOf(context)
       ? const Duration(seconds: 4)
       : const Duration(milliseconds: 1400);
+  final timeUp = Completer<void>();
+  final timer = Timer(dwell, timeUp.complete);
   final shown = navigator.push(route);
-  await Future<void>.delayed(dwell);
+  // An early close waits out [_minShown], so the second tap of a double tap
+  // on Save never closes it unseen.
+  await Future.any([
+    timeUp.future,
+    Future.wait([asked.future, Future<void>.delayed(_minShown)]),
+  ]);
+  timer.cancel();
   try {
     beforeExit?.call();
   } finally {
@@ -76,8 +95,12 @@ Future<void> showSuccessOverlay(
   await shown;
 }
 
+/// How long the overlay stays up at least, however soon it is asked to close.
+const _minShown = Duration(milliseconds: 500);
+
 class _SuccessOverlay extends StatefulWidget {
   const _SuccessOverlay({
+    required this.onClose,
     required this.message,
     required this.amount,
     required this.currencySymbol,
@@ -87,6 +110,7 @@ class _SuccessOverlay extends StatefulWidget {
     this.carryFrom,
   });
 
+  final VoidCallback onClose;
   final String message;
   final double amount;
   final String currencySymbol;
@@ -140,30 +164,37 @@ class _SuccessOverlayState extends State<_SuccessOverlay>
     return Semantics(
       liveRegion: true,
       excludeSemantics: true,
+      onTap: widget.onClose,
+      onTapHint: 'close',
       label: [
         widget.message,
         MoneyText.spoken(
             MoneyType.neutral, widget.amount, widget.currencySymbol),
         if (widget.caption != null) widget.caption!.replaceAll(' · ', ', '),
       ].join(', '),
-      // A route of its own with no Material under it: without this the text
-      // falls back to the yellow-underlined error style.
-      child: Material(
-        type: MaterialType.transparency,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: ColoredBox(
-            color: colors.background.withValues(alpha: 0.72),
-            // Scrolls only when it cannot fit (2x text in landscape).
-            child: LayoutBuilder(
-              builder: (context, box) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight),
-                  child: Align(
-                    alignment: const Alignment(0, -0.15),
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: _sinkOnExit(route, reduced, _content(colors)),
+      // A tap anywhere closes it; the Semantics above carries the action.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onClose,
+        // A route of its own with no Material under it: without this the
+        // text falls back to the yellow-underlined error style.
+        child: Material(
+          type: MaterialType.transparency,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: ColoredBox(
+              color: colors.background.withValues(alpha: 0.72),
+              // Scrolls only when it cannot fit (2x text in landscape).
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: box.maxHeight),
+                    child: Align(
+                      alignment: const Alignment(0, -0.15),
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: _sinkOnExit(route, reduced, _content(colors)),
+                      ),
                     ),
                   ),
                 ),

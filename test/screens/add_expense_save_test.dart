@@ -93,12 +93,12 @@ void main() {
   setUpAll(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets(
-      'Save hands the result back once the card is done, and back waits',
+      'Save hands the result back once, and Back closes the confirmation',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    Object? result = 'not yet';
-    await tester.pumpWidget(_app((r) => result = r));
+    final results = <Object?>[];
+    await tester.pumpWidget(_app(results.add));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
 
@@ -114,18 +114,24 @@ void main() {
     expect(find.text('− \$ 5'), findsWidgets);
     expect(find.text('Food · Today'), findsOneWidget);
 
-    // System back while the card is up neither closes it nor loses the save.
+    // System back closes it early (once it has been up 0.5s) and still
+    // hands the saved result back, once.
     await tester.binding.handlePopRoute();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Expense added'), findsOneWidget);
-    expect(result, 'not yet');
-
-    await tester.pump(const Duration(seconds: 1));
-    expect(result, isA<TransactionFormResult>());
-    expect((result! as TransactionFormResult).amount, 5);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(results, isEmpty);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(results, hasLength(1));
+    final result = results.single! as TransactionFormResult;
+    expect(result.amount, 5);
     // The pill's place on screen, for the amount to be carried from.
-    expect((result! as TransactionFormResult).amountRect, isNotNull);
-    await tester.pumpAndSettle();
+    expect(result.amountRect, isNotNull);
+    // The sheet never shows again while the confirmation leaves.
+    for (var i = 0; i < 15; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(find.text('Save expense'), findsNothing);
+    }
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(results, hasLength(1));
     expect(find.text('Expense added'), findsNothing);
     expect(find.text('Save expense'), findsNothing);
     expect(find.text('Open'), findsOneWidget);
