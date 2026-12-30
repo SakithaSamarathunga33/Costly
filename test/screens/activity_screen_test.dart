@@ -9,12 +9,16 @@ import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:expense_tracker/services/wallet_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/feedback/tappable.dart';
+import 'package:expense_tracker/widgets/money/transaction_tile.dart';
 import 'package:flutter/material.dart';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
+
+import '../helpers_top_fade.dart';
 
 class _FakeTx extends TransactionService {
   var _next = 0;
@@ -41,6 +45,7 @@ class _FakeTx extends TransactionService {
         type: type,
         category: category,
         date: date,
+        tags: tags,
         walletId: walletId,
         toWalletId: toWalletId,
       );
@@ -206,6 +211,152 @@ void main() {
         .first;
     expect(tester.getSize(pill).height, greaterThanOrEqualTo(44));
     handle.dispose();
+  });
+
+  group('scrolling and selecting', () {
+    // Tags that only just fit beside the subtitle: a narrower row would wrap
+    // them onto a new line and push everything below it down.
+    Future<void> pumpLong(WidgetTester tester, {double inset = 40}) async {
+      final now = DateTime.now();
+      for (var i = 0; i < 25; i++) {
+        await tx.addExpense(
+            userId: 'u1',
+            title: 'Row $i',
+            amount: 100,
+            category: 'Food',
+            tags: ['family'],
+            date: now);
+      }
+      await tester.binding.setSurfaceSize(const Size(390, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => ProfileProvider()),
+          ChangeNotifierProvider(create: (_) => CategoryProvider()),
+          ChangeNotifierProvider.value(value: tx),
+          ChangeNotifierProvider.value(value: w),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark,
+          builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(padding: EdgeInsets.only(top: inset)),
+              child: child!),
+          home: const TransactionsHistoryScreen(),
+        ),
+      ));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    final list = find.byType(CustomScrollView);
+
+    /// A row on screen, clear of the bar and the nav.
+    Finder rowNear(WidgetTester tester, double y) {
+      final rows = find.byType(TransactionTile);
+      for (var i = 0; i < rows.evaluate().length; i++) {
+        if ((tester.getCenter(rows.at(i)).dy - y).abs() < 50) {
+          return find.text(tester.widget<TransactionTile>(rows.at(i)).title);
+        }
+      }
+      throw StateError('no row near $y');
+    }
+
+    for (final scrolled in [0.0, 600.0]) {
+      testWidgets('selecting keeps the row in place, scrolled $scrolled',
+          (tester) async {
+        await pumpLong(tester);
+        await tester.drag(list, Offset(0, -scrolled));
+        await tester.pump(const Duration(seconds: 1));
+        final row = rowNear(tester, 450);
+        final before = tester.getTopLeft(row);
+        await tester.longPress(row);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('1 selected'), findsOneWidget);
+        expect(tester.getTopLeft(row), before);
+        await tester.tap(find.byIcon(Symbols.close_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('1 selected'), findsNothing);
+        expect(tester.getTopLeft(row), before);
+      });
+    }
+
+    testWidgets('the title and search stay while the rows scroll',
+        (tester) async {
+      await pumpLong(tester);
+      await tester.drag(list, const Offset(0, -600));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getTopLeft(find.text('Activity')).dy,
+          inInclusiveRange(40, 104));
+      await tester.tap(find.byIcon(Symbols.search_rounded));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(TextField).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('rows fade out behind the clock once scrolled', (tester) async {
+      await pumpLong(tester);
+      expect(fadeAlpha(tester), 0);
+      await tester.drag(list, const Offset(0, -600));
+      await tester.pump(const Duration(seconds: 1));
+      expect(fadeAlpha(tester), 1);
+    });
+
+    testWidgets('the sky comes back when a filter shortens the list',
+        (tester) async {
+      await tx.addExpense(
+          userId: 'u1',
+          title: 'Solo',
+          amount: 1,
+          category: 'Food',
+          tags: ['solo'],
+          date: DateTime.now().add(const Duration(seconds: 1)));
+      await pumpLong(tester);
+      await tester.drag(list, const Offset(0, -220));
+      await tester.pump(const Duration(seconds: 1));
+      expect(fadeAlpha(tester), 1);
+      await tester.tap(find.text('#solo'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(TransactionTile), findsOneWidget);
+      expect(fadeAlpha(tester), 0);
+    });
+
+    testWidgets('a search typed further down shows its first results',
+        (tester) async {
+      await pumpLong(tester);
+      await tester.drag(list, const Offset(0, -900));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byIcon(Symbols.search_rounded));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.enterText(find.byType(TextField), 'row');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(fadeAlpha(tester), 0);
+      expect(find.text('25 results').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('filters cannot change while selecting', (tester) async {
+      await pumpLong(tester);
+      await tester.longPress(rowNear(tester, 500));
+      await tester.pump(const Duration(seconds: 1));
+      expect(chip('Income').hitTestable(), findsNothing);
+      // A tag on a row toggles the row; it does not filter.
+      await tester.tap(find.text('#family').hitTestable().first);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Filtered by #family'), findsNothing);
+      expect(find.text('2 selected'), findsOneWidget);
+    });
+
+    testWidgets('a row shown by focus or TalkBack lands below the bar',
+        (tester) async {
+      await pumpLong(tester);
+      await tester.drag(list, const Offset(0, -600));
+      await tester.pump(const Duration(seconds: 1));
+      final rows = find.byType(TransactionTile, skipOffstage: false);
+      await Scrollable.ensureVisible(tester.element(rows.first));
+      await tester.pump();
+      expect(tester.getTopLeft(rows.first).dy, greaterThanOrEqualTo(104));
+    });
   });
 }
 

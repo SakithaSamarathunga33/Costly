@@ -153,12 +153,15 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
               // Flexible so a large text scale ellipsises instead of
               // overflowing into Select all / Delete.
               Flexible(
-                child: Text(
-                  '$count selected',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.titleMedium
-                      .copyWith(color: colors.textPrimary),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    '$count selected',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.titleMedium
+                        .copyWith(color: colors.textPrimary),
+                  ),
                 ),
               ),
             ],

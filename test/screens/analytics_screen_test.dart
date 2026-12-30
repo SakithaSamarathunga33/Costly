@@ -16,6 +16,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers_top_fade.dart';
+
 class _FakeTx extends TransactionService {
   var _next = 0;
   @override
@@ -113,6 +115,18 @@ void main() {
     expect(tester.getRect(find.text('Expenses')).top,
         greaterThan(tester.getRect(find.byType(AuroraHero)).bottom - 40));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the page fades out behind the clock once scrolled',
+      (tester) async {
+    await pump(tester, padding: const EdgeInsets.only(top: 48));
+    expect(fadeAlpha(tester), 0);
+    tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .jumpTo(40);
+    await tester.pump();
+    expect(fadeAlpha(tester), 1);
   });
 
   testWidgets(

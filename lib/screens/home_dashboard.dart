@@ -42,6 +42,7 @@ import 'main_shell.dart';
 import 'transactions_history.dart';
 import '../widgets/first_run_checklist.dart';
 import '../widgets/layout/app_bottom_sheet.dart';
+import '../widgets/layout/top_fade.dart';
 import '../widgets/feedback/tappable.dart';
 
 class HomeDashboard extends StatefulWidget {
@@ -410,7 +411,7 @@ class _HomeDashboardState extends State<HomeDashboard>
 
     return Scaffold(
       backgroundColor: colors.background,
-      body: SingleChildScrollView(
+      body: TopFade(SingleChildScrollView(
         controller: _scroll,
         padding: const EdgeInsets.only(bottom: kGlassNavClearance),
         child: Stack(
@@ -512,7 +513,7 @@ class _HomeDashboardState extends State<HomeDashboard>
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 
