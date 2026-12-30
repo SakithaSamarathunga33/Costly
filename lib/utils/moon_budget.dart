@@ -49,6 +49,8 @@ class MoonBudget {
   /// Days still to pay for, today included.
   final int days;
 
+  String get daysToGo => '$days ${days == 1 ? 'day' : 'days'} to go';
+
   double get left => limit - spent;
 
   /// To the cent: spending exactly the limit is not over it.

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/feedback/tappable.dart';
 import '../widgets/layout/section_header.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../providers/profile_provider.dart';
@@ -15,7 +14,9 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
+import '../utils/moon_budget.dart';
 import '../utils/top_toast.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/moon_disc.dart';
@@ -27,6 +28,7 @@ import '../widgets/money/category_icon.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/progress/app_progress_bar.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'budget_limit_sheet.dart';
 
 class BudgetSettingsScreen extends StatefulWidget {
   const BudgetSettingsScreen({super.key});
@@ -36,8 +38,9 @@ class BudgetSettingsScreen extends StatefulWidget {
 }
 
 class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
-  final _overallCtrl = TextEditingController();
-  final Map<String, TextEditingController> _catCtrls = {};
+  /// The limits as edited here, 0 or missing for none; Save writes them.
+  double _overall = 0;
+  Map<String, double> _limits = const {};
   late DateTime _month;
   bool _saving = false;
 
@@ -48,9 +51,6 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadMonth());
   }
 
-  TextEditingController _ctrl(String name) =>
-      _catCtrls.putIfAbsent(name, () => TextEditingController());
-
   Future<void> _loadMonth() async {
     final auth = context.read<ProfileProvider>();
     final provider = context.read<BudgetProvider>();
@@ -58,16 +58,8 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     if (!mounted) return;
     final budget = provider.budget;
     setState(() {
-      _overallCtrl.text = budget != null && budget.overall > 0
-          ? budget.overall.toStringAsFixed(0)
-          : '';
-      for (final c in _catCtrls.values) {
-        c.clear();
-      }
-      for (final e
-          in (budget?.categories ?? const <String, double>{}).entries) {
-        _ctrl(e.key).text = e.value > 0 ? e.value.toStringAsFixed(0) : '';
-      }
+      _overall = budget?.overall ?? 0;
+      _limits = budget?.categories ?? const {};
     });
   }
 
@@ -79,29 +71,37 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     _loadMonth();
   }
 
-  @override
-  void dispose() {
-    _overallCtrl.dispose();
-    for (final c in _catCtrls.values) {
-      c.dispose();
-    }
-    super.dispose();
+  /// Opens the amount pad on a limit; closing it changes nothing.
+  Future<void> _editLimit(
+    String title,
+    double spent,
+    double value,
+    ValueChanged<double> onSet,
+  ) async {
+    final symbol = context.read<ProfileProvider>().currencySymbol;
+    final limit = await showLimitSheet(
+      context,
+      title: title,
+      subtitle: '${_money(symbol, spent)} spent in '
+          '${DateFormat('MMMM').format(_month)}',
+      currencySymbol: symbol,
+      value: value,
+    );
+    if (limit != null && mounted) setState(() => onSet(limit));
   }
-
-  double _num(TextEditingController c) => double.tryParse(c.text.trim()) ?? 0;
 
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
       final auth = context.read<ProfileProvider>();
       final cats = <String, double>{
-        for (final e in _catCtrls.entries)
-          if (_num(e.value) > 0) e.key: _num(e.value),
+        for (final e in _limits.entries)
+          if (e.value > 0) e.key: e.value,
       };
       await context.read<BudgetProvider>().saveBudget(
             userId: auth.userId,
             month: _month,
-            overall: _num(_overallCtrl),
+            overall: _overall,
             categories: cats,
           );
       if (!mounted) return;
@@ -154,44 +154,40 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     final now = DateTime.now();
     final canNext = _month.isBefore(DateTime(now.year, now.month + 1, 1));
 
-    // Days to go only mean something for the month in progress.
+    // Home's count and daily figure; they only mean something for the month
+    // in progress.
     final isThisMonth = _month.year == now.year && _month.month == now.month;
-    final daysLeft = isThisMonth
-        ? DateTime(_month.year, _month.month + 1, 0).day - now.day
-        : null;
+    final moon = MoonBudget(spent: spent, limit: _overall, now: now);
+    final hasFigure = _overall > 0 && !loadFailed;
+    final over = spent >= _overall;
+    final pace = !isThisMonth
+        ? ''
+        : over || moon.days == 1
+            ? '\n${moon.daysToGo}'
+            : '\n${_money(symbol, moon.perDay)} a day for '
+                '${moon.days}\u00A0days';
+    final ratio = _overall > 0 ? spent / _overall : 0.0;
+    final catSum = _limits.values.fold<double>(0, (s, v) => s + v);
 
     return AppScaffold(
       padHorizontal: false,
-      // Home's moon again, lit by what is left; it follows the limit as it
-      // is typed.
-      sky: ListenableBuilder(
-        listenable: _overallCtrl,
-        builder: (context, _) => _BudgetMoon(
-            limit: loadFailed ? 0 : _num(_overallCtrl), spent: spent),
-      ),
-      aurora: ListenableBuilder(
-        listenable: _overallCtrl,
-        builder: (context, _) {
-          final overall = _num(_overallCtrl);
-          final hasFigure = overall > 0 && !loadFailed;
-          final over = spent >= overall;
-          return AuroraPageHeader(
-            title: 'Budget',
-            room: _BudgetMoon.textRoom,
-            subtitle: loadFailed
-                ? null
-                : '${_money(symbol, spent)} spent, no monthly limit set',
-            figureLabel: over ? 'Over budget by' : 'Left to spend',
-            figureColor: over ? colors.danger : null,
-            figure: hasFigure
-                ? _money(symbol, over ? spent - overall : overall - spent)
-                : null,
-            figureCaption:
-                '${_money(symbol, spent)} spent of ${_money(symbol, overall)}'
-                '${daysLeft == null ? '' : '\n$daysLeft days to go'}',
-            below: _monthPill(context, canNext),
-          );
-        },
+      // Home's moon again, lit by what is left of the limit set here.
+      sky: _BudgetMoon(limit: loadFailed ? 0 : _overall, spent: spent),
+      aurora: AuroraPageHeader(
+        title: 'Budget',
+        room: _BudgetMoon.textRoom,
+        subtitle: loadFailed
+            ? null
+            : '${_money(symbol, spent)} spent, no monthly limit set',
+        figureLabel: over ? 'Over budget by' : 'Left to spend',
+        figureColor: over ? colors.danger : null,
+        figure: hasFigure
+            ? _money(symbol, over ? spent - _overall : _overall - spent)
+            : null,
+        figureCaption:
+            '${_money(symbol, spent)} spent of ${_money(symbol, _overall)}'
+            '$pace',
+        below: _monthPill(context, canNext),
       ),
       // Pinned so Save is always reachable without scrolling past nine categories.
       bottomNav: SafeArea(
@@ -206,54 +202,46 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
               onPressed: _saving || loadFailed ? null : _save),
         ),
       ),
-      body: ListenableBuilder(
-        listenable: Listenable.merge([_overallCtrl, ..._catCtrls.values]),
-        builder: (context, _) {
-          final overall = _num(_overallCtrl);
-          final ratio = overall > 0 ? spent / overall : 0.0;
-          final catSum =
-              _catCtrls.values.fold<double>(0, (s, c) => s + _num(c));
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.gutter, 4, AppSpacing.gutter, AppSpacing.xxxl),
-            children: [
-              if (loadFailed) ...[
-                ErrorState(
-                  message: budgetState.error!,
-                  onRetry: _loadMonth,
-                ),
-              ] else ...[
-                _limitCard(context, ratio, hasLimit: overall > 0),
-                const SizedBox(height: 24),
-                const SectionHeader(label: 'By category'),
-                Text('Leave a limit empty for no limit',
-                    style: AppTypography.bodySmall
-                        .copyWith(color: colors.textSecondary)),
-                const SizedBox(height: 12),
-                OpenList(
-                  indent: 56,
-                  children: [
-                    for (final cat in cats)
-                      _categoryRow(context, cat,
-                          spentByCat[cat['name'] as String] ?? 0, symbol),
-                  ],
-                ),
-                if (overall > 0 && catSum > overall) ...[
-                  const SizedBox(height: 12),
-                  _overAllocated(context, symbol, catSum),
-                ],
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.gutter, 4, AppSpacing.gutter, AppSpacing.xxxl),
+        children: [
+          if (loadFailed) ...[
+            ErrorState(
+              message: budgetState.error!,
+              onRetry: _loadMonth,
+            ),
+          ] else ...[
+            _limitCard(context, ratio, spent, symbol),
+            const SizedBox(height: 24),
+            const SectionHeader(label: 'By category'),
+            Text('Tap a limit to change it',
+                style: AppTypography.bodySmall
+                    .copyWith(color: colors.textSecondary)),
+            const SizedBox(height: 12),
+            OpenList(
+              indent: 56,
+              children: [
+                for (final cat in cats)
+                  _categoryRow(context, cat,
+                      spentByCat[cat['name'] as String] ?? 0, symbol),
               ],
+            ),
+            if (_overall > 0 && catSum > _overall) ...[
+              const SizedBox(height: 12),
+              _overAllocated(context, symbol, catSum),
             ],
-          );
-        },
+          ],
+        ],
       ),
     );
   }
 
   /// The editable monthly limit with the month's state under its name.
-  Widget _limitCard(BuildContext context, double ratio,
-      {required bool hasLimit}) {
+  Widget _limitCard(
+      BuildContext context, double ratio, double spent, String symbol) {
     final colors = context.colors;
+    final hasLimit = _overall > 0;
     final (icon, word, ink) = _status(colors, ratio, hasLimit: hasLimit);
     final name = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -273,8 +261,10 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
         ]),
       ],
     );
-    final field =
-        _limitField(context, _overallCtrl, 'Monthly limit', width: 132);
+    final field = _limitPill(context, 'Monthly limit', _overall, symbol,
+        width: 132,
+        onTap: () =>
+            _editLimit('Monthly limit', spent, _overall, (v) => _overall = v));
     final large = MediaQuery.textScalerOf(context).scale(16) / 16 > 1.3;
     return AppCard(
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
@@ -295,44 +285,42 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     );
   }
 
-  /// A boxed amount field; empty means no limit.
-  Widget _limitField(
-      BuildContext context, TextEditingController ctrl, String label,
-      {double width = 112}) {
+  /// A limit as money, or "No limit"; a tap opens the amount pad.
+  Widget _limitPill(
+      BuildContext context, String label, double limit, String symbol,
+      {required double width, required VoidCallback onTap}) {
     final colors = context.colors;
-    final fieldBorder = OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        borderSide: BorderSide(color: colors.border));
-    final style = AppTypography.moneyStyle(MoneySize.body)
-        .copyWith(fontSize: 14, color: colors.textPrimary);
-    // Grows with the text so a long figure is not clipped at 2x.
+    final shown =
+        limit > 0 ? AppMoneyFormat.currency(symbol, limit) : 'No limit';
+    // Grows with the text so a long figure stays readable at 2x.
     final grow =
         (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.6);
     return SizedBox(
       width: width * grow,
-      child: Semantics(
-        label: label,
-        child: TextField(
-          controller: ctrl,
-          textAlign: TextAlign.right,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
-          ],
-          cursorColor: colors.lavender,
-          style: style,
-          decoration: InputDecoration(
-            hintText: 'No limit',
-            hintStyle: style.copyWith(color: colors.textDisabled),
-            isDense: true,
-            filled: true,
-            fillColor: colors.surfaceVariant,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-            border: fieldBorder,
-            enabledBorder: fieldBorder,
-            focusedBorder: fieldBorder.copyWith(
-                borderSide: BorderSide(color: colors.ring)),
+      child: PressScale(
+        scale: 0.96,
+        child: Tappable(
+          label: '$label, $shown',
+          radius: AppRadius.sm,
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: kMinTapTarget),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            alignment: Alignment.centerRight,
+            decoration: BoxDecoration(
+              color: colors.surfaceVariant,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: colors.border),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(shown,
+                  style: AppTypography.moneyStyle(MoneySize.body).copyWith(
+                      fontSize: 14,
+                      color: limit > 0
+                          ? colors.textPrimary
+                          : colors.textSecondary)),
+            ),
           ),
         ),
       ),
@@ -418,8 +406,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
       double spent, String symbol) {
     final colors = context.colors;
     final name = cat['name'] as String;
-    final ctrl = _ctrl(name);
-    final limit = _num(ctrl);
+    final limit = _limits[name] ?? 0;
     final ratio = limit > 0 ? spent / limit : 0.0;
     final large = MediaQuery.textScalerOf(context).scale(16) / 16 > 1.3;
     final field = [
@@ -429,7 +416,10 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
             size: 24,
             tone: ratio >= 0.8 ? budgetColor(colors, ratio) : null),
       const SizedBox(width: 12),
-      _limitField(context, ctrl, 'Limit for $name', width: 100),
+      _limitPill(context, 'Limit for $name', limit, symbol,
+          width: 108,
+          onTap: () => _editLimit('$name limit', spent, limit,
+              (v) => _limits = {..._limits, name: v})),
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
