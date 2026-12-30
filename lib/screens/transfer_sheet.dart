@@ -554,7 +554,9 @@ class _WalletSide extends StatelessWidget {
   Widget _crossing(BuildContext context, Widget child) => AnimatedSwitcher(
         duration: AppMotion.of(context, AppMotion.normal),
         switchInCurve: AppMotion.standard,
-        switchOutCurve: AppMotion.standard,
+        // Flipped: it runs backwards, and the old text must be gone before the
+        // new one is readable.
+        switchOutCurve: AppMotion.standard.flipped,
         layoutBuilder: (current, previous) => Stack(
           alignment: Alignment.centerLeft,
           children: [...previous, if (current != null) current],
