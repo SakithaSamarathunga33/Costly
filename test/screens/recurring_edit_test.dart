@@ -6,6 +6,7 @@ import 'package:expense_tracker/providers/wallet_provider.dart';
 import 'package:expense_tracker/screens/recurring_transactions_screen.dart';
 import 'package:expense_tracker/services/recurring_transaction_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/utils/schedule_words.dart';
 import 'package:expense_tracker/widgets/inputs/app_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,10 +40,11 @@ void main() {
     anchorDay: 31,
   );
 
-  Future<_Fake> open(WidgetTester tester) async {
+  Future<_Fake> open(WidgetTester tester,
+      {RecurringTransactionModel? item}) async {
     await tester.binding.setSurfaceSize(const Size(390, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final fake = _Fake([template]);
+    final fake = _Fake([item ?? template]);
     final provider = RecurringTransactionProvider(service: fake);
     await provider.fetchAndProcess('u1');
     await tester.pumpWidget(MultiProvider(
@@ -80,7 +82,7 @@ void main() {
     final fake = await open(tester);
     // The end is years away, so the form shows it as a custom month count.
     final due = template.nextDueDate;
-    final count = (end.year - due.year) * 12 + (end.month - due.month);
+    final count = monthsCovering(due, end, anchorDay: template.anchorDay);
     final months = find.byWidgetPredicate(
         (w) => w is EditableText && w.controller.text == '$count');
     await tester.ensureVisible(months);
@@ -103,6 +105,33 @@ void main() {
 
     expect(fake.saved!.endDate, isNull);
     expect(fake.saved!.anchorDay, 31);
+  });
+
+  testWidgets('a weekly payment made monthly runs from its next due day',
+      (tester) async {
+    final due = DateTime.now().add(const Duration(days: 10));
+    final fake = await open(tester,
+        item: RecurringTransactionModel(
+          id: 'rent',
+          userId: 'u1',
+          title: 'Rent',
+          amount: 300,
+          type: 'expense',
+          category: 'Food',
+          frequency: 'weekly',
+          nextDueDate: due,
+          // The day it first started, long since left behind.
+          anchorDay: due.day > 15 ? 1 : 28,
+        ));
+
+    await tester.tap(find.text('Monthly'));
+    await tester.tap(find.text('3 months'));
+    await tester.pump();
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+
+    expect(fake.saved!.anchorDay, due.day);
+    expect(fake.saved!.dueDatesUntil(DateTime(2100)), hasLength(3));
   });
 
   testWidgets('rows name their switch and menu', (tester) async {

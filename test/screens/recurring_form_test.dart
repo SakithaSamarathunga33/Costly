@@ -107,6 +107,38 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets(
+      '3 months saves an end that books three payments, as the words say',
+      (tester) async {
+    final fake = await pump(tester);
+    await openAdd(tester);
+    await tester.tap(find.text('3 months'));
+    await tester.enterText(find.byType(TextField).at(0), 'Course');
+    await tester.enterText(find.byType(TextField).at(1), '1500');
+    await tester.pumpAndSettle();
+
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final saved = fake.added.single;
+    final dates = saved.dueDatesUntil(DateTime(2100));
+    expect(dates, hasLength(3));
+    // The end is that third payment's own day.
+    expect(DateUtils.dateOnly(dates.last), saved.endDate);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Next due is above Duration and in view without scrolling',
+      (tester) async {
+    await pump(tester);
+    await openAdd(tester);
+
+    final due = find.text('NEXT DUE');
+    expect(tester.getTopLeft(due).dy,
+        lessThan(tester.getTopLeft(find.text('DURATION')).dy));
+    expect(find.byIcon(Symbols.calendar_today_rounded).hitTestable(),
+        findsOneWidget);
+  });
+
   testWidgets('the words follow the frequency and the duration',
       (tester) async {
     await pump(tester, size: const Size(390, 1200));

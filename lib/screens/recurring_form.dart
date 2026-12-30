@@ -123,8 +123,8 @@ class RecurringFormState extends State<RecurringForm> {
     if (e?.endDate == null) {
       _duration = 'none';
     } else {
-      final months = (e!.endDate!.year - e.nextDueDate.year) * 12 +
-          (e.endDate!.month - e.nextDueDate.month);
+      final months =
+          monthsCovering(_startDate, e!.endDate!, anchorDay: _monthlyAnchor);
       if (months == 3) {
         _duration = '3m';
       } else if (months == 6) {
@@ -133,8 +133,7 @@ class RecurringFormState extends State<RecurringForm> {
         _duration = '12m';
       } else {
         _duration = 'custom';
-        // In its last month there is no whole month left to show; the saved
-        // end date still stands and the words under the chips name it.
+        // None left once it has ended; the words under the chips say so.
         if (months > 0) _customMonthsCtrl.text = months.toString();
       }
     }
@@ -162,6 +161,16 @@ class RecurringFormState extends State<RecurringForm> {
       .map(CategoryOption.fromMap)
       .toList();
 
+  /// The day of the month it is saved with (see
+  /// [RecurringTransactionModel.anchorDay]). Only a payment that was already
+  /// monthly has one worth keeping.
+  int get _anchorDay => !_dateTouched && widget.existing?.frequency == 'monthly'
+      ? widget.existing!.anchorDay
+      : _startDate.day;
+
+  /// Only monthly payments step by it.
+  int? get _monthlyAnchor => _frequency == 'monthly' ? _anchorDay : null;
+
   bool get _keepsStoredEnd => _isEdit && !_dateTouched && !_durationTouched;
 
   /// The end date to save: the stored one while an edit leaves the due date
@@ -187,7 +196,13 @@ class RecurringFormState extends State<RecurringForm> {
     final months = _duration == 'custom'
         ? _customMonths
         : int.parse(_duration.replaceAll('m', ''));
-    return months == 0 ? null : monthsAfter(_startDate, months);
+    return months == 0
+        ? null
+        : lastPaymentWithin(
+            frequency: _frequency,
+            from: _startDate,
+            months: months,
+            anchorDay: _monthlyAnchor);
   }
 
   /// Saves and closes the sheet; false when nothing was saved.
@@ -212,7 +227,7 @@ class RecurringFormState extends State<RecurringForm> {
           category: _category,
           frequency: _frequency,
           nextDueDate: _startDate,
-          anchorDay: _dateTouched ? _startDate.day : widget.existing!.anchorDay,
+          anchorDay: _anchorDay,
           endDate: _endDateToSave,
           walletId: _walletId,
         );
@@ -335,6 +350,28 @@ class RecurringFormState extends State<RecurringForm> {
           onChanged: (f) => setState(() => _frequency = f),
         ),
         const SizedBox(height: 20),
+        label('Next due'),
+        Tappable(
+          label: 'Next due: $dueLabel',
+          radius: AppRadius.md,
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: _startDate,
+              firstDate: DateTime.now().subtract(const Duration(days: 365)),
+              lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+            );
+            if (picked != null) {
+              setState(() {
+                _startDate = picked;
+                _dateTouched = true;
+              });
+            }
+          },
+          child: _dropPill(context,
+              icon: Symbols.calendar_today_rounded, text: dueLabel),
+        ),
+        const SizedBox(height: 20),
         label('Duration'),
         // Wraps, so no choice hides off the right edge.
         Wrap(
@@ -413,28 +450,6 @@ class RecurringFormState extends State<RecurringForm> {
             );
           }),
         ],
-        const SizedBox(height: 20),
-        label('Next due'),
-        Tappable(
-          label: 'Next due: $dueLabel',
-          radius: AppRadius.md,
-          onTap: () async {
-            final picked = await showDatePicker(
-              context: context,
-              initialDate: _startDate,
-              firstDate: DateTime.now().subtract(const Duration(days: 365)),
-              lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-            );
-            if (picked != null) {
-              setState(() {
-                _startDate = picked;
-                _dateTouched = true;
-              });
-            }
-          },
-          child: _dropPill(context,
-              icon: Symbols.calendar_today_rounded, text: dueLabel),
-        ),
       ],
     );
   }
