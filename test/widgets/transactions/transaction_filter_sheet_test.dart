@@ -154,8 +154,8 @@ void main() {
         categories: ['Subscriptions and memberships for the family']);
     final name = find.text('Subscriptions and memberships for the family');
     expect(tester.takeException(), isNull);
-    final pill = find.ancestor(
-        of: name, matching: find.byType(AnimatedContainer));
+    final pill =
+        find.ancestor(of: name, matching: find.byType(AnimatedContainer));
     expect(tester.getSize(pill.first).height,
         greaterThanOrEqualTo(tester.getSize(name).height));
   });

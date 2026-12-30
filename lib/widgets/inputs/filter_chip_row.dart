@@ -75,15 +75,19 @@ class AppFilterChip extends StatelessWidget {
         HapticFeedback.selectionClick();
         onTap();
       },
-      child: SizedBox(
-        height: 44,
+      // Shrink-wraps, so chips sit side by side in a Wrap; the heights are
+      // minimums, so large text grows the chip.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
         child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
           child: AnimatedScale(
             scale: selected ? 1 : 0.98,
             duration: AppMotion.of(context, AppMotion.fast),
             child: AnimatedContainer(
               duration: AppMotion.of(context, AppMotion.fast),
-              height: 36,
+              constraints: const BoxConstraints(minHeight: 36),
               padding: EdgeInsets.only(
                   left: selected && showCheck ? 10 : 14, right: 14),
               decoration: BoxDecoration(
@@ -103,12 +107,16 @@ class AppFilterChip extends StatelessWidget {
                         size: 14, color: colors.lavender),
                     const SizedBox(width: 6),
                   ],
-                  Text(
-                    label,
-                    style: AppTypography.labelMedium.copyWith(
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                      color:
-                          selected ? colors.textPrimary : colors.textSecondary,
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: AppTypography.labelMedium.copyWith(
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w400,
+                        color: selected
+                            ? colors.textPrimary
+                            : colors.textSecondary,
+                      ),
                     ),
                   ),
                 ],

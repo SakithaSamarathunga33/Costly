@@ -73,7 +73,8 @@ class TransactionFilters {
 }
 
 /// Filter sheet from the design: type, categories, a date-range preset row and
-/// an amount range, over Reset / Apply. Returns null when dismissed.
+/// an amount range, scrolling over a pinned Reset / Apply. Returns null when
+/// dismissed.
 Future<TransactionFilters?> showTransactionFilterSheet(
   BuildContext context, {
   required TransactionFilters initial,
@@ -81,29 +82,57 @@ Future<TransactionFilters?> showTransactionFilterSheet(
   required double amountCeiling,
   required String currencySymbol,
   List<WalletOption> wallets = const [],
-}) {
-  return showAppBottomSheet<TransactionFilters>(
+}) async {
+  final draft = ValueNotifier<TransactionFilters>(initial);
+  final result = await showAppBottomSheet<TransactionFilters>(
     context,
-    child: _FilterSheetBody(
-      initial: initial,
-      categories: categories,
-      amountCeiling: amountCeiling,
-      currencySymbol: currencySymbol,
-      wallets: wallets,
+    child: ValueListenableBuilder<TransactionFilters>(
+      valueListenable: draft,
+      builder: (_, __, ___) => _FilterSheetBody(
+        draft: draft,
+        categories: categories,
+        amountCeiling: amountCeiling,
+        currencySymbol: currencySymbol,
+        wallets: wallets,
+      ),
+    ),
+    action: Builder(
+      builder: (ctx) => Row(
+        children: [
+          Expanded(
+            child: AppButton(
+              label: 'Reset',
+              variant: AppButtonVariant.outline,
+              onPressed: () => draft.value = const TransactionFilters(),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 2,
+            child: AppButton(
+              label: 'Apply filters',
+              onPressed: () => Navigator.of(ctx).pop(draft.value),
+            ),
+          ),
+        ],
+      ),
     ),
   );
+  draft.dispose();
+  return result;
 }
 
 class _FilterSheetBody extends StatefulWidget {
   const _FilterSheetBody({
-    required this.initial,
+    required this.draft,
     required this.categories,
     required this.amountCeiling,
     required this.currencySymbol,
     this.wallets = const [],
   });
 
-  final TransactionFilters initial;
+  /// The choices so far, shared with the pinned Reset / Apply.
+  final ValueNotifier<TransactionFilters> draft;
   final List<String> categories;
   final double amountCeiling;
   final String currencySymbol;
@@ -116,7 +145,9 @@ class _FilterSheetBody extends StatefulWidget {
 }
 
 class _FilterSheetBodyState extends State<_FilterSheetBody> {
-  late TransactionFilters _f = widget.initial;
+  TransactionFilters get _f => widget.draft.value;
+  set _f(TransactionFilters f) => widget.draft.value = f;
+
   late final double _ceiling = _roundUp(widget.amountCeiling);
   bool _showAllCategories = false;
 
@@ -183,12 +214,16 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text('Filters',
-                style: AppTypography.titleLarge
-                    .copyWith(color: colors.textPrimary)),
+            Semantics(
+              header: true,
+              child: Text('Filters',
+                  style: AppTypography.titleLarge
+                      .copyWith(color: colors.textPrimary)),
+            ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
@@ -241,6 +276,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                   child: SizedBox(
                     height: 44,
                     child: Center(
+                      widthFactor: 1,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Text('+$hidden more',
@@ -314,19 +350,21 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
               Icon(Symbols.calendar_today_rounded,
                   size: 15, color: colors.textSecondary),
               const SizedBox(width: 8),
-              Text(
-                '${DateFormat('d MMM').format(_sliderRangeSafe.start)} – '
-                '${DateFormat('d MMM yyyy').format(_sliderRangeSafe.end)}',
-                style: AppTypography.bodySmall
-                    .copyWith(color: colors.textSecondary),
+              Flexible(
+                child: Text(
+                  '${DateFormat('d MMM').format(_sliderRangeSafe.start)} – '
+                  '${DateFormat('d MMM yyyy').format(_sliderRangeSafe.end)}',
+                  style: AppTypography.bodySmall
+                      .copyWith(color: colors.textSecondary),
+                ),
               ),
             ],
           ),
         ],
         const SizedBox(height: AppSpacing.xl),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.end,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.end,
           children: [
             _label('Amount', padded: false),
             Text(
@@ -358,28 +396,6 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                 ));
           },
         ),
-        const SizedBox(height: AppSpacing.xl),
-        Row(
-          children: [
-            Expanded(
-              child: AppButton(
-                label: 'Reset',
-                variant: AppButtonVariant.outline,
-                onPressed: () =>
-                    setState(() => _f = const TransactionFilters()),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              flex: 2,
-              child: AppButton(
-                label: 'Apply filters',
-                onPressed: () => Navigator.of(context).pop(_f),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
       ],
     );
   }
