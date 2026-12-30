@@ -178,6 +178,15 @@ void main() {
     }
   });
 
+  testWidgets('Apply clears a three-button navigation bar', (tester) async {
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    await open(tester);
+    final apply =
+        tester.getRect(find.widgetWithText(AppButton, 'Apply filters'));
+    expect(apply.bottom, lessThan(640 - 48));
+  });
+
   testWidgets('Tab goes through every choice before Reset and Apply',
       (tester) async {
     await open(tester);

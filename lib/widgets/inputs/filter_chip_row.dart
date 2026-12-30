@@ -88,8 +88,8 @@ class AppFilterChip extends StatelessWidget {
             child: AnimatedContainer(
               duration: AppMotion.of(context, AppMotion.fast),
               constraints: const BoxConstraints(minHeight: 36),
-              padding: EdgeInsets.only(
-                  left: selected && showCheck ? 10 : 14, right: 14),
+              padding: EdgeInsets.fromLTRB(
+                  selected && showCheck ? 10 : 14, 6, 14, 6),
               decoration: BoxDecoration(
                 color: selected
                     ? colors.primary.withValues(alpha: 0.26)
