@@ -379,22 +379,19 @@ class RecurringFormState extends State<RecurringForm> {
           spacing: 8,
           children: [
             for (final (i, d) in _durations.indexed)
-              // The chip fills any width it is offered; this offers none.
-              UnconstrainedBox(
-                child: AppFilterChip(
-                  label: _durationLabels[i],
-                  selected: d == _duration,
-                  onTap: () {
-                    // A second tap is no change: it must not move a saved end,
-                    // unless a new frequency has made that end out of date.
-                    final saved = widget.existing?.frequency ?? _frequency;
-                    if (d == _duration && _frequency == saved) return;
-                    setState(() {
-                      _duration = d;
-                      _durationTouched = true;
-                    });
-                  },
-                ),
+              AppFilterChip(
+                label: _durationLabels[i],
+                selected: d == _duration,
+                onTap: () {
+                  // A second tap is no change: it must not move a saved end,
+                  // unless a new frequency has made that end out of date.
+                  final saved = widget.existing?.frequency ?? _frequency;
+                  if (d == _duration && _frequency == saved) return;
+                  setState(() {
+                    _duration = d;
+                    _durationTouched = true;
+                  });
+                },
               ),
           ],
         ),
