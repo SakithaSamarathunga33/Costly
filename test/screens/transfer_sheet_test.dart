@@ -11,9 +11,19 @@ import 'package:expense_tracker/widgets/inputs/amount_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeTx extends TransactionService {
+  _FakeTx([this.rows = const []]);
+
+  final List<TransactionModel> rows;
+  bool fails = false;
   var _next = 0;
+
+  @override
+  Future<List<TransactionModel>> getTransactions(String userId) async =>
+      List.of(rows);
+
   @override
   Future<TransactionModel> addTransaction({
     required String userId,
@@ -28,19 +38,21 @@ class _FakeTx extends TransactionService {
     String? splitId,
     String? walletId,
     String? toWalletId,
-  }) async =>
-      TransactionModel(
-        id: 't${_next++}',
-        userId: userId,
-        title: title,
-        amount: amount,
-        type: type,
-        category: category,
-        date: date,
-        notes: notes,
-        walletId: walletId,
-        toWalletId: toWalletId,
-      );
+  }) async {
+    if (fails) throw Exception('disk full');
+    return TransactionModel(
+      id: 't${_next++}',
+      userId: userId,
+      title: title,
+      amount: amount,
+      type: type,
+      category: category,
+      date: date,
+      notes: notes,
+      walletId: walletId,
+      toWalletId: toWalletId,
+    );
+  }
 
   @override
   Future<void> updateTransaction(TransactionModel transaction) async {}
@@ -59,18 +71,22 @@ class _FakeWallets extends WalletService {
   }
 }
 
-Future<(TransactionProvider, WalletProvider)> _providers(
-    {int wallets = 2}) async {
-  final tx = TransactionProvider(service: _FakeTx());
+Future<(TransactionProvider, WalletProvider)> _providers({
+  int wallets = 2,
+  _FakeTx? service,
+}) async {
+  final tx = TransactionProvider(service: service ?? _FakeTx());
+  await tx.fetchTransactions('u1');
   final w = WalletProvider(service: _FakeWallets());
   await w.fetch('u1'); // creates Main
   if (wallets > 1) {
     await w.add(
-        userId: 'u1',
-        name: 'Cash',
-        icon: 'payments',
-        color: 1,
-        openingBalance: 0);
+      userId: 'u1',
+      name: 'Cash',
+      icon: 'payments',
+      color: 1,
+      openingBalance: 500,
+    );
   }
   return (tx, w);
 }
@@ -88,18 +104,57 @@ Widget _app(TransactionProvider tx, WalletProvider w, Widget home) =>
 Future<void> _keys(WidgetTester tester, String value) async {
   for (final k in value.split('')) {
     await tester.tap(
-        find.descendant(of: find.byType(AmountKeypad), matching: find.text(k)));
+      find.descendant(of: find.byType(AmountKeypad), matching: find.text(k)),
+    );
   }
   await tester.pump();
+}
+
+/// [text] in the figure's own error line, not in a toast at the top.
+Finder _underFigure(String text) =>
+    find.descendant(of: find.byType(AmountInput), matching: find.text(text));
+
+/// A stored row, for wallets that start at 0 (Main) and 500 (Cash).
+TransactionModel _row(
+  String id,
+  String type,
+  double amount, {
+  String? from,
+  String? to,
+}) =>
+    TransactionModel(
+      id: id,
+      userId: 'u1',
+      title: id,
+      amount: amount,
+      type: type,
+      category: 'Other',
+      date: DateTime(2026, 12, 1),
+      walletId: from,
+      toWalletId: to,
+    );
+
+Future<void> _open(
+  WidgetTester tester,
+  TransactionProvider tx,
+  WalletProvider w,
+  Widget sheet,
+) async {
+  await tester.binding.setSurfaceSize(const Size(800, 1800));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(_app(tx, w, sheet));
+  await tester.pumpAndSettle();
 }
 
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
   });
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('starts from the default wallet into the other one and saves',
-      (tester) async {
+  testWidgets('starts from the default wallet into the other one and saves', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(800, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final (tx, w) = await _providers();
@@ -136,7 +191,7 @@ void main() {
     await _keys(tester, '200');
     await tester.tap(find.text('Move money'));
     await tester.pump();
-    expect(find.textContaining('different wallets'), findsOneWidget);
+    expect(_underFigure('Pick two different wallets'), findsOneWidget);
     expect(tx.transfers, isEmpty);
     await tester.pump(const Duration(seconds: 5));
   });
@@ -150,8 +205,174 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Move money'));
     await tester.pump();
-    expect(find.textContaining('amount'), findsOneWidget);
+    expect(_underFigure('Enter an amount above 0'), findsOneWidget);
+
+    // Fixing the amount clears it.
+    await _keys(tester, '5');
+    expect(_underFigure('Enter an amount above 0'), findsNothing);
     expect(tx.transfers, isEmpty);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('says which wallet is From and which is To, with balances', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final (tx, w) = await _providers(
+      service: _FakeTx([_row('pay', 'income', 2000.5)]),
+    );
+    await _open(tester, tx, w, const TransferSheet());
+
+    expect(find.text('From'), findsOneWidget);
+    expect(find.text('To'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp(r'^From wallet: Main, .*2,000\.50$')),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(RegExp(r'^To wallet: Cash, .*500$')),
+      findsOneWidget,
+    );
+
+    // Typing shows what each will hold.
+    await _keys(tester, '200');
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^From wallet: Main, .*2,000\.50, .*1,800\.50 after this$'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^To wallet: Cash, .*500, .*700 after this$'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('1,800.50'), findsOneWidget);
+    expect(find.textContaining('700'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a wallet that would go below zero shows a minus', (
+    tester,
+  ) async {
+    final (tx, w) = await _providers();
+    await _open(tester, tx, w, const TransferSheet());
+    await _keys(tester, '200');
+    expect(find.textContaining(RegExp(r'^− .*200$')), findsOneWidget);
+  });
+
+  testWidgets('swap turns the transfer round', (tester) async {
+    final (tx, w) = await _providers();
+    await _open(tester, tx, w, const TransferSheet());
+
+    await tester.tap(find.byTooltip('Swap wallets'));
+    await tester.pumpAndSettle();
+    await _keys(tester, '200');
+    await tester.tap(find.text('Move money'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+
+    expect(tx.transfers.single.walletId, w.wallets.last.id);
+    expect(tx.transfers.single.toWalletId, w.defaultWallet.id);
+  });
+
+  testWidgets('a refused key says why under the figure', (tester) async {
+    final (tx, w) = await _providers();
+    await _open(tester, tx, w, const TransferSheet());
+    await _keys(tester, '1.234');
+    expect(_underFigure('Up to 2 decimals'), findsOneWidget);
+  });
+
+  testWidgets('a failed save says so under the figure and can be retried', (
+    tester,
+  ) async {
+    final service = _FakeTx();
+    final (tx, w) = await _providers(service: service);
+    await _open(tester, tx, w, const TransferSheet());
+    await _keys(tester, '200');
+
+    service.fails = true;
+    await tester.tap(find.text('Move money'));
+    await tester.pumpAndSettle();
+    expect(tx.error, isNotNull);
+    expect(_underFigure(tx.error!), findsOneWidget);
+
+    service.fails = false;
+    await tester.tap(find.text('Move money'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    expect(tx.transfers, hasLength(1));
+  });
+
+  testWidgets('with one wallet it says a second is needed', (tester) async {
+    final (tx, w) = await _providers(wallets: 1);
+    await _open(tester, tx, w, const TransferSheet());
+    expect(_underFigure('Add a second wallet to move money'), findsOneWidget);
+  });
+
+  testWidgets('editing counts the balances without the transfer itself', (
+    tester,
+  ) async {
+    final (_, seed) = await _providers();
+    final transfer = _row(
+      't',
+      'transfer',
+      100,
+      from: seed.defaultWallet.id,
+      to: seed.wallets.last.id,
+    );
+    final (tx, w) = await _providers(
+      service: _FakeTx([_row('pay', 'income', 1000), transfer]),
+    );
+    final semantics = tester.ensureSemantics();
+    await _open(tester, tx, w, TransferSheet(initial: transfer));
+
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^From wallet: Main, .*1,000, .*900 after this$'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^To wallet: Cash, .*500, .*600 after this$'),
+      ),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('balances stay hidden while Home hides them', (tester) async {
+    SharedPreferences.setMockInitialValues({'hide_balance': true});
+    final (tx, w) = await _providers();
+    await _open(tester, tx, w, const TransferSheet());
+    await _keys(tester, '200');
+    expect(find.textContaining('500'), findsNothing);
+    expect(find.textContaining('700'), findsNothing);
+    expect(find.textContaining('••••'), findsNWidgets(2));
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('fits a small phone at ${scale}x text, and with the keyboard', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final (tx, w) = await _providers();
+      await tester.pumpWidget(_app(tx, w, const TransferSheet()));
+      await tester.pumpAndSettle();
+      expect(find.byType(AmountKeypad), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Writing the note: the phone's keyboard takes the keypad's place.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+      expect(find.byType(AmountKeypad), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
