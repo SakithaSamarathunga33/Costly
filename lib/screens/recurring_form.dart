@@ -8,6 +8,7 @@ import '../models/recurring_transaction_model.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import '../utils/schedule_words.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/app_button.dart';
 import '../widgets/feedback/tappable.dart';
@@ -16,7 +17,50 @@ import '../widgets/inputs/category_selector.dart';
 import '../widgets/inputs/filter_chip_row.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/inputs/wallet_picker.dart';
+import '../widgets/layout/app_bottom_sheet.dart';
 import 'package:material_symbols_icons/symbols.dart';
+
+/// Opens the add / edit sheet, with Save pinned under the scrolling form.
+Future<void> showRecurringSheet(BuildContext context,
+    {required String userId, RecurringTransactionModel? existing}) {
+  final form = GlobalKey<RecurringFormState>();
+  return showAppBottomSheet<void>(
+    context,
+    title: existing != null ? 'Edit recurring' : 'Add recurring',
+    action: _SaveButton(
+        label: existing != null ? 'Update' : 'Save',
+        onSave: () => form.currentState!.save()),
+    child: RecurringForm(key: form, userId: userId, existing: existing),
+  );
+}
+
+class _SaveButton extends StatefulWidget {
+  const _SaveButton({required this.label, required this.onSave});
+  final String label;
+
+  /// True once saved; the sheet is closing then, so the button stays off.
+  final Future<bool> Function() onSave;
+
+  @override
+  State<_SaveButton> createState() => _SaveButtonState();
+}
+
+class _SaveButtonState extends State<_SaveButton> {
+  bool _saving = false;
+
+  Future<void> _tap() async {
+    setState(() => _saving = true);
+    final saved = await widget.onSave();
+    if (mounted && !saved) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => AppButton(
+      label: widget.label,
+      loading: _saving,
+      trailingArrow: true,
+      onPressed: _saving ? null : _tap);
+}
 
 class RecurringForm extends StatefulWidget {
   final String userId;
@@ -28,13 +72,13 @@ class RecurringForm extends StatefulWidget {
 }
 
 class RecurringFormState extends State<RecurringForm> {
-  static const _durations = ['3m', '6m', '12m', 'custom', 'none'];
+  static const _durations = ['none', '3m', '6m', '12m', 'custom'];
   static const _durationLabels = [
+    'No end',
     '3 months',
     '6 months',
     '12 months',
     'Custom',
-    'No end'
   ];
 
   late final TextEditingController _titleCtrl;
@@ -43,10 +87,9 @@ class RecurringFormState extends State<RecurringForm> {
   late String _type;
   late String _category;
   late String _frequency;
-  late String _duration; // '3m','6m','12m','custom','none'
+  late String _duration; // one of [_durations]
   late DateTime _startDate;
   String? _walletId;
-  bool _saving = false;
 
   /// Editing keeps the stored anchor day and end date until the user changes
   /// the due date or the duration: both are derived from values that have
@@ -75,10 +118,10 @@ class RecurringFormState extends State<RecurringForm> {
     );
 
     // Determine initial duration from existing endDate
-    if (e == null || e.endDate == null) {
-      _duration = e == null ? '3m' : 'none';
+    if (e?.endDate == null) {
+      _duration = 'none';
     } else {
-      final months = (e.endDate!.year - e.nextDueDate.year) * 12 +
+      final months = (e!.endDate!.year - e.nextDueDate.year) * 12 +
           (e.endDate!.month - e.nextDueDate.month);
       if (months == 3) {
         _duration = '3m';
@@ -88,7 +131,9 @@ class RecurringFormState extends State<RecurringForm> {
         _duration = '12m';
       } else {
         _duration = 'custom';
-        _customMonthsCtrl.text = months.toString();
+        // In its last month there is no whole month left to show; the saved
+        // end date still stands and the words under the chips name it.
+        if (months > 0) _customMonthsCtrl.text = months.toString();
       }
     }
     // The listener also fires on focus and selection changes; only a real
@@ -97,7 +142,7 @@ class RecurringFormState extends State<RecurringForm> {
     _customMonthsCtrl.addListener(() {
       if (_customMonthsCtrl.text == lastMonths) return;
       lastMonths = _customMonthsCtrl.text;
-      _durationTouched = true;
+      setState(() => _durationTouched = true);
     });
   }
 
@@ -115,39 +160,46 @@ class RecurringFormState extends State<RecurringForm> {
       .map(CategoryOption.fromMap)
       .toList();
 
+  bool get _keepsStoredEnd => _isEdit && !_dateTouched && !_durationTouched;
+
   /// The end date to save: the stored one while an edit leaves the due date
   /// and duration alone, otherwise worked out from them.
-  DateTime? get _endDateToSave => _isEdit && !_dateTouched && !_durationTouched
-      ? widget.existing!.endDate
-      : _computedEndDate;
+  DateTime? get _endDateToSave =>
+      _keepsStoredEnd ? widget.existing!.endDate : _computedEndDate;
+
+  /// 100 years: past it a date leaves the range a backup accepts.
+  static const _maxMonths = 1200;
+
+  /// The typed number of months, or 0 when it is not a usable one.
+  int get _customMonths {
+    final months = int.tryParse(_customMonthsCtrl.text.trim()) ?? 0;
+    return months > 0 && months <= _maxMonths ? months : 0;
+  }
+
+  /// Custom is picked but holds no usable number yet.
+  bool get _needsMonths =>
+      _duration == 'custom' && !_keepsStoredEnd && _customMonths == 0;
 
   DateTime? get _computedEndDate {
     if (_duration == 'none') return null;
-    int months;
-    if (_duration == 'custom') {
-      months = int.tryParse(_customMonthsCtrl.text.trim()) ?? 0;
-      if (months <= 0) return null;
-    } else {
-      months = int.parse(_duration.replaceAll('m', ''));
-    }
-    return DateTime(_startDate.year, _startDate.month + months, _startDate.day);
+    final months = _duration == 'custom'
+        ? _customMonths
+        : int.parse(_duration.replaceAll('m', ''));
+    return months == 0 ? null : monthsAfter(_startDate, months);
   }
 
-  Future<void> _save() async {
+  /// Saves and closes the sheet; false when nothing was saved.
+  Future<bool> save() async {
     final title = _titleCtrl.text.trim();
     final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0;
     if (title.isEmpty || amount <= 0) {
       showTopToast(context, 'Enter a valid title and amount', isError: true);
-      return;
+      return false;
     }
-    if (_duration == 'custom') {
-      final m = int.tryParse(_customMonthsCtrl.text.trim()) ?? 0;
-      if (m <= 0) {
-        showTopToast(context, 'Enter a valid number of months', isError: true);
-        return;
-      }
+    if (_needsMonths) {
+      showTopToast(context, 'Enter a valid number of months', isError: true);
+      return false;
     }
-    setState(() => _saving = true);
     try {
       final provider = context.read<RecurringTransactionProvider>();
       if (_isEdit) {
@@ -163,7 +215,7 @@ class RecurringFormState extends State<RecurringForm> {
           walletId: _walletId,
         );
         await provider.updateItem(updated);
-        if (!mounted) return;
+        if (!mounted) return true;
         Navigator.pop(context);
         showTopToast(context, 'Recurring transaction updated!');
       } else {
@@ -175,18 +227,17 @@ class RecurringFormState extends State<RecurringForm> {
           category: _category,
           frequency: _frequency,
           startDate: _startDate,
-          endDate: _computedEndDate,
+          endDate: _endDateToSave,
           walletId: _walletId,
         );
-        if (!mounted) return;
+        if (!mounted) return true;
         Navigator.pop(context);
         showTopToast(context, 'Recurring transaction added!');
       }
+      return true;
     } catch (e) {
-      if (!mounted) return;
-      showTopToast(context, 'Failed to save', isError: true);
-    } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) showTopToast(context, 'Failed to save', isError: true);
+      return false;
     }
   }
 
@@ -236,14 +287,13 @@ class RecurringFormState extends State<RecurringForm> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SegmentedToggle<String>(
-          options: [
-            SegmentOption('expense', 'Expense',
-                icon: Symbols.north_east_rounded, iconColor: colors.expense),
-            SegmentOption('income', 'Income',
-                icon: Symbols.south_west_rounded, iconColor: colors.income),
+          options: const [
+            SegmentOption('expense', 'Expense'),
+            SegmentOption('income', 'Income'),
           ],
+          filled: true,
           value: _type,
-          height: 52,
+          height: 46,
           onChanged: (t) => setState(() {
             _type = t;
             final o = _options(cats);
@@ -284,13 +334,20 @@ class RecurringFormState extends State<RecurringForm> {
         ),
         const SizedBox(height: 20),
         label('Duration'),
-        FilterChipRow(
-          labels: _durationLabels,
-          selectedIndex: _durations.indexOf(_duration),
-          onSelected: (i) => setState(() {
-            _duration = _durations[i];
-            _durationTouched = true;
-          }),
+        // Wraps, so no choice hides off the right edge.
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final (i, d) in _durations.indexed)
+              AppFilterChip(
+                label: _durationLabels[i],
+                selected: d == _duration,
+                onTap: () => setState(() {
+                  _duration = d;
+                  _durationTouched = true;
+                }),
+              ),
+          ],
         ),
         if (_duration == 'custom') ...[
           const SizedBox(height: 12),
@@ -302,6 +359,21 @@ class RecurringFormState extends State<RecurringForm> {
             keyboardType: TextInputType.number,
           ),
         ],
+        Padding(
+          padding: const EdgeInsets.only(left: 4, top: 8),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+                _needsMonths
+                    ? 'Enter the number of months'
+                    : scheduleInWords(
+                        frequency: _frequency,
+                        from: _startDate,
+                        end: _endDateToSave),
+                style: AppTypography.bodyMedium
+                    .copyWith(color: colors.textSecondary)),
+          ),
+        ),
         if (walletProvider.hasMany) ...[
           const SizedBox(height: 20),
           label('Wallet'),
@@ -353,12 +425,6 @@ class RecurringFormState extends State<RecurringForm> {
           child: _dropPill(context,
               icon: Symbols.calendar_today_rounded, text: dueLabel),
         ),
-        const SizedBox(height: AppSpacing.xxl),
-        AppButton(
-            label: _isEdit ? 'Update' : 'Save',
-            loading: _saving,
-            trailingArrow: true,
-            onPressed: _saving ? null : _save),
       ],
     );
   }
