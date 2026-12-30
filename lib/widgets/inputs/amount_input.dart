@@ -27,7 +27,6 @@ class AmountInput extends StatefulWidget {
     this.onSubmit,
     this.focusNode,
     this.errorText,
-    this.boxed = false,
     this.shake,
     this.figureKey,
   });
@@ -38,10 +37,6 @@ class AmountInput extends StatefulWidget {
 
   /// Shakes the figure each time it notifies (a refused key, no amount).
   final Listenable? shake;
-
-  /// The add sheet's look: the figure left-aligned on a tinted card with the
-  /// currency in a pill beside it.
-  final bool boxed;
 
   final TextEditingController controller;
   final String currencySymbol;
@@ -174,41 +169,6 @@ class _AmountInputState extends State<AmountInput>
         },
       );
 
-  Widget _boxed(BuildContext context, Row digits) {
-    final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: colors.isDark ? colors.background : colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              border: Border.all(color: colors.border),
-            ),
-            child: Text(widget.currencySymbol,
-                style: AppTypography.labelLarge
-                    .copyWith(color: colors.textPrimary)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: digits,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -311,33 +271,33 @@ class _AmountInputState extends State<AmountInput>
                 child: _shaking(DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(
-                        widget.boxed ? AppRadius.lg : AppRadius.md),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                     border: _focused
                         ? Border.all(color: colors.ring, width: 2)
                         : null,
                   ),
-                  child: widget.boxed
-                      ? _boxed(context, digits(54, 40, 24))
-                      : Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              key: widget.figureKey,
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(widget.currencySymbol,
-                                    style: g(18, FontWeight.w500,
-                                        colors.textSecondary)),
-                                const SizedBox(width: 8),
-                                ...digits(58, 46, 26).children,
-                              ],
-                            ),
-                          ),
-                        ),
+                  child: Padding(
+                    // The sides keep the focus ring off the currency and the
+                    // decimals.
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        key: widget.figureKey,
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(widget.currencySymbol,
+                              style:
+                                  g(18, FontWeight.w500, colors.textSecondary)),
+                          const SizedBox(width: 8),
+                          ...digits(58, 46, 26).children,
+                        ],
+                      ),
+                    ),
+                  ),
                 )),
               ),
             ),
@@ -347,6 +307,8 @@ class _AmountInputState extends State<AmountInput>
         if (error == null) return figure;
         return Column(
           mainAxisSize: MainAxisSize.min,
+          // Full width with or without an error, so the ring does not jump.
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             figure,
             // Icon + words, so the error is never colour alone.

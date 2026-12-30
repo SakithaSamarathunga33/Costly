@@ -306,4 +306,48 @@ void main() {
     final span = (figure.textSpan! as TextSpan).children!.first as TextSpan;
     expect(span.style!.color, context.colors.textPrimary);
   });
+
+  for (final error in [null, 'Enter an amount above 0']) {
+    testWidgets(
+        'the focus ring clears the currency and the decimals'
+        '${error == null ? '' : ' with an error'}', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      // 9 digits also fill the width, so the figure has to shrink inside it.
+      for (final amount in ['', '1234567.89']) {
+        final focus = FocusNode();
+        addTearDown(focus.dispose);
+        await tester.pumpWidget(MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AmountInput(
+                    key: ValueKey(amount),
+                    controller: TextEditingController(text: amount),
+                    currencySymbol: 'Rs',
+                    focusNode: focus,
+                    errorText: error,
+                  ),
+                ]),
+          ),
+        ));
+        focus.requestFocus();
+        await tester.pumpAndSettle();
+        final ring = tester.getRect(find.byWidgetPredicate((w) =>
+            w is DecoratedBox &&
+            w.position == DecorationPosition.foreground &&
+            (w.decoration as BoxDecoration).border != null));
+        expect(ring.width, tester.getSize(find.byType(AmountInput)).width);
+        expect(ring.left, lessThan(tester.getRect(find.text('Rs')).left - 8));
+        expect(
+            ring.right,
+            greaterThan(tester
+                    .getRect(find.text(amount.isEmpty ? '.00' : '.89'))
+                    .right +
+                8));
+      }
+    });
+  }
 }

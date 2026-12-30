@@ -100,6 +100,7 @@ class DetailPill extends StatelessWidget {
   const DetailPill({
     super.key,
     required this.label,
+    this.semanticLabel,
     this.icon,
     this.onTap,
     this.active = false,
@@ -108,6 +109,9 @@ class DetailPill extends StatelessWidget {
   });
 
   final String label;
+
+  /// Read out instead of [label] when that alone does not say what it is.
+  final String? semanticLabel;
   final IconData? icon;
   final VoidCallback? onTap;
 
@@ -123,7 +127,7 @@ class DetailPill extends StatelessWidget {
     final colors = context.colors;
     return Tappable(
       selected: selected,
-      label: label,
+      label: semanticLabel ?? label,
       radius: AppRadius.sm,
       onTap: onTap == null
           ? null
