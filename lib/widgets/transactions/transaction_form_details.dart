@@ -53,6 +53,7 @@ extension _DetailsAndPills on _TransactionFormState {
   /// Notes, tags, receipt and split in one sheet. Fields are bound
   /// straight to the form's controllers and state, so Done is only a close.
   Future<void> _openDetails() async {
+    setState(() => _openPill = 'details');
     final action = await showAppBottomSheet<String>(
       context,
       title: 'Details',
@@ -116,17 +117,24 @@ extension _DetailsAndPills on _TransactionFormState {
       }),
     );
     if (!mounted) return;
-    if (action == 'split') setState(() => _splitting = true);
+    setState(() {
+      _openPill = null;
+      if (action == 'split') _splitting = true;
+    });
     _detailsFocus.requestFocus();
   }
 
   /// Field-like pill: icon, value and a down chevron (date, details, wallet).
+  /// While its menu or sheet is [open] the chevron turns up, tying the pill
+  /// to what it opened (Circle's pill that grows into its menu).
   Widget _dropPill(
     BuildContext context, {
     required IconData icon,
     required String text,
     Widget? badge,
     bool shrinkToFit = false,
+    bool open = false,
+    bool focused = false,
   }) {
     final colors = context.colors;
     final label = Text(text,
@@ -138,9 +146,9 @@ extension _DetailsAndPills on _TransactionFormState {
       // Shrinking labels differ in height, so paired pills take one fixed
       // height that still grows with the text size.
       height: shrinkToFit
-          ? math.max(46.0, 16 + MediaQuery.textScalerOf(context).scale(22))
+          ? math.max(48.0, 16 + MediaQuery.textScalerOf(context).scale(22))
           : null,
-      constraints: const BoxConstraints(minHeight: 46),
+      constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: BoxDecoration(
         color: colors.isDark ? colors.surfaceVariant : colors.surface,
@@ -148,6 +156,12 @@ extension _DetailsAndPills on _TransactionFormState {
         border: Border.all(color: colors.border),
         boxShadow: AppShadows.card(colors),
       ),
+      foregroundDecoration: focused
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: colors.ring, width: 2),
+            )
+          : null,
       child: Row(children: [
         Icon(icon, size: 20, color: colors.textSecondary),
         const SizedBox(width: 10),
@@ -163,47 +177,66 @@ extension _DetailsAndPills on _TransactionFormState {
               : label,
         ),
         if (badge != null) ...[badge, const SizedBox(width: 4)],
-        Icon(Symbols.expand_more_rounded,
-            size: 20, color: colors.textSecondary),
+        AnimatedRotation(
+          turns: open ? 0.5 : 0,
+          duration: AppMotion.of(context, AppMotion.fast),
+          curve: AppMotion.standard,
+          child: Icon(Symbols.expand_more_rounded,
+              size: 20, color: colors.textSecondary),
+        ),
       ]),
     );
   }
 
   /// Today / Yesterday / Pick date… behind the date pill.
   Widget _datePill(BuildContext context, String dateLabel) {
-    return PopupMenuButton<int>(
-      tooltip: 'Date: $dateLabel',
-      onSelected: (v) {
-        final now = DateTime.now();
-        switch (v) {
-          case 0:
-            setState(() => _date = now);
-          case 1:
-            setState(() => _date = now.subtract(const Duration(days: 1)));
-          default:
-            _pickDate();
-        }
-      },
-      itemBuilder: (context) {
-        final now = DateTime.now();
-        bool on(DateTime d) =>
-            _date.year == d.year &&
-            _date.month == d.month &&
-            _date.day == d.day;
-        final today = on(now);
-        final yesterday = on(DateTime(now.year, now.month, now.day - 1));
-        return [
-          menuChoice(context, value: 0, label: 'Today', selected: today),
-          menuChoice(context,
-              value: 1, label: 'Yesterday', selected: yesterday),
-          menuChoice(context,
-              value: 2, label: 'Pick date', selected: !today && !yesterday),
-        ];
-      },
-      child: _dropPill(context,
-          icon: Symbols.calendar_today_rounded,
-          text: dateLabel,
-          shrinkToFit: true),
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (f) => setState(() => _dateFocused = f &&
+          FocusManager.instance.highlightMode ==
+              FocusHighlightMode.traditional),
+      child: PopupMenuButton<int>(
+        tooltip: 'Date: $dateLabel',
+        onOpened: () => setState(() => _openPill = 'date'),
+        onCanceled: () => setState(() => _openPill = null),
+        onSelected: (v) {
+          setState(() => _openPill = null);
+          final now = DateTime.now();
+          switch (v) {
+            case 0:
+              setState(() => _date = now);
+            case 1:
+              setState(() => _date = now.subtract(const Duration(days: 1)));
+            default:
+              _pickDate();
+          }
+        },
+        itemBuilder: (context) {
+          final now = DateTime.now();
+          bool on(DateTime d) =>
+              _date.year == d.year &&
+              _date.month == d.month &&
+              _date.day == d.day;
+          final today = on(now);
+          final yesterday = on(DateTime(now.year, now.month, now.day - 1));
+          return [
+            menuChoice(context, value: 0, label: 'Today', selected: today),
+            menuChoice(context,
+                value: 1, label: 'Yesterday', selected: yesterday),
+            menuChoice(context,
+                value: 2, label: 'Pick date', selected: !today && !yesterday),
+          ];
+        },
+        child: PressScale(
+          child: _dropPill(context,
+              icon: Symbols.calendar_today_rounded,
+              text: dateLabel,
+              shrinkToFit: true,
+              open: _openPill == 'date',
+              focused: _dateFocused),
+        ),
+      ),
     );
   }
 
@@ -211,7 +244,8 @@ extension _DetailsAndPills on _TransactionFormState {
   Widget _detailsPill(BuildContext context) {
     final colors = context.colors;
     final n = _detailCount;
-    return Tappable(
+    return PressScale(
+        child: Tappable(
       key: const ValueKey('details-button'),
       label: n == 0 ? 'Add details' : 'Details, $n added',
       focusNode: _detailsFocus,
@@ -222,6 +256,7 @@ extension _DetailsAndPills on _TransactionFormState {
         icon: Symbols.sell_rounded,
         text: 'Details',
         shrinkToFit: true,
+        open: _openPill == 'details',
         badge: n == 0
             ? null
             : Container(
@@ -236,7 +271,7 @@ extension _DetailsAndPills on _TransactionFormState {
                         color: Colors.white, fontWeight: FontWeight.w700)),
               ),
       ),
-    );
+    ));
   }
 
   /// "USD 5.00 at 300 · Change rate" under the amount, for a bank charge in

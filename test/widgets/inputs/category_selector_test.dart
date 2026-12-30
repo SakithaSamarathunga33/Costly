@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/inputs/category_selector.dart';
 
@@ -82,5 +83,71 @@ void main() {
     });
     expect(o.isCustom, isTrue);
     expect(o.name, 'Gym');
+  });
+
+  testWidgets('the picked grid tile pops and wears a check badge',
+      (tester) async {
+    Widget grid(String selected) => MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: CategorySelector(
+              wrap: true,
+              options: const [food, gym],
+              selected: selected,
+              onSelected: (_) {},
+            ),
+          ),
+        );
+    double badge(String name) => tester
+        .widget<AnimatedOpacity>(find
+            .ancestor(
+                of: find.descendant(
+                    of: find.ancestor(
+                        of: find.text(name), matching: find.byType(Column)),
+                    matching: find.byIcon(Symbols.check_rounded)),
+                matching: find.byType(AnimatedOpacity))
+            .first)
+        .opacity;
+    await tester.pumpWidget(grid('Food'));
+    expect(badge('Food'), 1);
+    expect(badge('Gym'), 0);
+
+    await tester.pumpWidget(grid('Gym'));
+    await tester.pump(const Duration(milliseconds: 100));
+    final popped = tester
+        .widgetList<Transform>(find.descendant(
+            of: find.ancestor(
+                of: find.text('Gym'), matching: find.byType(Column)),
+            matching: find.byType(Transform)))
+        .map((t) => t.transform.getMaxScaleOnAxis())
+        .reduce((a, b) => a > b ? a : b);
+    expect(popped, greaterThan(1.05));
+    await tester.pumpAndSettle();
+    expect(badge('Gym'), 1);
+    expect(badge('Food'), 0);
+  });
+
+  testWidgets('a grid tile presses in under the finger', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: CategorySelector(
+          wrap: true,
+          options: const [food],
+          selected: 'Food',
+          onSelected: (_) {},
+        ),
+      ),
+    ));
+    double scale() =>
+        tester.widget<AnimatedScale>(find.byType(AnimatedScale).first).scale;
+    expect(scale(), 1);
+    final gesture =
+        await tester.startGesture(tester.getCenter(find.text('Food')));
+    await tester.pump();
+    expect(scale(), 0.96);
+    await gesture.up();
+    await tester.pump();
+    expect(scale(), 1);
   });
 }

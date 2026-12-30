@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
@@ -74,6 +76,9 @@ class CategorySelector extends StatelessWidget {
     final cells = <Widget>[
       for (final o in options)
         _Cell(
+          // Keyed by name: a cell's pop and press follow its category when
+          // the list changes (the Expense / Income switch).
+          key: ValueKey(o.name),
           icon: o.icon,
           tone: o.color,
           logoAsset: o.logoAsset,
@@ -145,8 +150,9 @@ class CategorySelector extends StatelessWidget {
   }
 }
 
-class _Cell extends StatelessWidget {
+class _Cell extends StatefulWidget {
   const _Cell({
+    super.key,
     required this.icon,
     required this.label,
     required this.active,
@@ -175,13 +181,48 @@ class _Cell extends StatelessWidget {
   /// Fill the grid column instead of the strip's fixed 68px.
   final bool expand;
 
+  @override
+  State<_Cell> createState() => _CellState();
+}
+
+/// A grid tile presses in to .96 under the finger; becoming the selection
+/// pops its art (1 → 1.12 → 1, Qalta's active icon) and drops a check badge
+/// on its corner (Honk's picker). Reduced motion keeps the badge, no motion.
+class _CellState extends State<_Cell> with SingleTickerProviderStateMixin {
+  late final AnimationController _pop =
+      AnimationController(vsync: this, duration: AppMotion.normal);
+  bool _down = false;
+
+  @override
+  void didUpdateWidget(covariant _Cell old) {
+    super.didUpdateWidget(old);
+    if (widget.expand &&
+        widget.logoAsset == null &&
+        widget.active &&
+        !old.active &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _pop.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  void _press(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
+
   /// Wide r16 tile: the category tone at 12% with the glyph in that tone;
-  /// selected doubles the wash and adds a violet ring.
+  /// selected doubles the wash, adds a violet ring and a check badge.
   Widget _gridTile(BuildContext context) {
     final colors = context.colors;
+    final _Cell(:dashed, :tone, :active, :icon) = widget;
     final ink = dashed || tone == null
         ? colors.textSecondary
-        : colors.categoryTone(tone!);
+        : colors.categoryTone(tone);
     return AnimatedContainer(
       duration: AppMotion.of(context, AppMotion.smooth),
       curve: AppMotion.standard,
@@ -202,84 +243,158 @@ class _Cell extends StatelessWidget {
                 : null,
       ),
       child: Center(
+        child: AnimatedBuilder(
+          animation: _pop,
+          builder: (context, child) => Transform.scale(
+            scale: 1 +
+                0.12 *
+                    math.sin(
+                        math.pi * AppMotion.standard.transform(_pop.value)),
+            child: child,
+          ),
           child: categoryArt(context, icon, 36) ??
-              Icon(icon, size: 28, fill: 1, color: ink)),
+              Icon(icon, size: 28, fill: 1, color: ink),
+        ),
+      ),
+    );
+  }
+
+  /// Lavender disc with a check on the selected tile's corner; scales in
+  /// from .6 with a fade, never from nothing.
+  Widget _checkBadge(BuildContext context) {
+    final colors = context.colors;
+    final d = AppMotion.of(context, AppMotion.fast);
+    return Positioned(
+      top: -4,
+      right: 2,
+      child: ExcludeSemantics(
+        child: AnimatedOpacity(
+          opacity: widget.active ? 1 : 0,
+          duration: d,
+          curve: AppMotion.standard,
+          child: AnimatedScale(
+            scale: widget.active ? 1 : 0.6,
+            duration: d,
+            curve: AppMotion.standard,
+            child: Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: colors.lavender,
+                shape: BoxShape.circle,
+                border: Border.all(color: colors.surface, width: 2),
+              ),
+              child: Icon(Symbols.check_rounded,
+                  size: 12, weight: 700, color: colors.surface),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final _Cell(
+      :active,
+      :label,
+      :onTap,
+      :onLongPress,
+      :actions,
+      :expand,
+      :logoAsset,
+      :dashed,
+      :icon,
+    ) = widget;
+    final grid = expand && logoAsset == null;
     return Tappable(
       selected: active,
       label: label,
       onTap: onTap,
       onLongPress: onLongPress,
       customActions: actions,
-      child: SizedBox(
-        width: expand ? double.infinity : 68,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (expand && logoAsset == null)
-              _gridTile(context)
-            else
-              // Scales .94 -> 1 into the tint as it becomes the selection.
-              AnimatedScale(
-                scale: active ? 1 : 0.94,
-                duration: AppMotion.of(context, AppMotion.smooth),
-                curve: AppMotion.standard,
-                child: AnimatedContainer(
+      // Raw pointer events: in the form's scroll view a tap-down waits out
+      // the drag recogniser, so a quick tap would never show the press.
+      child: Listener(
+        onPointerDown: grid ? (_) => _press(true) : null,
+        onPointerUp: grid ? (_) => _press(false) : null,
+        onPointerCancel: grid ? (_) => _press(false) : null,
+        child: SizedBox(
+          width: expand ? double.infinity : 68,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (grid)
+                AnimatedScale(
+                  scale: _down && !MediaQuery.disableAnimationsOf(context)
+                      ? 0.96
+                      : 1,
+                  duration: AppMotion.of(context, AppMotion.fast),
+                  curve: AppMotion.standard,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [_gridTile(context), _checkBadge(context)],
+                  ),
+                )
+              else
+                // Scales .94 -> 1 into the tint as it becomes the selection.
+                AnimatedScale(
+                  scale: active ? 1 : 0.94,
                   duration: AppMotion.of(context, AppMotion.smooth),
                   curve: AppMotion.standard,
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: active && logoAsset == null
-                        ? colors.primaryContainer
-                        : colors.surfaceVariant,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    // A logo keeps its own colours, so selection shows as a
-                    // ring around it instead of the gradient fill.
-                    border: dashed
-                        ? Border.all(color: colors.border, width: 1.5)
-                        : active
-                            ? Border.all(color: colors.lavender, width: 2)
-                            : null,
-                  ),
-                  child: logoAsset != null
-                      ? Padding(
-                          padding: EdgeInsets.all(active ? 2 : 0),
-                          child: ClipRRect(
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.md - 2),
-                            child: Image.asset(logoAsset!, fit: BoxFit.cover),
+                  child: AnimatedContainer(
+                    duration: AppMotion.of(context, AppMotion.smooth),
+                    curve: AppMotion.standard,
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: active && logoAsset == null
+                          ? colors.primaryContainer
+                          : colors.surfaceVariant,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      // A logo keeps its own colours, so selection shows as a
+                      // ring around it instead of the gradient fill.
+                      border: dashed
+                          ? Border.all(color: colors.border, width: 1.5)
+                          : active
+                              ? Border.all(color: colors.lavender, width: 2)
+                              : null,
+                    ),
+                    child: logoAsset != null
+                        ? Padding(
+                            padding: EdgeInsets.all(active ? 2 : 0),
+                            child: ClipRRect(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.md - 2),
+                              child: Image.asset(logoAsset, fit: BoxFit.cover),
+                            ),
+                          )
+                        : Center(
+                            child: categoryArt(context, icon, 28) ??
+                                Icon(
+                                  icon,
+                                  size: 22,
+                                  color: active
+                                      ? colors.lavender
+                                      : colors.textSecondary,
+                                ),
                           ),
-                        )
-                      : Center(
-                          child: categoryArt(context, icon, 28) ??
-                              Icon(
-                                icon,
-                                size: 22,
-                                color: active
-                                    ? colors.lavender
-                                    : colors.textSecondary,
-                              ),
-                        ),
+                  ),
+                ),
+              SizedBox(height: expand ? 6 : 7),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodySmall.copyWith(
+                  fontSize: 12,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                  color: active ? colors.textPrimary : colors.textSecondary,
                 ),
               ),
-            SizedBox(height: expand ? 6 : 7),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.bodySmall.copyWith(
-                fontSize: 12,
-                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                color: active ? colors.textPrimary : colors.textSecondary,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

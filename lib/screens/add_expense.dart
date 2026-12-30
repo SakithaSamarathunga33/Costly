@@ -81,6 +81,10 @@ class AddExpenseScreen extends StatelessWidget {
         showTopToast(context, 'Saved — receipt not attached', isError: true);
       }
       if (!isIncome) _alertIfBudgetCrossed(context, auth, txProvider, r);
+      final sheet = ModalRoute.of(context);
+      // The sheet leaves under the card, so it never shows again behind the
+      // card as it fades. The result tells a caller (the SMS inbox) that it
+      // was saved and where.
       await showSuccessOverlay(
         context,
         message: isIncome ? 'Income added' : 'Expense added',
@@ -89,9 +93,13 @@ class AddExpenseScreen extends StatelessWidget {
         caption: r.split != null
             ? '${r.split!.length} categories · ${_dayLabel(r.date)}'
             : '${r.category} · ${_dayLabel(r.date)}',
+        beforeExit: () {
+          if (sheet != null && sheet.isActive) {
+            sheet.navigator?.removeRoute(sheet, r);
+          }
+        },
       );
-      // The result tells a caller (the SMS inbox) that it was saved and where.
-      if (context.mounted) Navigator.pop(context, r);
+      if (sheet == null && context.mounted) Navigator.pop(context, r);
     } else {
       showTopToast(context, txProvider.error ?? 'Failed to add transaction',
           isError: true);

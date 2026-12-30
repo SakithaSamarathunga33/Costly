@@ -175,9 +175,34 @@ class _TransactionFormState extends State<TransactionForm> {
   int get _step => _stepIndex;
   set _step(int v) {
     if (v == _stepIndex) return;
+    // Where the amount was, so the next step can carry it from there.
+    _carryFrom = paintedRect(v == 1 ? _figureKey : _pillAmountKey);
     _stepIndex = v;
     _stepped = true;
+    // The focused control left with the old step; a keyboard user carries on
+    // from the amount (step one) or the summary pill (step two).
+    if (FocusManager.instance.highlightMode == FocusHighlightMode.traditional) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) (v == 0 ? _amountFocus : _summaryFocus).requestFocus();
+      });
+    }
   }
+
+  final _summaryFocus = FocusNode();
+
+  /// Keyboard focus is on the date pill (its menu button draws no ring of
+  /// its own over the pill's fill).
+  bool _dateFocused = false;
+
+  /// Screen rect of the amount on the step just left; null before the first
+  /// step change.
+  Rect? _carryFrom;
+  final _figureKey = GlobalKey();
+  final _pillAmountKey = GlobalKey();
+
+  /// The pill whose menu or sheet is open ('date' / 'details'): its chevron
+  /// turns up meanwhile.
+  String? _openPill;
 
   /// False until the first step change: the sheet's own entrance covers
   /// the first step, so it does not animate twice.
@@ -197,6 +222,9 @@ class _TransactionFormState extends State<TransactionForm> {
   String? _amountError;
   late ForeignCharge? _foreign = widget.foreign;
   final _amountFocus = FocusNode();
+
+  /// Bumped to shake the figure: a refused key or Next with no amount.
+  final _shakeAmount = ValueNotifier<int>(0);
   final _detailsFocus = FocusNode();
 
   @override
@@ -264,6 +292,8 @@ class _TransactionFormState extends State<TransactionForm> {
     _amount.dispose();
     _notes.dispose();
     _amountFocus.dispose();
+    _summaryFocus.dispose();
+    _shakeAmount.dispose();
     _detailsFocus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -287,12 +317,23 @@ class _TransactionFormState extends State<TransactionForm> {
   double? _validAmount() {
     final amount = double.tryParse(_amount.text.trim());
     if (amount != null && amount > 0) return amount;
-    setState(() {
-      _amountError = 'Enter an amount above 0';
-      _step = 0;
-    });
+    setState(() => _step = 0);
+    HapticFeedback.heavyImpact();
+    _refuseAmount('Enter an amount above 0');
     _amountFocus.requestFocus();
     return null;
+  }
+
+  /// Shakes the figure and shows [why] under it. The line is a live region,
+  /// which says nothing when the words do not change, so a repeat is read
+  /// out here.
+  void _refuseAmount(String why) {
+    _shakeAmount.value++;
+    if (_amountError == why) {
+      AmountKeypad.announce(context, why);
+    } else {
+      setState(() => _amountError = why);
+    }
   }
 
   void _next() {
@@ -430,14 +471,20 @@ class _TransactionFormState extends State<TransactionForm> {
         ),
         const SizedBox(height: 12),
       ],
-      AmountInput(
-        controller: _amount,
-        currencySymbol: widget.currencySymbol,
-        type: isIncome ? MoneyType.income : MoneyType.expense,
-        focusNode: _amountFocus,
-        errorText: _amountError,
-        onSubmit: _next,
-      ),
+      _Carried(CarryFrom(
+        from: _carryFrom,
+        anchor: _figureKey,
+        child: AmountInput(
+          controller: _amount,
+          currencySymbol: widget.currencySymbol,
+          type: isIncome ? MoneyType.income : MoneyType.expense,
+          focusNode: _amountFocus,
+          errorText: _amountError,
+          shake: _shakeAmount,
+          onSubmit: _next,
+          figureKey: _figureKey,
+        ),
+      )),
       if (_foreign != null) ...[
         const SizedBox(height: 8),
         _foreignLine(context, _foreign!),
@@ -456,7 +503,7 @@ class _TransactionFormState extends State<TransactionForm> {
     ];
 
     final categoryStep = <Widget>[
-      _summaryChip(context, isIncome),
+      _Carried(_summaryChip(context, isIncome)),
       const SizedBox(height: 16),
       // One tap names a Sri Lankan shop and picks its category; expenses
       // only, and not while the bill is being split.
@@ -552,11 +599,25 @@ class _TransactionFormState extends State<TransactionForm> {
         if (discard && context.mounted) Navigator.of(context).pop();
       },
       child: LayoutBuilder(builder: (context, c) {
-        // Keys shrink (never under 44) before anything is allowed to scroll.
-        final keyHeight = c.maxHeight >= 700 ? 48.0 : 44.0;
+        // Keys keep the 48dp touch target; on short screens the gaps between
+        // rows close instead, before anything is allowed to scroll.
+        final rowGap = c.maxHeight >= 700 ? 8.0 : 4.0;
+        // Keyed by step, so only the incoming step animates and the shared
+        // focus node never mounts twice. The amount is not faded in with the
+        // rest: it is carried from where it was (Family's send → confirm).
         final steps = Column(
+          key: ValueKey(_step),
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: _step == 0 ? amountStep : categoryStep,
+          children: [
+            for (final w in _step == 0 ? amountStep : categoryStep)
+              _stepped && w is! _Carried && w is! SizedBox
+                  ? ScreenEntrance(
+                      duration: AppMotion.normal,
+                      beginOffset: const Offset(0.04, 0),
+                      child: w,
+                    )
+                  : w,
+          ],
         );
         return Column(
           children: [
@@ -574,16 +635,7 @@ class _TransactionFormState extends State<TransactionForm> {
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.only(top: 12, bottom: 12),
-                        // Keyed by step, so only the incoming step animates
-                        // and the shared focus node never mounts twice.
-                        child: _stepped
-                            ? ScreenEntrance(
-                                key: ValueKey(_step),
-                                duration: AppMotion.normal,
-                                beginOffset: const Offset(0.04, 0),
-                                child: steps,
-                              )
-                            : steps,
+                        child: steps,
                       ),
                     ),
                     Positioned(
@@ -598,7 +650,12 @@ class _TransactionFormState extends State<TransactionForm> {
             ),
             if (_step == 0) ...[
               const SizedBox(height: 10),
-              AmountKeypad(controller: _amount, keyHeight: keyHeight),
+              AmountKeypad(
+                controller: _amount,
+                keyHeight: 48,
+                rowGap: rowGap,
+                onRejected: _refuseAmount,
+              ),
             ] else if (_showWallet)
               // Which wallet pays, always in view over Save; only with two
               // or more.
@@ -691,35 +748,48 @@ class _TransactionFormState extends State<TransactionForm> {
           for (final (i, w) in widget.wallets.indexed)
             Padding(
               padding: EdgeInsets.only(left: i == 0 ? 0 : 8),
-              child: Tappable(
-                label: 'Wallet: ${w.name}',
-                selected: w.id == _walletId,
-                radius: AppRadius.full,
-                onTap: () => setState(() {
-                  _walletId = w.id;
-                  _walletTouched = true;
-                }),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: w.id == _walletId
-                        ? colors.primaryContainer
-                        : colors.surfaceVariant,
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                    border: Border.all(
-                        width: 2,
-                        color: w.id == _walletId
-                            ? colors.lavender
-                            : Colors.transparent),
-                  ),
-                  child: Text(w.name,
+              child: PressScale(
+                scale: 0.96,
+                child: Tappable(
+                  label: 'Wallet: ${w.name}',
+                  selected: w.id == _walletId,
+                  radius: AppRadius.full,
+                  onTap: () {
+                    if (w.id != _walletId) HapticFeedback.selectionClick();
+                    setState(() {
+                      _walletId = w.id;
+                      _walletTouched = true;
+                    });
+                  },
+                  // The ring and fill move over with the choice.
+                  child: AnimatedContainer(
+                    duration: AppMotion.of(context, AppMotion.fast),
+                    curve: AppMotion.standard,
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: w.id == _walletId
+                          ? colors.primaryContainer
+                          : colors.surfaceVariant,
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                      border: Border.all(
+                          width: 2,
+                          color: w.id == _walletId
+                              ? colors.lavender
+                              : Colors.transparent),
+                    ),
+                    child: AnimatedDefaultTextStyle(
+                      duration: AppMotion.of(context, AppMotion.fast),
+                      curve: AppMotion.standard,
                       style: AppTypography.labelLarge.copyWith(
                           color: w.id == _walletId
                               ? colors.lavender
-                              : colors.textPrimary)),
+                              : colors.textPrimary),
+                      child: Text(w.name),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -729,58 +799,90 @@ class _TransactionFormState extends State<TransactionForm> {
   }
 
   /// Top of the category step: the amount and note from step one. Tapping
-  /// it goes back to change them.
+  /// it goes back to change them. Arriving from step one, the amount is
+  /// carried in from the figure while the pill around it fades in.
   Widget _summaryChip(BuildContext context, bool isIncome) {
     final colors = context.colors;
     final amount = double.tryParse(_amount.text.trim()) ?? 0;
     final type = isIncome ? MoneyType.income : MoneyType.expense;
     final note = _title.text.trim();
+    final fadeIn = _carryFrom != null && !noMotion(context);
     return Tappable(
       label: 'Change amount, '
           '${MoneyText.spoken(type, amount, widget.currencySymbol)}'
           '${note.isEmpty ? '' : ', $note'}',
       radius: AppRadius.md,
+      focusNode: _summaryFocus,
       onTap: () => setState(() => _step = 0),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: colors.surfaceVariant,
-          borderRadius: BorderRadius.circular(AppRadius.full),
-        ),
-        child: Row(children: [
-          Icon(Symbols.arrow_back_rounded, size: 20, color: colors.textPrimary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Row(children: [
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: MoneyText(
-                    amount: amount,
-                    type: type,
-                    size: MoneySize.title,
-                    currencySymbol: widget.currencySymbol,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: fadeIn ? 0 : 1, end: 1),
+        duration: AppMotion.normal,
+        curve: AppMotion.standard,
+        builder: (context, t, _) => Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: colors.surfaceVariant
+                .withValues(alpha: colors.surfaceVariant.a * t),
+            borderRadius: BorderRadius.circular(AppRadius.full),
+          ),
+          child: Row(children: [
+            Opacity(
+              opacity: t,
+              child: Icon(Symbols.arrow_back_rounded,
+                  size: 20, color: colors.textPrimary),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Row(children: [
+                Flexible(
+                  child: CarryFrom(
+                    from: _carryFrom,
+                    anchor: _pillAmountKey,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: MoneyText(
+                        key: _pillAmountKey,
+                        amount: amount,
+                        type: type,
+                        size: MoneySize.title,
+                        currencySymbol: widget.currencySymbol,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              if (note.isNotEmpty) ...[
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text(note,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodyLarge
-                          .copyWith(color: colors.textSecondary)),
-                ),
-              ],
-            ]),
-          ),
-        ]),
+                if (note.isNotEmpty) ...[
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Opacity(
+                      opacity: t,
+                      child: Text(note,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyLarge
+                              .copyWith(color: colors.textSecondary)),
+                    ),
+                  ),
+                ],
+              ]),
+            ),
+          ]),
+        ),
       ),
     );
   }
+}
+
+/// Marks a step's child that is carried across the step change rather than
+/// faded in with the rest.
+class _Carried extends StatelessWidget {
+  const _Carried(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
 }
 
 /// A fade and a down chevron at the foot of the scroll area while more
