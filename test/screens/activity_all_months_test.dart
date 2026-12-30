@@ -111,7 +111,7 @@ void main() {
 
     expect(find.text('Logo one'), findsOneWidget);
     expect(find.text('Logo two'), findsOneWidget);
-    expect(find.text('2 results in every month'), findsOneWidget);
+    expect(find.text('2 results across all months'), findsOneWidget);
     expect(find.text(_name(_month(1))), findsOneWidget);
     expect(find.text(_name(_month(3))), findsOneWidget);
     expect(
@@ -138,6 +138,7 @@ void main() {
     await search(tester, 'zebra');
 
     expect(find.text('Nothing matches "zebra" in any month.'), findsOneWidget);
+    expect(find.text('0 results in any month'), findsOneWidget);
   });
 
   testWidgets('Last month shows last month, and replaces the month pill',
@@ -151,7 +152,7 @@ void main() {
     expect(find.text(_name(_month(1))), findsOneWidget);
     expect(find.text('−\$ 70'), findsWidgets, reason: 'totals follow');
 
-    await tester.tap(find.bySemanticsLabel('Clear date range'));
+    await tester.tap(find.bySemanticsLabel('Clear dates'));
     await settle(tester);
     expect(find.text('Tea'), findsOneWidget);
     expect(find.text(_name(_month(0))), findsOneWidget);
@@ -178,7 +179,7 @@ void main() {
 
     expect(find.text('Logo two'), findsOneWidget);
     expect(find.text('Tea'), findsNothing);
-    expect(find.bySemanticsLabel('Clear date range'), findsNothing);
+    expect(find.bySemanticsLabel('Clear dates'), findsNothing);
   });
 
   testWidgets('the sheet opens on the month being viewed', (tester) async {
@@ -228,7 +229,7 @@ void main() {
 
     expect(
         find.text('Nothing recorded in ${_name(_month(1))}.'), findsOneWidget);
-    await tester.tap(find.widgetWithText(AppButton, 'Clear date range'));
+    await tester.tap(find.widgetWithText(AppButton, 'Clear dates'));
     await settle(tester);
     expect(find.text('Tea'), findsOneWidget);
   });
@@ -320,7 +321,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.bySemanticsLabel('Close search'));
     await settle(tester);
-    expect(find.bySemanticsLabel('Clear date range'), findsOneWidget);
+    expect(find.bySemanticsLabel('Clear dates'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

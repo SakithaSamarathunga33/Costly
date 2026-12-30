@@ -680,7 +680,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
         const SizedBox(width: 8),
         CircleIconButton(
           icon: Symbols.close_rounded,
-          label: 'Clear date range',
+          label: 'Clear dates',
           glass: true,
           onTap: _clearRange,
         ),
@@ -746,7 +746,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
         icon: ranged ? Symbols.calendar_today_rounded : Symbols.add_rounded,
         title: 'No transactions.',
         subtitle: 'Nothing recorded $when.',
-        actionLabel: ranged ? 'Clear date range' : 'Add transaction',
+        actionLabel: ranged ? 'Clear dates' : 'Add transaction',
         onAction: ranged
             ? _clearRange
             : () => Navigator.pushNamed(context, '/add_expense'),
@@ -769,7 +769,9 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   Widget _searchSummary(
       TransactionProvider p, List<TransactionModel> results, String symbol) {
     final period = _period(p);
-    final when = period == kAllTime ? 'in every month' : periodPhrase(period);
+    final when = period == kAllTime && results.isNotEmpty
+        ? 'across all months'
+        : periodPhrase(period);
     final colors = context.colors;
     final total = results.fold(0.0, (s, t) => s + t.amount);
     // 75% ink, not textSecondary: AA on the aurora.
