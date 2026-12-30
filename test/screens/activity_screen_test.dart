@@ -332,7 +332,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(fadeAlpha(tester), 0);
-      expect(find.text('25 results').hitTestable(), findsOneWidget);
+      expect(find.text('25 results across all months').hitTestable(),
+          findsOneWidget);
     });
 
     testWidgets('filters cannot change while selecting', (tester) async {

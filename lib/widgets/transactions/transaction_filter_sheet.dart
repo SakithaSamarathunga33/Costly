@@ -1,11 +1,11 @@
 import '../feedback/tappable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../../utils/transaction_filters.dart';
 import '../layout/section_header.dart';
 import '../feedback/app_button.dart';
 import '../inputs/filter_chip_row.dart';
@@ -32,6 +32,8 @@ class TransactionFilters {
 
   /// Wallet ids to keep; empty means every wallet.
   final Set<String> walletIds;
+
+  /// Null means the month on screen; every month is [kAllTime].
   final DateTimeRange? range;
   final double minAmount;
 
@@ -81,6 +83,7 @@ Future<TransactionFilters?> showTransactionFilterSheet(
   required List<String> categories,
   required double amountCeiling,
   required String currencySymbol,
+  required DateTime month,
   List<WalletOption> wallets = const [],
 }) async {
   final draft = ValueNotifier<TransactionFilters>(initial);
@@ -93,6 +96,7 @@ Future<TransactionFilters?> showTransactionFilterSheet(
         categories: categories,
         amountCeiling: amountCeiling,
         currencySymbol: currencySymbol,
+        month: month,
         wallets: wallets,
       ),
     ),
@@ -134,6 +138,7 @@ class _FilterSheetBody extends StatefulWidget {
     required this.categories,
     required this.amountCeiling,
     required this.currencySymbol,
+    required this.month,
     this.wallets = const [],
   });
 
@@ -142,6 +147,9 @@ class _FilterSheetBody extends StatefulWidget {
   final List<String> categories;
   final double amountCeiling;
   final String currencySymbol;
+
+  /// The month on screen, which applies while no range is chosen.
+  final DateTime month;
 
   /// The WALLET chip row appears only with more than one.
   final List<WalletOption> wallets;
@@ -155,6 +163,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
   set _f(TransactionFilters f) => widget.draft.value = f;
 
   late final double _ceiling = _roundUp(widget.amountCeiling);
+  late final List<double> _steps = amountSteps(_ceiling);
   bool _showAllCategories = false;
 
   /// Slider ceilings land on a readable step (5k, 10k, 50k …).
@@ -168,16 +177,19 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
     return (v / step).ceil() * step;
   }
 
-  DateTimeRange get _sliderRangeSafe =>
-      _f.range ?? DateTimeRange(start: DateTime.now(), end: DateTime.now());
-
   Future<void> _pickCustomRange() async {
-    final now = DateTime.now();
+    final today = DateUtils.dateOnly(DateTime.now());
+    final range = _f.range;
     final picked = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2020),
-      lastDate: DateTime(now.year, now.month, now.day),
-      initialDateRange: _f.range,
+      lastDate: today,
+      // "This month" ends after today, which the picker refuses.
+      initialDateRange: range == null || range == kAllTime
+          ? null
+          : DateTimeRange(
+              start: range.start,
+              end: range.end.isAfter(today) ? today : range.end),
     );
     if (picked != null && mounted) {
       setState(() => _f = _f.copyWith(range: picked));
@@ -191,9 +203,9 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
         : _f.copyWith(range: range));
   }
 
-  bool _isPreset(DateTimeRange candidate) {
+  bool _isPreset(DateTimeRange? candidate) {
     final r = _f.range;
-    if (r == null) return false;
+    if (r == null || candidate == null) return r == candidate;
     return DateUtils.isSameDay(r.start, candidate.start) &&
         DateUtils.isSameDay(r.end, candidate.end);
   }
@@ -205,12 +217,17 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
     final today = DateUtils.dateOnly(now);
     final thisWeek = DateTimeRange(
         start: today.subtract(Duration(days: today.weekday - 1)), end: today);
-    final thisMonth =
-        DateTimeRange(start: DateTime(now.year, now.month, 1), end: today);
-    final lastMonth = DateTimeRange(
-      start: DateTime(now.year, now.month - 1, 1),
-      end: DateTime(now.year, now.month, 0),
-    );
+    // The month on screen needs no range, so its chip carries null.
+    final lastMonth = DateTime(now.year, now.month - 1);
+    final onThis = DateUtils.isSameMonth(widget.month, now);
+    final onLast = DateUtils.isSameMonth(widget.month, lastMonth);
+    final presets = <(String, DateTimeRange?)>[
+      if (!onThis && !onLast) (periodLabel(monthRange(widget.month)), null),
+      ('This week', thisWeek),
+      ('This month', onThis ? null : monthRange(now)),
+      ('Last month', onLast ? null : monthRange(lastMonth)),
+      ('All time', kAllTime),
+    ];
 
     final visibleCategories = _showAllCategories
         ? widget.categories
@@ -325,35 +342,26 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final (label, range) in [
-                ('All time', null),
-                ('This week', thisWeek),
-                ('This month', thisMonth),
-                ('Last month', lastMonth),
-              ])
+              for (final (label, range) in presets)
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: AppFilterChip(
                     label: label,
                     showCheck: false,
-                    selected:
-                        range == null ? _f.range == null : _isPreset(range),
+                    selected: _isPreset(range),
                     onTap: () => _preset(range),
                   ),
                 ),
               AppFilterChip(
                 label: 'Custom',
                 showCheck: false,
-                selected: _f.range != null &&
-                    !_isPreset(thisWeek) &&
-                    !_isPreset(thisMonth) &&
-                    !_isPreset(lastMonth),
+                selected: !presets.any((p) => _isPreset(p.$2)),
                 onTap: _pickCustomRange,
               ),
             ],
           ),
         ),
-        if (_f.range != null) ...[
+        if (_f.range case final range? when range != kAllTime) ...[
           const SizedBox(height: 10),
           Row(
             children: [
@@ -362,8 +370,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  '${DateFormat('d MMM').format(_sliderRangeSafe.start)} – '
-                  '${DateFormat('d MMM yyyy').format(_sliderRangeSafe.end)}',
+                  periodLabel(range),
                   style: AppTypography.bodySmall
                       .copyWith(color: colors.textSecondary),
                 ),
@@ -389,23 +396,26 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
         const SizedBox(height: 6),
         RangeSlider(
           values: RangeValues(
-            _f.minAmount.clamp(0, _ceiling),
-            (_f.maxAmount ?? _ceiling).clamp(0, _ceiling),
+            nearestStep(_steps, _f.minAmount).toDouble(),
+            nearestStep(_steps, _f.maxAmount ?? _ceiling).toDouble(),
           ),
           min: 0,
-          max: _ceiling,
-          divisions: 20,
+          // Positions are steps, not money, so small amounts get more room.
+          max: _steps.length - 1,
+          divisions: _steps.length - 1,
           semanticFormatterCallback: (v) => AppMoneyFormat.currency(
-              widget.currencySymbol, v,
+              widget.currencySymbol, _steps[v.round()],
               decimalDigits: 0),
           activeColor: colors.primary,
           inactiveColor: colors.surfaceVariant,
           onChanged: (v) {
             HapticFeedback.selectionClick();
+            final min = _steps[v.start.round()];
+            final max = _steps[v.end.round()];
             setState(() => _f = _f.copyWith(
-                  minAmount: v.start,
-                  maxAmount: v.end >= _ceiling && v.start <= 0 ? null : v.end,
-                  clearAmount: v.start <= 0 && v.end >= _ceiling,
+                  minAmount: min,
+                  maxAmount: max,
+                  clearAmount: min <= 0 && max >= _ceiling,
                 ));
           },
         ),
