@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/utils/transaction_filters.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_filter_sheet.dart';
@@ -54,5 +55,31 @@ void main() {
     expect(f.isActive, isTrue);
     expect(f.activeCount, 1);
     expect(f.copyWith(walletIds: {}).isActive, isFalse);
+  });
+
+  group('period', () {
+    DateTimeRange r(DateTime a, DateTime b) => DateTimeRange(start: a, end: b);
+
+    test('a whole month goes by its name', () {
+      final nov = r(DateTime(2026, 11), DateTime(2026, 11, 30));
+      expect(periodLabel(nov), 'November 2026');
+      expect(periodPhrase(nov), 'in November 2026');
+    });
+
+    test('other ranges give their days, with the year when it changes', () {
+      final week = r(DateTime(2026, 12, 7), DateTime(2026, 12, 13));
+      expect(periodLabel(week), '7 Dec – 13 Dec 2026');
+      expect(periodPhrase(week), 'from 7 Dec to 13 Dec 2026');
+      expect(periodLabel(r(DateTime(2026, 12, 28), DateTime(2027, 1, 3))),
+          '28 Dec 2026 – 3 Jan 2027');
+    });
+
+    test('one day and all time', () {
+      final day = r(DateTime(2026, 12, 7), DateTime(2026, 12, 7));
+      expect(periodLabel(day), '7 Dec 2026');
+      expect(periodPhrase(day), 'on 7 Dec 2026');
+      expect(periodLabel(kAllTime), 'All time');
+      expect(periodPhrase(kAllTime), 'in any month');
+    });
   });
 }
