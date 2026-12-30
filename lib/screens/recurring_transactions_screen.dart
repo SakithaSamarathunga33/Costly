@@ -16,7 +16,6 @@ import '../widgets/feedback/app_fab.dart';
 import '../widgets/feedback/empty_state.dart';
 import '../widgets/inputs/app_switch.dart';
 import '../widgets/inputs/segmented_toggle.dart';
-import '../widgets/layout/app_bottom_sheet.dart';
 import '../widgets/layout/app_scaffold.dart';
 import '../widgets/layout/aurora_page_header.dart';
 import '../widgets/money/category_icon.dart';
@@ -201,11 +200,7 @@ class _RecurringTransactionsScreenState
 
   void _showSheet(BuildContext context, String userId,
       {RecurringTransactionModel? existing}) {
-    showAppBottomSheet<void>(
-      context,
-      title: existing != null ? 'Edit recurring' : 'Add recurring',
-      child: RecurringForm(userId: userId, existing: existing),
-    );
+    showRecurringSheet(context, userId: userId, existing: existing);
   }
 }
 
