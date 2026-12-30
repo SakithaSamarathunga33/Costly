@@ -131,6 +131,8 @@ class _TransactionTileState extends State<TransactionTile>
         widget.type == MoneyType.expense ? shopForTitle(widget.title) : null;
     final shownTags = widget.tags.take(2).toList();
     final colors = context.colors;
+    // While selecting, a tap anywhere on the row toggles it.
+    final onTagTap = widget.selectionMode ? null : widget.onTagTap;
     // Soft red with "−" for expenses, green with "+" for income; transfers
     // move money between wallets, so they stay neutral.
     final amountColor = switch (widget.type) {
@@ -158,10 +160,9 @@ class _TransactionTileState extends State<TransactionTile>
           const CustomSemanticsAction(label: 'Delete'): widget.onDelete!,
         // The chips are visual only (the row hides its children from
         // assistive tech), so each tag gets an action instead.
-        if (widget.onTagTap != null)
+        if (onTagTap != null)
           for (final t in shownTags)
-            CustomSemanticsAction(label: 'Filter by #$t'): () =>
-                widget.onTagTap!(t),
+            CustomSemanticsAction(label: 'Filter by #$t'): () => onTagTap(t),
       },
       excludeSemantics: true,
       child: InkWell(
@@ -204,25 +205,25 @@ class _TransactionTileState extends State<TransactionTile>
           child: LayoutBuilder(
               builder: (context, box) => Row(
                     children: [
-                      if (widget.selectionMode) ...[
-                        Icon(
-                          widget.selected
-                              ? Symbols.check_circle_rounded
-                              : Symbols.radio_button_unchecked_rounded,
-                          fill: widget.selected ? 1 : 0,
-                          size: 22,
-                          color: widget.selected
-                              ? colors.primary
-                              : colors.unselectedGlyph,
-                        ),
-                        const SizedBox(width: 12),
-                      ],
-                      // An expense titled after a shop shows the shop.
-                      if (shop != null)
-                        ShopLogo(shop: shop)
-                      else
-                        CategoryIcon(
-                            icon: widget.icon, color: widget.iconColor),
+                      // The check sits on the icon, not in a column of its
+                      // own: a narrower row would wrap its tags and grow.
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          // An expense titled after a shop shows the shop.
+                          if (shop != null)
+                            ShopLogo(shop: shop)
+                          else
+                            CategoryIcon(
+                                icon: widget.icon, color: widget.iconColor),
+                          if (widget.selectionMode)
+                            Positioned(
+                              right: -6,
+                              bottom: -6,
+                              child: _SelectMark(selected: widget.selected),
+                            ),
+                        ],
+                      ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -282,7 +283,9 @@ class _TransactionTileState extends State<TransactionTile>
                                     padding: const EdgeInsets.only(left: 6),
                                     child: GestureDetector(
                                       behavior: HitTestBehavior.opaque,
-                                      onTap: () => widget.onTagTap?.call(t),
+                                      onTap: onTagTap == null
+                                          ? null
+                                          : () => onTagTap(t),
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 7, vertical: 2),
@@ -342,6 +345,31 @@ class _TransactionTileState extends State<TransactionTile>
     return FadeTransition(
       opacity: _opacity!,
       child: SlideTransition(position: _offset!, child: row),
+    );
+  }
+}
+
+/// The round check on a row's icon while selecting, ringed in the page colour
+/// so it reads on any logo.
+class _SelectMark extends StatelessWidget {
+  const _SelectMark({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return DecoratedBox(
+      decoration:
+          BoxDecoration(shape: BoxShape.circle, color: colors.background),
+      child: Icon(
+        selected
+            ? Symbols.check_circle_rounded
+            : Symbols.radio_button_unchecked_rounded,
+        fill: selected ? 1 : 0,
+        size: 24,
+        color: selected ? colors.lavender : colors.unselectedGlyph,
+      ),
     );
   }
 }

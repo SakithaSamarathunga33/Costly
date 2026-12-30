@@ -21,6 +21,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers_top_fade.dart';
+
 class _FakeTx extends TransactionService {
   var _next = 0;
   @override
@@ -118,5 +120,16 @@ void main() {
         findsNothing);
     expect(find.byIcon(Symbols.swap_horiz_rounded), findsWidgets);
     expect(find.textContaining('Main → Cash'), findsOneWidget);
+
+    // The sky is untouched at rest; scrolled rows fade out behind the clock.
+    await tester.binding.setSurfaceSize(const Size(390, 700));
+    await tester.pump();
+    expect(fadeAlpha(tester), 0);
+    tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .jumpTo(300);
+    await tester.pump();
+    expect(fadeAlpha(tester), 1);
   });
 }

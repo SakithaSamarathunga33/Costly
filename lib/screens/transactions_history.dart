@@ -1,5 +1,6 @@
 import '../widgets/feedback/tappable.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
@@ -28,6 +29,7 @@ import '../widgets/inputs/search_field.dart';
 import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_top_bar.dart';
 import '../widgets/layout/aurora_backdrop.dart';
+import '../widgets/layout/top_fade.dart';
 import '../widgets/money/in_out_row.dart';
 import '../widgets/money/money_text.dart';
 import '../widgets/inputs/wallet_picker.dart';
@@ -61,6 +63,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   bool _selecting = false;
   final Set<String> _selectedIds = {};
   final _search = TextEditingController();
+  final _scroll = ScrollController();
 
   bool get _selectionActive => _selecting || _selectedIds.isNotEmpty;
   bool get _hasFilters =>
@@ -106,6 +109,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
   void dispose() {
     TransactionsHistoryScreen.searchRequested.removeListener(_openSearch);
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -292,6 +296,13 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     // Activity tab may spend a back press, or a selection left open here would
     // swallow back on the other tabs.
     final visible = TickerMode.valuesOf(context).enabled;
+    // One argument, so the list below keeps its shape.
+    Widget pinned(Widget list) => TopFade(
+          list,
+          barHeight: _barHeight,
+          solid: _selectionActive,
+          bar: (scrolled) => _topBar(txProvider, filtered, scrolled),
+        );
     return PopScope(
       canPop: !visible || (!_selectionActive && !_searching),
       onPopInvokedWithResult: (didPop, _) {
@@ -307,49 +318,41 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
       },
       child: Scaffold(
         backgroundColor: colors.background,
-        appBar: _selectionActive
-            ? AppTopBar.selection(
-                count: _selectedIds.length,
-                onClose: _exitSelection,
-                onSelectAll: () => setState(
-                    () => _selectedIds.addAll(filtered.map((t) => t.id))),
-                onDelete: () => _deleteSelected(txProvider),
-              )
-            : null,
         body: Stack(
           fit: StackFit.expand,
           children: [
             // The nav pill and FAB stay outside the scroll view; they position
             // off the bottom edge.
-            ScreenEntrance(
+            pinned(ScreenEntrance(
               beginOffset: const Offset(0, 0.04),
               child: CustomScrollView(
+                controller: _scroll,
                 slivers: [
-                  if (_selectionActive)
-                    const SliverToBoxAdapter(child: SizedBox(height: 12))
-                  else
-                    SliverToBoxAdapter(
-                      child: AuroraHero(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.gutter),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _headerRow(txProvider),
-                              if (_searching)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 14),
-                                  child: _searchSummary(filtered, symbol),
-                                )
-                              else
-                                _heroSummary(txProvider, totalIn, totalOut,
-                                    filtered.length, symbol),
-                            ],
-                          ),
+                  TopFadeInset(
+                      height: MediaQuery.paddingOf(context).top + _barHeight),
+                  SliverToBoxAdapter(
+                    child: AuroraHero(
+                      child: _asideWhileSelecting(Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.gutter),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // The pinned title row sits here.
+                            const SizedBox(height: _barHeight - 10),
+                            if (_searching)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 14),
+                                child: _searchSummary(filtered, symbol),
+                              )
+                            else
+                              _heroSummary(txProvider, totalIn, totalOut,
+                                  filtered.length, symbol),
+                          ],
                         ),
-                      ),
+                      )),
                     ),
+                  ),
                   SliverPadding(
                     // Rows pad themselves by 6, so their icons line up with
                     // the gutter.
@@ -357,9 +360,9 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                         horizontal: AppSpacing.gutter - 6),
                     sliver: SliverMainAxisGroup(
                       slivers: [
-                        if (!_selectionActive && !_searching)
+                        if (!_searching)
                           SliverToBoxAdapter(
-                            child: Padding(
+                            child: _asideWhileSelecting(Padding(
                               padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
                               child: SegmentedToggle<int>(
                                 height: 46,
@@ -374,18 +377,18 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                                 onChanged: (i) => setState(() =>
                                     _filters = _filters.copyWith(typeIndex: i)),
                               ),
-                            ),
+                            )),
                           ),
-                        if (_tagFilter != null && !_selectionActive)
+                        if (_tagFilter != null)
                           SliverToBoxAdapter(
-                            child: Padding(
+                            child: _asideWhileSelecting(Padding(
                               padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
                               child: ActiveFilterBanner(
                                 label: 'Filtered by #$_tagFilter',
                                 onClear: () =>
                                     setState(() => _tagFilter = null),
                               ),
-                            ),
+                            )),
                           ),
                         if (loading)
                           SliverList.builder(
@@ -463,7 +466,8 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                                 _tagFilter = _tagFilter == tag ? null : tag),
                           ),
                         if (_searching && _recentSearches.isNotEmpty)
-                          SliverToBoxAdapter(child: _recentChips()),
+                          SliverToBoxAdapter(
+                              child: _asideWhileSelecting(_recentChips())),
                         const SliverToBoxAdapter(
                             child: SizedBox(height: kGlassNavClearance)),
                       ],
@@ -471,7 +475,7 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
                   ),
                 ],
               ),
-            ),
+            )),
             if (!_selectionActive && !_searching)
               Positioned(
                 right: 22,
@@ -487,98 +491,133 @@ class _TransactionsHistoryScreenState extends State<TransactionsHistoryScreen> {
     );
   }
 
-  /// Title + round actions, or the expanded search field. The two swap through
-  /// an AnimatedSwitcher so the icon appears to morph into the field.
-  Widget _headerRow(TransactionProvider p) {
-    final colors = context.colors;
-    return AnimatedSize(
-      duration: AppMotion.of(context, AppMotion.smooth),
-      curve: AppMotion.morph,
-      alignment: Alignment.topCenter,
-      child: AnimatedSwitcher(
-        duration: AppMotion.of(context, AppMotion.smooth),
-        switchInCurve: AppMotion.morph,
-        child: _searching
-            ? Padding(
-                key: const ValueKey('search'),
-                padding: const EdgeInsets.only(top: 6),
-                child: Row(
-                  children: [
-                    CircleIconButton(
-                      icon: Symbols.arrow_back_rounded,
-                      label: 'Close search',
-                      glass: true,
-                      onTap: () {
-                        _rememberSearch(_query);
-                        _search.clear();
-                        setState(() {
-                          _searching = false;
-                          _query = '';
-                        });
-                      },
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: SearchField(
-                        controller: _search,
-                        autofocus: true,
-                        hint: 'Search title, notes, #tag or amount',
-                        onChanged: (v) => setState(() => _query = v),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            : Padding(
-                key: const ValueKey('title'),
-                padding: const EdgeInsets.only(top: 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Semantics(
-                            header: true,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                'Activity',
-                                style: AppTypography.screenTitle
-                                    .copyWith(color: colors.textPrimary),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    CircleIconButton(
-                      icon: Symbols.search_rounded,
-                      label: 'Search transactions',
-                      glass: true,
-                      onTap: () => setState(() => _searching = true),
-                    ),
-                    const SizedBox(width: 8),
-                    CircleIconButton(
-                      icon: Symbols.filter_list_rounded,
-                      label: _filters.isActive ? 'Filters, active' : 'Filters',
-                      glass: true,
-                      badge: _filters.isActive,
-                      onTap: () => _openFilters(p),
-                    ),
-                    const SizedBox(width: 8),
-                    CircleIconButton(
-                      icon: Symbols.checklist_rounded,
-                      label: 'Select transactions',
-                      glass: true,
-                      onTap: () => setState(() => _selecting = true),
-                    ),
-                  ],
-                ),
-              ),
-      ),
+  /// Height of the pinned bar under the status bar: the selection bar's own.
+  static const double _barHeight = 64;
+
+  /// The header stays where it is while selecting, so the rows do not move,
+  /// but a filter changed now would hide rows that are still selected.
+  Widget _asideWhileSelecting(Widget child) => IgnorePointer(
+        ignoring: _selectionActive,
+        child: ExcludeFocus(
+          excluding: _selectionActive,
+          child: ExcludeSemantics(
+            excluding: _selectionActive,
+            child: AnimatedOpacity(
+              opacity: _selectionActive ? 0.4 : 1,
+              duration: AppMotion.of(context, AppMotion.normal),
+              curve: AppMotion.standard,
+              child: child,
+            ),
+          ),
+        ),
+      );
+
+  /// The pinned bar: title and actions, the search field, or the selection
+  /// bar, cross-fading in the same place.
+  Widget _topBar(TransactionProvider p, List<TransactionModel> filtered,
+      ValueListenable<double> scrolled) {
+    Widget row(Key key, List<Widget> children) => Padding(
+          key: key,
+          padding: EdgeInsets.fromLTRB(AppSpacing.gutter,
+              MediaQuery.paddingOf(context).top + 8, AppSpacing.gutter, 0),
+          child: Row(children: children),
+        );
+    return AnimatedSwitcher(
+      duration: AppMotion.of(context, AppMotion.normal),
+      switchInCurve: AppMotion.standard,
+      child: _selectionActive
+          ? AppTopBar.selection(
+              key: const ValueKey('selection'),
+              count: _selectedIds.length,
+              onClose: _exitSelection,
+              onSelectAll: () => setState(
+                  () => _selectedIds.addAll(filtered.map((t) => t.id))),
+              onDelete: () => _deleteSelected(p),
+            )
+          : _searching
+              ? row(const ValueKey('search'), _searchRow())
+              : row(const ValueKey('title'), _titleRow(p, scrolled)),
     );
   }
+
+  List<Widget> _searchRow() => [
+        CircleIconButton(
+          icon: Symbols.arrow_back_rounded,
+          label: 'Close search',
+          glass: true,
+          onTap: () {
+            _rememberSearch(_query);
+            _search.clear();
+            setState(() {
+              _searching = false;
+              _query = '';
+            });
+          },
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: SearchField(
+            controller: _search,
+            // Back from selecting with a search typed: leave the keyboard down.
+            autofocus: _query.isEmpty,
+            hint: 'Search title, notes, #tag or amount',
+            onChanged: (v) {
+              setState(() => _query = v);
+              // Search opens from anywhere: show the results from the first.
+              if (_scroll.hasClients) _scroll.jumpTo(0);
+            },
+          ),
+        ),
+      ];
+
+  List<Widget> _titleRow(
+          TransactionProvider p, ValueListenable<double> scrolled) =>
+      [
+        Expanded(
+          child: Semantics(
+            header: true,
+            // Large on the sky, slimmer once the rows run beneath it.
+            child: ValueListenableBuilder(
+              valueListenable: scrolled,
+              builder: (context, y, title) => Transform.scale(
+                scale: 1 - 0.28 * (y / 72).clamp(0.0, 1.0),
+                alignment: Alignment.centerLeft,
+                child: title,
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Activity',
+                  style: AppTypography.screenTitle
+                      .copyWith(color: context.colors.textPrimary),
+                ),
+              ),
+            ),
+          ),
+        ),
+        CircleIconButton(
+          icon: Symbols.search_rounded,
+          label: 'Search transactions',
+          glass: true,
+          onTap: () => setState(() => _searching = true),
+        ),
+        const SizedBox(width: 8),
+        CircleIconButton(
+          icon: Symbols.filter_list_rounded,
+          label: _filters.isActive ? 'Filters, active' : 'Filters',
+          glass: true,
+          badge: _filters.isActive,
+          onTap: () => _openFilters(p),
+        ),
+        const SizedBox(width: 8),
+        CircleIconButton(
+          icon: Symbols.checklist_rounded,
+          label: 'Select transactions',
+          glass: true,
+          onTap: () => setState(() => _selecting = true),
+        ),
+      ];
 
   /// The month picker's frosted pill.
   Widget _pill(String text) {

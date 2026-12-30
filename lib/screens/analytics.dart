@@ -22,6 +22,7 @@ import '../widgets/inputs/segmented_toggle.dart';
 import '../widgets/layout/app_card.dart';
 import '../widgets/layout/aurora_backdrop.dart';
 import '../widgets/layout/section_header.dart';
+import '../widgets/layout/top_fade.dart';
 import '../widgets/money/category_icon.dart';
 import '../widgets/money/financial_amount.dart';
 import '../widgets/money/money_text.dart';
@@ -126,7 +127,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
     return Scaffold(
       backgroundColor: colors.background,
-      body: ListView(
+      body: TopFade(ListView(
         padding: const EdgeInsets.only(bottom: kGlassNavClearance),
         children: [
           AuroraHero(
@@ -225,7 +226,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 
