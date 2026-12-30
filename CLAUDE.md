@@ -114,7 +114,7 @@ keyboard is up, and is capped at 55% of the height (scrolling inside that) on
 short screens or at 2x text.
 
 `TopFade` (`top_fade.dart`) wraps a page that scrolls under the status bar
-(Home, Activity, Analytics) and fades it out behind the clock once it has
+(all four tabs) and fades it out behind the clock once it has
 moved. It follows scroll and metrics notifications, not a controller, which
 says nothing when a list gets shorter. Its `bar` stays pinned and the rows
 fade out beneath it (ref Revolut 1365871322); pair a bar with a `TopFadeInset`

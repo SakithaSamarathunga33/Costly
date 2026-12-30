@@ -14,6 +14,8 @@ import 'package:expense_tracker/providers/transaction_provider.dart';
 import 'package:expense_tracker/screens/profile.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 
+import '../helpers_top_fade.dart';
+
 class _NoDbProfile extends ProfileProvider {
   @override
   Future<void> initialize() async {}
@@ -53,5 +55,26 @@ void main() {
       expect(p.didExceedMaxLines, isFalse, reason: title);
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the page fades out behind the clock once scrolled',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 700);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 48);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MultiProvider(
+      providers: _providers(),
+      child: MaterialApp(theme: AppTheme.dark, home: const ProfileScreen()),
+    ));
+    await tester.pump(const Duration(milliseconds: 600));
+    // The sky is untouched at rest.
+    expect(fadeAlpha(tester), 0);
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pump();
+    expect(fadeAlpha(tester), 1);
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pump(const Duration(seconds: 1));
+    expect(fadeAlpha(tester), 0);
   });
 }
