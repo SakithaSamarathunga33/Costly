@@ -82,4 +82,32 @@ void main() {
       expect(periodPhrase(kAllTime), 'in any month');
     });
   });
+
+  group('amountSteps', () {
+    test('is fine at the low end and coarse at the top', () {
+      final steps = amountSteps(95000);
+      expect(steps.first, 0);
+      expect(steps.last, 95000);
+      expect(steps, containsAll([100, 150, 200, 500, 1000, 1500, 50000]));
+      expect(steps.where((v) => v > 0 && v <= 2000).length, greaterThan(15));
+      expect(
+          steps[1] - steps[0], lessThan(steps.last - steps[steps.length - 2]));
+    });
+
+    test('always rises, in whole amounts, and stays short enough to step', () {
+      for (final top in [1000.0, 5000.0, 10000.0, 95000.0, 2000000.0, 1e12]) {
+        final steps = amountSteps(top);
+        for (var i = 1; i < steps.length; i++) {
+          expect(steps[i], greaterThan(steps[i - 1]), reason: '$top');
+          expect(steps[i], steps[i].roundToDouble(), reason: '$top');
+        }
+        expect(steps.last, top);
+        expect(steps.length, lessThan(40), reason: '$top');
+      }
+    });
+
+    test('one two-million purchase still leaves hundreds to pick', () {
+      expect(amountSteps(2000000), containsAll([100, 200, 500, 1000]));
+    });
+  });
 }

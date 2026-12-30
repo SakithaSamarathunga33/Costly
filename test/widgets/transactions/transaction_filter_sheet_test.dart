@@ -50,6 +50,7 @@ void main() {
               categories: categories,
               amountCeiling: 100000,
               currencySymbol: 'Rs',
+              month: DateTime(2026, 12),
               wallets: const [
                 WalletOption(id: 'a', name: 'Main'),
                 WalletOption(id: 'b', name: 'Cash'),
@@ -211,7 +212,8 @@ void main() {
     final handle = tester.ensureSemantics();
     await open(tester);
     final slider = tester.widget<RangeSlider>(find.byType(RangeSlider));
-    expect(slider.semanticFormatterCallback?.call(5000), contains('5,000'));
+    expect(slider.semanticFormatterCallback?.call(slider.max),
+        contains('100,000'));
     expect(
         tester.getSemantics(find.text('2 active')).flagsCollection.isLiveRegion,
         isTrue);

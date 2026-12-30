@@ -38,6 +38,37 @@ String periodPhrase(DateTimeRange r) {
   return DateUtils.isSameDay(r.start, r.end) ? 'on $to' : 'from $from to $to';
 }
 
+/// The amount slider's stops from 0 to [top]: round figures, close together at
+/// the low end and far apart at the top, so one very large transaction never
+/// makes everyday amounts hard to pick.
+///
+/// They start four powers of ten under [top], which keeps the slider under 40
+/// stops whatever the currency.
+List<double> amountSteps(double top) {
+  final steps = <double>[0];
+  var power = 1.0;
+  while (power * 100000 <= top) {
+    power *= 10;
+  }
+  for (; power < top; power *= 10) {
+    for (final m in const [1, 1.5, 2, 3, 4, 5, 7.5]) {
+      final v = m * power;
+      // Whole amounts only: the label shows no cents.
+      if (v < top && v == v.roundToDouble()) steps.add(v);
+    }
+  }
+  return [...steps, top];
+}
+
+/// The stop in [steps] nearest to [amount], as the slider's position.
+int nearestStep(List<double> steps, double amount) {
+  var best = 0;
+  for (var i = 1; i < steps.length; i++) {
+    if ((steps[i] - amount).abs() < (steps[best] - amount).abs()) best = i;
+  }
+  return best;
+}
+
 /// Applies the Activity filter sheet's choices: type (1 income, 2 expense,
 /// 3 transfer), date range, categories, amount range and wallets.
 ///

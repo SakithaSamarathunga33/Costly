@@ -163,6 +163,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
   set _f(TransactionFilters f) => widget.draft.value = f;
 
   late final double _ceiling = _roundUp(widget.amountCeiling);
+  late final List<double> _steps = amountSteps(_ceiling);
   bool _showAllCategories = false;
 
   /// Slider ceilings land on a readable step (5k, 10k, 50k …).
@@ -395,23 +396,26 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
         const SizedBox(height: 6),
         RangeSlider(
           values: RangeValues(
-            _f.minAmount.clamp(0, _ceiling),
-            (_f.maxAmount ?? _ceiling).clamp(0, _ceiling),
+            nearestStep(_steps, _f.minAmount).toDouble(),
+            nearestStep(_steps, _f.maxAmount ?? _ceiling).toDouble(),
           ),
           min: 0,
-          max: _ceiling,
-          divisions: 20,
+          // Positions are steps, not money, so small amounts get more room.
+          max: _steps.length - 1,
+          divisions: _steps.length - 1,
           semanticFormatterCallback: (v) => AppMoneyFormat.currency(
-              widget.currencySymbol, v,
+              widget.currencySymbol, _steps[v.round()],
               decimalDigits: 0),
           activeColor: colors.primary,
           inactiveColor: colors.surfaceVariant,
           onChanged: (v) {
             HapticFeedback.selectionClick();
+            final min = _steps[v.start.round()];
+            final max = _steps[v.end.round()];
             setState(() => _f = _f.copyWith(
-                  minAmount: v.start,
-                  maxAmount: v.end >= _ceiling && v.start <= 0 ? null : v.end,
-                  clearAmount: v.start <= 0 && v.end >= _ceiling,
+                  minAmount: min,
+                  maxAmount: max,
+                  clearAmount: min <= 0 && max >= _ceiling,
                 ));
           },
         ),
