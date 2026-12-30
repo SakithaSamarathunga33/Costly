@@ -97,25 +97,31 @@ Future<TransactionFilters?> showTransactionFilterSheet(
       ),
     ),
     action: Builder(
-      builder: (ctx) => Row(
-        children: [
-          Expanded(
-            child: AppButton(
-              label: 'Reset',
-              variant: AppButtonVariant.outline,
-              onPressed: () => draft.value = const TransactionFilters(),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 2,
-            child: AppButton(
-              label: 'Apply filters',
-              onPressed: () => Navigator.of(ctx).pop(draft.value),
-            ),
-          ),
-        ],
-      ),
+      builder: (ctx) {
+        final reset = AppButton(
+          label: 'Reset',
+          variant: AppButtonVariant.outline,
+          onPressed: () => draft.value = const TransactionFilters(),
+        );
+        final apply = AppButton(
+          label: 'Apply filters',
+          onPressed: () => Navigator.of(ctx).pop(draft.value),
+        );
+        // Side by side, large text would cut the labels.
+        if (MediaQuery.textScalerOf(ctx).scale(1) > 1.3) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [reset, const SizedBox(height: 10), apply],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: reset),
+            const SizedBox(width: 10),
+            Expanded(flex: 2, child: apply),
+          ],
+        );
+      },
     ),
   );
   draft.dispose();
@@ -230,10 +236,14 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                 color: colors.surfaceVariant,
                 borderRadius: BorderRadius.circular(AppRadius.full),
               ),
-              child: Text(
-                '${_f.activeCount} active',
-                style: AppTypography.bodySmall
-                    .copyWith(fontSize: 12, color: colors.textSecondary),
+              // Reset keeps the sheet open, so the new count is spoken.
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  '${_f.activeCount} active',
+                  style: AppTypography.bodySmall
+                      .copyWith(fontSize: 12, color: colors.textSecondary),
+                ),
               ),
             ),
           ],
@@ -385,6 +395,9 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
           min: 0,
           max: _ceiling,
           divisions: 20,
+          semanticFormatterCallback: (v) => AppMoneyFormat.currency(
+              widget.currencySymbol, v,
+              decimalDigits: 0),
           activeColor: colors.primary,
           inactiveColor: colors.surfaceVariant,
           onChanged: (v) {

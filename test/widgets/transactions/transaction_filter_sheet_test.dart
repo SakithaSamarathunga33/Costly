@@ -4,6 +4,8 @@ import 'package:expense_tracker/widgets/inputs/filter_chip_row.dart';
 import 'package:expense_tracker/widgets/inputs/wallet_picker.dart';
 import 'package:expense_tracker/widgets/transactions/transaction_filter_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _categories = [
@@ -158,5 +160,52 @@ void main() {
         find.ancestor(of: name, matching: find.byType(AnimatedContainer));
     expect(tester.getSize(pill.first).height,
         greaterThanOrEqualTo(tester.getSize(name).height));
+  });
+
+  testWidgets('button labels are not cut at 2x text', (tester) async {
+    // The test font's square glyphs are far wider than the real ones.
+    await tester.runAsync(() => (FontLoader('Inter')
+          ..addFont(rootBundle.load('assets/fonts/Inter-SemiBold.ttf')))
+        .load());
+    await open(tester, textScale: 2);
+    for (final label in ['Reset', 'Apply filters']) {
+      final text = tester.renderObject<RenderParagraph>(find.descendant(
+          of: find.text(label), matching: find.byType(RichText)));
+      expect(text.didExceedMaxLines, isFalse, reason: label);
+      expect(text.size.width,
+          greaterThanOrEqualTo(text.getMaxIntrinsicWidth(double.infinity)),
+          reason: label);
+    }
+  });
+
+  testWidgets('Tab goes through every choice before Reset and Apply',
+      (tester) async {
+    await open(tester);
+    final order = <String>[];
+    for (var i = 0; i < 40; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final context = FocusManager.instance.primaryFocus!.context!;
+      final button = context.findAncestorWidgetOfExactType<AppButton>();
+      final chip = context.findAncestorWidgetOfExactType<AppFilterChip>();
+      order.add(button?.label ?? chip?.label ?? '');
+      if (button?.label == 'Apply filters') break;
+    }
+    expect(order.last, 'Apply filters');
+    expect(order[order.length - 2], 'Reset');
+    expect(order.indexOf('Custom'), inExclusiveRange(-1, order.length - 2));
+    expect(order.where((l) => l == 'Reset'), hasLength(1));
+  });
+
+  testWidgets('the slider reads money and the count announces changes',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    final slider = tester.widget<RangeSlider>(find.byType(RangeSlider));
+    expect(slider.semanticFormatterCallback?.call(5000), contains('5,000'));
+    expect(
+        tester.getSemantics(find.text('2 active')).flagsCollection.isLiveRegion,
+        isTrue);
+    handle.dispose();
   });
 }
