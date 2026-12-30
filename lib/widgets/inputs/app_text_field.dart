@@ -35,6 +35,7 @@ class AppTextField extends StatefulWidget {
     this.onSubmitted,
     this.autofillHints,
     this.focusNode,
+    this.textCapitalization = TextCapitalization.none,
   });
 
   final String label;
@@ -60,6 +61,7 @@ class AppTextField extends StatefulWidget {
 
   /// Supply to move focus here from outside (first invalid field).
   final FocusNode? focusNode;
+  final TextCapitalization textCapitalization;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -166,6 +168,7 @@ class _AppTextFieldState extends State<AppTextField> {
                           enabled: widget.enabled,
                           readOnly: widget.readOnly,
                           keyboardType: widget.keyboardType,
+                          textCapitalization: widget.textCapitalization,
                           maxLines: widget.maxLines,
                           inputFormatters: [
                             LengthLimitingTextInputFormatter(

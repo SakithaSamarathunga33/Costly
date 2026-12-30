@@ -85,10 +85,8 @@ void main() {
     )));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(_picked(tester, 'Main'), isTrue);
-    expect(_picked(tester, 'Cash'), isFalse);
+    expect(find.text('Main'), findsOneWidget);
+    expect(find.text('Cash'), findsNothing);
     await tester.tap(find.text('Save changes'));
     await tester.pump();
     expect(got!.walletId, wallets.defaultWallet.id);

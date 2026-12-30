@@ -11,33 +11,44 @@ import 'package:material_symbols_icons/symbols.dart';
 const kMaxTags = 20;
 const kMaxTagLength = 30;
 
+/// [tags] with [raw] added, tidied; unchanged when it is empty, already
+/// there or one too many.
+List<String> withTag(List<String> tags, String raw) {
+  final tag = raw.replaceAll(',', '').trim().toLowerCase();
+  return tag.isEmpty || tags.contains(tag) || tags.length >= kMaxTags
+      ? tags
+      : [...tags, tag];
+}
+
 class TagInputField extends StatefulWidget {
   final List<String> tags;
+
+  /// Supply to read text typed but not entered yet.
+  final TextEditingController? controller;
   final ValueChanged<List<String>> onChanged;
 
-  const TagInputField({super.key, required this.tags, required this.onChanged});
+  const TagInputField(
+      {super.key,
+      required this.tags,
+      required this.onChanged,
+      this.controller});
 
   @override
   State<TagInputField> createState() => _TagInputFieldState();
 }
 
 class _TagInputFieldState extends State<TagInputField> {
-  final _ctrl = TextEditingController();
+  late final _ctrl = widget.controller ?? TextEditingController();
 
   void _add(String raw) {
-    final tag = raw.replaceAll(',', '').trim().toLowerCase();
     _ctrl.clear();
-    if (tag.isEmpty ||
-        widget.tags.contains(tag) ||
-        widget.tags.length >= kMaxTags) {
-      return;
-    }
-    widget.onChanged([...widget.tags, tag]);
+    final next = withTag(widget.tags, raw);
+    if (next.length != widget.tags.length) widget.onChanged(next);
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    if (widget.controller == null) _ctrl.dispose();
     super.dispose();
   }
 

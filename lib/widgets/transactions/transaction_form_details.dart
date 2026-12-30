@@ -188,16 +188,31 @@ extension _DetailsAndPills on _TransactionFormState {
     );
   }
 
-  /// Today / Yesterday / Pick date… behind the date pill.
-  Widget _datePill(BuildContext context, String dateLabel) {
+  Widget _datePill(BuildContext context, String dateLabel) => _dateMenu(
+        dateLabel: dateLabel,
+        child: _dropPill(context,
+            icon: Symbols.calendar_today_rounded,
+            text: dateLabel,
+            shrinkToFit: true,
+            open: _openPill == 'date',
+            focused: _dateFocused),
+      );
+
+  /// Today / Yesterday / Pick date… behind the date pill or summary line.
+  Widget _dateMenu(
+      {Key? key,
+      required String dateLabel,
+      required Widget child,
+      String? tooltip}) {
     return Focus(
+      key: key,
       canRequestFocus: false,
       skipTraversal: true,
       onFocusChange: (f) => setState(() => _dateFocused = f &&
           FocusManager.instance.highlightMode ==
               FocusHighlightMode.traditional),
       child: PopupMenuButton<int>(
-        tooltip: 'Date: $dateLabel',
+        tooltip: tooltip ?? 'Date: $dateLabel',
         onOpened: () => setState(() => _openPill = 'date'),
         onCanceled: () => setState(() => _openPill = null),
         onSelected: (v) {
@@ -228,14 +243,7 @@ extension _DetailsAndPills on _TransactionFormState {
                 value: 2, label: 'Pick date', selected: !today && !yesterday),
           ];
         },
-        child: PressScale(
-          child: _dropPill(context,
-              icon: Symbols.calendar_today_rounded,
-              text: dateLabel,
-              shrinkToFit: true,
-              open: _openPill == 'date',
-              focused: _dateFocused),
-        ),
+        child: PressScale(child: child),
       ),
     );
   }

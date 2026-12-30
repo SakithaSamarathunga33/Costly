@@ -24,9 +24,11 @@ extension _ReceiptAndCategories on _TransactionFormState {
                 child: Row(children: [
                   Icon(icon, size: 20, color: ink),
                   const SizedBox(width: 14),
-                  Text(label,
-                      style: AppTypography.labelLarge
-                          .copyWith(fontWeight: FontWeight.w500, color: ink)),
+                  Flexible(
+                    child: Text(label,
+                        style: AppTypography.labelLarge
+                            .copyWith(fontWeight: FontWeight.w500, color: ink)),
+                  ),
                 ]),
               ),
             );
@@ -98,6 +100,16 @@ extension _ReceiptAndCategories on _TransactionFormState {
       _category = result.name;
       _categoryTouched = true;
     });
+  }
+
+  /// The grid's New tile. Editing, a new category is the pick, as a tap on a
+  /// tile is; one added from the Manage sheet stays there.
+  Future<void> _addAndPick() async {
+    final before = _category;
+    await _addCategory();
+    if (mounted && _editing && _category != before) {
+      setState(() => _step = _TransactionFormState._summaryStep);
+    }
   }
 
   /// Lists the custom categories with Edit and Delete, so managing them is

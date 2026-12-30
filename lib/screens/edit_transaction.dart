@@ -115,7 +115,7 @@ class EditTransactionScreen extends StatelessWidget {
     if (transaction.isTransfer) return TransferSheet(initial: transaction);
     return SheetScreen(
       title: 'Edit Transaction',
-      subtitle: 'Change the details or delete it.',
+      subtitle: 'Change any detail, or delete it.',
       action: IconButton(
         tooltip: 'Delete',
         icon: Icon(Symbols.delete_rounded,

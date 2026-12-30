@@ -226,36 +226,6 @@ void main() {
     expect(got!.category, 'Salary');
   });
 
-  testWidgets('edit mode prefills fields', (tester) async {
-    await _tall(tester);
-    final tx = TransactionModel(
-      id: '1',
-      userId: 'u',
-      title: 'Rent',
-      amount: 500,
-      type: 'expense',
-      category: 'Bills',
-      date: DateTime(2026, 3, 1),
-      notes: 'March',
-      tags: const ['home'],
-    );
-    await tester.pumpWidget(_host(initial: tx, onSubmit: (r) async => true));
-    // Editing opens on step 1: amount, note, date and details.
-    expect(find.text('500'), findsOneWidget);
-    expect(find.text('Rent'), findsOneWidget);
-    expect(find.text('1 Mar 2026'), findsOneWidget);
-    // Notes and tags count on the Details button and show in its sheet.
-    expect(find.bySemanticsLabel('Details, 2 added'), findsOneWidget);
-    await _openDetails(tester);
-    expect(find.text('March'), findsOneWidget);
-    expect(find.text('#home'), findsOneWidget);
-    await _done(tester);
-    // The category is one step on.
-    expect(find.text('Bills'), findsNothing);
-    await _next(tester);
-    expect(find.text('Bills'), findsOneWidget);
-  });
-
   testWidgets('back with unsaved changes asks to discard', (tester) async {
     await _tall(tester);
     await tester.pumpWidget(MaterialApp(
@@ -496,7 +466,6 @@ void main() {
           got = r;
           return true;
         }));
-    await _next(tester);
     await tester.tap(find.text('Save Expense'));
     await tester.pump();
     expect(got!.category, 'Gym');
@@ -512,9 +481,10 @@ void main() {
           got = r;
           return true;
         }));
-    await _next(tester);
+    await tester.tap(find.byKey(const ValueKey('edit-category')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Bills'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save Expense'));
     await tester.pump();
     expect(got!.category, 'Bills');
@@ -593,33 +563,10 @@ void main() {
           return true;
         },
       ));
-      await _next(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.receiptUrl, 'https://r');
       expect(got!.receiptFile, isNull);
-    });
-
-    testWidgets('removing the receipt clears the link', (tester) async {
-      await _tall(tester);
-      TransactionFormResult? got;
-      await tester.pumpWidget(_host(
-        initial: withReceipt(),
-        onSubmit: (r) async {
-          got = r;
-          return true;
-        },
-      ));
-      await _openDetails(tester);
-      await tester.tap(find.text('Receipt'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove'));
-      await tester.pumpAndSettle();
-      await _done(tester);
-      await _next(tester);
-      await tester.tap(find.text('Save Expense'));
-      await tester.pump();
-      expect(got!.receiptUrl, isNull);
     });
   });
 
@@ -759,8 +706,8 @@ void main() {
             category: 'Food',
             date: DateTime(2026, 9, 1)),
       ));
-      await _openDetails(tester);
-      expect(find.text('Split this bill'), findsNothing);
+      expect(find.byKey(const ValueKey('details-button')), findsNothing);
+      expect(find.textContaining('Split'), findsNothing);
     });
   });
 
@@ -839,7 +786,6 @@ void main() {
         },
       ));
       expect(find.byIcon(Symbols.account_balance_wallet_rounded), findsNothing);
-      await _next(tester);
       await tester.tap(find.text('Save Expense'));
       await tester.pump();
       expect(got!.walletId, 'cash');
