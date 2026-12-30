@@ -252,4 +252,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(figureText('5'), findsOneWidget);
   });
+
+  testWidgets('a key reached by keyboard shows its disc and a focus ring',
+      (tester) async {
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.automatic);
+    final c = TextEditingController();
+    await tester.pumpWidget(host(AmountKeypad(controller: c)));
+    final key7 =
+        find.ancestor(of: find.text('7'), matching: find.byType(InkWell));
+    Iterable<BoxBorder?> rings() => tester
+        .widgetList<Container>(
+            find.descendant(of: key7, matching: find.byType(Container)))
+        .map((w) => (w.decoration as BoxDecoration?)?.border)
+        .where((b) => b != null);
+    AnimatedOpacity disc() => tester.widget<AnimatedOpacity>(find
+        .descendant(of: key7, matching: find.byType(AnimatedOpacity))
+        .first);
+    expect(rings(), isEmpty);
+    expect(disc().opacity, 0);
+
+    Focus.of(tester.element(find.text('7'))).requestFocus();
+    await tester.pumpAndSettle();
+    expect(rings(), isNotEmpty);
+    expect(disc().opacity, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(c.text, '7');
+  });
+
+  testWidgets('rows keep 48dp; [rowGap] closes the space between them',
+      (tester) async {
+    final c = TextEditingController();
+    await tester.pumpWidget(
+        host(AmountKeypad(controller: c, keyHeight: 48, rowGap: 4)));
+    expect(tester.getSize(find.byType(AmountKeypad)).height, 4 * 48 + 3 * 4);
+  });
 }

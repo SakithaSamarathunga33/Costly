@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
+import '../theme/app_spacing.dart';
 
 /// Soft entrance used when a screen or sheet first appears.
 class ScreenEntrance extends StatefulWidget {
@@ -361,4 +363,161 @@ List<Widget> staggered(
       else
         children[i],
   ];
+}
+
+/// Presses [child] in to [scale] while a finger is down and lets it back out
+/// on release, or as soon as the finger moves off (a scroll). Raw pointer
+/// events, so it never joins the gesture arena or delays the tap it sits on.
+/// Still under reduced motion and while not [enabled].
+class PressScale extends StatefulWidget {
+  const PressScale({
+    super.key,
+    required this.child,
+    this.scale = 0.97,
+    this.enabled = true,
+  });
+
+  final Widget child;
+  final double scale;
+  final bool enabled;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  Offset? _downAt;
+
+  void _set(Offset? at) {
+    // A pointer-up can arrive after the pressed widget has gone.
+    if (!mounted) return;
+    if ((_downAt == null) != (at == null)) setState(() => _downAt = at);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pressed = _downAt != null && widget.enabled && !noMotion(context);
+    return Listener(
+      onPointerDown: (e) => _set(e.position),
+      onPointerMove: (e) {
+        final at = _downAt;
+        if (at != null && (e.position - at).distance > kTouchSlop) _set(null);
+      },
+      onPointerUp: (_) => _set(null),
+      onPointerCancel: (_) => _set(null),
+      child: AnimatedScale(
+        scale: pressed ? widget.scale : 1,
+        duration: AppMotion.fast,
+        curve: AppMotion.standard,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Where [key]'s box paints on screen, any scale above it (a FittedBox)
+/// included; null when it is not laid out.
+Rect? paintedRect(GlobalKey key) {
+  final box = key.currentContext?.findRenderObject();
+  if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+  return MatrixUtils.transformRect(
+      box.getTransformTo(null), Offset.zero & box.size);
+}
+
+/// Flies [child] in from [from], a screen rect taken before a layout change,
+/// to where it now lays out, scaling with it: one element carried across two
+/// states of a screen (Family's amount moving from the keypad page into the
+/// confirm row). [anchor] marks the part of [child] that lines up with
+/// [from]; the whole child when null. Still without [from] or under reduced
+/// motion.
+class CarryFrom extends StatefulWidget {
+  const CarryFrom({
+    super.key,
+    required this.from,
+    required this.child,
+    this.anchor,
+    this.duration = AppMotion.normal,
+  });
+
+  final Rect? from;
+  final Widget child;
+  final GlobalKey? anchor;
+  final Duration duration;
+
+  @override
+  State<CarryFrom> createState() => _CarryFromState();
+}
+
+class _CarryFromState extends State<CarryFrom>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: widget.duration);
+  final _self = GlobalKey();
+
+  /// Hidden for the one frame it takes to measure where it landed.
+  bool _measuring = false;
+  double _scale = 1;
+  Offset _pivot = Offset.zero;
+  Offset _shift = Offset.zero;
+
+  bool? _still;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Decided once: under reduced motion it never hides or measures.
+    if (_still != null) return;
+    _still = widget.from == null || noMotion(context);
+    if (_still!) return;
+    _measuring = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  void _start() {
+    if (!mounted) return;
+    final from = widget.from!;
+    final me = paintedRect(_self);
+    final to = paintedRect(widget.anchor ?? _self);
+    if (me != null && to != null && to.height > 0) {
+      _scale = from.height / to.height;
+      _pivot = to.topLeft - me.topLeft;
+      _shift = from.topLeft - to.topLeft;
+      _c.forward();
+    }
+    setState(() => _measuring = false);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KeyedSubtree(
+      key: _self,
+      child: Opacity(
+        opacity: _measuring ? 0 : 1,
+        child: AnimatedBuilder(
+          animation: _c,
+          // The flight moves a picture; the content under it is not repainted.
+          child: RepaintBoundary(child: widget.child),
+          builder: (context, child) {
+            final t =
+                _c.isAnimating ? AppMotion.standard.transform(_c.value) : 1.0;
+            final k = _scale + (1 - _scale) * t;
+            final at = _pivot + _shift * (1 - t);
+            return Transform(
+              transform: Matrix4.identity()
+                ..translateByDouble(at.dx, at.dy, 0, 1)
+                ..scaleByDouble(k, k, 1, 1)
+                ..translateByDouble(-_pivot.dx, -_pivot.dy, 0, 1),
+              child: child,
+            );
+          },
+        ),
+      ),
+    );
+  }
 }

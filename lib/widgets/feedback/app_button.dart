@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../app_animations.dart';
 import 'tappable.dart';
 
 enum AppButtonVariant { primary, secondary, outline, text, destructive, google }
@@ -128,48 +129,65 @@ class AppButton extends StatelessWidget {
       label: loading ? '$label, loading' : label,
       onTap: disabled ? null : onPressed,
       excludeSemantics: true,
-      child: Opacity(
-        opacity: onPressed == null && !loading && isPrimary ? 0.8 : 1,
-        child: SizedBox(
-          width: expand ? double.infinity : null,
-          height: _height,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: isPrimary
-                  ? (off ? colors.surfaceVariant : colors.primary)
-                  : bg,
-              borderRadius: radius,
-              border: border,
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                autofocus: autofocus,
-                borderRadius: radius,
-                onTap: disabled ? null : onPressed,
-                child: Padding(
-                  padding: expand
-                      ? const EdgeInsets.symmetric(horizontal: AppSpacing.lg)
-                      : const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                  child: trailingArrow && !loading
-                      ? Row(
-                          children: [
-                            // Mirrors the badge so the label stays centred.
-                            const SizedBox(width: 36),
-                            Expanded(child: Center(child: child)),
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: labelColor.withValues(alpha: 0.2),
-                              ),
-                              child: Icon(Symbols.arrow_forward_rounded,
-                                  size: 20, color: labelColor),
-                            ),
-                          ],
-                        )
-                      : Center(child: child),
+      child: PressScale(
+        enabled: !disabled,
+        child: Opacity(
+          opacity: onPressed == null && !loading && isPrimary ? 0.8 : 1,
+          child: _FocusRing(
+            radius: radius,
+            child: SizedBox(
+              width: expand ? double.infinity : null,
+              height: _height,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: isPrimary
+                      ? (off ? colors.surfaceVariant : colors.primary)
+                      : bg,
+                  borderRadius: radius,
+                  border: border,
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    autofocus: autofocus,
+                    borderRadius: radius,
+                    onTap: disabled ? null : onPressed,
+                    // A new label (Next → Save) or the spinner cross-fades in
+                    // place, so the button reads as one control changing state
+                    // (Family's Continue → Confirm, its button → spinner).
+                    child: AnimatedSwitcher(
+                      duration: AppMotion.of(context, AppMotion.fast),
+                      switchInCurve: AppMotion.standard,
+                      switchOutCurve: AppMotion.standard,
+                      child: Padding(
+                        key: ValueKey(loading ? const Object() : label),
+                        padding: expand
+                            ? const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.lg)
+                            : const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xxl),
+                        child: trailingArrow && !loading
+                            ? Row(
+                                children: [
+                                  // Mirrors the badge so the label stays centred.
+                                  const SizedBox(width: 36),
+                                  Expanded(child: Center(child: child)),
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: labelColor.withValues(alpha: 0.2),
+                                    ),
+                                    child: Icon(Symbols.arrow_forward_rounded,
+                                        size: 20, color: labelColor),
+                                  ),
+                                ],
+                              )
+                            : Center(child: child),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -178,6 +196,44 @@ class AppButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [AppColors.ring] just outside [child] while keyboard focus is inside it:
+/// the theme's focus tint is invisible on the purple fill.
+class _FocusRing extends StatefulWidget {
+  const _FocusRing({required this.radius, required this.child});
+
+  final BorderRadius radius;
+  final Widget child;
+
+  @override
+  State<_FocusRing> createState() => _FocusRingState();
+}
+
+class _FocusRingState extends State<_FocusRing> {
+  bool _on = false;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (f) => setState(() => _on = f &&
+            FocusManager.instance.highlightMode ==
+                FocusHighlightMode.traditional),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: widget.radius,
+            border: _on
+                ? Border.all(
+                    color: context.colors.ring,
+                    width: 2,
+                    strokeAlign: BorderSide.strokeAlignOutside)
+                : null,
+          ),
+          child: widget.child,
+        ),
+      );
 }
 
 class _GoogleDot extends StatelessWidget {

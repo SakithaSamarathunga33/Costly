@@ -29,7 +29,12 @@ class AmountInput extends StatefulWidget {
     this.errorText,
     this.boxed = false,
     this.shake,
+    this.figureKey,
   });
+
+  /// Marks the figure itself (currency and digits, without padding or the
+  /// error line), so the add sheet can carry it to and from its summary pill.
+  final GlobalKey? figureKey;
 
   /// Shakes the figure each time it notifies (a refused key, no amount).
   final Listenable? shake;
@@ -319,6 +324,7 @@ class _AmountInputState extends State<AmountInput>
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Row(
+                              key: widget.figureKey,
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.baseline,
                               textBaseline: TextBaseline.alphabetic,
@@ -448,6 +454,7 @@ class AmountKeypad extends StatelessWidget {
     this.onRejected,
     this.maxDigits = 9,
     this.keyHeight = 50,
+    this.rowGap = 8,
   });
 
   final TextEditingController controller;
@@ -458,9 +465,12 @@ class AmountKeypad extends StatelessWidget {
   final ValueChanged<String>? onRejected;
   final int maxDigits;
 
-  /// Height of each key row; the add sheet shrinks it (never below 44) on
-  /// short screens so all four rows stay visible.
+  /// Height of each key row; keep it at least 48 (the touch target).
   final double keyHeight;
+
+  /// Space between rows; the add sheet closes it on short screens rather
+  /// than shrink the keys.
+  final double rowGap;
 
   void _clear() {
     if (controller.text.isEmpty) return;
@@ -536,7 +546,7 @@ class AmountKeypad extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var r = 0; r < 4; r++) ...[
-          if (r > 0) const SizedBox(height: 8),
+          if (r > 0) SizedBox(height: rowGap),
           SizedBox(
             height: keyHeight,
             child: Row(children: [
@@ -562,7 +572,8 @@ class AmountKeypad extends StatelessWidget {
 /// a tap that has to wait out the back key's long-press would never paint
 /// it) and fades on release;
 /// the glyph presses in to .9. Under reduced motion the disc still shows, the
-/// glyph does not move.
+/// glyph does not move. Keyboard focus shows the disc with a focus ring, like
+/// every [Tappable].
 class _Key extends StatefulWidget {
   const _Key(this.value, {required this.onTap, this.onLongPress});
 
@@ -576,6 +587,7 @@ class _Key extends StatefulWidget {
 
 class _KeyState extends State<_Key> {
   bool _down = false;
+  bool _focused = false;
 
   void _press(bool down) {
     if (_down != down) setState(() => _down = down);
@@ -608,6 +620,11 @@ class _KeyState extends State<_Key> {
             // The disc below is the press state; no ripple on top of it.
             splashFactory: NoSplash.splashFactory,
             highlightColor: Colors.transparent,
+            focusColor: Colors.transparent,
+            // Keyboard focus only: a mouse click must not leave a ring.
+            onFocusChange: (f) => setState(() => _focused = f &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional),
             onTap: widget.onTap,
             onLongPress: widget.onLongPress,
             child: Stack(
@@ -615,7 +632,7 @@ class _KeyState extends State<_Key> {
               children: [
                 LayoutBuilder(
                   builder: (context, c) => AnimatedOpacity(
-                    opacity: _down ? 1 : 0,
+                    opacity: _down || _focused ? 1 : 0,
                     duration: _down ? Duration.zero : release,
                     curve: AppMotion.standard,
                     child: Container(
@@ -624,6 +641,9 @@ class _KeyState extends State<_Key> {
                       decoration: BoxDecoration(
                         color: colors.surfaceVariant,
                         shape: BoxShape.circle,
+                        border: _focused
+                            ? Border.all(color: colors.ring, width: 2)
+                            : null,
                       ),
                     ),
                   ),

@@ -4,10 +4,11 @@ import 'dart:ui' show Tristate;
 import 'package:material_symbols_icons/symbols.dart';
 import 'dart:async';
 
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:expense_tracker/widgets/app_animations.dart';
+import 'package:expense_tracker/widgets/feedback/tappable.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:expense_tracker/widgets/transactions/split_editor.dart';
 import 'package:expense_tracker/widgets/inputs/wallet_picker.dart';
@@ -949,13 +950,13 @@ void main() {
         expect(find.byIcon(Symbols.backspace_rounded).hitTestable(),
             findsOneWidget);
         expect(find.text('Next').hitTestable(), findsOneWidget);
-        // Rows never drop under 44dp.
         final row = tester.getSize(find
             .descendant(of: find.byType(AmountKeypad), matching: find.text('7'))
             .first);
         expect(row.height, greaterThan(0));
+        // Rows keep the 48dp touch target; only the gaps close.
         expect(tester.getSize(find.byType(AmountKeypad)).height,
-            greaterThanOrEqualTo(4 * 44));
+            greaterThanOrEqualTo(4 * 48 + 3 * 4));
       });
     }
 
@@ -1367,6 +1368,176 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('USD 5.00 at 310'), findsOneWidget);
       expect(find.text('150'), findsOneWidget);
+    });
+  });
+
+  group('feel', () {
+    const two = [
+      WalletOption(id: 'main', name: 'Main'),
+      WalletOption(id: 'cash', name: 'Cash'),
+    ];
+
+    /// How much the carried amount is scaled right now (1 when at rest).
+    double carriedScale(WidgetTester tester) => tester
+        .widget<Transform>(find
+            .descendant(
+                of: find.byType(CarryFrom), matching: find.byType(Transform))
+            .first)
+        .transform
+        .storage[0];
+
+    testWidgets('the amount is carried into the summary pill and back',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      await _keys(tester, '1250');
+      await tester.tap(find.text('Next'));
+      await tester.pump(); // step 2, measuring
+      await tester.pump(); // the flight starts at the figure's size
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(carriedScale(tester), greaterThan(1));
+      await tester.pumpAndSettle();
+      expect(carriedScale(tester), 1);
+
+      await tester.tap(find.bySemanticsLabel(RegExp('^Change amount')).first);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(carriedScale(tester), lessThan(1));
+      await tester.pumpAndSettle();
+      expect(carriedScale(tester), 1);
+      expect(find.text('Next'), findsOneWidget);
+    });
+
+    testWidgets('under reduced motion the amount does not travel',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: _host(onSubmit: (_) async => true)));
+      await _keys(tester, '1250');
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+      await tester.pump();
+      expect(carriedScale(tester), 1);
+    });
+
+    testWidgets('a wallet pill presses in and ticks when it changes',
+        (tester) async {
+      await _tall(tester);
+      final haptics = <String?>[];
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') {
+          haptics.add(call.arguments as String?);
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      await tester.pumpWidget(_host(
+          wallets: two, initialWalletId: 'main', onSubmit: (_) async => true));
+      await _keys(tester, '5');
+      await _next(tester);
+      haptics.clear();
+      double scale() => tester
+          .widget<AnimatedScale>(find
+              .ancestor(
+                  of: find.text('Cash'), matching: find.byType(AnimatedScale))
+              .first)
+          .scale;
+      final g = await tester.startGesture(tester.getCenter(find.text('Cash')));
+      await tester.pump();
+      expect(scale(), 0.96);
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(scale(), 1);
+      expect(haptics, ['HapticFeedbackType.selectionClick']);
+      // Picking the wallet already chosen says nothing.
+      await tester.tap(find.text('Cash'));
+      await tester.pumpAndSettle();
+      expect(haptics, hasLength(1));
+    });
+
+    double chevronTurns(WidgetTester tester, Finder pill) => tester
+        .widget<AnimatedRotation>(
+            find.descendant(of: pill, matching: find.byType(AnimatedRotation)))
+        .turns;
+    Finder datePill(String label) => find.ancestor(
+        of: find.text(label), matching: find.byType(PopupMenuButton<int>));
+    final details = find.byKey(const ValueKey('details-button'));
+
+    testWidgets('the date pill presses in and its chevron turns up while open',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      expect(chevronTurns(tester, datePill('Today')), 0);
+      final g = await tester.startGesture(tester.getCenter(find.text('Today')));
+      await tester.pump();
+      expect(
+          tester
+              .widget<AnimatedScale>(find
+                  .ancestor(
+                      of: find.text('Today'),
+                      matching: find.byType(AnimatedScale))
+                  .first)
+              .scale,
+          0.97);
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(chevronTurns(tester, datePill('Today')), 0.5);
+      await tester.tap(find.text('Yesterday').last);
+      await tester.pumpAndSettle();
+      expect(chevronTurns(tester, datePill('Yesterday')), 0);
+    });
+
+    testWidgets('the Details chevron turns up while its sheet is open',
+        (tester) async {
+      await _tall(tester);
+      await tester.pumpWidget(_host(onSubmit: (_) async => true));
+      await _openDetails(tester);
+      expect(chevronTurns(tester, details), 0.5);
+      await _done(tester);
+      expect(chevronTurns(tester, details), 0);
+    });
+
+    group('keyboard', () {
+      setUp(() => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional);
+      tearDown(() => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic);
+
+      testWidgets('focus follows the step: summary pill, then the amount',
+          (tester) async {
+        await _tall(tester);
+        await tester.pumpWidget(_host(onSubmit: (_) async => true));
+        await _keys(tester, '5');
+        await _next(tester);
+        final onPill = FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<Tappable>()
+            ?.label;
+        expect(onPill, startsWith('Change amount'));
+        await _back(tester);
+        expect(
+            FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<AmountInput>(),
+            isNotNull);
+      });
+
+      testWidgets('the date pill shows a ring while focused', (tester) async {
+        await _tall(tester);
+        await tester.pumpWidget(_host(onSubmit: (_) async => true));
+        Decoration? ring() => tester
+            .widget<Container>(find
+                .ancestor(
+                    of: find.text('Today'), matching: find.byType(Container))
+                .first)
+            .foregroundDecoration;
+        expect(ring(), isNull);
+        Focus.of(tester.element(find.text('Today'))).requestFocus();
+        await tester.pump();
+        expect(ring(), isNotNull);
+      });
     });
   });
 }
