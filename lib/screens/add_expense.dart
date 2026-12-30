@@ -2,17 +2,23 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import '../providers/profile_provider.dart';
 import '../models/sms_item.dart';
 import '../providers/budget_provider.dart';
+import '../providers/category_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../providers/wallet_provider.dart';
 import '../services/local_photos.dart';
 import '../services/notification_service.dart';
 import '../utils/budget_alert.dart';
+import '../utils/constants.dart';
 import '../utils/receipt_upload.dart';
 import '../utils/top_toast.dart';
 import '../widgets/feedback/success_overlay.dart';
+import '../widgets/money/category_icon.dart';
+import '../widgets/money/money_text.dart';
 import '../widgets/layout/sheet_screen.dart';
 import '../widgets/transactions/transaction_form.dart';
 import '../widgets/transactions/transaction_form_host.dart';
@@ -85,14 +91,33 @@ class AddExpenseScreen extends StatelessWidget {
       // The sheet leaves under the card, so it never shows again behind the
       // card as it fades. The result tells a caller (the SMS inbox) that it
       // was saved and where.
+      final wallets = Provider.of<WalletProvider>(context, listen: false);
+      final customCats = Provider.of<CategoryProvider>(context, listen: false)
+          .customCategories;
+      // The wallet is named only when there is a choice, as rows do.
+      final wallet = wallets.hasMany ? wallets.byId(r.walletId)?.name : null;
       await showSuccessOverlay(
         context,
         message: isIncome ? 'Income added' : 'Expense added',
         amount: r.amount,
         currencySymbol: auth.currencySymbol,
-        caption: r.split != null
-            ? '${r.split!.length} categories · ${_dayLabel(r.date)}'
-            : '${r.category} · ${_dayLabel(r.date)}',
+        type: isIncome ? MoneyType.income : MoneyType.expense,
+        carryFrom: r.amountRect,
+        caption: [
+          r.split != null ? '${r.split!.length} categories' : r.category,
+          _dayLabel(r.date),
+          if (wallet != null) wallet,
+        ].join(' · '),
+        leading: r.split != null
+            // A bill over several categories: the app's colour for none.
+            ? CategoryIcon(
+                icon: Symbols.call_split_rounded,
+                color: getCategoryColor(''),
+                size: 32)
+            : CategoryIcon(
+                icon: getCategoryIconByName(r.category, customCats),
+                color: getCategoryColor(r.category, customCats),
+                size: 32),
         beforeExit: () {
           if (sheet != null && sheet.isActive) {
             sheet.navigator?.removeRoute(sheet, r);
