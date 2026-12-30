@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
@@ -185,8 +186,12 @@ class AppSheetSurface extends StatelessWidget {
               ),
               if (action != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.gutter, AppSpacing.lg, AppSpacing.gutter, 34),
+                  // Clears a three-button navigation bar (48dp) too.
+                  padding: EdgeInsets.fromLTRB(
+                      AppSpacing.gutter,
+                      AppSpacing.lg,
+                      AppSpacing.gutter,
+                      math.max(34, MediaQuery.paddingOf(context).bottom + 10)),
                   child: action!,
                 )
               else
