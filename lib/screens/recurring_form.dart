@@ -28,6 +28,8 @@ Future<void> showRecurringSheet(BuildContext context,
     context,
     title: existing != null ? 'Edit recurring' : 'Add recurring',
     action: _SaveButton(
+        // Keeps its loading state when the sheet moves it (see showAppBottomSheet).
+        key: GlobalKey(),
         label: existing != null ? 'Update' : 'Save',
         onSave: () => form.currentState!.save()),
     child: RecurringForm(key: form, userId: userId, existing: existing),
@@ -35,7 +37,7 @@ Future<void> showRecurringSheet(BuildContext context,
 }
 
 class _SaveButton extends StatefulWidget {
-  const _SaveButton({required this.label, required this.onSave});
+  const _SaveButton({super.key, required this.label, required this.onSave});
   final String label;
 
   /// True once saved; the sheet is closing then, so the button stays off.
@@ -339,13 +341,20 @@ class RecurringFormState extends State<RecurringForm> {
           spacing: 8,
           children: [
             for (final (i, d) in _durations.indexed)
-              AppFilterChip(
-                label: _durationLabels[i],
-                selected: d == _duration,
-                onTap: () => setState(() {
-                  _duration = d;
-                  _durationTouched = true;
-                }),
+              // The chip fills any width it is offered; this offers none.
+              UnconstrainedBox(
+                child: AppFilterChip(
+                  label: _durationLabels[i],
+                  selected: d == _duration,
+                  onTap: () {
+                    // A second tap is no change: it must not move a saved end.
+                    if (d == _duration) return;
+                    setState(() {
+                      _duration = d;
+                      _durationTouched = true;
+                    });
+                  },
+                ),
               ),
           ],
         ),
@@ -362,6 +371,7 @@ class RecurringFormState extends State<RecurringForm> {
         Padding(
           padding: const EdgeInsets.only(left: 4, top: 8),
           child: Semantics(
+            container: true,
             liveRegion: true,
             child: Text(
                 _needsMonths

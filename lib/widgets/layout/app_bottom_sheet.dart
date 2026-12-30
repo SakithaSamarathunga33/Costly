@@ -4,6 +4,8 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
+const _minHeightToPinAction = 300.0;
+
 /// Modal sheet from the design: the page behind blurs 10px and dims, the sheet
 /// rises on r32 top corners with a 38×5 handle and a hairline top edge.
 ///
@@ -33,35 +35,54 @@ Future<T?> showAppBottomSheet<T>(
       // Expanded is laid out with an unbounded main axis, which would let a
       // long sheet grow past the screen instead of scrolling inside itself.
       return LayoutBuilder(
-        builder: (ctx, constraints) => Column(
-          mainAxisSize: MainAxisSize.max,
-          children: [
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => Navigator.of(ctx).maybePop(),
-                child: BackdropFilter(
-                  // Re-runs every frame while the screen behind animates; 6 reads
-                  // the same under the 60% scrim at a fraction of 10's cost.
-                  filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                  child: ColoredBox(
-                    color: colors.background.withValues(alpha: 0.6),
-                    child: const SizedBox.expand(),
+        builder: (ctx, constraints) {
+          // Too little height left (landscape with the keyboard up) for a
+          // pinned action and the content both: it scrolls with it instead.
+          final pinAction =
+              constraints.maxHeight - MediaQuery.viewInsetsOf(ctx).bottom >=
+                  _minHeightToPinAction;
+          return Column(
+            mainAxisSize: MainAxisSize.max,
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.of(ctx).maybePop(),
+                  child: BackdropFilter(
+                    // Re-runs every frame while the screen behind animates; 6 reads
+                    // the same under the 60% scrim at a fraction of 10's cost.
+                    filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                    child: ColoredBox(
+                      color: colors.background.withValues(alpha: 0.6),
+                      child: const SizedBox.expand(),
+                    ),
                   ),
                 ),
               ),
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: constraints.maxHeight),
-              child: AppSheetSurface(
-                title: title,
-                subtitle: subtitle,
-                action: action,
-                child: child,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: constraints.maxHeight),
+                child: AppSheetSurface(
+                  title: title,
+                  subtitle: subtitle,
+                  action: pinAction ? action : null,
+                  // Always a Column, so the content keeps its state when the
+                  // action moves in or out.
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      child,
+                      if (action != null && !pinAction) ...[
+                        const SizedBox(height: AppSpacing.lg),
+                        action,
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       );
     },
   );

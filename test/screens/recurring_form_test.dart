@@ -91,6 +91,10 @@ void main() {
     expect(chips.first.label, 'No end');
     expect(chips.first.selected, isTrue);
     expect(find.textContaining('no end date'), findsOneWidget);
+    // Chips sit side by side, each as wide as its words.
+    double top(String label) =>
+        tester.getTopLeft(find.widgetWithText(AppFilterChip, label)).dy;
+    expect(top('3 months'), top('No end'));
 
     await tester.enterText(find.byType(TextField).at(0), 'Netflix');
     await tester.enterText(find.byType(TextField).at(1), '1500');
@@ -146,6 +150,26 @@ void main() {
     }
   });
 
+  testWidgets('the sheet fits with the keyboard up, also in landscape',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    for (final (size, keyboard, scale) in const [
+      (Size(360, 640), 280.0, 1.0),
+      (Size(360, 640), 280.0, 2.0),
+      (Size(780, 360), 200.0, 1.0),
+      (Size(780, 360), 200.0, 2.0),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await pump(tester, size: size, textScale: scale);
+      await openAdd(tester);
+      tester.view.viewInsets =
+          FakeViewPadding(bottom: keyboard * tester.view.devicePixelRatio);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$size at $scale');
+    }
+  });
+
   testWidgets('a payment in its last month keeps its end date on edit',
       (tester) async {
     final due = DateTime.now().add(const Duration(days: 1));
@@ -163,6 +187,10 @@ void main() {
           endDate: end,
         ));
     await tester.tap(find.text('Gym').last);
+    await tester.pumpAndSettle();
+    // Tapping the choice that is already on changes nothing.
+    await tester.ensureVisible(find.text('Custom'));
+    await tester.tap(find.text('Custom'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Gym (new)');
     await tester.ensureVisible(find.text('Update'));
