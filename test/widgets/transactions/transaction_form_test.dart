@@ -135,6 +135,31 @@ Future<void> _flushToast(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Next with no amount shakes the figure', (tester) async {
+    await _tall(tester);
+    await tester.pumpWidget(_host(onSubmit: (_) async => true));
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    final shaken = tester
+        .widgetList<Transform>(find.descendant(
+            of: find.byType(AmountInput), matching: find.byType(Transform)))
+        .any((t) => t.transform.getTranslation().x != 0);
+    expect(shaken, isTrue);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a refused key shows why under the figure', (tester) async {
+    await _tall(tester);
+    await tester.pumpWidget(_host(onSubmit: (_) async => true));
+    await _keys(tester, '1.25');
+    await _keys(tester, '9');
+    expect(find.text('Up to 2 decimals'), findsOneWidget);
+    await tester.tap(find.byIcon(Symbols.backspace_rounded));
+    await tester.pump();
+    expect(find.text('Up to 2 decimals'), findsNothing);
+  });
+
   testWidgets(
       'an empty amount shows an inline error; an empty title is allowed',
       (tester) async {

@@ -197,6 +197,9 @@ class _TransactionFormState extends State<TransactionForm> {
   String? _amountError;
   late ForeignCharge? _foreign = widget.foreign;
   final _amountFocus = FocusNode();
+
+  /// Bumped to shake the figure: a refused key or Next with no amount.
+  final _shakeAmount = ValueNotifier<int>(0);
   final _detailsFocus = FocusNode();
 
   @override
@@ -264,6 +267,7 @@ class _TransactionFormState extends State<TransactionForm> {
     _amount.dispose();
     _notes.dispose();
     _amountFocus.dispose();
+    _shakeAmount.dispose();
     _detailsFocus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -287,12 +291,23 @@ class _TransactionFormState extends State<TransactionForm> {
   double? _validAmount() {
     final amount = double.tryParse(_amount.text.trim());
     if (amount != null && amount > 0) return amount;
-    setState(() {
-      _amountError = 'Enter an amount above 0';
-      _step = 0;
-    });
+    setState(() => _step = 0);
+    HapticFeedback.heavyImpact();
+    _refuseAmount('Enter an amount above 0');
     _amountFocus.requestFocus();
     return null;
+  }
+
+  /// Shakes the figure and shows [why] under it. The line is a live region,
+  /// which says nothing when the words do not change, so a repeat is read
+  /// out here.
+  void _refuseAmount(String why) {
+    _shakeAmount.value++;
+    if (_amountError == why) {
+      AmountKeypad.announce(context, why);
+    } else {
+      setState(() => _amountError = why);
+    }
   }
 
   void _next() {
@@ -436,6 +451,7 @@ class _TransactionFormState extends State<TransactionForm> {
         type: isIncome ? MoneyType.income : MoneyType.expense,
         focusNode: _amountFocus,
         errorText: _amountError,
+        shake: _shakeAmount,
         onSubmit: _next,
       ),
       if (_foreign != null) ...[
@@ -598,7 +614,11 @@ class _TransactionFormState extends State<TransactionForm> {
             ),
             if (_step == 0) ...[
               const SizedBox(height: 10),
-              AmountKeypad(controller: _amount, keyHeight: keyHeight),
+              AmountKeypad(
+                controller: _amount,
+                keyHeight: keyHeight,
+                onRejected: _refuseAmount,
+              ),
             ] else if (_showWallet)
               // Which wallet pays, always in view over Save; only with two
               // or more.
