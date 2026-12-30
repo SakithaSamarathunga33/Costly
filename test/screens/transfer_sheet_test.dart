@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:expense_tracker/models/transaction_model.dart';
 import 'package:expense_tracker/models/wallet_model.dart';
 import 'package:expense_tracker/providers/profile_provider.dart';
@@ -10,7 +12,9 @@ import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/inputs/amount_input.dart';
 import 'package:expense_tracker/widgets/layout/app_top_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -150,6 +154,18 @@ Future<void> _open(
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    // Real widths: the test font is about twice as wide, so what fits on one
+    // line in the app would wrap here.
+    for (final MapEntry(key: family, value: files) in const {
+      'Inter': ['Inter-Regular', 'Inter-Medium', 'Inter-SemiBold'],
+      'Geist': ['Geist-Regular', 'Geist-Medium', 'Geist-SemiBold'],
+    }.entries) {
+      final loader = FontLoader(family);
+      for (final f in files) {
+        loader.addFont(rootBundle.load('assets/fonts/$f.ttf'));
+      }
+      await loader.load();
+    }
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -269,6 +285,8 @@ void main() {
 
     await tester.tap(find.byType(CircleIconButton));
     await tester.pumpAndSettle();
+    expect(tester.takeAnnouncements().map((a) => a.message),
+        ['From Cash, to Main']);
     await _keys(tester, '200');
     await tester.tap(find.text('Move money'));
     await tester.pump();
@@ -368,6 +386,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AmountKeypad), findsOneWidget);
       expect(tester.takeException(), isNull);
+      if (scale == 1) {
+        // Both wallets are in view without scrolling.
+        await _keys(tester, '200');
+        final view = tester.getRect(find.byType(SingleChildScrollView).first);
+        expect(tester.getRect(find.textContaining('700')).bottom,
+            lessThanOrEqualTo(view.bottom));
+      }
 
       // Writing the note: the phone's keyboard takes the keypad's place.
       tester.view.viewInsets = const FakeViewPadding(bottom: 280);
@@ -376,4 +401,94 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the saved transfer is not counted twice as the sheet closes',
+      (tester) async {
+    final (tx, w) = await _providers();
+    await _open(tester, tx, w, const SizedBox());
+    unawaited(tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .push(MaterialPageRoute<void>(builder: (_) => const TransferSheet())));
+    await tester.pumpAndSettle();
+    await _keys(tester, '200');
+    await tester.tap(find.text('Move money'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tx.transfers, hasLength(1));
+    expect(find.textContaining('700'), findsOneWidget);
+    expect(find.textContaining('900'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('picking a wallet changes only that side', (tester) async {
+    final (tx, w) = await _providers();
+    await w.add(
+        userId: 'u1',
+        name: 'Bank',
+        icon: 'payments',
+        color: 1,
+        openingBalance: 90);
+    await _open(tester, tx, w, const TransferSheet());
+    await tester.tap(find.text('Cash'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bank'));
+    await tester.pumpAndSettle();
+    expect(find.text('Main'), findsOneWidget);
+    expect(find.text('Bank'), findsOneWidget);
+    expect(find.text('Cash'), findsNothing);
+  });
+
+  testWidgets('a transfer from before wallets edits as the default wallet',
+      (tester) async {
+    final (_, seed) = await _providers();
+    final transfer = _row('t', 'transfer', 100, to: seed.wallets.last.id);
+    final (tx, w) = await _providers(service: _FakeTx([transfer]));
+    await _open(tester, tx, w, TransferSheet(initial: transfer));
+    expect(find.text('Main'), findsOneWidget);
+    expect(find.textContaining('600'), findsOneWidget);
+  });
+
+  testWidgets('the date picker opens on a transfer dated ahead',
+      (tester) async {
+    final transfer = _row('t', 'transfer', 100)
+        .copyWith(date: DateTime.now().add(const Duration(days: 3)));
+    final (tx, w) = await _providers();
+    await _open(tester, tx, w, TransferSheet(initial: transfer));
+    await tester.tap(find.byIcon(Symbols.calendar_today_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('landscape scrolls the keypad instead of overflowing',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final (tx, w) = await _providers();
+    await tester.pumpWidget(_app(tx, w, const TransferSheet()));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+        find.descendant(
+            of: find.byType(SingleChildScrollView),
+            matching: find.byType(AmountKeypad)),
+        findsOneWidget);
+
+    // An error brings the figure back into view.
+    await tester.ensureVisible(find.text('0').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move money'));
+    await tester.pumpAndSettle();
+    expect(
+        _underFigure('Enter an amount above 0').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('names the date for a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (tx, w) = await _providers();
+    await _open(tester, tx, w, const TransferSheet());
+    expect(find.bySemanticsLabel('Date: Today'), findsOneWidget);
+    semantics.dispose();
+  });
 }
