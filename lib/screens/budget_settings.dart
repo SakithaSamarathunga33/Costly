@@ -14,6 +14,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/constants.dart';
+import '../utils/money_input.dart';
 import '../utils/moon_budget.dart';
 import '../utils/top_toast.dart';
 import '../widgets/app_animations.dart';
@@ -83,7 +84,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
       context,
       title: title,
       subtitle: '${_money(symbol, spent)} spent in '
-          '${DateFormat('MMMM').format(_month)}',
+          '${DateFormat('MMMM').format(_month)}. 0 means no limit.',
       currencySymbol: symbol,
       value: value,
     );
@@ -123,7 +124,10 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     if (!hasLimit) {
       return (Symbols.info_rounded, 'No limit', colors.textSecondary);
     }
-    if (ratio >= 1) {
+    if (ratio == 1) {
+      return (Symbols.error_rounded, 'Limit reached', colors.danger);
+    }
+    if (ratio > 1) {
       return (Symbols.error_rounded, 'Over budget', colors.danger);
     }
     if (ratio >= 0.8) {
@@ -136,6 +140,10 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     return (Symbols.check_circle_rounded, 'On track', colors.lavender);
   }
 
+  /// Share of [limit] spent, in whole cents so that exactly the limit is 1.
+  static double _ratio(double spent, double limit) =>
+      toCents(limit) <= 0 ? 0 : toCents(spent) / toCents(limit);
+
   String _money(String symbol, double v) =>
       AppMoneyFormat.currency(symbol, v, decimalDigits: 0);
 
@@ -146,9 +154,9 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     final tx = context.watch<TransactionProvider>();
     final cats = context.watch<CategoryProvider>().allExpenseCategories;
     final budgetState = context.watch<BudgetProvider>();
-    // A failed load must not show blank limits that Save would write over
-    // the real budget.
-    final loadFailed = budgetState.error != null && budgetState.budget == null;
+    // A failed load must not show blank limits, or the last month's (the
+    // provider keeps them), that Save would write over the real budget.
+    final loadFailed = budgetState.error != null;
     final spentByCat = tx.expensesByCategoryForMonth(_month);
     final spent = tx.totalForMonth(_month, 'expense');
     final now = DateTime.now();
@@ -159,20 +167,20 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     final isThisMonth = _month.year == now.year && _month.month == now.month;
     final moon = MoonBudget(spent: spent, limit: _overall, now: now);
     final hasFigure = _overall > 0 && !loadFailed;
-    final over = spent >= _overall;
+    final over = moon.over;
     final pace = !isThisMonth
         ? ''
         : over || moon.days == 1
             ? '\n${moon.daysToGo}'
             : '\n${_money(symbol, moon.perDay)} a day for '
                 '${moon.days}\u00A0days';
-    final ratio = _overall > 0 ? spent / _overall : 0.0;
+    final ratio = _ratio(spent, _overall);
     final catSum = _limits.values.fold<double>(0, (s, v) => s + v);
 
     return AppScaffold(
       padHorizontal: false,
       // Home's moon again, lit by what is left of the limit set here.
-      sky: _BudgetMoon(limit: loadFailed ? 0 : _overall, spent: spent),
+      sky: _BudgetMoon(loadFailed || _overall <= 0 ? null : moon),
       aurora: AuroraPageHeader(
         title: 'Budget',
         room: _BudgetMoon.textRoom,
@@ -227,7 +235,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
                       spentByCat[cat['name'] as String] ?? 0, symbol),
               ],
             ),
-            if (_overall > 0 && catSum > _overall) ...[
+            if (_overall > 0 && toCents(catSum) > toCents(_overall)) ...[
               const SizedBox(height: 12),
               _overAllocated(context, symbol, catSum),
             ],
@@ -294,7 +302,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
         limit > 0 ? AppMoneyFormat.currency(symbol, limit) : 'No limit';
     // Grows with the text so a long figure stays readable at 2x.
     final grow =
-        (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.6);
+        (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 2.0);
     return SizedBox(
       width: width * grow,
       child: PressScale(
@@ -407,7 +415,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
     final colors = context.colors;
     final name = cat['name'] as String;
     final limit = _limits[name] ?? 0;
-    final ratio = limit > 0 ? spent / limit : 0.0;
+    final ratio = _ratio(spent, limit);
     final large = MediaQuery.textScalerOf(context).scale(16) / 16 > 1.3;
     final field = [
       if (limit > 0)
@@ -471,7 +479,7 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
           spent > 0 ? '${_money(symbol, spent)} spent' : 'Nothing spent yet',
           style: small);
     }
-    final over = ratio >= 1;
+    final over = ratio > 1;
     final left = '${_money(symbol, limit - spent)} left';
     final used = '${_money(symbol, spent)} spent';
     if (ratio < 0.8) return Text('$left\n$used', style: small);
@@ -497,17 +505,18 @@ class _BudgetSettingsScreenState extends State<BudgetSettingsScreen> {
 /// Home's moon at the top right of the Budget sky, lit by the share left
 /// (full without a limit), with that share beside it.
 class _BudgetMoon extends StatelessWidget {
-  const _BudgetMoon({required this.limit, required this.spent});
+  const _BudgetMoon(this.budget);
 
-  final double limit;
-  final double spent;
+  /// Null without a limit.
+  final MoonBudget? budget;
 
   /// Share of the width left of the moon, for the header's text.
   static const double textRoom = 0.6;
 
   @override
   Widget build(BuildContext context) {
-    final lit = limit <= 0 ? 1.0 : (1 - spent / limit).clamp(0.0, 1.0);
+    final budget = this.budget;
+    final lit = budget?.lit ?? 1;
     final top = MediaQuery.paddingOf(context).top;
     return LayoutBuilder(builder: (context, box) {
       final size = math.min(box.maxWidth * 0.42, 190.0);
@@ -518,13 +527,11 @@ class _BudgetMoon extends StatelessWidget {
         children: [
           Positioned.fromRect(
               rect: moon, child: MoonDisc(lit: lit, size: size, glow: true)),
-          if (limit > 0)
+          if (budget != null)
             Positioned.fill(
               child: CustomPaint(
                 painter: PhaseLabelPainter(
-                  label: spent >= limit
-                      ? 'None left'
-                      : '${(lit * 100).round()}% left',
+                  label: lit <= 0 ? 'None left' : budget.percentLabel,
                   at: moon.center + Offset(-size * 0.33, -size * 0.37),
                   ink: context.colors.textPrimary,
                   scaler: MediaQuery.textScalerOf(context)

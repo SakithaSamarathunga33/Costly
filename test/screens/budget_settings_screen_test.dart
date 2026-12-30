@@ -6,6 +6,7 @@ import 'package:expense_tracker/screens/budget_settings.dart';
 import 'package:expense_tracker/services/database_service.dart';
 import 'package:expense_tracker/services/transaction_service.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
+import 'package:expense_tracker/widgets/feedback/app_button.dart';
 import 'package:expense_tracker/widgets/inputs/amount_input.dart';
 import 'package:expense_tracker/widgets/layout/aurora_page_header.dart';
 import 'package:flutter/material.dart';
@@ -15,13 +16,27 @@ import 'package:provider/provider.dart';
 import 'package:sembast/sembast_memory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Holds a budget, but every later read fails.
+class _Unreadable extends BudgetProvider {
+  bool _read = false;
+
+  @override
+  String? get error => _read ? "Couldn't load your budget" : null;
+
+  @override
+  Future<void> fetchBudget(String userId, DateTime month) async {
+    _read = true;
+    notifyListeners();
+  }
+}
+
 void main() {
   final symbol = ProfileProvider().currencySymbol;
   late TransactionProvider tx;
   late BudgetProvider budgets;
 
   /// This month: a 10,000 limit, Food over its 1,000, Transport near its.
-  Future<void> seed() async {
+  Future<void> seed({double overall = 10000, bool unreadable = false}) async {
     LocalDb.useDatabase(
       await databaseFactoryMemory.openDatabase(sembastInMemoryDatabasePath),
     );
@@ -39,24 +54,24 @@ void main() {
     }
     tx = TransactionProvider();
     await tx.fetchTransactions(kLocalUserId);
-    budgets = BudgetProvider();
+    budgets = unreadable ? _Unreadable() : BudgetProvider();
     await budgets.saveBudget(
       userId: kLocalUserId,
       month: month,
-      overall: 10000,
+      overall: overall,
       categories: const {'Food': 1000, 'Transport': 1000},
     );
     await budgets.fetchBudget(kLocalUserId, month);
   }
 
-  Future<void> pumpScreen(
-    WidgetTester tester, {
-    double textScale = 1,
-    ThemeData? theme,
-    Size size = const Size(390, 844),
-  }) async {
+  Future<void> pumpScreen(WidgetTester tester,
+      {double textScale = 1,
+      ThemeData? theme,
+      Size size = const Size(390, 844),
+      double overall = 10000,
+      bool unreadable = false}) async {
     SharedPreferences.setMockInitialValues({});
-    await tester.runAsync(seed);
+    await tester.runAsync(() => seed(overall: overall, unreadable: unreadable));
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -143,6 +158,38 @@ void main() {
     expect(find.textContaining('1 days'), findsNothing);
   });
 
+  testWidgets('spending exactly the limit is not over it, as on Home',
+      (tester) async {
+    await pumpScreen(tester, overall: 2050);
+
+    expect(find.text('Left to spend'), findsOneWidget);
+    expect(find.text('Over budget by'), findsNothing);
+    expect(find.text('Over budget'), findsNothing);
+    expect(find.text('Limit reached'), findsOneWidget);
+  });
+
+  testWidgets('another month has no days left', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.bySemanticsLabel('Previous month'));
+    await tester.pump();
+
+    expect(find.textContaining('a day for'), findsNothing);
+    expect(find.textContaining('to go'), findsNothing);
+  });
+
+  testWidgets("a month that cannot be read never offers another's limits",
+      (tester) async {
+    await pumpScreen(tester, unreadable: true);
+
+    expect(find.text("Couldn't load your budget"), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Monthly limit, ')), findsNothing);
+    expect(
+        tester
+            .widget<AppButton>(find.widgetWithText(AppButton, 'Save budget'))
+            .onPressed,
+        isNull);
+  });
+
   testWidgets('a smaller limit from the pad turns the header to over budget', (
     tester,
   ) async {
@@ -220,6 +267,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('rows fit a narrow phone just below the large layout',
+      (tester) async {
+    await pumpScreen(tester, textScale: 1.3, size: const Size(360, 640));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('the limit pills grow with the text size', (tester) async {
     final monthly = find.bySemanticsLabel(RegExp('^Monthly limit, '));
