@@ -277,7 +277,10 @@ class _AmountInputState extends State<AmountInput>
                         : null,
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    // The sides keep the focus ring off the currency and the
+                    // decimals.
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Row(
@@ -304,6 +307,8 @@ class _AmountInputState extends State<AmountInput>
         if (error == null) return figure;
         return Column(
           mainAxisSize: MainAxisSize.min,
+          // Full width with or without an error, so the ring does not jump.
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             figure,
             // Icon + words, so the error is never colour alone.
