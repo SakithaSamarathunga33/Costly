@@ -47,6 +47,13 @@ void main() {
         MoonBudget(spent: 0, limit: 10, now: DateTime(2026, 12, 31)).days, 1);
   });
 
+  test('one day is singular', () {
+    String on(int day) =>
+        MoonBudget(spent: 0, limit: 10, now: DateTime(2026, 12, day)).daysToGo;
+    expect(on(31), '1 day to go');
+    expect(on(30), '2 days to go');
+  });
+
   test('the month skips transfers and other months', () {
     final m = monthMoney([
       _tx('income', 1000, now),

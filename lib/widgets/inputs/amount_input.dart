@@ -212,7 +212,6 @@ class _AmountInputState extends State<AmountInput>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final empty = widget.controller.text.isEmpty;
 
     TextStyle g(double size, FontWeight weight, Color color) => TextStyle(
           fontFamily: AppTypography.headingFamily,
@@ -228,6 +227,7 @@ class _AmountInputState extends State<AmountInput>
       listenable: widget.controller,
       builder: (context, _) {
         final raw = widget.controller.text;
+        final empty = raw.isEmpty;
         final (whole, cents) = AmountInput.split(raw);
         // Decimals typed so far vs the zeros still to come, which stay dim:
         // "12.5" shows ".5" then a faint "0".

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:expense_tracker/theme/app_colors.dart';
 import 'package:expense_tracker/theme/app_theme.dart';
 import 'package:expense_tracker/widgets/inputs/amount_input.dart';
 import 'package:expense_tracker/widgets/money/money_text.dart';
@@ -289,5 +290,20 @@ void main() {
     await tester.pumpWidget(
         host(AmountKeypad(controller: c, keyHeight: 48, rowGap: 4)));
     expect(tester.getSize(find.byType(AmountKeypad)).height, 4 * 48 + 3 * 4);
+  });
+
+  testWidgets('a typed figure is full ink even if its parent never rebuilds',
+      (tester) async {
+    final c = TextEditingController();
+    addTearDown(c.dispose);
+    await tester
+        .pumpWidget(host(AmountInput(controller: c, currencySymbol: 'Rs')));
+    c.text = '35000';
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.byType(AmountInput));
+    final figure = tester.widget<Text>(find.text('35,000'));
+    final span = (figure.textSpan! as TextSpan).children!.first as TextSpan;
+    expect(span.style!.color, context.colors.textPrimary);
   });
 }
